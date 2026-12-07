@@ -36,8 +36,10 @@ Each check, and the command that runs it (the same ones CI runs):
 | Manager tests | `cd server` then `..\env\Scripts\python manage.py test deck` |
 | Missing migrations | `cd server` then `..\env\Scripts\python manage.py makemigrations --check --dry-run` |
 | Page JavaScript syntax | `env\Scripts\python tools\check_js.py` (needs Node.js) |
-| Firmware build | `env\Scripts\pio run` |
-| Flash and watch the deck | `env\Scripts\pio run -t upload`, then `env\Scripts\pio device monitor` |
+| Firmware build | `env\Scripts\python -m platformio run` |
+| Flash and watch the deck | `env\Scripts\python -m platformio run -t upload`, then `env\Scripts\python -m platformio device monitor` |
+
+Use `python -m platformio` rather than `env\Scripts\pio.exe`: Windows 11 Smart App Control blocks that unsigned launcher (*Application Control policy blocked this file*). It's the same PlatformIO.
 
 ## Making a change
 

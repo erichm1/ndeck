@@ -180,7 +180,7 @@ jobs:
           ### Update your deck
           1. \`git pull\` (or download this release's source), then \`env\\Scripts\\python -m pip install -r requirements.txt\`.
           2. Restart the manager (\`start_manager.bat\`); it applies new database migrations by itself.
-          3. Plug the deck in by USB and run \`pio run -t upload\`. The deck shows **Update complete - Now running v${VERSION}**.
+          3. Plug the deck in by USB and run \`env\Scripts\python -m platformio run -t upload\`. The deck shows **Update complete - Now running v${VERSION}**.
 
           The manager's version tracker (click the firmware badge) shows these notes and which version your deck runs.
           EOF

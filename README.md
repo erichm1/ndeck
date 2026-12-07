@@ -142,7 +142,8 @@ tools and PlatformIO. The Windows-only packages are skipped on Linux and macOS.
 ### 2. Flash the deck
 
 1. Plug the board in over USB.
-2. From the project folder, run `pio run -t upload`. If the upload stalls, hold **BOOT** while it connects.
+2. From the project folder, run `env\Scripts\python -m platformio run -t upload` (or `pio run -t upload` from the
+   PlatformIO extension). If the upload stalls, hold **BOOT** while it connects.
 3. Pair it: Windows Settings → Bluetooth → Add device → **NDeck**.
 4. Connect it to your WiFi: see [WiFi](#wifi).
 
@@ -547,6 +548,8 @@ The details are in [CONTRIBUTING.md](CONTRIBUTING.md#releases-and-versions).
 - **White or garbled screen:** some CYD variants (two USB ports) use an ST7789. In `platformio.ini`, replace `ILI9341_2_DRIVER` with `ST7789_DRIVER`.
 - **Colours look inverted** (a black screen shows white, green shows purple, orange shows blue): the panels on CYD boards differ. The firmware turns the panel's colour inversion on by default (`DECK_TFT_INVERT=1` in `platformio.ini`). If your board then shows inverted colours, send `INVERT 0` over the serial monitor; `INVERT 1` turns it back on. The setting is kept on the board, and `/api/info` shows it as `tft_invert`.
 - **Taps land in the wrong place:** watch the serial monitor (`pio device monitor`). Each tap prints `touch x= y=`. Adjust `TS_MINX/MAXX/MINY/MAXY` in `src/main.cpp`. If an axis is inverted, swap that axis's MIN and MAX values.
+- **Flashing fails at once with *Application Control policy blocked this file* (`pio.exe`) or *Permission denied*:** Windows 11 **Smart App Control** blocks the unsigned `pio.exe` launcher in `env\Scripts`. Run PlatformIO through Python instead: `env\Scripts\python -m platformio run -t upload`.
+- **Upload fails with *could not open port* / *Access is denied*:** another program holds the COM port (a serial monitor, the USB companion). Close it and flash again.
 - **Won't reconnect after unpairing:** remove `NDeck` from your PC's Bluetooth list, reset the board, then pair again.
 
 More symptoms and fixes are in [GUIDE.md](GUIDE.md).

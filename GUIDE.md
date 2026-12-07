@@ -53,7 +53,8 @@ Open `.env` and fill it in:
 ## 4. Flash the deck
 
 1. Plug the board into the PC.
-2. From the project folder, run `env\Scripts\pio run -t upload`.
+2. From the project folder, run `env\Scripts\python -m platformio run -t upload`.
+   (On Linux or macOS: `env/bin/python -m platformio run -t upload`. Running PlatformIO through Python works even where Windows blocks `pio.exe`: see step 11.)
 3. If the upload stalls at *Connecting…*, hold the **BOOT** button on the board until it starts.
 
 The first build takes a few minutes, because it downloads the ESP32 tools once. When it's done, the deck restarts, shows the NDeck logo, then its keys.
@@ -106,7 +107,7 @@ New versions are published as **Releases** on the repository. Each one lists its
 
 1. **Get the release:** run `git pull` (or `git checkout vX.Y.Z`), then `env\Scripts\python -m pip install -r requirements.txt`.
 2. **Restart the manager:** close it and start `start_manager.bat` again. It updates its database by itself.
-3. **Flash the deck by USB:** run `env\Scripts\pio run -t upload`. The deck shows **Update complete - Now running vX.Y.Z**.
+3. **Flash the deck by USB:** run `env\Scripts\python -m platformio run -t upload`. The deck shows **Update complete - Now running vX.Y.Z**.
 
 The **firmware badge** in the manager's top bar tells you whether the deck needs flashing:
 - **green:** the deck runs the newest firmware;
@@ -132,6 +133,8 @@ Versions are `MAJOR.MINOR.PATCH`:
 | *PC not reachable* on a program key | Start `start_manager.bat` and allow it through the firewall, then sync again |
 | The deck won't reconnect by Bluetooth | Remove **NDeck** from the PC's Bluetooth list, reset the board, pair again |
 | The build stops with a `.env` message | A required key is missing in `.env`: see step 3 |
+| Flashing fails at once with *Application Control policy blocked this file* (`pio.exe`), or *Permission denied* | Windows 11 **Smart App Control** blocks the `pio.exe` launcher that pip creates. Run PlatformIO through Python instead: `env\Scripts\python -m platformio run -t upload`. Nothing else needs changing. |
+| Upload fails with *could not open port* / *Access is denied* | Another program holds the port: close `pio device monitor`, the Arduino serial monitor or the USB companion, then try again |
 
 Still stuck? Open an issue with:
 - the firmware and manager version (the badge);
