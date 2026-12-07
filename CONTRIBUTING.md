@@ -26,7 +26,7 @@ Follow [GUIDE.md](GUIDE.md) steps 2 to 4: clone, create `env`, `pip install -r r
 ```
 cd server
 ..\env\Scripts\python manage.py migrate
-..\env\Scripts\python manage.py runserver        # http://127.0.0.1:8000
+..\env\Scripts\python manage.py runserver 0.0.0.0:8000   # http://127.0.0.1:8000; 0.0.0.0 so the deck can reach it
 ```
 
 Each check, and the command that runs it (the same ones CI runs):

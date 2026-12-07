@@ -160,7 +160,7 @@ Double-click **`start_manager.bat`**, or run:
 cd server
 python manage.py migrate
 python manage.py import_buttons      # optional: load the built-in pages from src/buttons.h
-python manage.py runserver
+python manage.py runserver 0.0.0.0:8000   # 0.0.0.0: the deck must reach it (Claude, stocks, music, programs)
 ```
 
 Open <http://127.0.0.1:8000>, choose a profile, edit your keys and press **Sync to deck**. More in
