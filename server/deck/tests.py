@@ -1177,6 +1177,17 @@ class VersionTrackerTests(TestCase):
         self.assertEqual(manifest["."], firmware_latest())
         self.assertEqual((root / "version.txt").read_text(encoding="utf-8").strip(), firmware_latest())
 
+    def test_readme_shows_the_firmware_and_manager_version(self):
+        """README.md's firmware and manager versions (updated by the release) match FW_VERSION."""
+        import re
+        from django.conf import settings
+        from .views import firmware_latest
+        lines = [l for l in (settings.DECK_ROOT / "README.md").read_text(encoding="utf-8").splitlines()
+                 if "x-release-please-version" in l]
+        self.assertEqual(len(lines), 4, "firmware and manager: one badge and one table row each")
+        for line in lines:
+            self.assertEqual(re.findall(r"\d+\.\d+\.\d+", line), [firmware_latest()], line)
+
 
 class ChangelogTests(TestCase):
     MD = """# Changelog

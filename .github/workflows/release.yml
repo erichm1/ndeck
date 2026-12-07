@@ -2,7 +2,7 @@
 #
 # 1. Every push to the default branch updates one "chore: release X.Y.Z" pull request (release-please):
 #    it bumps the version (fix -> patch, feat -> minor, "!" or BREAKING CHANGE -> major) and writes the
-#    new CHANGELOG.md entry, version.txt and FW_VERSION in src/main.cpp.
+#    new CHANGELOG.md entry, version.txt, FW_VERSION in src/main.cpp and the versions in README.md.
 # 2. Merging that pull request tags vX.Y.Z and publishes the GitHub release with the same notes.
 # 3. The release is then checked (the firmware builds at the tag) and gets "how to update" notes.
 #
@@ -58,6 +58,7 @@ jobs:
         run: |
           grep -q "#define FW_VERSION \"${VERSION}\"" src/main.cpp || { echo "FW_VERSION is not ${VERSION}"; exit 1; }
           test "$(cat version.txt)" = "${VERSION}" || { echo "version.txt is not ${VERSION}"; exit 1; }
+          grep "x-release-please-version" README.md | grep -vq "${VERSION}" && { echo "README.md has a version other than ${VERSION}"; exit 1; } || true
 
       - uses: actions/setup-python@v7
         with:
