@@ -174,6 +174,23 @@ Open <http://127.0.0.1:8000>, choose a profile, edit your keys and press **Sync 
 
 ---
 
+### Updating the firmware over WiFi
+
+After the first USB flash, the deck updates over WiFi. The manager runs next to this project, so it builds the
+firmware itself with your `.env`. Your WiFi details and API key never leave the PC. The deck then downloads it in
+chunks (a dropped chunk is asked for again) into its second firmware slot. It checks the MD5 and restarts into it.
+If anything fails, the deck keeps running its current firmware.
+
+- **Automatic** (on by default): when this project has a newer `FW_VERSION` than the deck, for example after you
+  `git pull` a release, the manager updates the deck by itself. It finds out from the deck's lock check, every
+  15 s. A failed automatic update of a version is tried again after 30 minutes. Switch it off in the version
+  tracker or in the admin (Device → Firmware).
+- **Button**: click the firmware badge → **Update now** (or **Reinstall**). The badge shows the progress, and so
+  does the deck's screen (*Updating firmware … do not unplug*).
+- A deck on firmware 3.3 or older has one firmware slot only: flash it once by USB (`tools\flash.py`). That
+  keeps your pages, icons and wallpapers, because the storage doesn't move.
+- The firmware must fit one slot (1.5 MB, `partitions_ota.csv`). The build stops if it doesn't.
+
 ## Configuration (.env)
 
 Nothing private is written in the code. The WiFi details, the setup network's password, the deck's API key and Django's secret key all live in **`.env`** at the project root. That file is never committed: `.gitignore` excludes it, along with the database, uploaded pictures and build output.
@@ -277,7 +294,7 @@ To add a page, append another `{ "Name", { ...12 buttons... } }` block. Use `EMP
 
 - **Help** (top bar, or press <kbd>?</kbd>) opens the help center. It has short tutorials with pictures of the app: getting started, keys, game pages, macros, music, the clock screen, themes, the device and logs, plus troubleshooting. You can search it. **Show me in the app** in a tutorial runs the part of the tour about that topic.
 - **Guided tour:** the first time you open the manager in a browser, a tour starts by itself. It highlights each part of the app in turn: deck, firmware, profile, pages, add page, deck preview, key editor, Sync, then the other tabs. Use <kbd>←</kbd> <kbd>→</kbd> to move and <kbd>Esc</kbd> to skip. Start it again from the help center, or open `http://127.0.0.1:8000/#tour`.
-- **Version badge** (top bar, for example `v2.4`): the firmware version the deck runs, read from `/api/info`. It is green when it matches `FW_VERSION` in `src/main.cpp`. It is amber, showing for example `v2.3 → v2.4`, when the deck needs flashing. It is grey when the deck is offline. The deck shows the same green `v2.4` badge at the top right of its status screen (⚙), and in the title of its own web page (http://ndeck.local).
+- **Version badge** (top bar, for example `v2.4`): the firmware version the deck runs, read from `/api/info`. It is green when it matches `FW_VERSION` in `src/main.cpp`. It is amber, showing for example `v2.3 → v2.4`, when the deck needs updating (click it → **Update now**), and shows `updating 42%` while an update runs. It is grey when the deck is offline. The deck shows the same green `v2.4` badge at the top right of its status screen (⚙), and in the title of its own web page (http://ndeck.local).
 - **Version tracker** (click the version badge): the version on the deck next to the newest in this project, and every release with what it added. Each version is tagged *on your deck*, *ran before* (with the first and last time the manager saw it) or *not flashed yet*. The manager notes the version each time the deck answers, so the history starts from the first time it saw the deck. It is only in the web page, not on the deck.
   - Each release shows its **Features**, **Bug Fixes**, **Performance** and **Breaking changes**, with the part each change touches (`firmware`, `manager`, `ui`…) and links to its commit and pull request. It also has a badge for the kind of release: *major*, *minor* or *patch*. The buttons on top filter by part.
   - The tracker reads [CHANGELOG.md](CHANGELOG.md), which each release writes. Versions are `MAJOR.MINOR.PATCH` ([semantic versioning](https://semver.org)); a deck with older firmware that reports `3.3` counts as `3.3.0`. See [CONTRIBUTING.md](CONTRIBUTING.md#releases-and-versions).

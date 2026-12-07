@@ -68,6 +68,9 @@ class Device(models.Model):
         default=100, validators=[MinValueValidator(20), MaxValueValidator(100)],
         verbose_name="Key opacity (%)",
         help_text="100 = solid keys. Less lets the keys wallpaper show through the keys (E-ink stays solid).")
+    firmware_auto_update = models.BooleanField(
+        default=True, verbose_name="Update the firmware automatically",
+        help_text="When this project has a newer firmware (FW_VERSION), build it and send it to the deck over WiFi.")
     last_status = models.JSONField(null=True, blank=True)
     last_seen = models.DateTimeField(null=True, blank=True)
     last_sync = models.DateTimeField(null=True, blank=True)

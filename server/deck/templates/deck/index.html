@@ -147,6 +147,13 @@
   .fw-badge.ok { color: #000; background: var(--acc); border-color: var(--acc); }
   .fw-badge.old { color: #000; background: #ffb224; border-color: #ffb224; }
   #fwBadge { cursor: pointer; }
+  .ota-box { background: var(--bg3); border-radius: 12px; padding: 12px 14px; margin-bottom: 18px; }
+  .ota-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .ota-row .ota-msg { flex: 1 1 240px; }
+  .ota-bar { height: 6px; border-radius: 3px; background: #2a2a31; margin-top: 10px; overflow: hidden; }
+  .ota-bar > span { display: block; height: 100%; width: 0; background: #ffb224; transition: width .4s; }
+  .ota-bar.done > span { background: var(--acc); }
+  .fw-badge.updating { background: rgba(255,178,36,.15); color: #ffb224; }
   .vt-head { display: flex; gap: 14px; flex-wrap: wrap; margin-bottom: 18px; }
   .vt-card { flex: 1 1 180px; background: var(--bg3); border-radius: 12px; padding: 12px 14px; }
   .vt-card small { display: block; color: #9a9aa3; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; }
@@ -1337,7 +1344,7 @@
       </div>
       <div class="modal-body" id="vtBody"><div class="muted">Loading…</div></div>
       <div class="modal-footer">
-        <span class="muted small me-auto">To update: connect the deck by USB and run <span class="mono">pio run -t upload</span>.</span>
+        <span class="muted small me-auto">Updates go over WiFi. Only the first one, which adds the second firmware slot, is by USB: <span class="mono">env\Scripts\python tools\flash.py</span>.</span>
         <button type="button" class="btn btn-ghost" data-bs-dismiss="modal">Close</button>
       </div>
     </div>
@@ -1453,6 +1460,7 @@ async function loadDevices(selectId) {
   $('#deviceSel').value = device.id;
   fillDeviceForms(); renderStatus(device.last_status, device.last_seen);
   markDirty(localStorage.getItem('deckDirty' + device.id) === '1');
+  otaJob = null; otaWasActive = false; otaPoll();     // a firmware update (also an automatic one) shows on the badge
   await loadPages();
 }
 function fillDeviceForms() {
@@ -2021,7 +2029,80 @@ function renderFwBadge(fw, offline=false) {
   b.className = 'fw-badge' + (fw && !offline ? (old ? ' old' : ' ok') : '');
   b.title = !fw ? 'Firmware version not known yet: the deck has not answered'
     : (offline ? 'Last seen with firmware ' + fw + ' (the deck is offline)'
-    : old ? `The deck runs ${fw}; this project has ${latest}: flash it (pio run -t upload)` : `The deck runs firmware ${fw}, the latest in this project`);
+    : old ? `The deck runs ${fw}; this project has ${latest}: click to update it over WiFi` : `The deck runs firmware ${fw}, the latest in this project`);
+  if (otaJob && OTA_ACTIVE.includes(otaJob.stage)) {
+    b.textContent = `updating ${otaJob.stage === 'downloading' ? otaJob.progress + '%' : '…'}`;
+    b.className = 'fw-badge updating';
+    b.title = 'The firmware is being updated over WiFi - click for details';
+  }
+}
+
+// ---- firmware update over WiFi: the manager builds this project's firmware, the deck downloads it ----
+const OTA_ACTIVE = ['building', 'sending', 'downloading', 'restarting'];
+const OTA_STAGE = {building: 'Building the firmware on this PC…', sending: 'Asking the deck to update…',
+  downloading: 'The deck is downloading it', restarting: 'The deck is restarting into the new firmware…',
+  done: 'Updated', failed: 'The update failed'};
+var otaJob = null, otaInfo = null, otaTimer = null, otaWasActive = false;
+function otaHtml(f) {
+  const j = f.job, active = j && OTA_ACTIVE.includes(j.stage), deck = semver(f.deck), latest = f.latest;
+  const newer = deck && latest && deck !== latest;
+  let msg;
+  if (active) msg = `<b>${OTA_STAGE[j.stage]}</b>${j.stage === 'downloading' ? ` <span class="muted">${j.progress}%</span>` : ''}
+      <div class="muted small">v${esc(semver(j.from_version) || '?')} → v${esc(j.version || '?')}${j.auto ? ' · automatic' : ''}. The deck shows the progress: don't unplug it.</div>`;
+  else if (!f.ota_slot) msg = `<b>Updates over WiFi need one USB flash first</b><div class="muted small">It adds the second firmware slot. Plug the deck in and run <span class="mono">env\\Scripts\\python tools\\flash.py</span>; your pages, icons and wallpapers stay.</div>`;
+  else if (j && j.stage === 'failed') msg = `<b style="color:#ff6b6b">${OTA_STAGE.failed}</b><div class="muted small">${esc(j.error)}. The deck still runs its old firmware.</div>`;
+  else if (j && j.stage === 'done') msg = `<b style="color:var(--acc)">Updated to v${esc(j.version)}</b><div class="muted small">${vtDate(j.finished)}${j.auto ? ' · automatic' : ''}</div>`;
+  else msg = newer ? `<b>v${esc(latest)} is ready to install</b><div class="muted small">The manager builds it from this project (with your .env) and the deck downloads it over WiFi, about 2 minutes.</div>`
+    : `<b>Up to date</b><div class="muted small">New versions are installed ${f.auto ? 'automatically' : 'when you press Update'}.</div>`;
+  const btn = active ? '' : `<button type="button" class="btn btn-sm ${newer ? 'btn-acc' : 'btn-ghost'}" id="otaGo" ${f.ota_slot ? '' : 'disabled'}>
+      <i class="bi bi-cloud-arrow-down me-1"></i>${newer ? 'Update now' : 'Reinstall'}</button>`;
+  const bar = active || (j && j.stage === 'done') ? `<div class="ota-bar ${j.stage === 'done' ? 'done' : ''}"><span style="width:${j.stage === 'building' || j.stage === 'sending' ? 3 : j.progress}%"></span></div>` : '';
+  return `<div class="ota-row"><i class="bi bi-wifi fs-4" style="color:var(--acc)"></i><div class="ota-msg">${msg}</div>${btn}
+      <div class="form-check form-switch m-0" title="When this project has a newer firmware, build it and send it to the deck by itself">
+        <input class="form-check-input" type="checkbox" role="switch" id="otaAuto" ${f.auto ? 'checked' : ''}>
+        <label class="form-check-label small" for="otaAuto">Automatic</label></div></div>${bar}`;
+}
+function otaRender() {
+  const box = $('#vtOta');
+  if (box && otaInfo) {
+    box.innerHTML = otaHtml(otaInfo);
+    const go = $('#otaGo');
+    if (go) go.onclick = otaStart;
+    $('#otaAuto').onchange = otaSetAuto;
+  }
+  renderFwBadge(device && device.last_status && device.last_status.firmware);
+}
+async function otaPoll() {
+  if (!device) return;
+  try { otaInfo = await api(`/api/devices/${device.id}/firmware/`); } catch (e) { return; }
+  otaJob = otaInfo.job;
+  const active = otaJob && OTA_ACTIVE.includes(otaJob.stage);
+  if (otaWasActive && !active) {
+    if (otaJob.stage === 'done') { toast(`Firmware updated to v${otaJob.version}`); refreshStatus(true); }
+    else toast('Firmware update failed: ' + otaJob.error, true);
+  }
+  otaWasActive = active;
+  otaRender();
+  clearTimeout(otaTimer);
+  otaTimer = setTimeout(otaPoll, active ? 2000 : 30000);   // fast while it runs; an automatic one shows up too
+}
+async function otaStart() {
+  try { otaInfo = await api(`/api/devices/${device.id}/firmware/`, {method: 'POST'}); }
+  catch (e) { toast(e.message, true); return; }
+  otaJob = otaInfo.job;
+  otaWasActive = true;
+  otaRender();
+  clearTimeout(otaTimer);
+  otaTimer = setTimeout(otaPoll, 2000);
+}
+async function otaSetAuto(e) {
+  try {
+    await api(`/api/devices/${device.id}/`, {method: 'PATCH', json: {firmware_auto_update: e.target.checked}});
+    device.firmware_auto_update = e.target.checked;
+    if (otaInfo) otaInfo.auto = e.target.checked;
+    toast(e.target.checked ? 'Firmware updates: automatic' : 'Firmware updates: only when you press Update');
+    otaRender();
+  } catch (err) { toast(err.message, true); e.target.checked = !e.target.checked; }
 }
 async function refreshStatus(quiet) {
   try { const s = await api(`/api/devices/${device.id}/status/`); renderStatus(s, new Date().toISOString()); }
@@ -2043,7 +2124,7 @@ async function openVersions() {
   catch (e) { $('#vtBody').innerHTML = `<div class="text-danger">${esc(e.message)}</div>`; return; }
   const cur = v.current, latest = v.latest;
   const state = !cur ? ['Not known yet', 'the deck has not answered'] : v.up_to_date ? ['Up to date', 'it runs the newest firmware']
-    : ['Update available', `flash v${esc(latest)} by USB`];
+    : ['Update available', `v${esc(latest)}: update it below`];
   const head = `<div class="vt-head">
       <div class="vt-card"><small>On the deck</small><b>${cur ? 'v' + esc(cur) : '—'}</b><div class="muted small">${v.last_seen ? 'seen ' + vtDate(v.last_seen) : 'never seen'}</div></div>
       <div class="vt-card"><small>Newest in this project</small><b>${latest ? 'v' + esc(latest) : '—'}</b><div class="muted small">src/main.cpp</div></div>
@@ -2079,7 +2160,9 @@ async function openVersions() {
       `<button type="button" class="btn btn-sm ${s === vtScope ? 'btn-primary' : 'btn-ghost'}" data-vt-scope="${esc(s)}">${s ? esc(s) : 'All'}</button>`).join('')}</div>` : '';
   const others = (v.other_seen || []).length ? `<div class="muted small mt-2">Also seen on this deck: ${v.other_seen.map(o =>
       `v${esc(o.version)} (${vtDate(o.first_seen)})`).join(', ')}</div>` : '';
-  $('#vtBody').innerHTML = head + filter + `<div class="vt-line">${items}</div>` + others;
+  $('#vtBody').innerHTML = head + '<div class="ota-box" id="vtOta"><div class="muted">…</div></div>' + filter + `<div class="vt-line">${items}</div>` + others;
+  otaRender();
+  otaPoll();
   $$('#vtBody [data-vt-scope]').forEach(b => b.onclick = () => { localStorage.setItem('vtScope', b.dataset.vtScope); openVersions(); });
 }
 $('#fwBadge').onclick = openVersions;
@@ -3177,7 +3260,7 @@ document.addEventListener('keydown', e => {
 const TOUR = [
   {t:['all','start'], title:'Welcome to NDeck 👋', text:'A quick tour of the manager: where everything is and how a change reaches your deck. Use the arrow keys or the buttons; Esc skips it.'},
   {t:['all','device'], sel:'#deviceSel', title:'Your deck', text:'The deck you are editing. Its connection settings are in the Device tab.'},
-  {t:['all','device'], sel:'#fwBadge', title:'Firmware version', text:'The firmware your deck runs, like v2.4. Green: up to date. Amber: this project has a newer one to flash.'},
+  {t:['all','device'], sel:'#fwBadge', title:'Firmware version', text:'The firmware your deck runs, like v2.4. Green: up to date. Amber: this project has a newer one: click it, then Update now (or let it update by itself).'},
   {t:['all','start'], sel:'#profPill', title:'Start with a profile', text:'Each profile has its own pages, keys, theme, clock screen and music settings. Switch or create profiles from here.'},
   {t:['all','start'], tab:'#tabProfiles', sel:'#profSteps', title:'Three steps', text:'1. choose a profile, 2. set up its keys and screens, 3. Sync to deck. The steps light up as you go.'},
   {t:['all','keys','games'], tab:'#tabKeys', sel:'#pagesPanel', title:'Pages', text:'Up to 10 pages of 12 keys. Copy a page here and paste it into another profile.'},

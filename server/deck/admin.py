@@ -168,6 +168,9 @@ class DeviceAdmin(admin.ModelAdmin):
     actions = ["sync_to_board", "save_as_profile"]
     fieldsets = [
         (None, {"fields": ["name", "host", "api_key", "active_profile"]}),
+        ("Firmware", {"fields": ["firmware_auto_update"],
+                      "description": "Updates over WiFi: the manager builds this project's firmware and the deck "
+                                     "downloads it. The web panel's version badge has an 'Update now' button."}),
         ("Look", {"fields": ["theme", "icons_only", "key_opacity"],
                   "description": "Classic, Neon, Glossy or Light; 'icons only' hides the text of every "
                                  "button that has an icon. Press 'Sync to board' afterwards."}),

@@ -20,6 +20,7 @@ urlpatterns = [
     path("reset/", auth_views.reset_view, name="reset"),
     path("api/lock/", views.lock_state),
     path("api/board/lock/", views.board_lock),
+    path("api/board/firmware/", views.board_firmware),
     path("api/board/wallpaper/<str:slot>/", views.board_wallpaper),
     path("api/wallpapers/clear/", views.wallpaper_clear),
     path("api/meta/", views.meta),

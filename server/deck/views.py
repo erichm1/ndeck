@@ -42,6 +42,19 @@ class DeviceViewSet(viewsets.ModelViewSet):
         """Live CPU / memory / storage / WiFi / Bluetooth info from the board."""
         return _board_call(BoardClient(self.get_object()).info)
 
+    @action(detail=True, methods=["get", "post"])
+    def firmware(self, request, pk=None):
+        """Firmware update over WiFi. GET: the project's version, the deck's, whether it can update and
+        the last update; POST: build this project's firmware and send it to the deck (in the background)."""
+        from . import firmware
+        device = self.get_object()
+        if request.method == "POST":
+            firmware.start(device)
+        st = device.last_status or {}
+        return Response({"latest": firmware.latest(), "deck": st.get("firmware"),
+                         "ota_slot": st.get("ota_slot", 0), "auto": device.firmware_auto_update,
+                         "job": firmware.job(device)})
+
     @action(detail=True, methods=["post"])
     def sync(self, request, pk=None):
         """Send all pages, buttons and icons to the board (every sync is logged: /api/sync-logs/).
@@ -596,7 +609,32 @@ def board_lock(request):
     if device is None:
         return Response({"error": "missing or wrong X-Api-Key"}, status=401)
     lock.note_deck_seen(device)
+    if request.GET.get("fw"):                  # the deck's firmware: update it when this project has a newer one
+        from . import firmware
+        firmware.maybe_auto_update(device, request.GET["fw"], request.GET.get("ota") == "1")
     return Response(lock.board_state())
+
+
+def board_firmware(request):
+    """The deck downloads a firmware update here (X-Api-Key), in chunks: ?v=<version>&from=N&len=M.
+    404 when nothing is built, 409 when the built one is another version (see firmware.py)."""
+    from . import firmware
+    device = _board_device(request)
+    if device is None:
+        return HttpResponse('{"error":"missing or wrong X-Api-Key"}', status=401, content_type="application/json")
+    img = firmware.image(request.GET.get("v"))
+    if img is None:
+        status = 409 if firmware._image else 404
+        return HttpResponse('{"error":"no firmware built for this version"}', status=status, content_type="application/json")
+    data = img["data"]
+    try:
+        start = max(0, int(request.GET.get("from", 0)))
+        length = int(request.GET.get("len", len(data)))
+    except ValueError:
+        return HttpResponse('{"error":"from and len must be numbers"}', status=400, content_type="application/json")
+    r = HttpResponse(data[start:start + max(0, length)], content_type="application/octet-stream")
+    r["X-Firmware-Size"] = len(data)
+    return r
 
 
 def board_wallpaper(request, slot):

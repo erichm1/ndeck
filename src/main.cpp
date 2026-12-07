@@ -21,6 +21,7 @@
 #include <ArduinoJson.h>
 #include <Preferences.h>
 #include <esp_ota_ops.h>
+#include <Update.h>
 #include <time.h>
 #include <vector>
 #include <deque>
@@ -195,6 +196,7 @@ volatile bool claudeBusy = false, claudeReady = false;   // a Claude usage downl
 volatile bool lockBusy = false, lockReady = false;       // a lock check (GET /api/board/lock/) is running
 struct LockInfo { bool l = true; char u[17] = ""; char c[8] = ""; char cu[17] = ""; uint16_t ct = 0; };
 LockInfo lockNew;                                         // the state a lock check (or a sync) brought
+uint32_t otaSlotSize();                                   // firmware update over WiFi (see otaTask)
 bool cfgLive = false;                                     // parseConfig is reading a config that a sync just sent
 extern String wpWant[2];
 extern volatile bool wpBusy;
@@ -3924,6 +3926,7 @@ void handleInfo() {
   JsonDocument d;
   d["name"] = "NDeck";
   d["firmware"] = FW_VERSION;
+  d["ota_slot"] = otaSlotSize();            // > 0: it can be updated over WiFi
   d["tft_invert"] = tftInvert;
   JsonObject cpu = d["cpu"].to<JsonObject>();
   cpu["model"] = ESP.getChipModel();
@@ -4496,7 +4499,7 @@ void lockTick() {
   }
   if (!pcUrl.length() || wifiLevel <= 0 || lockBusy || weatherBusy || stocksBusy || trackBusy || claudeBusy) return;
   if (millis() - lockLast < (locked ? LOCK_EVERY_LOCKED : LOCK_EVERY)) return;
-  lockUrl = pcUrl + "/api/board/lock/";
+  lockUrl = pcUrl + "/api/board/lock/?fw=" FW_VERSION "&ota=" + String(otaSlotSize() ? 1 : 0);
   lockLast = millis();
   lockBusy = true;
   lockStarts++;
@@ -4622,7 +4625,153 @@ void wpStore(int s, bool fromTmp) {                     // main loop only: nobod
   wpDirty = true;
 }
 
+// ---------------- Firmware update over WiFi ----------------
+// The manager builds the firmware from the project on the PC (with its .env) and asks:
+//   POST /api/ota  v=<version> size=<bytes> md5=<hex>   (X-Api-Key)
+// The deck then downloads it from <pcUrl>/api/board/firmware/?v=<version>&from=N&len=M in chunks,
+// like a wallpaper (a stalled chunk is asked for again from where it stopped), and writes it into
+// its other app slot (partitions_ota.csv: two slots of 1.5 MB). Only a complete image whose MD5
+// matches is made the one to start; the deck restarts into it. Anything else leaves the running
+// firmware as it is. While it runs, the screen shows the progress and nothing else happens.
+//   GET /api/ota  ->  {"busy", "got", "size", "code", "error", "version", "slot"}
+volatile bool otaBusy = false;
+volatile uint32_t otaGot = 0, otaSize = 0;
+volatile int otaCode = 0;                 // 0 none, 1 running, 200 written, other: failed
+String otaVersion, otaMd5, otaErr;
+const uint32_t OTA_CHUNK = 32768;
+const uint32_t OTA_STALL_MS = 4000;
+uint32_t otaShownAt = 0;
+int otaShownPct = -1;
+
+uint32_t otaSlotSize() {                  // 0: one app slot only (flash once over USB first)
+  const esp_partition_t* next = esp_ota_get_next_update_partition(nullptr);
+  return next ? next->size : 0;
+}
+
+void otaTask(void*) {
+  uint32_t t0 = millis();
+  int code = 200;
+  uint8_t buf[1024];
+  if (!Update.begin(otaSize, U_FLASH)) { code = -10; otaErr = Update.errorString(); }
+  else if (otaMd5.length() == 32) Update.setMD5(otaMd5.c_str());
+  String base = pcUrl + "/api/board/firmware/?v=" + otaVersion;
+  uint8_t misses = 0;
+  while (code == 200 && otaGot < otaSize && misses < 20) {
+    netQuietUntil = millis() + 20000;     // the other downloads keep waiting
+    uint32_t want = min<uint32_t>(OTA_CHUNK, otaSize - otaGot), got = 0;
+    WiFiClient c;
+    int r = httpOpen(c, "GET", base + "&from=" + String(otaGot) + "&len=" + String(want), 5000, true);
+    if (r == 200) {
+      uint32_t last = millis();
+      while (got < want && millis() - last < OTA_STALL_MS) {
+        int n = c.read(buf, min<uint32_t>(sizeof(buf), want - got));
+        if (n > 0) {
+          if (Update.write(buf, n) != (size_t)n) { code = -11; otaErr = Update.errorString(); break; }
+          got += n;
+          otaGot += n;
+          last = millis();
+        } else if (!c.connected() && !c.available()) break;
+        else delay(5);
+      }
+    } else if (r == 401 || r == 404 || r == 409) {
+      code = r;
+      otaErr = r == 409 ? "the manager has another version now" : (r == 404 ? "the manager has no firmware for this" : "wrong API key");
+    }
+    c.stop();
+    misses = got ? 0 : misses + 1;
+    if (got < want && code == 200) delay(500);
+  }
+  if (code == 200 && otaGot < otaSize) { code = -3; otaErr = "the download kept stalling"; }
+  if (code == 200 && !Update.end()) { code = -12; otaErr = Update.errorString(); }   // checks size + MD5
+  if (code != 200) Update.abort();
+  Serial.printf("OTA: v%s %u of %u bytes in %lu ms (%d %s)\n", otaVersion.c_str(), (unsigned)otaGot, (unsigned)otaSize,
+                (unsigned long)(millis() - t0), code, otaErr.c_str());
+  otaCode = code;
+  otaBusy = false;
+  vTaskDelete(nullptr);
+}
+
+void otaScreen(int pct) {
+  if (otaShownPct < 0) {
+    idleMode = playerMode = inSettings = netMode = aboutMode = claudeMode = false;
+    dimmed = false;
+    setBacklight(255);
+    drawFlashScreen("Updating firmware", "v" + otaVersion + " over WiFi - do not unplug", FLASH_COL);
+  }
+  if (pct != otaShownPct) { drawFlashBar(pct, FLASH_COL); otaShownPct = pct; }
+}
+
+// true while an update runs or ends: loop() then does nothing else (no redraws, no downloads)
+bool otaTick() {
+  if (!otaBusy && otaCode != 200 && otaShownPct < 0) return false;
+  if (otaBusy) {
+    if (millis() - otaShownAt > 300) {
+      otaShownAt = millis();
+      otaScreen(otaSize ? (int)((uint64_t)otaGot * 100 / otaSize) : 0);
+    }
+    return true;
+  }
+  if (otaCode == 200) {                   // written and checked: start the new firmware
+    otaScreen(100);
+    tft.setTextDatum(MC_DATUM);
+    tft.setTextFont(2);
+    tft.setTextColor(OK_COL, TFT_BLACK);
+    tft.fillRect(0, 160, SCR_W, 24, TFT_BLACK);
+    tft.drawString("Restarting into v" + otaVersion, SCR_W / 2, 172);
+    delay(1500);
+    ESP.restart();
+  }
+  // failed: back to the keys (the running firmware is unchanged)
+  otaShownPct = -1;
+  netQuietUntil = 0;
+  pageOnScreen = false;
+  drawPage();
+  showToast("Update failed: " + otaErr, BAD_COL);
+  return false;
+}
+
+void handleOtaPost() {
+  if (!requireAuth()) return;
+  if (otaBusy) { server.send(409, "application/json", "{\"error\":\"an update is already running\"}"); return; }
+  uint32_t size = server.arg("size").toInt(), slot = otaSlotSize();
+  if (!slot) { server.send(507, "application/json", "{\"error\":\"no second firmware slot: flash the deck once over USB (tools/flash.py)\"}"); return; }
+  if (!size || size > slot) { server.send(413, "application/json", "{\"error\":\"the firmware does not fit the update slot\"}"); return; }
+  if (!pcUrl.length()) { server.send(400, "application/json", "{\"error\":\"the deck does not know the manager's address yet: sync first\"}"); return; }
+  otaVersion = server.arg("v");
+  otaMd5 = server.arg("md5");
+  otaSize = size;
+  otaGot = 0;
+  otaErr = "";
+  otaCode = 1;
+  otaShownPct = -1;
+  otaBusy = true;
+  netQuietUntil = millis() + 20000;
+  if (xTaskCreate(otaTask, "ota", 8192, nullptr, 1, nullptr) != pdPASS) {
+    otaBusy = false;
+    otaCode = -1;
+    otaErr = "no RAM to start the update";
+    server.send(503, "application/json", "{\"error\":\"no RAM to start the update\"}");
+    return;
+  }
+  Serial.printf("OTA: v%s, %u bytes, asked by %s\n", otaVersion.c_str(), (unsigned)size, server.client().remoteIP().toString().c_str());
+  sendOk("downloading");
+}
+
+void handleOtaGet() {
+  JsonDocument d;
+  d["busy"] = (bool)otaBusy;
+  d["got"] = (uint32_t)otaGot;
+  d["size"] = (uint32_t)otaSize;
+  d["code"] = (int)otaCode;
+  d["error"] = otaErr;
+  d["version"] = otaVersion;
+  d["slot"] = otaSlotSize();
+  d["running"] = FW_VERSION;
+  sendJson(200, d);
+}
+
 void wpTick() {
+  if (otaBusy) return;
   if (wpReady && !wpBusy) {                             // a download finished
     wpReady = false;
     wpFails = 0;
@@ -4707,6 +4856,8 @@ void setupServer() {
   server.on("/api/macro", HTTP_POST, handleMacro);
   server.on("/api/lock", HTTP_POST, handleLock);
   server.on("/api/wallpaper", HTTP_GET, handleWallpaperGet);
+  server.on("/api/ota", HTTP_POST, handleOtaPost);
+  server.on("/api/ota", HTTP_GET, handleOtaGet);
   server.onNotFound(handleNotFound);
   server.begin();
 }
@@ -4821,6 +4972,7 @@ void loop() {
     startAP();
   }
   wifiTick();
+  if (otaTick()) return;                     // a firmware update runs: nothing else
   weatherTick();
   stocksTick();
   claudeTick();

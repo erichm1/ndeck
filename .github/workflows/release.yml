@@ -15,7 +15,8 @@
 # That needs the RELEASE_PLEASE_TOKEN secret, so CI runs on the release pull request: see CONTRIBUTING.md.
 #
 # No firmware file is attached: each build takes its WiFi, setup password and API key from the
-# builder's own .env, so everybody builds and flashes their own (pio run -t upload).
+# builder's own .env. The manager builds it on the user's PC and sends it to the deck over WiFi
+# (server/deck/firmware.py): by itself, or with the version tracker's Update button.
 name: Release
 
 on:
@@ -180,7 +181,8 @@ jobs:
           ### Update your deck
           1. \`git pull\` (or download this release's source), then \`env\\Scripts\\python -m pip install -r requirements.txt\`.
           2. Restart the manager (\`start_manager.bat\`); it applies new database migrations by itself.
-          3. Plug the deck in by USB and run \`env\Scripts\python -m platformio run -t upload\`. The deck shows **Update complete - Now running v${VERSION}**.
+          3. The manager updates the deck over WiFi by itself (or click the firmware badge → **Update now**). The deck shows the progress, then **Update complete - Now running v${VERSION}**.
+             Decks still on firmware 3.3 or older need one USB flash first, which adds the second firmware slot: \`env\\Scripts\\python tools\\flash.py\`.
 
           The manager's version tracker (click the firmware badge) shows these notes and which version your deck runs.
           EOF
