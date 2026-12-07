@@ -1,17 +1,27 @@
 # Releases with semantic versioning, from the Conventional Commit messages merged into the default branch.
+# Fully automatic: nobody merges or tags anything by hand.
 #
-# 1. Every push to the default branch updates one "chore: release X.Y.Z" pull request (release-please):
-#    it bumps the version (fix -> patch, feat -> minor, "!" or BREAKING CHANGE -> major) and writes the
-#    new CHANGELOG.md entry, version.txt, FW_VERSION in src/main.cpp and the versions in README.md.
-# 2. Merging that pull request tags vX.Y.Z and publishes the GitHub release with the same notes.
-# 3. The release is then checked (the firmware builds at the tag) and gets "how to update" notes.
+# 1. CI passes on a push to the default branch, and that push is still the newest commit.
+# 2. release-please opens or updates one "chore: release X.Y.Z" pull request: it bumps the version
+#    (fix -> patch, feat -> minor, "!" or BREAKING CHANGE -> major) and writes the new CHANGELOG.md
+#    entry, version.txt, FW_VERSION in src/main.cpp and the versions in README.md.
+#    Commits that change nothing users see (chore, ci, test, build, style) don't open one.
+# 3. The release pull request is checked (one version everywhere, the version and changelog tests)
+#    and squash-merged by this workflow.
+# 4. release-please runs again: it tags vX.Y.Z and publishes the GitHub release with the same notes.
+# 5. The release is then checked (the firmware builds at the tag) and gets "how to update" notes.
+#
+# With required status checks on the default branch, the merge in step 3 waits for them (auto-merge).
+# That needs the RELEASE_PLEASE_TOKEN secret, so CI runs on the release pull request: see CONTRIBUTING.md.
 #
 # No firmware file is attached: each build takes its WiFi, setup password and API key from the
 # builder's own .env, so everybody builds and flashes their own (pio run -t upload).
 name: Release
 
 on:
-  push:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
     branches: [main, master]
   workflow_dispatch:
 
@@ -24,35 +34,119 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  release-please:
-    if: github.ref_name == github.event.repository.default_branch
+  release:
+    name: Release
+    # After CI passed on a push to the default branch (never for pull requests), or started by hand there.
+    if: >-
+      (github.event_name == 'workflow_dispatch' && github.ref_name == github.event.repository.default_branch) ||
+      (github.event_name == 'workflow_run' &&
+       github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'push' &&
+       github.event.workflow_run.head_branch == github.event.repository.default_branch)
     runs-on: ubuntu-latest
+    env:
+      # Optional secret RELEASE_PLEASE_TOKEN (a fine-grained token with contents + pull requests write):
+      # with it, CI also runs on the release pull request. See CONTRIBUTING.md.
+      GH_TOKEN: ${{ secrets.RELEASE_PLEASE_TOKEN || secrets.GITHUB_TOKEN }}
+      GH_REPO: ${{ github.repository }}
+      DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
     outputs:
-      released: ${{ steps.rp.outputs.release_created }}
-      tag: ${{ steps.rp.outputs.tag_name }}
-      version: ${{ steps.rp.outputs.version }}
+      released: ${{ steps.publish.outputs.release_created || steps.rp.outputs.release_created }}
+      tag: ${{ steps.publish.outputs.tag_name || steps.rp.outputs.tag_name }}
+      version: ${{ steps.publish.outputs.version || steps.rp.outputs.version }}
     steps:
-      - uses: googleapis/release-please-action@v5
+      - name: Only the newest commit is released
+        id: fresh
+        if: github.event_name == 'workflow_run'
+        env:
+          CHECKED_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          head="$(gh api "repos/${GH_REPO}/commits/${DEFAULT_BRANCH}" -q .sha)"
+          if [ "$head" != "$CHECKED_SHA" ]; then
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            echo "::notice::${DEFAULT_BRANCH} moved on to ${head:0:7}; its own CI run will release it."
+          fi
+
+      - name: Open or update the release pull request (or publish a merged one)
         id: rp
+        if: steps.fresh.outputs.skip != 'true'
+        uses: googleapis/release-please-action@v5
         with:
-          # Optional secret RELEASE_PLEASE_TOKEN (a fine-grained token with contents + pull requests
-          # write): with it, CI also runs on the release pull request. See CONTRIBUTING.md.
-          token: ${{ secrets.RELEASE_PLEASE_TOKEN || secrets.GITHUB_TOKEN }}
+          token: ${{ env.GH_TOKEN }}
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
 
+      - name: Check out the release pull request
+        if: steps.rp.outputs.pr
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ fromJSON(steps.rp.outputs.pr).headBranchName }}
+
+      - name: One version everywhere
+        if: steps.rp.outputs.pr
+        run: |
+          VERSION="$(python3 -c "import json; print(json.load(open('.release-please-manifest.json'))['.'])")"
+          echo "Release pull request for ${VERSION}"
+          grep -q "#define FW_VERSION \"${VERSION}\"" src/main.cpp || { echo "FW_VERSION is not ${VERSION}"; exit 1; }
+          test "$(cat version.txt)" = "${VERSION}" || { echo "version.txt is not ${VERSION}"; exit 1; }
+          grep "x-release-please-version" README.md | grep -vq "${VERSION}" && { echo "README.md has a version other than ${VERSION}"; exit 1; } || true
+          grep -q "^## \[\?${VERSION}\]\?" CHANGELOG.md || { echo "CHANGELOG.md has no ${VERSION} entry"; exit 1; }
+
+      - uses: actions/setup-python@v7
+        if: steps.rp.outputs.pr
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements.txt
+
+      - name: Version and changelog tests
+        if: steps.rp.outputs.pr
+        working-directory: server
+        run: |
+          python -m pip install -r ../requirements.txt
+          export DJANGO_SECRET_KEY="$(python -c 'import secrets; print(secrets.token_urlsafe(48))')"
+          export DECK_API_KEY="$(python -c 'import secrets; print(secrets.token_hex(16))')"
+          python manage.py test deck.tests.VersionTrackerTests deck.tests.ChangelogTests deck.tests.HelpAndFirmwareTests
+
+      - name: Merge the release pull request
+        id: merge
+        if: steps.rp.outputs.pr
+        env:
+          PR: ${{ fromJSON(steps.rp.outputs.pr).number }}
+          TITLE: ${{ fromJSON(steps.rp.outputs.pr).title }}
+        run: |
+          if gh pr merge "$PR" --squash --subject "$TITLE" --delete-branch; then
+            echo "merged=true" >> "$GITHUB_OUTPUT"
+            sleep 10   # let GitHub's API list the merged pull request before release-please looks for it
+          else
+            # Required checks still running on the release pull request: merge as soon as they pass.
+            # The merge then pushes to the default branch, CI runs, and this workflow publishes the release.
+            gh pr merge "$PR" --squash --subject "$TITLE" --auto
+            echo "::notice::Auto-merge is on for #${PR}: it merges when its required checks pass, then the release is published."
+          fi
+
+      - name: Publish the release
+        id: publish
+        if: steps.merge.outputs.merged == 'true'
+        uses: googleapis/release-please-action@v5
+        with:
+          token: ${{ env.GH_TOKEN }}
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
+          skip-github-pull-request: true
+
   after-release:
-    needs: release-please
-    if: needs.release-please.outputs.released == 'true'
+    needs: release
+    if: needs.release.outputs.released == 'true'
     runs-on: ubuntu-latest
     env:
-      TAG: ${{ needs.release-please.outputs.tag }}
-      VERSION: ${{ needs.release-please.outputs.version }}
+      TAG: ${{ needs.release.outputs.tag }}
+      VERSION: ${{ needs.release.outputs.version }}
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: ${{ needs.release-please.outputs.tag }}
+          ref: ${{ needs.release.outputs.tag }}
 
       - name: One version everywhere
         run: |

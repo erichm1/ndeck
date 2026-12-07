@@ -106,16 +106,22 @@ NDeck has **one version for the whole project**: the firmware, the manager and t
 - `version.txt` and `.release-please-manifest.json` hold the same version, and so do the firmware and manager versions at the top of README.md (lines marked `x-release-please-version`). A test checks that they all match.
 - Decks with older firmware report two-part versions (`3.3`). The manager reads those as `3.3.0`.
 
-Releases are automated with [release-please](https://github.com/googleapis/release-please), in `.github/workflows/release.yml`:
+Releases are **fully automatic**, with [release-please](https://github.com/googleapis/release-please) in `.github/workflows/release.yml`. Nobody merges a release pull request or pushes a tag by hand:
 
-1. Each merge into the default branch updates one open pull request, **`chore: release X.Y.Z`**. It contains:
+1. A pull request is merged into the default branch, and **CI passes** on that commit. If newer commits arrived meanwhile, only the newest one is released, after its own CI run.
+2. release-please opens or updates the pull request **`chore: release X.Y.Z`**. It contains:
    - the next version, worked out from the commit types since the last release;
    - the new CHANGELOG.md entry: grouped by type, with the scope in bold and links to each commit and PR;
    - the new version in `version.txt`, the manifest, `FW_VERSION` and README.md.
-2. When you want to release, **merge that pull request.** The workflow then:
+
+   Commits that change nothing users see (`chore`, `ci`, `test`, `build`, `style`) don't start a release.
+3. The workflow **checks** that pull request (one version everywhere, a CHANGELOG entry, the version and changelog tests) and **squash-merges** it.
+4. It then:
    - tags `vX.Y.Z` and publishes a GitHub release with the same notes;
    - builds the firmware at the tag as a check;
    - adds "Update your deck" steps to the release notes.
+
+So every merged `feat`, `fix`, `perf`, `docs`… pull request is released within minutes. To release several changes together, merge them close together: a release only starts once CI passes on the newest commit. If a release step fails, fix the cause and run **Actions → Release → Run workflow** on the default branch.
 3. Users update as described in [GUIDE.md](GUIDE.md#10-updating). The manager's version tracker shows the new entry straight from CHANGELOG.md, and the badge turns amber on decks that need flashing.
 
 **Rich changelog.** CHANGELOG.md is the single source of the release notes, the GitHub releases and the manager's version tracker. The tracker shows:
@@ -138,7 +144,7 @@ No firmware file is attached to a release. Each build includes the builder's own
 |---|---|---|
 | `CI` | Every PR and push to the default branch | Manager tests on Windows (Python 3.15) and Linux (3.12), the Django system check and missing migrations, page JavaScript syntax, a firmware build with throw-away settings, and the firmware's RAM / flash use in the job summary |
 | `PR title` | Every PR | The title is a Conventional Commit |
-| `Release` | Every push to the default branch | Opens or updates the release PR. Once it's merged: tag, release, checks |
+| `Release` | After `CI` passes on the default branch (or by hand) | Opens the release PR, checks and merges it, tags, publishes the release, builds the firmware at the tag |
 | Dependabot | Weekly | Python packages and GitHub Actions, as `deps:` / `ci:` PRs |
 
 CI has no `.env`: it uses throw-away values that are never flashed to a deck. Nothing secret is needed to run CI.
@@ -158,6 +164,7 @@ CI has no `.env`: it uses throw-away values that are never flashed to a deck. No
 5. **Optional, recommended:** add a repository secret **`RELEASE_PLEASE_TOKEN`**.
    - What it is: a fine-grained personal access token for this repository only, with *Contents* and *Pull requests* set to read and write.
    - Why: a pull request opened with the default `GITHUB_TOKEN` doesn't start other workflows. With this token, CI also runs on the release PR, so it can be a required check.
+   - **Needed if you require status checks (step 4):** the Release workflow merges the release PR by itself. Without this token no check ever runs on that PR, so the required checks would block the merge. With it, the workflow turns on auto-merge and the PR merges as soon as its checks pass. Also tick **Settings → General → Pull Requests → Allow auto-merge**.
 6. **Labels:** release-please adds `autorelease: pending` / `autorelease: tagged` to its PRs. Leave them; it uses them to find its PR.
 
 ## Reporting bugs and security issues

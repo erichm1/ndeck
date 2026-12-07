@@ -4,7 +4,7 @@
   "include-component-in-tag": false,
   "include-v-in-tag": true,
   "pull-request-title-pattern": "chore: release ${version}",
-  "pull-request-header": ":robot: This pull request releases NDeck. Merge it to tag the version, publish the GitHub release and update CHANGELOG.md, version.txt, FW_VERSION in src/main.cpp and the versions in README.md.",
+  "pull-request-header": ":robot: This pull request releases NDeck. The Release workflow checks and merges it by itself, then tags the version and publishes the GitHub release. It updates CHANGELOG.md, version.txt, FW_VERSION in src/main.cpp and the versions in README.md.",
   "changelog-sections": [
     { "type": "feat", "section": "Features" },
     { "type": "fix", "section": "Bug Fixes" },

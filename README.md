@@ -530,9 +530,10 @@ JavaScript check and the firmware build, with throw-away keys instead of your `.
   `version.txt`, `FW_VERSION` and the firmware and manager versions at the top of this README.
 - Pull-request titles follow **[Conventional Commits](https://www.conventionalcommits.org/)**: `feat(firmware): …`,
   `fix(manager): …`, `docs: …`. PRs are squash-merged, so the title becomes the commit.
-- **release-please** keeps a `chore: release X.Y.Z` PR open: `fix` gives a patch, `feat` a minor, `!` or
-  `BREAKING CHANGE` a major release. Merging it tags `vX.Y.Z`, publishes the GitHub release and updates
-  [CHANGELOG.md](CHANGELOG.md), which the manager's version tracker shows.
+- **Releases are automatic.** After CI passes on `main`, release-please opens a `chore: release X.Y.Z` PR
+  (`fix` gives a patch, `feat` a minor, `!` or `BREAKING CHANGE` a major release). The Release workflow checks it,
+  merges it, tags `vX.Y.Z`, publishes the GitHub release and updates [CHANGELOG.md](CHANGELOG.md), which the
+  manager's version tracker shows. Nobody merges or tags by hand.
 - No firmware file is attached to a release: each build carries its builder's own WiFi and API key, so everybody
   builds and flashes their own. To update, see [GUIDE.md](GUIDE.md).
 
