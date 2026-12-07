@@ -1,0 +1,92 @@
+# Releases with semantic versioning, from the Conventional Commit messages merged into the default branch.
+#
+# 1. Every push to the default branch updates one "chore: release X.Y.Z" pull request (release-please):
+#    it bumps the version (fix -> patch, feat -> minor, "!" or BREAKING CHANGE -> major) and writes the
+#    new CHANGELOG.md entry, version.txt and FW_VERSION in src/main.cpp.
+# 2. Merging that pull request tags vX.Y.Z and publishes the GitHub release with the same notes.
+# 3. The release is then checked (the firmware builds at the tag) and gets "how to update" notes.
+#
+# No firmware file is attached: each build takes its WiFi, setup password and API key from the
+# builder's own .env, so everybody builds and flashes their own (pio run -t upload).
+name: Release
+
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release-please:
+    if: github.ref_name == github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    outputs:
+      released: ${{ steps.rp.outputs.release_created }}
+      tag: ${{ steps.rp.outputs.tag_name }}
+      version: ${{ steps.rp.outputs.version }}
+    steps:
+      - uses: googleapis/release-please-action@v4
+        id: rp
+        with:
+          # Optional secret RELEASE_PLEASE_TOKEN (a fine-grained token with contents + pull requests
+          # write): with it, CI also runs on the release pull request. See CONTRIBUTING.md.
+          token: ${{ secrets.RELEASE_PLEASE_TOKEN || secrets.GITHUB_TOKEN }}
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
+
+  after-release:
+    needs: release-please
+    if: needs.release-please.outputs.released == 'true'
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ needs.release-please.outputs.tag }}
+      VERSION: ${{ needs.release-please.outputs.version }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.release-please.outputs.tag }}
+
+      - name: One version everywhere
+        run: |
+          grep -q "#define FW_VERSION \"${VERSION}\"" src/main.cpp || { echo "FW_VERSION is not ${VERSION}"; exit 1; }
+          test "$(cat version.txt)" = "${VERSION}" || { echo "version.txt is not ${VERSION}"; exit 1; }
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - uses: actions/cache@v4
+        with:
+          path: ~/.platformio
+          key: pio-${{ runner.os }}-${{ hashFiles('platformio.ini', 'requirements.txt') }}
+          restore-keys: pio-${{ runner.os }}-
+
+      - name: Firmware builds at the tag
+        run: |
+          python -m pip install "$(grep -i '^platformio==' requirements.txt)"
+          cp .env.example .env
+          sed -i "s/^DECK_API_KEY=.*/DECK_API_KEY=ci-only-deck-key/" .env
+          pio run -e cyd
+
+      - name: Add "how to update" to the release notes
+        run: |
+          gh release view "$TAG" --json body -q .body > notes.md
+          cat >> notes.md <<EOF
+
+          ---
+          ### Update your deck
+          1. \`git pull\` (or download this release's source), then \`env\\Scripts\\python -m pip install -r requirements.txt\`.
+          2. Restart the manager (\`start_manager.bat\`); it applies new database migrations by itself.
+          3. Plug the deck in by USB and run \`pio run -t upload\`. The deck shows **Update complete - Now running v${VERSION}**.
+
+          The manager's version tracker (click the firmware badge) shows these notes and which version your deck runs.
+          EOF
+          gh release edit "$TAG" --notes-file notes.md

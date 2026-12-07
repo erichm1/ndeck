@@ -1,0 +1,28 @@
+# Pull requests are squash-merged, so the title becomes the commit message on the default branch and
+# release-please reads it to pick the next version and write the changelog. It must follow
+# Conventional Commits: <type>(<scope>)!: <summary>   e.g.  feat(firmware): Matrix screen saver
+name: PR title
+
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+
+permissions:
+  contents: read
+
+jobs:
+  conventional-commit:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check the title
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          types='feat|fix|perf|revert|deps|docs|refactor|test|build|ci|style|chore'
+          if printf '%s' "$TITLE" | grep -Eq "^(${types})(\([a-z0-9][a-z0-9._/-]*\))?!?: [^ ].{2,}$"; then
+            echo "ok: $TITLE"
+          else
+            echo "::error::The title must look like 'feat(firmware): short summary' (types: ${types//|/, }). See CONTRIBUTING.md."
+            echo "got: $TITLE"
+            exit 1
+          fi

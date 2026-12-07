@@ -1,0 +1,36 @@
+# NDeck: everything needed to run the manager, the tools and the USB companion, and to build the firmware.
+# Python 3.12 or newer (Django 6 needs it). Set up from the project folder:
+#   python -m venv env
+#   env\Scripts\python -m pip install -r requirements.txt        (Linux / macOS: env/bin/python -m pip ...)
+# Versions are the ones this project is tested with.
+
+# ---- NDeck Manager (server/) ----
+Django==6.1.4
+djangorestframework==3.18.3
+pillow==13.0.0
+requests==2.34.2
+asgiref==3.13.0
+sqlparse==0.6.1
+tzdata==2026.6
+certifi==2026.11.20
+charset-normalizer==3.5.3
+idna==3.21
+urllib3==2.8.0
+typing_extensions==4.16.0
+
+# ---- What plays on this PC (Spotify, browsers...): Windows only, skipped elsewhere ----
+winrt-runtime==4.2.1; sys_platform == 'win32'
+winrt-Windows.Foundation==4!10.0.28000.2957; sys_platform == 'win32'
+winrt-Windows.Foundation.Collections==4!10.0.28000.2957; sys_platform == 'win32'
+winrt-Windows.Media==4!10.0.28000.2957; sys_platform == 'win32'
+winrt-Windows.Media.Control==4!10.0.28000.2957; sys_platform == 'win32'
+winrt-Windows.Media.Core==4!10.0.28000.2957; sys_platform == 'win32'
+winrt-Windows.Media.Playback==4!10.0.28000.2957; sys_platform == 'win32'
+winrt-Windows.Storage==4!10.0.28000.2957; sys_platform == 'win32'
+winrt-Windows.Storage.Streams==4!10.0.28000.2957; sys_platform == 'win32'
+
+# ---- USB serial: companion/deck_companion.py, tools/set_wifi.py, tools/pio_flash_screen.py ----
+pyserial==3.5
+
+# ---- Firmware build and flash (pio run -t upload); the PlatformIO VS Code extension works too ----
+platformio==6.2.0

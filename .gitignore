@@ -1,0 +1,72 @@
+# ============================================================
+#  NDeck - files that must never be committed
+# ============================================================
+
+# ---- Secrets and private settings (WiFi, API key, Django secret key) ----
+# Only the template .env.example is committed.
+.env
+.env.*
+!.env.example
+*.env
+secrets.*
+*.pem
+*.key
+*.p12
+*.pfx
+
+# ---- Personal data of the manager ----
+# database (devices, keys, profiles, sync logs)
+*.sqlite3
+*.sqlite3-*
+# uploaded key pictures and icons
+server/media/
+# collectstatic output
+server/staticfiles/
+# your own companion actions (may hold paths and commands)
+companion/actions.json
+
+# ---- Python ----
+env/
+venv/
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+coverage.xml
+htmlcov/
+
+# ---- PlatformIO / firmware builds ----
+.pio/
+.pioenvs/
+.piolibdeps/
+*.bin
+*.elf
+*.map
+
+# ---- Node (tools/help_screenshots.js) ----
+node_modules/
+npm-debug.log*
+
+# ---- Logs and temporary files ----
+*.log
+*.tmp
+*.bak
+*.swp
+*~
+
+# ---- Editors and IDEs ----
+.vscode/*
+!.vscode/extensions.json
+.idea/
+*.code-workspace
+.claude/settings.local.json
+
+# ---- Operating systems ----
+.DS_Store
+Thumbs.db
+desktop.ini
+$RECYCLE.BIN/

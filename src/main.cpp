@@ -1,0 +1,4283 @@
+// ESP32-2432S028R (Cheap Yellow Display) Stream Deck
+//  - 320x240 ILI9341 display, XPT2046 resistive touch
+//  - Acts as a Bluetooth keyboard ("NDeck") -> works with no PC software
+//  - WiFi: joins your network (setup via its own "NDeck" access point) and
+//    exposes an HTTP API used by the Django manager (server/) to push buttons & icons
+//  - Every press is also printed on USB serial ("BTN <page> <index> <label>")
+//  - "Program" buttons ask the manager on the PC (over WiFi) to open an app
+//  - After a few idle minutes it shows a clock & weather screen (Open-Meteo, no API key)
+#include <Arduino.h>
+#include <SPI.h>
+#include <TFT_eSPI.h>
+#include <XPT2046_Touchscreen.h>
+#include <BleKeyboard.h>
+#include <BLEDevice.h>
+#include <esp_bt.h>
+#include <esp_gap_ble_api.h>
+#include <WiFi.h>
+#include <WebServer.h>
+#include <DNSServer.h>
+#include <ESPmDNS.h>
+#include <LittleFS.h>
+#include <ArduinoJson.h>
+#include <Preferences.h>
+#include <esp_ota_ops.h>
+#include <time.h>
+#include <vector>
+#include "buttons.h"
+#include "fonts_hd.h"     // anti-aliased Noto Sans for the HD theme (tools/make_vlw.py)
+#include "wifi_config.h"
+
+#define FW_VERSION "3.3.0"  // x-release-please-version (set by the release; see CONTRIBUTING.md)
+
+// ---------------- Pins (CYD) ----------------
+#define XPT_IRQ   36
+#define XPT_MOSI  32
+#define XPT_MISO  39
+#define XPT_CLK   25
+#define XPT_CS    33
+#define PIN_BL    21
+#define LED_R     4    // RGB LED is active LOW
+#define LED_G     16
+#define LED_B     17
+
+// Touch calibration (raw -> screen). Adjust if taps land off-target:
+// open the serial monitor, tap the corners and read the "touch x= y=" values printed.
+#define TS_MINX 200
+#define TS_MAXX 3700
+#define TS_MINY 240
+#define TS_MAXY 3800
+
+// ---------------- Layout ----------------
+static const int SCR_W = 320, SCR_H = 240;
+static const int BAR_H = 28;
+static const int COLS = 4, ROWS = 3;
+static const int CELL_W = SCR_W / COLS;              // 80
+static const int CELL_H = (SCR_H - BAR_H) / ROWS;    // 70
+static const int PAD = 3;
+
+static const uint32_t DIM_AFTER_MS = 60000;   // dim backlight after 1 min idle (only when the clock screen is off)
+static const uint8_t  BL_DIM = 15;
+
+// Colours
+static const uint16_t BAR_BG  = 0x18E3;
+static const uint16_t CARD_BG = 0x2124;
+static const uint16_t TXT_DIM = 0x9CF3;
+static const uint16_t GEAR_COL = 0x8C51;   // settings gear: always grey (#8c8c8c, readable on the dark and the E-ink bar)
+static const uint16_t OK_COL  = 0x2FE6;   // green
+static const uint16_t BAD_COL = 0xF8C3;   // red
+static const uint16_t MACRO_ON_COL = 0xE249;   // #e5484d: a macro is running (its key + "M" in the bar)
+
+TFT_eSPI tft;
+SPIClass touchSPI(VSPI);
+XPT2046_Touchscreen ts(XPT_CS, XPT_IRQ);
+BleKeyboard ble("NDeck", "DIY", 100);
+Preferences prefs;
+WebServer server(80);
+DNSServer dns;
+
+// ---------------- Runtime button model ----------------
+// Filled either from buttons.h (built-in) or from /config.json pushed by the manager.
+struct RtButton {
+  String label, sub, text, iconFile;   // iconFile: name in /icons on LittleFS
+  int32_t packOff = -1;                // where its icon starts in /icons.pack (-1 = not packed)
+  uint16_t color = 0;
+  uint8_t type = ACT_NONE, mods = 0, key = 0;
+  uint8_t media[2] = {0, 0};
+  uint32_t id = 0;                     // manager's button id (program buttons)
+  bool hideText = false;               // show only the icon (this button)
+  uint8_t rep = 1;                     // macro: play it this many times
+  uint8_t mmode = 0;                   // macro play mode: MM_ONCE.. (see the macro player)
+  uint16_t seqPos = 0;                 // macro, sequence mode: where the next press continues
+  std::vector<uint32_t> macro;         // macro steps: op << 24 | value (see macroTick)
+  const uint8_t* romIcon = nullptr;    // built-in icon from icons.h
+};
+struct RtPage {
+  String name;
+  RtButton btn[12];
+};
+std::vector<RtPage> pages;
+bool customConfig = false;
+bool fsOk = false;
+
+// ---------------- State ----------------
+int  page = 0;
+bool inSettings = false;
+bool lastConnected = false;
+bool wasTouched = false;
+int  pressedIdx = -1;
+uint32_t lastActivity = 0;
+bool dimmed = false;
+int  brightnessPct = 100;    // 10..100, saved in flash
+int  wifiLevel = -1;         // -1 no network configured, 0 disconnected, 1..4 signal bars
+
+String staSsid, staPass, apiKey;
+bool apActive = false, mdnsStarted = false;
+uint32_t staStart = 0;
+
+bool idleMode = false;       // clock & weather screen is showing
+uint32_t toastUntil = 0;     // a message covers the top bar until then
+#ifndef DECK_TFT_INVERT
+#define DECK_TFT_INVERT 1
+#endif
+bool tftInvert = DECK_TFT_INVERT;   // panel colour inversion (see setup)
+
+// ---------------- Service stats (GET /api/services, listed in the manager's Device tab) ----------------
+// Each service counts its runs and keeps when it last ran and how it went (HTTP status, <0 = error).
+enum : uint8_t { SV_API, SV_WEB, SV_WEATHER, SV_STOCKS, SV_NOWPLAYING, SV_COVER, SV_LAUNCH, SV_PCMEDIA,
+                 SV_NTP, SV_MDNS, SV_BLE_KEYS, SV_BLE_MEDIA, SV_BLE_TEXT, SV_MACRO, SV_TOUCH, SV_SERIAL, SV_CLAUDE,
+                 SV_COUNT };
+static const char* SV_IDS[SV_COUNT] = {"api", "web", "weather", "stocks", "nowplaying", "cover", "launch", "pcmedia",
+                                       "ntp", "mdns", "ble_keys", "ble_media", "ble_text", "macro", "touch", "serial",
+                                       "claude"};
+struct SvcStat { uint32_t at = 0, count = 0; int16_t code = 0; };
+SvcStat svc[SV_COUNT];
+void svcHit(uint8_t i, int code = 0) {   // also called from download tasks: a torn read only skews one number
+  svc[i].at = millis() | 1;
+  svc[i].count++;
+  svc[i].code = code;
+}
+
+// ---- Settings synced from the manager (config.json) ----
+String pcUrl;                // http://<pc>:8000 - where program buttons are sent
+int    idleMinutes = 5;      // clock & weather after this many minutes without a touch (0 = off)
+bool   hasLocation = false;
+float  wLat = 0, wLon = 0;
+String wCity;
+bool   wFahrenheit = false;
+long   tzOffset = 0;         // seconds east of UTC (from the manager, then from the weather service)
+bool   weatherDue = true;    // download the forecast at the next chance
+bool   stocksOn = false;     // stock charts on the idle screen (prices come through the manager)
+String stocksKey;            // symbols + range from the manager: refetch only when they change
+bool   stocksDue = true;
+bool   musicOnIdle = true;   // clock screen shows what plays on the PC (through the manager)
+bool   claudeOn = false;     // clock screen shows Claude Code usage on the PC (through the manager)
+bool   claudeDue = true;
+volatile bool claudeBusy = false, claudeReady = false;   // a Claude usage download is running
+bool   matrixOn = false;     // clock screen: Matrix screen saver after the last card
+bool   matrixShowing = false;  // ...and it is on screen now
+bool   playerMode = false;   // the full-screen audio player is showing
+bool   claudeMode = false;   // the full-screen Claude Code usage view is showing
+uint8_t autoPlayerMin = 4;   // music playing and no touch for N minutes: show the player (0 = never)
+bool   playerAuto = false;   // the player was opened by that timer (it closes when the music stops)
+volatile bool trackBusy = false;   // a now-playing download is running (see Audio player)
+bool netMode = false;         // Network screen (Settings > WiFi / Bluetooth row)
+bool aboutMode = false;       // About NDeck screen (Settings > About)
+bool deckHidden() { return idleMode || playerMode || netMode || aboutMode || claudeMode; }   // the deck's top bar is not on screen
+bool   iconsOnly = false;    // hide the text of every button that has an icon
+enum : uint8_t { TH_CLASSIC, TH_NEON, TH_GLOSSY, TH_LIGHT, TH_EINK, TH_HD, TH_COUNT };
+static const char* THEME_NAMES[TH_COUNT] = {"Classic", "Neon", "Glossy", "Light", "E-ink", "HD"};
+uint8_t theme = TH_CLASSIC;  // button theme (see drawButton)
+
+void resetSyncedSettings() {
+  pcUrl = ""; idleMinutes = 5; hasLocation = false; wCity = ""; wFahrenheit = false; iconsOnly = false; theme = 0;
+  weatherDue = true; stocksOn = false; stocksDue = true; musicOnIdle = true; autoPlayerMin = 4; claudeOn = false; matrixOn = false;
+}
+
+// ---------------- Helpers ----------------
+void setLed(bool r, bool g, bool b) {
+  digitalWrite(LED_R, !r);
+  digitalWrite(LED_G, !g);
+  digitalWrite(LED_B, !b);
+}
+
+void setBacklight(uint8_t v) { ledcWrite(0, v); }
+uint8_t fullBacklight() { return (uint8_t)(brightnessPct * 255 / 100); }
+
+uint16_t darken(uint16_t c) {
+  uint8_t r = (c >> 11) & 0x1F, g = (c >> 5) & 0x3F, b = c & 0x1F;
+  return ((r / 3) << 11) | ((g / 3) << 5) | (b / 3);
+}
+
+// mix two RGB565 colours, a = 0..15 (0 = all bg, 15 = all fg)
+uint16_t blend(uint16_t fg, uint16_t bg, uint8_t a) {
+  if (a == 0) return bg;
+  if (a >= 15) return fg;
+  uint16_t r = (((fg >> 11) & 0x1F) * a + ((bg >> 11) & 0x1F) * (15 - a)) / 15;
+  uint16_t g = (((fg >> 5) & 0x3F) * a + ((bg >> 5) & 0x3F) * (15 - a)) / 15;
+  uint16_t b = ((fg & 0x1F) * a + (bg & 0x1F) * (15 - a)) / 15;
+  return (r << 11) | (g << 5) | b;
+}
+
+// ---- Colour helpers. The CYD panel is RGB565 (5 bits red, 6 green, 5 blue): all maths is done
+// in that format so every colour we make is one the panel shows exactly. ----
+// mix a and b: t = 0 -> b, 255 -> a
+uint16_t mix(uint16_t a, uint16_t b, uint8_t t) {
+  uint16_t r = (((a >> 11) & 0x1F) * t + ((b >> 11) & 0x1F) * (255 - t) + 127) / 255;
+  uint16_t g = (((a >> 5) & 0x3F) * t + ((b >> 5) & 0x3F) * (255 - t) + 127) / 255;
+  uint16_t bl = ((a & 0x1F) * t + (b & 0x1F) * (255 - t) + 127) / 255;
+  return (r << 11) | (g << 5) | bl;
+}
+// perceived brightness 0..255
+uint8_t luma(uint16_t c) {
+  uint32_t r = ((c >> 11) & 0x1F) * 255 / 31, g = ((c >> 5) & 0x3F) * 255 / 63, b = (c & 0x1F) * 255 / 31;
+  return (r * 77 + g * 150 + b * 29) >> 8;
+}
+// readable text/icon colour on top of c: white on dark/saturated colours, near-black on light ones
+uint16_t onColor(uint16_t c) { return luma(c) > 165 ? 0x18E3 : TFT_WHITE; }
+// lift dark colours (they crush to black on the TN panel) / deepen light ones (invisible on white)
+uint16_t atLeast(uint16_t c, uint8_t y) { for (int i = 0; i < 8 && luma(c) < y; i++) c = mix(TFT_WHITE, c, 48); return c; }
+uint16_t atMost(uint16_t c, uint8_t y)  { for (int i = 0; i < 8 && luma(c) > y; i++) c = mix(TFT_BLACK, c, 48); return c; }
+
+// Background behind an icon or text: flat, a 3-stop vertical gradient, and an optional
+// coloured strip at the bottom. at(y) gives the colour of screen row y.
+struct Face {
+  uint16_t top, mid, bot;
+  int y0 = 0, h = 1;
+  int stripY = 10000;
+  uint16_t strip = 0;
+  static Face flat(uint16_t c) { Face f; f.top = f.mid = f.bot = c; return f; }
+  uint16_t at(int y) const {
+    if (y >= stripY) return strip;
+    if (top == mid && mid == bot) return mid;
+    int t = constrain((y - y0) * 256 / h, 0, 255);
+    return t < 128 ? mix(mid, top, t * 2) : mix(bot, mid, (t - 128) * 2);
+  }
+};
+
+// ---------------- Icon engine ----------------
+// Sources: built-in icons (icons.h: 28px, 4-bit alpha) or icon files pushed by the manager:
+//   byte 0 = type: 1 = mono: 4-bit alpha, 2 pixels per byte, row by row (tinted with fg)
+//                  2 = colour, old format (28px only): all RGB565 pixels, then 8-bit alpha
+//                  3 = colour, row by row: the row's RGB565 pixels, then its 4-bit alpha
+//   byte 1, 2 = width, height (28 or 56, square)
+// Drawn at 28px (normal keys) or 56px (icons only). A 56px source is scaled down by averaging
+// 2x2 pixels (crisp anti-aliasing); a 28px source is scaled up bilinearly (smooth, not blocky).
+// Rows are read from flash on demand (no big RAM buffer) and blended against the Face row by
+// row, so icons sit cleanly on gradients and strips.
+static const int ICON_MAX = ICON_SIZE * 2;
+struct IconSrc {
+  const uint8_t* rom = nullptr;
+  uint8_t* buf = nullptr;             // whole icon in RAM (one flash read), or
+  fs::File own;                       // an icon file of its own
+  fs::File* file = nullptr;           // file read from (own or the icon pack), row by row if RAM is short
+  uint32_t base = 0;                  // where the icon starts in that file
+  uint8_t type = 0;
+  int size = 0;                       // 0 = nothing loaded
+  int cached[2] = {-1, -1};           // source rows held in a[] / c[]
+  uint8_t a[2][ICON_MAX];             // alpha 0..15
+  uint16_t c[2][ICON_MAX];            // colour (picture icons)
+  bool picture() const { return type == 2 || type == 3; }
+};
+static IconSrc ico;
+bool dmaOk = false;                   // TFT DMA available (set in setup)
+
+fs::File packFile;                    // /icons.pack, kept open (see packBuild)
+
+void iconClose() {
+  if (ico.own) ico.own.close();
+  ico.file = nullptr;
+  free(ico.buf);
+  ico.buf = nullptr;
+  ico.rom = nullptr;
+  ico.size = 0;
+  ico.cached[0] = ico.cached[1] = -1;
+}
+
+void loadIcon(const uint8_t* icon) {  // built-in 28px icon
+  iconClose();
+  ico.rom = icon;
+  ico.type = 1;
+  ico.size = ICON_SIZE;
+}
+
+// icon at offset base of file f: check the header, then read it into RAM in one go
+bool iconOpenAt(fs::File& f, uint32_t base) {
+  uint8_t h[3];
+  f.seek(base);
+  if (f.read(h, 3) == 3) {
+    int n = h[1];
+    size_t need = h[0] == 1 ? n * n / 2 : h[0] == 2 ? n * n * 3 : n * n * 5 / 2;
+    bool sizeOk = h[1] == h[2] && (n == ICON_SIZE || n == ICON_MAX) && (h[0] != 2 || n == ICON_SIZE);
+    if (h[0] >= 1 && h[0] <= 3 && sizeOk && f.size() >= base + 3 + need) {
+      ico.file = &f;
+      ico.base = base;
+      ico.type = h[0];
+      ico.size = n;
+      ico.buf = (uint8_t*)malloc(need);
+      if (ico.buf && f.read(ico.buf, need) != need) { free(ico.buf); ico.buf = nullptr; }
+      return true;
+    }
+  }
+  iconClose();
+  return false;
+}
+
+bool loadIconPacked(uint32_t off) {   // fast: the pack file is already open
+  iconClose();
+  return packFile && iconOpenAt(packFile, off);
+}
+
+bool loadIconFile(const String& name) {   // slow (opening a file takes ~50 ms on LittleFS)
+  iconClose();
+  if (!fsOk || name.isEmpty()) return false;
+  ico.own = LittleFS.open("/icons/" + name, "r");
+  return ico.own && iconOpenAt(ico.own, 0);
+}
+
+// read len bytes at offset off of the icon data (after the 3-byte header)
+void iconRead(uint32_t off, void* dst, size_t len) {
+  if (ico.buf) { memcpy(dst, ico.buf + off, len); return; }
+  ico.file->seek(ico.base + 3 + off);
+  ico.file->read((uint8_t*)dst, len);
+}
+
+void iconLoadRow(int k, int r) {
+  const int n = ico.size;
+  uint8_t* a = ico.a[k];
+  uint8_t packed[ICON_MAX / 2];
+  if (ico.rom) {
+    for (int i = 0; i < n / 2; i++) packed[i] = pgm_read_byte(ico.rom + r * n / 2 + i);
+  } else if (ico.type == 1) {
+    iconRead(r * n / 2, packed, n / 2);
+  } else if (ico.type == 3) {
+    iconRead(r * (n * 5 / 2), ico.c[k], n * 2);          // little-endian, like the ESP32
+    iconRead(r * (n * 5 / 2) + n * 2, packed, n / 2);
+  } else {                                             // type 2 (old colour format)
+    uint8_t a8[ICON_SIZE];
+    iconRead(r * n * 2, ico.c[k], n * 2);
+    iconRead(n * n * 2 + r * n, a8, n);
+    for (int i = 0; i < n; i++) a[i] = a8[i] >> 4;
+    ico.cached[k] = r;
+    return;
+  }
+  for (int i = 0; i < n / 2; i++) { a[2 * i] = packed[i] >> 4; a[2 * i + 1] = packed[i] & 0x0F; }
+  ico.cached[k] = r;
+}
+
+// make sure source rows r0 and r1 are cached; s0/s1 = their slots
+void iconRows(int r0, int r1, int& s0, int& s1) {
+  r0 = constrain(r0, 0, ico.size - 1);
+  r1 = constrain(r1, 0, ico.size - 1);
+  s0 = ico.cached[0] == r0 ? 0 : ico.cached[1] == r0 ? 1 : -1;
+  if (s0 < 0) { s0 = ico.cached[0] == r1 ? 1 : 0; iconLoadRow(s0, r0); }
+  s1 = ico.cached[0] == r1 ? 0 : ico.cached[1] == r1 ? 1 : -1;
+  if (s1 < 0) { s1 = 1 - s0; iconLoadRow(s1, r1); }
+}
+
+// average of up to 4 colours, weighted by alpha (no dark fringes at the edges)
+uint16_t avgColor(const uint16_t* c, const uint8_t* w, int n) {
+  uint32_t r = 0, g = 0, b = 0, t = 0;
+  for (int i = 0; i < n; i++) {
+    r += ((c[i] >> 11) & 0x1F) * w[i]; g += ((c[i] >> 5) & 0x3F) * w[i]; b += (c[i] & 0x1F) * w[i]; t += w[i];
+  }
+  if (!t) return 0;
+  return ((r / t) << 11) | ((g / t) << 5) | (b / t);
+}
+
+// Draw the loaded icon at D x D pixels (28 or 56). fg tints mono icons. Rows are sent in
+// bands of 8 with DMA: the next band is computed while the previous one is transferred.
+// Call between tft.startWrite() and tft.endWrite().
+static uint16_t iconBand[2][ICON_MAX * 8];
+// RGB565 -> the same colour in grey (luma), for the E-ink theme
+uint16_t grey565(uint16_t c) {
+  int r = (c >> 11) << 3, g = ((c >> 5) & 0x3F) << 2, b = (c & 0x1F) << 3;
+  int l = (r * 77 + g * 150 + b * 29) >> 8;
+  return ((l >> 3) << 11) | ((l >> 2) << 5) | (l >> 3);
+}
+
+void pushIcon(int x, int y, int D, uint16_t fg, const Face& face) {
+  const int S = ico.size;
+  if (!S) return;
+  const bool pic = ico.picture();
+  uint8_t A[ICON_MAX];
+  uint16_t C[ICON_MAX];
+  uint16_t pal[16], palBg = 0;
+  bool palOk = false;
+  int bi = 0, rows = 0;
+  for (int oy = 0; oy < D; oy++) {
+    int s0, s1;
+    if (S == D) {                                      // 1:1
+      iconRows(oy, oy, s0, s1);
+      memcpy(A, ico.a[s0], D);
+      if (pic) memcpy(C, ico.c[s0], D * 2);
+    } else if (S == 2 * D) {                           // 2x2 average
+      iconRows(2 * oy, 2 * oy + 1, s0, s1);
+      for (int ox = 0; ox < D; ox++) {
+        uint8_t w[4] = {ico.a[s0][2 * ox], ico.a[s0][2 * ox + 1], ico.a[s1][2 * ox], ico.a[s1][2 * ox + 1]};
+        A[ox] = (w[0] + w[1] + w[2] + w[3] + 2) >> 2;
+        if (pic) {
+          uint16_t cc[4] = {ico.c[s0][2 * ox], ico.c[s0][2 * ox + 1], ico.c[s1][2 * ox], ico.c[s1][2 * ox + 1]};
+          C[ox] = avgColor(cc, w, 4);
+        }
+      }
+    } else {                                           // 2x bilinear (weights 3/4 and 1/4)
+      int sy = oy / 2, odd = oy & 1;
+      iconRows(odd ? sy : sy - 1, odd ? sy + 1 : sy, s0, s1);
+      int wy0 = odd ? 3 : 1, wy1 = 4 - wy0;
+      for (int ox = 0; ox < D; ox++) {
+        int sx = ox / 2, oddx = ox & 1;
+        int c0 = constrain(oddx ? sx : sx - 1, 0, S - 1), c1 = constrain(oddx ? sx + 1 : sx, 0, S - 1);
+        int wx0 = oddx ? 3 : 1, wx1 = 4 - wx0;
+        A[ox] = (ico.a[s0][c0] * wy0 * wx0 + ico.a[s0][c1] * wy0 * wx1 +
+                 ico.a[s1][c0] * wy1 * wx0 + ico.a[s1][c1] * wy1 * wx1 + 8) >> 4;
+        if (pic) C[ox] = ico.c[odd ? s0 : s1][sx];
+      }
+    }
+    // blend against this screen row's background (16-entry palette for mono icons)
+    uint16_t bg = face.at(y + oy);
+    uint16_t* o = iconBand[bi] + rows * D;
+    if (pic) {
+      if (theme == TH_EINK) for (int ox = 0; ox < D; ox++) C[ox] = grey565(C[ox]);   // paper look
+      for (int ox = 0; ox < D; ox++) o[ox] = blend(C[ox], bg, A[ox]);
+    } else {
+      if (!palOk || bg != palBg) {
+        for (int k = 0; k < 16; k++) pal[k] = blend(fg, bg, k);
+        palBg = bg;
+        palOk = true;
+      }
+      for (int ox = 0; ox < D; ox++) o[ox] = pal[A[ox]];
+    }
+    if (++rows == 8 || oy == D - 1) {
+      int y0 = y + oy - rows + 1;
+      if (dmaOk) {
+        tft.dmaWait();                                 // previous band done
+        tft.pushImageDMA(x, y0, D, rows, iconBand[bi]);
+      } else {
+        tft.pushImage(x, y0, D, rows, iconBand[bi]);
+      }
+      bi ^= 1;
+      rows = 0;
+    }
+  }
+  if (dmaOk) tft.dmaWait();
+  iconClose();
+}
+
+void drawIcon(const uint8_t* icon, int x, int y, uint16_t fg, uint16_t bg) {
+  loadIcon(icon);
+  tft.startWrite();
+  pushIcon(x, y, ICON_SIZE, fg, Face::flat(bg));
+  tft.endWrite();
+}
+
+void drawProgress(int x, int y, int w, int h, int pct, uint16_t col) {
+  pct = constrain(pct, 0, 100);
+  tft.fillRoundRect(x, y, w, h, h / 2, 0x39E7);
+  int fw = w * pct / 100;
+  if (fw > 0) tft.fillRoundRect(x, y, max(fw, h), h, h / 2, col);
+}
+
+String fmtKB(uint32_t bytes) {
+  if (bytes >= 1024UL * 1024) return String(bytes / 1048576.0f, 1) + "M";
+  return String(bytes / 1024) + "K";
+}
+
+// ---------------- Config loading ----------------
+// Make pages hold n blank pages. The memory of the old pages is reused when the count is the
+// same: RAM is tight and fragmented with BLE + WiFi, so a new ~1.2 KB-per-page block may not exist.
+void resetPages(size_t n) {
+  if (pages.size() != n) {
+    pages.clear();
+    pages.shrink_to_fit();
+    pages.resize(n);
+    return;
+  }
+  for (auto& p : pages) {
+    p.name = String();
+    for (auto& b : p.btn) b = RtButton();
+  }
+}
+
+void loadBuiltin() {
+  resetPages(NUM_PAGES);
+  for (int p = 0; p < NUM_PAGES; p++) {
+    RtPage& rp = pages[p];
+    rp.name = PAGES[p].name;
+    for (int i = 0; i < 12; i++) {
+      const DeckButton& b = PAGES[p].btn[i];
+      RtButton& r = rp.btn[i];
+      r.label = b.label; r.sub = b.sub; r.color = b.color; r.romIcon = b.icon;
+      r.type = b.type; r.mods = b.mods; r.key = b.key;
+      if (b.media) { r.media[0] = b.media[0]; r.media[1] = b.media[1]; }
+      r.text = b.text ? b.text : "";
+    }
+  }
+  customConfig = false;
+  resetSyncedSettings();
+}
+
+void readPage(JsonObject p, RtPage& rp) {
+  rp.name = (const char*)(p["name"] | "Page");
+  int i = 0;
+  for (JsonObject b : p["buttons"].as<JsonArray>()) {
+    if (i >= 12) break;
+    RtButton& r = rp.btn[i++];
+    r.label    = (const char*)(b["label"] | "");
+    r.sub      = (const char*)(b["sub"] | "");
+    r.text     = (const char*)(b["text"] | "");
+    r.iconFile = (const char*)(b["icon"] | "");
+    r.color    = b["color"] | 0x52AA;
+    r.type     = b["type"] | 0;
+    r.mods     = b["mods"] | 0;
+    r.key      = b["key"] | 0;
+    r.id       = b["id"] | 0;
+    r.hideText = b["hide"] | false;
+    JsonArray md = b["media"];
+    if (md.size() == 2) { r.media[0] = md[0]; r.media[1] = md[1]; }
+    if (r.type == ACT_MACRO) {
+      JsonArray ms = b["macro"];
+      r.macro.reserve(ms.size());
+      for (JsonArray st : ms) r.macro.push_back(((uint32_t)(st[0] | 0) << 24) | ((uint32_t)(st[1] | 0) & 0xFFFFFF));
+      r.rep = constrain((int)(b["rep"] | 1), 1, 50);
+      r.mmode = constrain((int)(b["mode"] | 0), 0, 4);
+      if (r.macro.empty()) r.type = ACT_NONE;
+    }
+    if (r.type > ACT_CLAUDE) r.type = ACT_NONE;
+  }
+}
+
+// The config is read from a file on flash, a piece at a time. Version 3 (manager 2.2+) is the
+// settings object followed by one JSON object per page, so only one page is in RAM at a time.
+// Version 2 is a single object holding a "pages" array (it needs the whole JSON in RAM).
+bool haveWeather();
+bool haveStocks();
+bool parseConfig(fs::File& input, String& err) {
+  JsonDocument doc;
+  DeserializationError e = deserializeJson(doc, input);
+  if (e) { err = String("bad JSON: ") + e.c_str(); return false; }
+  int count = (doc["version"] | 2) >= 3 ? (doc["npages"] | 0) : doc["pages"].size();
+  if (count <= 0 || count > 50) { err = "no pages"; return false; }
+  // Read straight into pages (a failed read is undone by the caller with loadConfig()).
+  resetPages(count);
+  if ((doc["version"] | 2) >= 3) {
+    for (int k = 0; k < count; k++) {
+      JsonDocument pd;
+      e = deserializeJson(pd, input);
+      if (e) { err = String("page ") + (k + 1) + ": " + e.c_str(); return false; }
+      readPage(pd.as<JsonObject>(), pages[k]);
+    }
+  } else {
+    int k = 0;
+    for (JsonObject p : doc["pages"].as<JsonArray>()) readPage(p, pages[k++]);
+  }
+  customConfig = true;
+
+  // a sync downloads weather / stocks again only if what they show changed (each download
+  // holds ~10 KB of RAM for a few seconds, right when the board is busy with the sync)
+  bool oLoc = hasLocation, oF = wFahrenheit, oOn = stocksOn;
+  float oLat = wLat, oLon = wLon;
+  String oKey = stocksKey, oPc = pcUrl;
+  resetSyncedSettings();
+  stocksKey = "";
+  iconsOnly = doc["icons_only"] | false;
+  theme = doc["theme"] | 0;
+  if (theme >= TH_COUNT) theme = 0;
+  pcUrl = (const char*)(doc["pc"] | "");
+  while (pcUrl.endsWith("/")) pcUrl.remove(pcUrl.length() - 1);
+  JsonObject idle = doc["idle"];
+  if (!idle.isNull()) {
+    idleMinutes = idle["minutes"] | 5;
+    wFahrenheit = idle["fahrenheit"] | false;
+    stocksOn = idle["stocks"] | false;
+    musicOnIdle = idle["music"] | true;
+    claudeOn = idle["claude"] | false;
+    matrixOn = idle["matrix"] | false;
+    claudeDue = true;
+    autoPlayerMin = constrain((int)(idle["player"] | 4), 0, 240);
+    if (idle["tz"].is<int>()) tzOffset = idle["tz"].as<int>();
+    if (idle["lat"].is<float>() && idle["lon"].is<float>()) {
+      hasLocation = true;
+      wLat = idle["lat"];
+      wLon = idle["lon"];
+    }
+    wCity = (const char*)(idle["city"] | "");
+    stocksKey = (const char*)(idle["sk"] | "");
+  }
+  weatherDue = !haveWeather() || oLoc != hasLocation || oLat != wLat || oLon != wLon || oF != wFahrenheit;
+  stocksDue = !haveStocks() || oOn != stocksOn || oKey != stocksKey || oPc != pcUrl || !stocksKey.length();
+  return true;
+}
+
+// ---------------- Icon pack ----------------
+// Opening a LittleFS file takes ~50 ms, so drawing a page of 12 icon files took ~0.6 s.
+// After every sync all icons are copied into one file, /icons.pack, which stays open:
+//   [icon][icon]...  index: (name length, name, offset) per icon,
+//   then index offset (4), count (4), "IPK1"
+static const char* PACK = "/icons.pack";
+bool iconsChanged = true;             // an icon file was written since the pack was built
+
+bool packAttach() {                   // read the index; returns false if an icon is missing
+  bool all = true;
+  for (auto& p : pages) for (auto& b : p.btn) b.packOff = -1;
+  if (packFile) packFile.close();
+  if (!fsOk || !LittleFS.exists(PACK)) all = false;
+  else {
+    packFile = LittleFS.open(PACK, "r");
+    uint32_t tail[3] = {0, 0, 0};
+    size_t sz = packFile.size();
+    if (sz >= 12) { packFile.seek(sz - 12); packFile.read((uint8_t*)tail, 12); }
+    if (memcmp(&tail[2], "IPK1", 4) != 0 || tail[0] > sz) { packFile.close(); all = false; }
+    else {
+      packFile.seek(tail[0]);
+      for (uint32_t i = 0; i < tail[1]; i++) {
+        uint8_t len = 0;
+        char name[64];
+        uint32_t off = 0;
+        packFile.read(&len, 1);
+        if (len >= sizeof(name)) break;
+        packFile.read((uint8_t*)name, len);
+        name[len] = 0;
+        packFile.read((uint8_t*)&off, 4);
+        for (auto& p : pages) for (auto& b : p.btn) if (b.iconFile == name) b.packOff = off;
+      }
+    }
+  }
+  for (auto& p : pages) for (auto& b : p.btn) if (b.iconFile.length() && b.packOff < 0) all = false;
+  return all;
+}
+
+void packBuild() {
+  if (packFile) packFile.close();
+  if (!fsOk) return;
+  uint32_t t0 = millis();
+  fs::File out = LittleFS.open("/icons.tmp", "w");
+  if (!out) return;
+  std::vector<String> names;
+  std::vector<uint32_t> offs;
+  uint8_t buf[256];
+  uint32_t pos = 0;
+  for (auto& p : pages) for (auto& b : p.btn) {
+    if (b.iconFile.isEmpty()) continue;
+    bool seen = false;
+    for (auto& n : names) if (n == b.iconFile) { seen = true; break; }
+    if (seen) continue;
+    fs::File in = LittleFS.open("/icons/" + b.iconFile, "r");
+    if (!in) continue;
+    uint32_t start = pos;
+    for (int n; (n = in.read(buf, sizeof(buf))) > 0; pos += n) out.write(buf, n);
+    in.close();
+    names.push_back(b.iconFile);
+    offs.push_back(start);
+  }
+  uint32_t tail[3] = {pos, (uint32_t)names.size(), 0};
+  memcpy(&tail[2], "IPK1", 4);
+  for (size_t i = 0; i < names.size(); i++) {
+    uint8_t len = names[i].length();
+    out.write(&len, 1);
+    out.write((const uint8_t*)names[i].c_str(), len);
+    out.write((const uint8_t*)&offs[i], 4);
+  }
+  out.write((const uint8_t*)tail, 12);
+  out.close();
+  if (LittleFS.exists(PACK)) LittleFS.remove(PACK);
+  LittleFS.rename("/icons.tmp", PACK);
+  packAttach();
+  Serial.printf("Icon pack: %d icons, %u bytes, %lu ms\n", (int)names.size(), pos, millis() - t0);
+}
+
+void loadConfig() {
+  if (fsOk && LittleFS.exists("/config.json")) {
+    fs::File f = LittleFS.open("/config.json", "r");
+    String err;
+    bool ok = parseConfig(f, err);
+    f.close();
+    if (ok) { Serial.println("Loaded custom config from flash"); return; }
+    Serial.println("config.json invalid (" + err + "), using built-in buttons");
+  }
+  loadBuiltin();
+}
+
+// ---------------- Deck buttons ----------------
+void cellRect(int idx, int& x, int& y, int& w, int& h) {
+  int c = idx % COLS, r = idx / COLS;
+  x = c * CELL_W + PAD;
+  y = BAR_H + r * CELL_H + PAD;
+  w = CELL_W - 2 * PAD;
+  h = CELL_H - 2 * PAD;
+}
+
+// ---------------- Button themes ----------------
+//  Classic : solid colour key with a 3D shadow (text black or white, whichever reads better)
+//  Neon    : black key, glowing 2px outline; icon and text in the (brightened) button colour
+//  Glossy  : light-to-dark vertical gradient with a shine line on top
+//  Light   : white card with a coloured bottom strip and coloured icon, on a light grey page
+//  E-ink   : black and white only, like a paper screen: white key, black border, icon and text;
+//            a touched key turns black. The top bar is white too. Button colours are not used.
+//  HD      : the sharpest look the panel can give: anti-aliased rounded keys (radius 10), a
+//            vivid version of the colour as a soft gradient with a top sheen, a coloured glow under
+//            the key, smooth (anti-aliased) Noto Sans text; a touched key sinks 2px. Slate page
+//            and top bar. Same maths as the manager's preview (deck/icons.py).
+
+static const uint16_t HD_PAGE_BG = 0x0862, HD_BAR_BG = 0x10E4, HD_BAR_LINE = 0x2987;   // #0a0d12 #161c26 #28303e
+uint16_t pageBg() { return theme == TH_LIGHT ? 0xD69A : theme == TH_EINK ? TFT_WHITE : theme == TH_HD ? HD_PAGE_BG : TFT_BLACK; }
+uint16_t barBg() { return theme == TH_EINK ? TFT_WHITE : theme == TH_HD ? HD_BAR_BG : BAR_BG; }
+uint16_t barFg() { return theme == TH_EINK ? TFT_BLACK : TFT_WHITE; }
+
+// fill a rounded (radius 8) rectangle row by row with a Face (used for gradients)
+void fillFace(int x, int y, int w, int h, const Face& f) {
+  static const uint8_t IN[8] = {5, 3, 2, 1, 1, 0, 0, 0};   // corner inset per row
+  for (int r = 0; r < h; r++) {
+    int in = r < 8 ? IN[r] : (h - 1 - r < 8 ? IN[h - 1 - r] : 0);
+    tft.drawFastHLine(x + in, y + r, w - 2 * in, f.at(y + r));
+  }
+}
+
+void drawButtonBody(int idx, bool pressed);
+bool macroKeyActive(int pg, int idx);
+bool keyLit(int pg, int idx);
+bool macroPlaying();
+
+// Clear only what a key does not cover itself (1px ring + the 4 rounded corners), not the
+// whole cell: fewer pixels over SPI, and no flash.
+void clearCellEdges(int x, int y, int w, int h, uint16_t bg) {
+  const int k = 9;
+  tft.fillRect(x - 1, y - 1, w + 2, 1, bg);
+  tft.fillRect(x - 1, y + h, w + 2, 1, bg);
+  tft.fillRect(x - 1, y, 1, h, bg);
+  tft.fillRect(x + w, y, 1, h, bg);
+  tft.fillRect(x, y, k, k, bg);
+  tft.fillRect(x + w - k, y, k, k, bg);
+  tft.fillRect(x, y + h - k, k, k, bg);
+  tft.fillRect(x + w - k, y + h - k, k, k, bg);
+}
+
+// Shadow under a key: only its visible strips (right of and below the face) are sent.
+void drawShadow(int sx, int sy, int sw, int sh, int faceRight, int faceBottom, uint16_t col) {
+  int by = faceBottom - 9, rx = faceRight - 9;
+  tft.setViewport(sx, by, sw, sy + sh - by, false);      // bottom strip (clip only)
+  tft.fillRoundRect(sx, sy, sw, sh, 8, col);
+  tft.setViewport(rx, sy, sx + sw - rx, sh, false);      // right strip
+  tft.fillRoundRect(sx, sy, sw, sh, 8, col);
+  tft.resetViewport();
+}
+// ---- HD theme helpers ----
+// vivid: 25% more saturation, kept between "not too dark" and "not washed out"
+uint16_t vivid(uint16_t c) {
+  int r = ((c >> 11) & 0x1F) * 255 / 31, g = ((c >> 5) & 0x3F) * 255 / 63, b = (c & 0x1F) * 255 / 31;
+  int y = (r * 77 + g * 150 + b * 29) >> 8;
+  r = constrain(y + (r - y) * 5 / 4, 0, 255);
+  g = constrain(y + (g - y) * 5 / 4, 0, 255);
+  b = constrain(y + (b - y) * 5 / 4, 0, 255);
+  return atMost(atLeast(((r >> 3) << 11) | ((g >> 2) << 5) | (b >> 3), 70), 200);
+}
+
+// coverage (0..255) of the corner pixels of a radius-HD_R rounded rectangle, 4x4 samples per pixel
+static const int HD_R = 10;
+uint8_t hdCov[HD_R][HD_R];
+bool hdCovOk = false;
+void hdCoverage() {
+  if (hdCovOk) return;
+  for (int j = 0; j < HD_R; j++)
+    for (int i = 0; i < HD_R; i++) {
+      int in = 0;
+      for (int sy = 0; sy < 4; sy++)
+        for (int sx = 0; sx < 4; sx++) {
+          float dx = HD_R - (i + (sx + 0.5f) / 4), dy = HD_R - (j + (sy + 0.5f) / 4);
+          if (dx * dx + dy * dy <= HD_R * HD_R) in++;
+        }
+      hdCov[j][i] = in * 255 / 16;
+    }
+  hdCovOk = true;
+}
+
+// an anti-aliased rounded rectangle filled with a Face (gradient), over a flat background
+void hdFill(int x, int y, int w, int h, const Face& f, uint16_t bg) {
+  hdCoverage();
+  for (int r = 0; r < h; r++) {
+    uint16_t c = f.at(y + r);
+    int j = r < HD_R ? r : (h - 1 - r < HD_R ? h - 1 - r : -1);
+    if (j < 0) { tft.drawFastHLine(x, y + r, w, c); continue; }
+    for (int i = 0; i < HD_R; i++) {
+      uint8_t a = hdCov[j][i];
+      uint16_t p = a == 0 ? bg : a == 255 ? c : mix(c, bg, a);
+      tft.drawPixel(x + i, y + r, p);
+      tft.drawPixel(x + w - 1 - i, y + r, p);
+    }
+    tft.drawFastHLine(x + HD_R, y + r, w - 2 * HD_R, c);
+  }
+}
+
+// smooth text: the glyph edges are blended with the key's own gradient row (no panel read-back)
+const Face* hdTextFace = nullptr;
+uint16_t hdTextBg(uint16_t, uint16_t y) { return hdTextFace ? hdTextFace->at(y) : HD_PAGE_BG; }
+void hdText(const uint8_t* font, const String& s, int cx, int cy, uint16_t col, const Face& f, int maxW = 0) {
+  tft.loadFont(font);
+  String txt = s;
+  if (maxW > 0) while (txt.length() > 1 && tft.textWidth(txt) > maxW) txt.remove(txt.length() - 1);
+  hdTextFace = &f;
+  tft.setCallback(hdTextBg);
+  tft.setTextColor(col, f.at(cy), false);
+  tft.setTextDatum(MC_DATUM);
+  tft.drawString(txt, cx, cy);
+  tft.setCallback(nullptr);
+  hdTextFace = nullptr;
+  tft.unloadFont();
+}
+int hdWidth(const uint8_t* font, const String& s) {
+  tft.loadFont(font);
+  int w = tft.textWidth(s);
+  tft.unloadFont();
+  return w;
+}
+
+void drawButtonHD(int idx, bool pressed, int x, int y, int w, int h) {
+  const RtButton& b = pages[page].btn[idx];
+  uint16_t bg = HD_PAGE_BG, cv = vivid(b.color);
+  bool keyOn = keyLit(page, idx);
+  int fh = h - 3, fy = pressed ? y + 2 : y;
+  Face f;
+  if (keyOn) {                                   // its macro runs: light face tinted with the colour
+    uint16_t face = mix(TFT_WHITE, cv, 175);
+    f = Face::flat(face);
+  } else if (pressed) {
+    f.top = mix(TFT_BLACK, cv, 80); f.mid = mix(TFT_BLACK, cv, 40); f.bot = cv;
+  } else {
+    f.top = mix(TFT_WHITE, cv, 50); f.mid = cv; f.bot = mix(TFT_BLACK, cv, 70);
+  }
+  f.y0 = fy;
+  f.h = fh;
+  if (pressed) tft.fillRect(x, y, w, 2, bg);                         // the key sank
+  hdFill(x, fy, w, fh, f, bg);
+  int gy = fy + fh;                                                  // glow / clear below the face
+  for (int k = 0; y + h - gy - k > 0 && k < 3; k++) {
+    tft.drawFastHLine(x, gy + k, w, bg);
+    if (!pressed) {
+      static const uint8_t A[3] = {90, 45, 18};
+      int in = HD_R - 3 + 2 * k;
+      tft.drawFastHLine(x + in, gy + k, w - 2 * in, mix(cv, bg, A[k]));
+    }
+  }
+  if (keyOn) {
+    tft.drawSmoothRoundRect(x, fy, HD_R, HD_R - 2, w, fh, MACRO_ON_COL, bg);   // red ring: running
+  } else if (!pressed) {
+    tft.drawFastHLine(x + HD_R, fy + 1, w - 2 * HD_R, mix(TFT_WHITE, f.at(fy + 1), 90));   // sheen
+  }
+  uint16_t txt = keyOn ? atMost(cv, 110) : onColor(cv);
+  uint16_t icon = txt, sub = mix(txt, f.mid, 180);
+
+  int cx = x + w / 2, cy = fy + fh / 2;
+  bool hasIcon = false;
+  if (b.romIcon) { loadIcon(b.romIcon); hasIcon = true; }
+  else if (b.packOff >= 0) hasIcon = loadIconPacked(b.packOff);
+  else if (b.iconFile.length()) hasIcon = loadIconFile(b.iconFile);
+  bool hasSub = b.sub.length() > 0;
+  if (hasIcon && (iconsOnly || b.hideText)) {
+    pushIcon(cx - ICON_SIZE, fy + (fh - 2 * ICON_SIZE) / 2, 2 * ICON_SIZE, icon, f);
+    return;
+  }
+  if (hasIcon) {
+    pushIcon(cx - ICON_SIZE / 2, fy + 3, ICON_SIZE, icon, f);
+    hdText(HD_LABEL, b.label, cx, fy + 40, txt, f, w - 6);
+    if (hasSub) hdText(HD_SUB, b.sub, cx, fy + 54, sub, f, w - 6);
+    return;
+  }
+  bool big = hdWidth(HD_BIG, b.label) <= w - 8;
+  hdText(big ? HD_BIG : HD_LABEL, b.label, cx, hasSub ? cy - 8 : cy, txt, f, w - 6);
+  if (hasSub) hdText(HD_SUB, b.sub, cx, cy + 15, sub, f, w - 6);
+}
+
+// one SPI transaction for the whole key (much faster than one per drawing call)
+void drawButton(int idx, bool pressed) {
+  tft.startWrite();
+  drawButtonBody(idx, pressed);
+  tft.endWrite();
+}
+
+void drawButtonBody(int idx, bool pressed) {
+  const RtButton& b = pages[page].btn[idx];
+  int x, y, w, h;
+  cellRect(idx, x, y, w, h);
+  if (b.type == ACT_NONE && b.label.isEmpty()) {
+    tft.fillRect(x - 1, y - 1, w + 2, h + 2, pageBg());
+    if (theme == TH_HD) tft.drawSmoothRoundRect(x, y, HD_R, HD_R - 1, w, h - 3, 0x18E4, pageBg());
+    else tft.drawRoundRect(x, y, w, h, 8, theme == TH_LIGHT ? 0xB596 : theme == TH_EINK ? 0xC618 : 0x2104);
+    return;
+  }
+  clearCellEdges(x, y, w, h, pageBg());
+  if (theme == TH_HD) { drawButtonHD(idx, pressed, x, y, w, h); return; }
+  // Its macro is running: the key is "on". It must look different whatever its own colour
+  // (a red key stays recognisable): a light face tinted with its colour, icon and text in that
+  // colour, and a red ring. E-ink: drawn inverted (black).
+  bool keyOn = keyLit(page, idx);
+  if (keyOn && theme == TH_EINK) pressed = true;
+  const uint16_t c = b.color;
+  bool lift = !pressed && !keyOn && theme != TH_NEON && theme != TH_EINK;   // raised key with a shadow
+  int fw = lift ? w - 2 : w, fh = lift ? h - 3 : h;   // face size
+  Face f = Face::flat(c);
+  uint16_t icon, txt, sub;
+
+  if (keyOn && theme != TH_EINK) {
+    uint16_t face = mix(TFT_WHITE, c, 175);
+    f = Face::flat(face);
+    tft.fillRoundRect(x, y, fw, fh, 8, face);
+    tft.drawRoundRect(x, y, fw, fh, 8, MACRO_ON_COL);          // red ring: running
+    tft.drawRoundRect(x + 1, y + 1, fw - 2, fh - 2, 7, MACRO_ON_COL);
+    tft.drawRoundRect(x + 2, y + 2, fw - 4, fh - 4, 6, mix(MACRO_ON_COL, face, 110));
+    icon = txt = atMost(c, 120);                               // dark enough to read on the light face
+    sub = mix(txt, face, 190);
+  } else
+  switch (theme) {
+    case TH_NEON: {
+      uint16_t glow = atLeast(c, 120);
+      f = Face::flat(pressed ? glow : mix(c, TFT_BLACK, 40));
+      tft.fillRoundRect(x, y, fw, fh, 8, f.mid);
+      tft.drawRoundRect(x, y, fw, fh, 8, glow);
+      tft.drawRoundRect(x + 1, y + 1, fw - 2, fh - 2, 7, glow);
+      icon = txt = pressed ? onColor(glow) : glow;
+      sub = mix(txt, f.mid, 170);
+      break;
+    }
+    case TH_GLOSSY: {
+      uint16_t light = mix(TFT_WHITE, c, 110), dark = mix(c, TFT_BLACK, 150);
+      f.top = pressed ? dark : light;
+      f.bot = pressed ? light : dark;
+      f.y0 = y;
+      f.h = fh;
+      if (lift) drawShadow(x + 2, y + 3, w - 2, h - 2, x + fw, y + fh, darken(c));
+      fillFace(x, y, fw, fh, f);
+      if (!pressed) tft.drawFastHLine(x + 7, y + 2, fw - 14, mix(TFT_WHITE, c, 200));   // shine
+      icon = txt = onColor(c);
+      sub = mix(txt, c, 190);
+      break;
+    }
+    case TH_EINK: {
+      uint16_t bg = pressed ? TFT_BLACK : TFT_WHITE, fg = pressed ? TFT_WHITE : TFT_BLACK;
+      tft.fillRoundRect(x, y, fw, fh, 8, bg);
+      tft.drawRoundRect(x, y, fw, fh, 8, TFT_BLACK);
+      tft.drawRoundRect(x + 1, y + 1, fw - 2, fh - 2, 7, TFT_BLACK);
+      f = Face::flat(bg);
+      icon = txt = fg;
+      sub = pressed ? 0xC618 : 0x4208;
+      break;
+    }
+    case TH_LIGHT: {
+      if (lift) drawShadow(x + 1, y + 2, w - 1, h - 1, x + fw, y + fh, 0xAD55);   // soft shadow
+      tft.fillRoundRect(x, y, fw, fh, 8, c);
+      if (pressed) {
+        icon = txt = onColor(c);
+        sub = mix(txt, c, 190);
+      } else {
+        tft.fillRoundRect(x, y, fw, fh - 5, 8, TFT_WHITE);  // colour stays as a strip at the bottom
+        f = Face::flat(TFT_WHITE);
+        f.stripY = y + fh - 5;
+        f.strip = c;
+        icon = atMost(c, 150);                              // dark enough to read on white
+        txt = 0x2945;
+        sub = 0x7BEF;
+      }
+      break;
+    }
+    default: {                                              // Classic
+      if (lift) drawShadow(x + 2, y + 3, w - 2, h - 2, x + fw, y + fh, darken(c));
+      f = Face::flat(pressed ? TFT_WHITE : c);
+      tft.fillRoundRect(x, y, fw, fh, 8, f.mid);
+      icon = txt = pressed ? atMost(c, 150) : onColor(c);
+      sub = mix(txt, f.mid, 190);
+    }
+  }
+
+  tft.setTextDatum(MC_DATUM);
+  tft.setTextColor(txt);                  // no background colour: text is drawn over the face
+  bool hasSub = b.sub.length() > 0;
+  int cx = x + fw / 2, cy = y + fh / 2;
+
+  bool hasIcon = false;
+  if (b.romIcon) { loadIcon(b.romIcon); hasIcon = true; }
+  else if (b.packOff >= 0) hasIcon = loadIconPacked(b.packOff);
+  else if (b.iconFile.length()) hasIcon = loadIconFile(b.iconFile);
+
+  if (hasIcon && (iconsOnly || b.hideText)) {      // icon only: draw it twice as big, no text
+    pushIcon(cx - ICON_SIZE, y + (fh - 2 * ICON_SIZE) / 2, 2 * ICON_SIZE, icon, f);
+    return;
+  }
+  if (hasIcon) {
+    pushIcon(cx - ICON_SIZE / 2, y + 3, ICON_SIZE, icon, f);
+    tft.setTextFont(2);
+    if (tft.textWidth(b.label) > fw - 4) tft.setTextFont(1);
+    tft.drawString(b.label, cx, y + 40);
+    if (hasSub) {
+      tft.setTextFont(1);
+      tft.setTextColor(sub);
+      tft.drawString(b.sub, cx, y + 54);
+    }
+    return;
+  }
+  // text-only button: big font if the label fits, otherwise the smaller one
+  tft.setTextFont(4);
+  if (tft.textWidth(b.label) > fw - 6) tft.setTextFont(2);
+  tft.drawString(b.label, cx, hasSub ? cy - 8 : cy);
+  if (hasSub) {
+    tft.setTextFont(1);
+    tft.setTextColor(sub);
+    tft.drawString(b.sub, cx, cy + 16);
+  }
+}
+
+// ---------------- Status bar ----------------
+//  [ < ]   Page name   [moon] [gear] [wifi] [bt] [ > ]     moon = clock screen now
+//  (in Settings the moon becomes the text on/off switch for all buttons)
+static const int ICON_Y = BAR_H / 2;
+static const int SLEEP_X = 158;     // left edge of the sleep (clock screen) moon (28px)
+static const int GEAR_X = 196;      // left edge of the settings gear (28px)
+static const int WIFI_X = 238;      // left edge of wifi bars
+static const int BT_X   = 272;      // centre of bluetooth rune
+static const int NAV_W  = 44;       // touch zone width of < and >
+
+int rssiToLevel(int rssi) {
+  if (rssi > -55) return 4;
+  if (rssi > -65) return 3;
+  if (rssi > -75) return 2;
+  return 1;
+}
+
+void drawBtIcon() {
+  if (deckHidden() || toastUntil || inSettings) return;       // bar is hidden / covered
+  uint16_t c = ble.isConnected() ? OK_COL : BAD_COL;   // green = connected, red = not
+  int cx = BT_X, cy = ICON_Y, h = 8, a = 4;
+  tft.fillRect(cx - 7, cy - 11, 15, 23, barBg());
+  for (int d = 0; d <= 1; d++) {           // 2px thick
+    tft.drawLine(cx + d, cy - h, cx + d, cy + h, c);
+    tft.drawLine(cx + d, cy - h, cx + a + d, cy - a, c);
+    tft.drawLine(cx + a + d, cy - a, cx - a + d, cy + a, c);
+    tft.drawLine(cx + d, cy + h, cx + a + d, cy + a, c);
+    tft.drawLine(cx + a + d, cy + a, cx - a + d, cy - a, c);
+  }
+}
+
+void drawWifiIcon() {
+  if (deckHidden() || toastUntil || inSettings) return;
+  int x = WIFI_X, base = ICON_Y + 8;
+  bool ok = wifiLevel > 0;
+  uint16_t c = ok ? OK_COL : BAD_COL;      // green = connected, red = not
+  tft.fillRect(x - 1, ICON_Y - 11, 26, 23, barBg());
+  for (int i = 0; i < 4; i++) {
+    int bh = 4 + i * 4, bx = x + i * 6;
+    if (wifiLevel > i) tft.fillRect(bx, base - bh, 4, bh, c);   // signal strength
+    else               tft.drawRect(bx, base - bh, 4, bh, ok ? darken(c) : c);
+  }
+  if (!ok) {                               // red X = disconnected / not configured
+    tft.drawLine(x, ICON_Y - 9, x + 8, ICON_Y - 1, BAD_COL);
+    tft.drawLine(x + 8, ICON_Y - 9, x, ICON_Y - 1, BAD_COL);
+  }
+}
+
+// short message over the top bar (e.g. "Opening Discord on the PC")
+void showToast(const String& msg, uint16_t col) {
+  if (deckHidden()) return;
+  tft.fillRect(0, 0, SCR_W, BAR_H, col);
+  tft.setTextFont(2);
+  tft.setTextDatum(MC_DATUM);
+  tft.setTextColor(TFT_WHITE, col);
+  tft.drawString(msg, SCR_W / 2, ICON_Y);
+  toastUntil = millis() + 2500;
+  if (toastUntil == 0) toastUntil = 1;
+}
+
+// ---------------- NDeck logo ----------------
+// The logo as a URL-encoded SVG (for the deck's own web page)
+#define NDECK_SVG_URI "%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2344d62c'/%3E%3Cg fill='%230b0b0c'%3E%3Crect x='16' y='13' width='9' height='31'/%3E%3Crect x='39' y='13' width='9' height='31'/%3E%3Cpolygon points='16,13 25,13 48,44 39,44'/%3E%3Ccircle cx='24' cy='52' r='2.5'/%3E%3Ccircle cx='32' cy='52' r='2.5'/%3E%3Ccircle cx='40' cy='52' r='2.5'/%3E%3C/g%3E%3C/svg%3E"
+// Same shapes as server/deck/static/deck/ndeck.svg, on a 64-unit grid: green rounded square,
+// a black "N" (two bars + a diagonal) and three page dots. x, y = top-left, s = size in pixels.
+static const uint16_t LOGO_GREEN = 0x46A5;   // #44d62c, the manager's accent colour
+static const uint16_t LOGO_INK = 0x0841;     // #0b0b0c
+void drawLogo(int x, int y, int s, uint16_t bg = LOGO_GREEN, uint16_t ink = LOGO_INK) {
+  auto u = [&](float v) { return (int)(v * s / 64.0f + 0.5f); };
+  tft.fillRoundRect(x, y, s, s, u(14), bg);
+  tft.fillRect(x + u(16), y + u(13), u(9), u(31), ink);                  // left bar
+  tft.fillRect(x + u(39), y + u(13), u(9), u(31), ink);                  // right bar
+  tft.fillTriangle(x + u(16), y + u(13), x + u(25), y + u(13), x + u(48), y + u(44), ink);   // diagonal
+  tft.fillTriangle(x + u(16), y + u(13), x + u(48), y + u(44), x + u(39), y + u(44), ink);
+  for (int i = 0; i < 3; i++) tft.fillCircle(x + u(24 + 8 * i), y + u(52), max(1, u(2.5f)), ink);   // page dots
+}
+
+// Small logo for the top bars (20 px, vertically centred in a 28 px bar). E-ink: black and white.
+static const int LOGO_S = 20;
+void drawBarLogo(int x, int y = 4) {
+  if (theme == TH_EINK) drawLogo(x, y, LOGO_S, TFT_BLACK, TFT_WHITE);
+  else drawLogo(x, y, LOGO_S);
+}
+
+// boot: logo, name and version while the pages, icons and Bluetooth load
+void drawSplash() {
+  tft.fillScreen(TFT_BLACK);
+  drawLogo((SCR_W - 96) / 2, 40, 96);
+  tft.setTextDatum(MC_DATUM);
+  tft.setTextColor(TFT_WHITE, TFT_BLACK);
+  tft.setTextFont(4);
+  tft.drawString("NDeck", SCR_W / 2, 166);
+  tft.setTextFont(2);
+  tft.setTextColor(TXT_DIM, TFT_BLACK);
+  tft.drawString("v" FW_VERSION "  -  starting...", SCR_W / 2, 194);
+}
+
+// ---------------- Firmware update screens ----------------
+// While a new firmware is written over USB the ESP32 runs its ROM bootloader (none of this
+// code), and the panel's reset is wired to the chip's, so the screen can't be drawn *during*
+// the write. Instead: "Updating firmware" is shown right before (the upload script sends
+// FLASH over serial), and "Update complete" on the first boot of the new firmware.
+static const uint16_t FLASH_COL = 0xFD20;   // amber: busy, don't unplug
+static const int FLASH_BAR_X = 50, FLASH_BAR_Y = 206, FLASH_BAR_W = SCR_W - 100, FLASH_BAR_H = 8;
+
+void drawFlashBar(int pct, uint16_t col, int phase = -1) {
+  tft.fillRoundRect(FLASH_BAR_X, FLASH_BAR_Y, FLASH_BAR_W, FLASH_BAR_H, 4, 0x2945);
+  if (phase >= 0) {                     // busy: a segment sliding along the track
+    int seg = FLASH_BAR_W / 4, x = FLASH_BAR_X + phase % (FLASH_BAR_W + seg) - seg;
+    int x0 = max(x, FLASH_BAR_X), x1 = min(x + seg, FLASH_BAR_X + FLASH_BAR_W);
+    if (x1 > x0) tft.fillRoundRect(x0, FLASH_BAR_Y, x1 - x0, FLASH_BAR_H, 4, col);
+  } else if (pct > 0) {
+    tft.fillRoundRect(FLASH_BAR_X, FLASH_BAR_Y, FLASH_BAR_W * min(pct, 100) / 100, FLASH_BAR_H, 4, col);
+  }
+}
+
+void drawFlashScreen(const char* title, const String& sub, uint16_t col) {
+  tft.fillScreen(TFT_BLACK);
+  drawLogo((SCR_W - 80) / 2, 30, 80);
+  tft.setTextDatum(MC_DATUM);
+  tft.setTextFont(4);
+  tft.setTextColor(TFT_WHITE, TFT_BLACK);
+  tft.drawString(title, SCR_W / 2, 140);
+  tft.setTextFont(2);
+  tft.setTextColor(col, TFT_BLACK);
+  tft.drawString(sub, SCR_W / 2, 172);
+}
+
+// "Updating firmware" with the sliding amber bar, for ms milliseconds
+void updatingScreen(uint32_t ms) {
+  idleMode = playerMode = inSettings = netMode = aboutMode = claudeMode = false;
+  dimmed = false;
+  setBacklight(255);
+  drawFlashScreen("Updating firmware", "Do not unplug NDeck", FLASH_COL);
+  Serial.println("FLASH ready");
+  Serial.flush();
+  for (uint32_t t0 = millis(), ph = 0; millis() - t0 < ms; ph += 6) {
+    drawFlashBar(0, FLASH_COL, ph);
+    delay(25);
+  }
+}
+
+// "Update complete" with the green bar filling up
+void updatedScreen() {
+  setBacklight(255);
+  drawFlashScreen("Update complete", "Now running v" FW_VERSION, OK_COL);
+  Serial.println("UPDATED v" FW_VERSION);
+  for (int p = 0; p <= 100; p += 2) { drawFlashBar(p, OK_COL); delay(30); }
+  delay(2000);
+}
+
+// FLASH over serial: the upload is about to start. Shows the screen and waits for the reset
+// into the bootloader; if no upload comes, restarts after 30 s.
+void flashWaitScreen() {
+  updatingScreen(30000);
+  ESP.restart();
+}
+
+// Test button / FLASHTEST: both screens as during a real update, then back to the deck.
+// Nothing is written. Runs from loop() so the web request is answered first.
+volatile bool flashTestPending = false;
+void redraw();
+void flashTestTick() {
+  if (!flashTestPending) return;
+  flashTestPending = false;
+  updatingScreen(5000);
+  updatedScreen();
+  lastActivity = millis();
+  setBacklight(fullBacklight());
+  redraw();
+}
+
+// First boot of a firmware that wasn't running before (told apart by the build's hash)
+void showUpdatedOnce() {
+  const esp_app_desc_t* d = esp_ota_get_app_description();
+  char id[17];
+  for (int i = 0; i < 8; i++) sprintf(id + i * 2, "%02x", d->app_elf_sha256[i]);
+  String last = prefs.getString("build", "");
+  Serial.printf("Build %s (last %s)\n", id, last.length() ? last.c_str() : "none");
+  if (last == id) return;
+  prefs.putString("build", id);
+  updatedScreen();
+}
+
+void drawVersionBadge(int x, int y, uint16_t bg);
+void drawSettingsHeader(const char* title);
+String fitText(const String& s, int maxW);
+// deck bar layout: logo at 26..46 x 4..24; the macro "M" tile beside it, same size and height,
+// at 50..70 (its glow reaches 48..72 x 2..26); the page name centred in 76..152
+static const int BADGE_TILE_X = 50, BADGE_X = 48, BADGE_Y = 2, BADGE_W = 25, BADGE_H = 25;
+static const int NAME_CX = 114, NAME_W = 76;
+void drawBar() {
+  if (inSettings) { toastUntil = 0; drawSettingsHeader("Settings"); return; }
+  toastUntil = 0;
+  tft.fillRect(0, 0, SCR_W, BAR_H, barBg());
+  if (theme == TH_EINK) tft.drawFastHLine(0, BAR_H - 1, SCR_W, TFT_BLACK);
+  if (theme == TH_HD) tft.drawFastHLine(0, BAR_H - 1, SCR_W, HD_BAR_LINE);
+  tft.setTextColor(barFg());
+  tft.setTextFont(2);
+  tft.setTextDatum(MC_DATUM);
+  int np = pages.size();
+  {
+    if (np > 1) {
+      tft.fillTriangle(10, ICON_Y, 20, ICON_Y - 7, 20, ICON_Y + 7, barFg());
+      tft.fillTriangle(SCR_W - 14, ICON_Y, SCR_W - 24, ICON_Y - 7, SCR_W - 24, ICON_Y + 7, barFg());
+    }
+    drawBarLogo(26);                         // NDeck logo; right of it the "M" while a macro plays
+    if (theme == TH_HD) {
+      Face bf = Face::flat(barBg());
+      hdText(HD_BAR, pages[page].name, NAME_CX, ICON_Y - 2, barFg(), bf, NAME_W);
+      tft.setTextFont(2);
+      tft.setTextColor(barFg());
+      tft.setTextDatum(MC_DATUM);
+    } else {
+      if (tft.textWidth(pages[page].name) > NAME_W) tft.setTextFont(1);
+      tft.drawString(fitText(pages[page].name, NAME_W), NAME_CX, ICON_Y - 2);
+    }
+    for (int i = 0; i < np; i++) {
+      int gap = np > 7 ? 8 : 10;             // up to 10 pages: the dots stay right of the M (x >= 78)
+      int px = NAME_CX - (np - 1) * gap / 2 + i * gap;
+      tft.fillCircle(px, BAR_H - 3, 2, i == page ? barFg() : theme == TH_EINK ? 0xC618 : 0x4208);
+    }
+    drawIcon(I_settings, GEAR_X, 0, GEAR_COL, barBg());
+  }
+  drawIcon(I_bedtime, SLEEP_X, 0, theme == TH_EINK ? TFT_BLACK : 0xBDFF, barBg());   // clock screen now
+  drawWifiIcon();
+  drawBtIcon();
+}
+
+bool pageOnScreen = false;    // the deck page is showing: page changes need no full clear
+
+void drawPage() {
+  // Clearing the whole screen makes it flash black; each key clears its own cell, so only do
+  // it when coming from another screen or after a theme change.
+  if (!pageOnScreen) tft.fillScreen(pageBg());
+  pageOnScreen = true;
+  drawBar();
+  for (int i = 0; i < 12; i++) drawButton(i, false);
+}
+
+// ---------------- Settings screen (Android-style list) ----------------
+//  <- Settings                                 [logo]
+//  (wifi)  Network & internet / Vic AP 201          >
+//  (bt)    Bluetooth / Connected - 1 paired PC      >
+//  (sun)   =========o----------             80%
+//  (layers) Theme / Classic                 o o o o o
+//  (Tt)    Button labels / Icons + text         [==o]
+//  (chip)  About NDeck / v2.8 - ESP32           >
+// Tiles: coloured rounded squares with a white icon. Rows are 35 px, the whole row is the target.
+// About NDeck opens the system cards (CPU / memory / storage).
+static const int CARD_Y = 32, CARD_H = 118, CARD_W = 102;
+static const int NET_Y = 154, NET_H = 38;
+static const int BRI_Y = 196, BRI_H = 40;
+static const int BTN_W = 48;
+
+uint32_t appUsed = 0, appTotal = 0;
+
+int cardX(int i) { return 4 + i * (CARD_W + 4); }
+
+void drawCardFrame(int i, const uint8_t* icon, const char* title, uint16_t accent) {
+  int x = cardX(i);
+  tft.fillRoundRect(x, CARD_Y, CARD_W, CARD_H, 8, CARD_BG);
+  drawIcon(icon, x + 6, CARD_Y + 5, accent, CARD_BG);
+  tft.setTextFont(2);
+  tft.setTextDatum(ML_DATUM);
+  tft.setTextColor(TFT_WHITE, CARD_BG);
+  tft.drawString(title, x + 38, CARD_Y + 19);
+}
+
+// prints one value line inside a card (line 0..3), padded to clear old text
+void cardLine(int i, int line, const String& s, uint16_t col = TFT_WHITE, int font = 2) {
+  int x = cardX(i) + 7;
+  int y = CARD_Y + 46 + line * 17;
+  tft.setTextFont(font);
+  tft.setTextDatum(ML_DATUM);
+  tft.setTextColor(col, CARD_BG);
+  tft.setTextPadding(CARD_W - 12);
+  tft.drawString(s, x, y);
+  tft.setTextPadding(0);
+}
+
+void drawCardValues() {
+  // CPU
+  uint32_t s = millis() / 1000;
+  char up[20];
+  if (s >= 86400) snprintf(up, sizeof(up), "up %lud %02luh", s / 86400, (s / 3600) % 24);
+  else            snprintf(up, sizeof(up), "up %02lu:%02lu:%02lu", s / 3600, (s / 60) % 60, s % 60);
+  cardLine(0, 0, String(ESP.getCpuFreqMHz()) + " MHz");
+  cardLine(0, 1, String(ESP.getChipCores()) + " cores");
+  cardLine(0, 2, up, TXT_DIM);
+  cardLine(0, 3, String(ESP.getChipModel()) + " r" + ESP.getChipRevision(), TXT_DIM, 1);
+
+  // Memory (heap)
+  uint32_t heap = ESP.getHeapSize(), freeH = ESP.getFreeHeap();
+  int usedPct = (heap - freeH) * 100 / heap;
+  cardLine(1, 0, "used " + String(usedPct) + "%");
+  cardLine(1, 1, "free " + fmtKB(freeH), TXT_DIM);
+  cardLine(1, 2, "of " + fmtKB(heap), TXT_DIM);
+  drawProgress(cardX(1) + 7, CARD_Y + 102, CARD_W - 14, 7, usedPct,
+               usedPct > 85 ? BAD_COL : 0x0596);
+
+  // Storage (flash)
+  int appPct = appTotal ? appUsed * 100 / appTotal : 0;
+  cardLine(2, 0, "flash " + fmtKB(ESP.getFlashChipSize()));
+  cardLine(2, 1, "app " + fmtKB(appUsed), TXT_DIM);
+  if (fsOk) cardLine(2, 2, "fs " + fmtKB(LittleFS.usedBytes()) + "/" + fmtKB(LittleFS.totalBytes()), TXT_DIM);
+  else      cardLine(2, 2, "fs error", BAD_COL);
+  drawProgress(cardX(2) + 7, CARD_Y + 102, CARD_W - 14, 7, appPct, 0x8A3F);
+}
+
+// "v2.4" pill, right-aligned at x, centred on y
+void drawVersionBadge(int x, int y, uint16_t bg) {
+  tft.setTextFont(1);
+  String v = "v" FW_VERSION;
+  int w = tft.textWidth(v) + 8;
+  tft.fillRoundRect(x - w, y - 6, w, 13, 6, OK_COL);
+  tft.setTextColor(TFT_BLACK, OK_COL);
+  tft.setTextDatum(MC_DATUM);
+  tft.drawString(v, x - w / 2, y + 1);
+  tft.setTextColor(TFT_WHITE, bg);
+  tft.setTextDatum(ML_DATUM);
+}
+
+String fitText(const String& s, int maxW);
+int bondCount();
+void setBrightness(int pct);
+static const int ST_Y0 = 30, ST_H = 35;          // list rows
+enum { SR_NET, SR_BT, SR_BRI, SR_THEME, SR_LABELS, SR_ABOUT, SR_COUNT };
+static const int SL_X = 54, SL_W = 206;          // brightness slider track
+static const uint16_t ST_BG = TFT_BLACK, ST_PRESSED = 0x2124, ST_DIVIDER = 0x18E3;
+int settingsPressed = -1;                        // row drawn highlighted (finger on it)
+bool briDrag = false;                            // finger dragging the brightness slider
+
+// "<- Title" app bar, the logo on the right (Settings, Network, About)
+void drawSettingsHeader(const char* title) {
+  tft.fillRect(0, 0, SCR_W, BAR_H, ST_BG);
+  for (int d = -1; d <= 0; d++) {                // arrow: 2 px thick
+    tft.drawFastHLine(10, ICON_Y + d, 14, TFT_WHITE);
+    tft.drawLine(10, ICON_Y + d, 16, ICON_Y - 6 + d, TFT_WHITE);
+    tft.drawLine(10, ICON_Y + d, 16, ICON_Y + 6 + d, TFT_WHITE);
+  }
+  tft.setTextDatum(ML_DATUM);
+  tft.setTextFont(4);
+  tft.setTextColor(TFT_WHITE, ST_BG);
+  tft.drawString(title, 36, ICON_Y + 1);
+  drawLogo(SCR_W - LOGO_S - 8, (BAR_H - LOGO_S) / 2, LOGO_S);
+  tft.drawFastHLine(0, BAR_H - 1, SCR_W, ST_DIVIDER);
+}
+
+void drawChevron(int x, int cy, uint16_t col) {
+  for (int d = 0; d < 2; d++) {
+    tft.drawLine(x + d, cy - 5, x + 5 + d, cy, col);
+    tft.drawLine(x + 5 + d, cy, x + d, cy + 5, col);
+  }
+}
+
+// Material switch: track 34x18, thumb on the right when on
+void drawSwitch(int x, int cy, bool on, uint16_t bg) {
+  uint16_t track = on ? OK_COL : 0x4A69, thumb = on ? TFT_WHITE : 0xBDF7;
+  tft.fillRoundRect(x, cy - 9, 34, 18, 9, track);
+  tft.fillCircle(on ? x + 25 : x + 9, cy, 6, thumb);
+}
+
+void settingsRowText(int y, const String& title, const String& sub, uint16_t subCol, uint16_t bg, int maxW = 230) {
+  tft.setTextDatum(ML_DATUM);
+  tft.setTextFont(2);
+  tft.setTextColor(TFT_WHITE, bg);
+  tft.drawString(fitText(title, maxW), 50, y + 11);
+  tft.setTextFont(1);
+  tft.setTextColor(subCol, bg);
+  tft.drawString(fitText(sub, maxW), 50, y + 26);
+}
+
+void drawSettingsRow(int i, bool pressed = false) {
+  int y = ST_Y0 + i * ST_H, cy = y + ST_H / 2;
+  uint16_t bg = pressed ? ST_PRESSED : ST_BG;
+  tft.fillRect(0, y, SCR_W, ST_H, bg);
+  if (i > 0 && !pressed) tft.drawFastHLine(50, y, SCR_W - 50, ST_DIVIDER);
+  static const uint8_t* const ICONS[SR_COUNT] = {I_wifi, I_bluetooth, I_light_mode, I_layers, I_text_fields, I_developer_board};
+  static const uint16_t TILES[SR_COUNT] = {0x1C9F, 0x5A9F, 0xFC60, 0xA25F, 0x05F3, 0x632C};
+  tft.fillRoundRect(9, cy - 15, 30, 30, 6, TILES[i]);   // coloured tile, white icon
+  drawIcon(ICONS[i], 10, cy - 14, TFT_WHITE, TILES[i]);
+
+  switch (i) {
+    case SR_NET: {
+      bool wOk = wifiLevel > 0;
+      String sub = wOk ? staSsid + "  " + String(WiFi.RSSI()) + " dBm"
+                 : apActive ? String("Setup network on: '" AP_SSID "'")
+                 : staSsid.length() ? staSsid + "  - connecting..." : String("Not set up");
+      settingsRowText(y, "Network & internet", sub, wOk ? TXT_DIM : apActive ? 0xFE60 : BAD_COL, bg);
+      drawChevron(300, cy, TXT_DIM);
+      break;
+    }
+    case SR_BT: {
+      bool bOk = ble.isConnected();
+      int n = bondCount();
+      String sub = String(bOk ? "Connected" : "Waiting for a PC") + "  -  " + n + (n == 1 ? " paired PC" : " paired PCs");
+      settingsRowText(y, "Bluetooth", sub, bOk ? TXT_DIM : BAD_COL, bg);
+      drawChevron(300, cy, TXT_DIM);
+      break;
+    }
+    case SR_BRI: {                                 // slider: tap or drag along it
+      int fill = SL_W * (brightnessPct - 10) / 90;
+      tft.fillRoundRect(SL_X, cy - 5, SL_W, 10, 5, 0x39E7);
+      if (fill > 0) tft.fillRoundRect(SL_X, cy - 5, max(fill, 10), 10, 5, 0xFC60);
+      tft.fillCircle(SL_X + fill, cy, 9, TFT_WHITE);
+      tft.fillCircle(SL_X + fill, cy, 4, 0xFC60);
+      tft.setTextDatum(MR_DATUM);
+      tft.setTextFont(2);
+      tft.setTextColor(TFT_WHITE, bg);
+      tft.setTextPadding(40);
+      tft.drawString(String(brightnessPct) + "%", 312, cy);
+      tft.setTextPadding(0);
+      break;
+    }
+    case SR_THEME: {
+      settingsRowText(y, "Theme", String(THEME_NAMES[theme]) + "  -  tap for the next one", TXT_DIM, bg, 170);
+      for (int k = 0; k < TH_COUNT; k++) {         // one dot per theme, the current one filled
+        int dx = 312 - (TH_COUNT - 1 - k) * 12;
+        if (k == theme) tft.fillCircle(dx, cy, 4, OK_COL);
+        else tft.drawCircle(dx, cy, 3, TXT_DIM);
+      }
+      break;
+    }
+    case SR_LABELS:
+      settingsRowText(y, "Button labels", iconsOnly ? "Icons only" : "Icons + text", TXT_DIM, bg);
+      drawSwitch(276, cy, !iconsOnly, bg);
+      break;
+    case SR_ABOUT:
+      settingsRowText(y, "About NDeck", "v" FW_VERSION "  -  " + String(ESP.getChipModel()) + "  -  CPU, memory, storage", TXT_DIM, bg);
+      drawChevron(300, cy, TXT_DIM);
+      break;
+  }
+}
+
+// the old entry points, still called when the network / brightness change
+void drawNetRow() { if (inSettings) { drawSettingsRow(SR_NET); drawSettingsRow(SR_BT); } }
+void drawBrightness(int = 0) { if (inSettings) drawSettingsRow(SR_BRI); }
+
+void drawSettings() {
+  pageOnScreen = false;
+  tft.fillScreen(ST_BG);
+  toastUntil = 0;
+  drawSettingsHeader("Settings");
+  for (int i = 0; i < SR_COUNT; i++) drawSettingsRow(i);
+}
+
+// About NDeck: the system cards, then firmware / address
+void drawAbout() {
+  pageOnScreen = false;
+  tft.fillScreen(ST_BG);
+  drawSettingsHeader("About NDeck");
+  drawCardFrame(0, I_memory, "CPU", 0xFC60);
+  drawCardFrame(1, I_developer_board, "Memory", 0x0596);
+  drawCardFrame(2, I_sd_storage, "Storage", 0x8A3F);
+  drawCardValues();
+  int y = CARD_Y + CARD_H + 4;
+  tft.fillRoundRect(4, y, SCR_W - 8, SCR_H - y - 4, 8, CARD_BG);
+  tft.setTextDatum(ML_DATUM);
+  tft.setTextFont(2);
+  tft.setTextColor(TFT_WHITE, CARD_BG);
+  tft.drawString("Firmware", 14, y + 14);
+  drawVersionBadge(SCR_W - 14, y + 14, CARD_BG);
+  tft.setTextFont(1);
+  tft.setTextColor(TXT_DIM, CARD_BG);
+  tft.drawString("http://" DECK_HOSTNAME ".local", 14, y + 36);
+  tft.setTextDatum(MR_DATUM);
+  tft.drawString(wifiLevel > 0 ? WiFi.localIP().toString() : String("no WiFi"), SCR_W - 14, y + 36);
+  tft.setTextDatum(ML_DATUM);
+  tft.drawString("Bluetooth name: NDeck", 14, y + 54);
+}
+
+void enterNet();
+void enterSettings() {
+  aboutMode = netMode = false;
+  inSettings = true;
+  settingsPressed = -1;
+  lastActivity = millis();
+  drawSettings();
+}
+void leaveSettings() {
+  inSettings = aboutMode = false;
+  briDrag = false;
+  lastActivity = millis();
+  drawPage();
+}
+
+void setBrightnessAt(int x, bool save) {        // slider position -> 10..100 %, steps of 5
+  int pct = 10 + (constrain(x, SL_X, SL_X + SL_W) - SL_X) * 90 / SL_W;
+  pct = constrain((pct + 2) / 5 * 5, 10, 100);
+  if (pct != brightnessPct || save) {
+    if (save) setBrightness(pct);                // also stores it
+    else { brightnessPct = pct; setBacklight(fullBacklight()); }
+    drawSettingsRow(SR_BRI);
+  }
+}
+
+void settingsTouch(int x, int y) {
+  if (y < BAR_H) { if (x < 140) leaveSettings(); return; }
+  int i = (y - ST_Y0) / ST_H;
+  if (y < ST_Y0 || i < 0 || i >= SR_COUNT) return;
+  switch (i) {
+    case SR_NET: case SR_BT:
+      drawSettingsRow(i, true); delay(70); enterNet(); break;
+    case SR_ABOUT:
+      drawSettingsRow(i, true); delay(70);
+      inSettings = false; aboutMode = true; drawAbout(); break;
+    case SR_BRI:
+      briDrag = true; setBrightnessAt(x, false); break;
+    case SR_THEME:
+      theme = (theme + 1) % TH_COUNT;
+      prefs.putUChar("theme", theme);
+      drawSettingsRow(i, true);
+      settingsPressed = i;                         // un-highlighted when the finger lifts
+      break;
+    case SR_LABELS:
+      iconsOnly = !iconsOnly;
+      prefs.putBool("iconsOnly", iconsOnly);
+      drawSettingsRow(i, true);
+      settingsPressed = i;
+      break;
+  }
+}
+
+void settingsRelease() {
+  if (briDrag) { briDrag = false; setBrightness(brightnessPct); }   // store the final value
+  if (settingsPressed >= 0 && inSettings) drawSettingsRow(settingsPressed);
+  settingsPressed = -1;
+}
+
+// ---------------- Network screen (Settings > tap the WiFi / Bluetooth row) ----------------
+// WiFi: status, and the setup network (to pick another WiFi from a phone).
+// Bluetooth: status, paired PCs, re-pair. Reset network: forget WiFi + pairings, restart.
+// Re-pair and Reset ask for a second tap (the button turns red for 4 s).
+bool apManual = false;                 // setup network opened from this screen (stays on while connected)
+uint32_t apManualAt = 0;
+static const uint32_t AP_MANUAL_MS = 10 * 60000UL;   // ...for 10 minutes
+enum { NB_NONE = -1, NB_SETUP, NB_REPAIR, NB_RESET, NB_BACK };
+int netArmed = NB_NONE;                // button waiting for its confirming tap
+uint32_t netArmedAt = 0;
+static const int NW_Y = 34, NW_H = 76, NB_Y = 116, NB_H = 58, NR_Y = 180, NR_H = 54;
+static const int NBTN_X = 214, NBTN_W = 96, NBTN_H = 30;
+volatile bool netResetPending = false;   // set by POST /api/network/reset, done in loop()
+
+void startAP();
+void stopAP();
+
+int bondCount() { return esp_ble_get_bond_device_num(); }
+
+void forgetPairings() {
+  int n = esp_ble_get_bond_device_num();
+  if (n <= 0) return;
+  esp_ble_bond_dev_t* list = (esp_ble_bond_dev_t*)malloc(sizeof(esp_ble_bond_dev_t) * n);
+  if (!list) return;
+  esp_ble_get_bond_device_list(&n, list);
+  for (int i = 0; i < n; i++) esp_ble_remove_bond_device(list[i].bd_addr);   // also drops the link
+  free(list);
+  Serial.printf("Bluetooth: %d pairing(s) forgotten\n", n);
+}
+
+void drawNetButton(int id, int x, int y, int w, int h, const char* label, bool enabled = true) {
+  bool armed = netArmed == id;
+  uint16_t bg = armed ? BAD_COL : enabled ? 0x4A69 : 0x2945;
+  tft.fillRoundRect(x, y, w, h, 6, bg);
+  tft.setTextDatum(MC_DATUM);
+  tft.setTextFont(2);
+  tft.setTextColor(enabled ? TFT_WHITE : TXT_DIM, bg);
+  tft.drawString(armed ? "Sure? Tap" : label, x + w / 2, y + h / 2);
+}
+
+void drawNetScreen() {
+  pageOnScreen = false;
+  tft.fillScreen(TFT_BLACK);
+  drawSettingsHeader("Network");               // tap: back to Settings
+
+  // WiFi
+  bool wOk = wifiLevel > 0;
+  tft.fillRoundRect(4, NW_Y, SCR_W - 8, NW_H, 8, CARD_BG);
+  drawIcon(I_wifi, 10, NW_Y + 6, wOk ? OK_COL : apActive ? 0xFE60 : BAD_COL, CARD_BG);
+  tft.setTextDatum(ML_DATUM);
+  tft.setTextFont(2);
+  tft.setTextColor(TFT_WHITE, CARD_BG);
+  String ssid = staSsid.length() ? staSsid : String("No WiFi saved");
+  if (ssid.length() > 20) ssid = ssid.substring(0, 19) + ".";
+  tft.drawString(ssid, 44, NW_Y + 14);
+  tft.setTextFont(1);
+  tft.setTextColor(wOk ? OK_COL : BAD_COL, CARD_BG);
+  tft.drawString(wOk ? "Connected  " + String(WiFi.RSSI()) + " dBm" : staSsid.length() ? "Not connected" : "Not set up", 44, NW_Y + 32);
+  tft.setTextColor(TXT_DIM, CARD_BG);
+  if (apActive) {                          // how to change the WiFi from a phone
+    tft.setTextColor(0xFE60, CARD_BG);
+    tft.drawString("Phone: join WiFi '" AP_SSID "'", 10, NW_Y + 50);
+    tft.drawString("pw " AP_PASSWORD " > 192.168.4.1", 10, NW_Y + 64);
+  } else if (wOk) {
+    tft.drawString("http://" DECK_HOSTNAME ".local", 10, NW_Y + 50);
+    tft.drawString(WiFi.localIP().toString(), 10, NW_Y + 64);
+  } else {
+    tft.drawString("Change it: tap Setup WiFi", 10, NW_Y + 50);
+  }
+  // Setup network on/off. Off only when the home WiFi works (otherwise it reopens by itself).
+  if (apActive) drawNetButton(NB_SETUP, NBTN_X, NW_Y + 8, NBTN_W, NBTN_H, wOk ? "Stop setup" : "Setup on", wOk);
+  else          drawNetButton(NB_SETUP, NBTN_X, NW_Y + 8, NBTN_W, NBTN_H, "Setup WiFi");
+
+  // Bluetooth
+  bool bOk = ble.isConnected();
+  int bonds = bondCount();
+  tft.fillRoundRect(4, NB_Y, SCR_W - 8, NB_H, 8, CARD_BG);
+  drawIcon(I_bluetooth, 10, NB_Y + 6, bOk ? OK_COL : BAD_COL, CARD_BG);
+  tft.setTextDatum(ML_DATUM);
+  tft.setTextFont(2);
+  tft.setTextColor(TFT_WHITE, CARD_BG);
+  tft.drawString("Bluetooth: NDeck", 44, NB_Y + 14);
+  tft.setTextFont(1);
+  tft.setTextColor(bOk ? OK_COL : BAD_COL, CARD_BG);
+  tft.drawString(bOk ? "Connected to your PC" : "Waiting for a PC", 44, NB_Y + 32);
+  tft.setTextColor(TXT_DIM, CARD_BG);
+  tft.drawString(String(bonds) + (bonds == 1 ? " paired PC" : " paired PCs"), 44, NB_Y + 46);
+  drawNetButton(NB_REPAIR, NBTN_X, NB_Y + 14, NBTN_W, NBTN_H, "Re-pair");
+
+  // Reset network
+  bool armed = netArmed == NB_RESET;
+  tft.fillRoundRect(4, NR_Y, SCR_W - 8, NR_H, 8, armed ? BAD_COL : CARD_BG);
+  tft.drawRoundRect(4, NR_Y, SCR_W - 8, NR_H, 8, BAD_COL);
+  tft.setTextDatum(MC_DATUM);
+  tft.setTextFont(2);
+  tft.setTextColor(armed ? TFT_WHITE : BAD_COL, armed ? BAD_COL : CARD_BG);
+  tft.drawString(armed ? "Tap again to reset the network" : "Reset network", SCR_W / 2, NR_Y + 18);
+  tft.setTextFont(1);
+  tft.setTextColor(armed ? TFT_WHITE : TXT_DIM, armed ? BAD_COL : CARD_BG);
+  tft.drawString("Forgets the WiFi and Bluetooth pairings, then restarts", SCR_W / 2, NR_Y + 38);
+}
+
+void enterNet() {
+  netMode = true;
+  inSettings = false;
+  netArmed = NB_NONE;
+  toastUntil = 0;
+  drawNetScreen();
+}
+
+void exitNet() {
+  netMode = false;
+  enterSettings();
+}
+
+// Forget the WiFi and every Bluetooth pairing, then restart: the deck opens its setup network.
+void resetNetwork() {
+  Serial.println("NETWORK RESET - forgetting WiFi and Bluetooth pairings, rebooting");
+  prefs.remove("ssid");
+  prefs.remove("pass");
+  forgetPairings();
+  setBacklight(255);
+  tft.fillScreen(TFT_BLACK);
+  drawLogo((SCR_W - 64) / 2, 30, 64);
+  tft.setTextDatum(MC_DATUM);
+  tft.setTextFont(4);
+  tft.setTextColor(TFT_WHITE, TFT_BLACK);
+  tft.drawString("Network reset", SCR_W / 2, 124);
+  tft.setTextFont(2);
+  tft.setTextColor(TXT_DIM, TFT_BLACK);
+  tft.drawString("Restarting in setup mode...", SCR_W / 2, 152);
+  tft.drawString("On the PC: remove NDeck from Bluetooth,", SCR_W / 2, 186);
+  tft.drawString("then add it again", SCR_W / 2, 204);
+  delay(2500);
+  ESP.restart();
+}
+
+void netTouch(int x, int y) {
+  if (y < BAR_H && x < 120) { exitNet(); return; }
+  int b = NB_NONE;
+  bool inBtnX = x >= NBTN_X - 6 && x < NBTN_X + NBTN_W + 4;
+  if (inBtnX && y >= NW_Y && y < NW_Y + NW_H / 2 + 8) b = NB_SETUP;
+  else if (inBtnX && y >= NB_Y && y < NB_Y + NB_H) b = NB_REPAIR;
+  else if (y >= NR_Y - 2) b = NB_RESET;
+  if (b == NB_NONE) return;
+
+  if (b == NB_SETUP) {
+    netArmed = NB_NONE;
+    if (!apActive) {
+      apManual = true;
+      apManualAt = millis();
+      drawNetButton(NB_SETUP, NBTN_X, NW_Y + 8, NBTN_W, NBTN_H, "Opening...", false);
+      startAP();
+    } else if (wifiLevel > 0) {
+      apManual = false;
+      stopAP();
+    }
+    drawNetScreen();
+    return;
+  }
+  if (netArmed != b || millis() - netArmedAt > 4000) {   // first tap: arm it
+    netArmed = b;
+    netArmedAt = millis();
+    drawNetScreen();
+    return;
+  }
+  netArmed = NB_NONE;
+  if (b == NB_RESET) { resetNetwork(); return; }
+  forgetPairings();                          // re-pair: the PC must add NDeck again
+  delay(300);
+  BLEDevice::startAdvertising();
+  drawNetScreen();
+}
+
+void netTick() {
+  if (netResetPending) { netResetPending = false; delay(400); resetNetwork(); }
+  if (apManual && millis() - apManualAt > AP_MANUAL_MS) apManual = false;   // wifiTick closes it
+  if (!netMode) return;
+  if (netArmed != NB_NONE && millis() - netArmedAt > 4000) { netArmed = NB_NONE; drawNetScreen(); }
+  static uint32_t last = 0;                  // refresh the status (connected, pairings) every 3 s
+  static String lastKey;
+  if (millis() - last < 3000) return;
+  last = millis();
+  char k[40];
+  snprintf(k, sizeof(k), "%d,%d,%d,%d,%d", wifiLevel > 0, apActive, ble.isConnected(), bondCount(), (int)WiFi.RSSI() / 5);
+  String key = k;
+  if (key != lastKey) { lastKey = key; drawNetScreen(); }
+}
+
+void drawIdle();
+void enterIdle();
+void drawPlayer();
+void enterPlayer();
+void enterClaude();
+void drawClaudeView();
+void redraw() {
+  if (idleMode) drawIdle();
+  else if (playerMode) drawPlayer();
+  else if (claudeMode) drawClaudeView();
+  else if (netMode) drawNetScreen();
+  else if (aboutMode) drawAbout();
+  else if (inSettings) drawSettings();
+  else drawPage();
+}
+
+void setBrightness(int pct) {
+  brightnessPct = constrain(pct, 10, 100);
+  dimmed = false;
+  lastActivity = millis();
+  setBacklight(fullBacklight());
+  prefs.putUChar("bright", brightnessPct);
+}
+
+// ---------------- Minimal HTTP client ----------------
+// Plain HTTP/1.0 (no chunked replies). Used instead of HTTPClient, which links the whole
+// TLS stack into the firmware. url: http://host[:port]/path. Sends the request, skips the
+// response headers and returns the status code (<0 = no connection); the body can then be
+// read from c.
+int httpOpen(WiFiClient& c, const char* method, const String& url, uint32_t timeoutMs, bool sendKey) {
+  if (!url.startsWith("http://")) return -1;
+  int slash = url.indexOf('/', 7);
+  String host = slash < 0 ? url.substring(7) : url.substring(7, slash);
+  int colon = host.indexOf(':');
+  uint16_t port = colon < 0 ? 80 : host.substring(colon + 1).toInt();
+  if (colon >= 0) host.remove(colon);
+  if (!c.connect(host.c_str(), port, timeoutMs)) return -1;
+  c.setTimeout((timeoutMs + 999) / 1000);   // seconds
+  c.print(String(method) + " " + (slash < 0 ? "/" : url.c_str() + slash) + " HTTP/1.0\r\nHost: " + host +
+          (sendKey ? "\r\nX-Api-Key: " + apiKey : String()) + "\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
+  String line = c.readStringUntil('\n');    // "HTTP/1.1 200 OK"
+  int code = line.startsWith("HTTP/") ? line.substring(9, 12).toInt() : -2;
+  while (line.length() > 1) line = c.readStringUntil('\n');   // headers end with an empty line
+  return code;
+}
+
+// ---------------- Open a program on the PC ----------------
+// The deck POSTs  <pcUrl>/api/launch/<button id>/  (header X-Api-Key) to the Django manager,
+// which opens the program. Runs in a background task so the screen stays responsive.
+volatile bool launchBusy = false;
+volatile int  launchResult = 0;      // set by the task: HTTP status, or -1 = PC not reachable
+
+void launchTask(void* arg) {
+  String* url = (String*)arg;
+  WiFiClient c;
+  int code = httpOpen(c, "POST", *url, 6000, true);
+  c.stop();
+  Serial.printf("APP %s -> %d\n", url->c_str(), code);
+  svcHit(SV_LAUNCH, code);
+  delete url;
+  launchResult = code == 0 ? -1 : code;
+  launchBusy = false;
+  vTaskDelete(nullptr);
+}
+
+bool launchOnPc(const RtButton& b) {
+  if (pcUrl.isEmpty() || b.id == 0) { showToast("Sync from the NDeck Manager first", BAD_COL); return false; }
+  if (wifiLevel <= 0)               { showToast("No WiFi - can't reach the PC", BAD_COL); return false; }
+  if (launchBusy) return false;
+  launchBusy = true;
+  String* url = new String(pcUrl + "/api/launch/" + String(b.id) + "/");
+  if (xTaskCreate(launchTask, "launch", 6144, url, 1, nullptr) != pdPASS) {
+    delete url;
+    launchBusy = false;
+    return false;
+  }
+  showToast("Opening " + b.label + "...", 0x2B0C);
+  return true;
+}
+
+void launchFeedback() {              // called from loop(): show how the launch went
+  int r = launchResult;
+  if (r == 0 || launchBusy) return;
+  launchResult = 0;
+  if (r == 200)      return;          // the toast already says "Opening ..."
+  if (r < 0)        showToast("PC not reachable - is NDeck Manager running?", BAD_COL);
+  else if (r == 401) showToast("PC refused: API keys differ", BAD_COL);
+  else if (r == 404) showToast("Unknown button - sync again", BAD_COL);
+  else               showToast("PC could not open it (" + String(r) + ")", BAD_COL);
+}
+
+// ---------------- Actions ----------------
+void pressModifiers(uint8_t m) {
+  if (m & M_CTRL)  ble.press(KEY_LEFT_CTRL);
+  if (m & M_SHIFT) ble.press(KEY_LEFT_SHIFT);
+  if (m & M_ALT)   ble.press(KEY_LEFT_ALT);
+  if (m & M_GUI)   ble.press(KEY_LEFT_GUI);
+}
+
+// holdKeys=false turns HOLD buttons into a short tap (used by the remote API)
+// ---------------- Macro player ----------------
+// Steps: op << 24 | value.  1 = key down, 2 = key up, 3 = wait (ms), 4 = media key
+// (byte0 | byte1 << 8), 5 = type one character, 6 = end of one step (sequence mode).
+// The manager already applied the macro's delay mode (recorded / fixed / none) to the waits.
+// Played from loop() without blocking, so the screen and WiFi stay responsive.
+// Play modes (per key):
+//   once     whole macro once; touching the key again stops it
+//   repeat   rep times; touching again stops it
+//   toggle   loops until the key is touched again (the key stays lit)
+//   hold     loops while the key is held, stops when the finger lifts
+//   sequence each touch plays the next step only, then waits for the next touch
+enum : uint8_t { MOP_DOWN = 1, MOP_UP, MOP_WAIT, MOP_MEDIA, MOP_CHAR, MOP_MARK };
+enum : uint8_t { MM_ONCE, MM_REPEAT, MM_TOGGLE, MM_HOLD, MM_SEQUENCE };
+std::vector<uint32_t> macroSteps;
+size_t   macroPos = 0;
+uint8_t  macroLeft = 0;              // repetitions still to play (0 = idle)
+bool     macroLoop = false;          // toggle / hold: repeat until stopped
+bool     macroSeq = false;           // sequence: stop at the next step mark
+uint32_t macroAt = 0;                // next step is due then
+int      macroPg = -1, macroIdx = -1;   // the key that started it (-1: the manager's Play button)
+uint32_t macroStartedAt = 0;
+int      litPg = -1, litIdx = -1;    // a short macro's key stays lit until litUntil
+uint32_t litUntil = 0;
+static const uint32_t MIN_LIT_MS = 400;
+
+bool macroPlaying() { return macroLeft > 0; }
+bool macroKeyActive(int pg, int idx) { return macroLeft > 0 && macroPg == pg && macroIdx == idx; }
+bool keyLit(int pg, int idx) {
+  return macroKeyActive(pg, idx) || (pg == litPg && idx == litIdx && (int32_t)(litUntil - millis()) > 0);
+}
+void macroKeyRedraw(int pg, int idx);
+void macroStop() {
+  bool was = macroLeft > 0;
+  int pg = macroPg, idx = macroIdx;
+  macroLeft = 0;
+  macroLoop = macroSeq = false;
+  macroSteps.clear();
+  macroSteps.shrink_to_fit();
+  ble.releaseAll();
+  macroPg = macroIdx = -1;
+  if (was && idx >= 0 && millis() - macroStartedAt < MIN_LIT_MS) {   // too short to be seen: stay lit
+    litPg = pg; litIdx = idx; litUntil = macroStartedAt + MIN_LIT_MS;
+  }
+  if (was) macroKeyRedraw(pg, idx);  // key back to its colour (or still lit), logo back in the bar
+}
+void macroStart(const std::vector<uint32_t>& steps, uint8_t rep, int pg = -1, int idx = -1,
+                uint8_t mode = MM_REPEAT, size_t from = 0) {
+  macroStop();
+  if (steps.empty()) return;
+  macroSteps = steps;
+  macroPos = from < steps.size() ? from : 0;
+  macroLoop = mode == MM_TOGGLE || mode == MM_HOLD;
+  macroSeq = mode == MM_SEQUENCE;
+  macroLeft = mode == MM_REPEAT && rep ? rep : 1;
+  macroAt = millis();
+  macroPg = pg;
+  macroIdx = idx;
+  macroStartedAt = millis();
+  svcHit(SV_MACRO);
+  macroKeyRedraw(pg, idx);
+}
+void macroSeqSave(size_t pos) {      // sequence: where the key's next touch continues
+  if (macroPg >= 0 && macroPg < (int)pages.size() && macroIdx >= 0 && macroIdx < 12)
+    pages[macroPg].btn[macroIdx].seqPos = pos < macroSteps.size() ? pos : 0;
+}
+void macroTick() {
+  if (!macroLeft) return;
+  if (!ble.isConnected()) { macroStop(); return; }
+  for (int n = 0; n < 8 && macroLeft && (int32_t)(millis() - macroAt) >= 0; n++) {
+    if (macroPos >= macroSteps.size()) {            // one round done
+      ble.releaseAll();
+      macroPos = 0;
+      if (macroSeq) { macroSeqSave(0); macroStop(); return; }
+      if (!macroLoop && --macroLeft == 0) { macroStop(); return; }
+      macroAt = millis() + 30;
+      return;
+    }
+    uint32_t s = macroSteps[macroPos++];
+    uint8_t op = s >> 24;
+    uint32_t v = s & 0xFFFFFF;
+    if (op == MOP_MARK) {
+      if (macroSeq) { macroSeqSave(macroPos); macroStop(); return; }
+      continue;
+    }
+    switch (op) {
+      case MOP_DOWN:  ble.press((uint8_t)v);   macroAt = millis() + 5; break;
+      case MOP_UP:    ble.release((uint8_t)v); macroAt = millis() + 5; break;
+      case MOP_WAIT:  macroAt = millis() + v; break;
+      case MOP_MEDIA: { MediaKeyReport r = {(uint8_t)(v & 0xFF), (uint8_t)(v >> 8)}; ble.write(r); macroAt = millis() + 10; break; }
+      case MOP_CHAR:  ble.write((uint8_t)v); macroAt = millis() + (v == '\n' ? 150 : 15); break;
+      default: break;
+    }
+  }
+}
+
+// The key of a running macro is drawn red (drawButtonBody); this redraws it when the macro
+// starts or stops, and puts the logo back in the bar when it stops.
+void macroKeyRedraw(int pg, int idx) {
+  if (deckHidden()) return;
+  if (!inSettings && pageOnScreen && pg == page && idx >= 0 && idx < 12) drawButton(idx, false);
+  if (!macroPlaying() && !toastUntil && !inSettings) tft.fillRect(BADGE_X, BADGE_Y, BADGE_W, BADGE_H, barBg());
+}
+
+// While a macro plays: a red "M" pulsing with a red glow where the logo is in the top bar
+void macroBadgeTick() {
+  if (litPg >= 0 && (int32_t)(millis() - litUntil) >= 0) {   // a short macro's key: lit long enough
+    int pg = litPg, idx = litIdx;
+    litPg = litIdx = -1;
+    macroKeyRedraw(pg, idx);
+  }
+  static uint32_t last = 0;
+  if (!macroPlaying() || deckHidden() || inSettings || toastUntil || millis() - last < 40) return;
+  last = millis();
+  float s = 0.5f - 0.5f * cosf(2 * PI * (millis() % 1200) / 1200.0f);   // 0..1..0, 1.2 s
+  uint16_t bg = barBg();
+  // the M tile has the logo's size, top and corners (logo: 26..46 x 4..24, radius 4)
+  int x = BADGE_TILE_X, y = 4, s20 = LOGO_S, cx = x + s20 / 2, cy = y + s20 / 2;
+  tft.startWrite();
+  tft.fillRect(BADGE_X, BADGE_Y, BADGE_W, BADGE_H, bg);
+  for (int r = 2; r >= 1; r--) {                       // glow: two rings around the tile, brighter inside
+    uint8_t a = (uint8_t)((60 + 70 * (2 - r)) * (0.35f + 0.65f * s));
+    tft.fillRoundRect(x - r, y - r, s20 + 2 * r, s20 + 2 * r, 4 + r, mix(MACRO_ON_COL, bg, a));
+  }
+  uint16_t core = theme == TH_EINK ? TFT_WHITE : 0x18A2;
+  tft.fillRoundRect(x, y, s20, s20, 4, core);
+  uint16_t ink = mix(0xFAEB, MACRO_ON_COL, (uint8_t)(255 * s));   // brighter at the peak
+  tft.setTextFont(2);
+  tft.setTextDatum(MC_DATUM);
+  tft.setTextColor(ink);
+  tft.drawString("M", cx, cy + 1);
+  tft.drawString("M", cx + 1, cy + 1);                 // bold
+  tft.endWrite();
+}
+
+bool runAction(int pg, int idx, bool holdKeys = true) {
+  const RtButton& b = pages[pg].btn[idx];
+  if (b.type == ACT_NONE) return false;
+
+  // Always report on USB serial for the companion app
+  Serial.printf("BTN %d %d %s\n", pg, idx, b.label.c_str());
+
+  if (b.type == ACT_PC) return true;
+  if (b.type == ACT_APP) return launchOnPc(b);      // WiFi, no Bluetooth needed
+  if (b.type == ACT_SLEEP) { enterIdle(); return true; }
+  if (b.type == ACT_PLAYER) { enterPlayer(); return true; }
+  if (b.type == ACT_CLAUDE) { enterClaude(); return true; }
+  if (!ble.isConnected()) {
+    setLed(true, false, false);  // red flash = not paired
+    delay(80);
+    return false;
+  }
+  switch (b.type) {
+    case ACT_KEYS:
+      svcHit(SV_BLE_KEYS);
+      pressModifiers(b.mods);
+      ble.press(b.key);
+      delay(30);
+      ble.releaseAll();
+      break;
+    case ACT_HOLD:                 // released when the finger lifts (see loop)
+      svcHit(SV_BLE_KEYS);
+      pressModifiers(b.mods);
+      ble.press(b.key);
+      if (!holdKeys) { delay(100); ble.releaseAll(); }
+      break;
+    case ACT_MEDIA:
+      svcHit(SV_BLE_MEDIA);
+      ble.write(b.media);
+      break;
+    case ACT_MACRO: {
+      // touching the key that is playing stops it (hold mode: lifting the finger does)
+      if (macroKeyActive(pg, idx) && b.mmode != MM_HOLD) { macroStop(); break; }
+      uint8_t mode = b.mmode;
+      if (mode == MM_HOLD && !holdKeys) mode = MM_ONCE;   // remote press: no finger to lift
+      macroStart(b.macro, b.rep, pg, idx, mode, mode == MM_SEQUENCE ? b.seqPos : 0);
+      break;
+    }
+    case ACT_TEXT:
+      svcHit(SV_BLE_TEXT);
+      for (const char* p = b.text.c_str(); *p; p++) {
+        ble.write((uint8_t)*p);
+        delay(*p == '\n' ? 150 : 15);   // give games time to open/close chat
+      }
+      break;
+    default: break;
+  }
+  return true;
+}
+
+// ---------------- Weather (Open-Meteo: free, no API key) ----------------
+struct Weather {
+  bool  ok = false;
+  float temp = 0, feels = 0, wind = 0;
+  int   hum = 0, code = 0;
+  bool  day = true;
+  int   dCode[4] = {0, 0, 0, 0};
+  float dMax[4] = {0, 0, 0, 0}, dMin[4] = {0, 0, 0, 0};
+  int   dWday[4] = {0, 0, 0, 0};    // 0 = Sunday
+  long  utcOffset = 0;
+};
+Weather weather;                    // what the screen shows (main loop only)
+Weather weatherNew;                 // written by the download task
+volatile bool weatherBusy = false, weatherReady = false;
+volatile int  weatherHttp = 0;      // last result: HTTP status, <0 = error, 0 = not tried yet
+uint32_t weatherLast = 0;
+String weatherUrl;
+static const uint32_t WEATHER_EVERY_MS = 15UL * 60 * 1000, WEATHER_RETRY_MS = 60UL * 1000;
+
+int weekdayOf(int y, int m, int d) {          // Sakamoto's method, 0 = Sunday
+  static const int t[] = {0, 3, 2, 5, 0, 3, 5, 1, 4, 6, 2, 4};
+  if (m < 3) y--;
+  return (y + y / 4 - y / 100 + y / 400 + t[m - 1] + d) % 7;
+}
+
+void weatherTask(void*) {
+  Weather w;
+  WiFiClient http;
+  int code = httpOpen(http, "GET", weatherUrl, 8000, false);   // no API key to third parties
+  {
+    if (code == 200) {
+      JsonDocument doc;
+      if (!deserializeJson(doc, http)) {      // parsed straight from the connection
+        JsonObject c = doc["current"];
+        w.temp  = c["temperature_2m"] | 0.0f;
+        w.feels = c["apparent_temperature"] | 0.0f;
+        w.hum   = c["relative_humidity_2m"] | 0;
+        w.wind  = c["wind_speed_10m"] | 0.0f;
+        w.code  = c["weather_code"] | 0;
+        w.day   = (c["is_day"] | 1) == 1;
+        w.utcOffset = doc["utc_offset_seconds"] | 0;
+        JsonObject d = doc["daily"];
+        for (int i = 0; i < 4; i++) {
+          w.dCode[i] = d["weather_code"][i] | 0;
+          w.dMax[i]  = d["temperature_2m_max"][i] | 0.0f;
+          w.dMin[i]  = d["temperature_2m_min"][i] | 0.0f;
+          const char* day = d["time"][i] | "2000-01-01";        // YYYY-MM-DD
+          w.dWday[i] = weekdayOf(atoi(day), atoi(day + 5), atoi(day + 8));
+        }
+        w.ok = !c.isNull();
+      }
+      if (!w.ok) code = -2;
+    }
+    http.stop();
+  }
+  Serial.printf("Weather update: %d\n", code);
+  weatherHttp = code;
+  svcHit(SV_WEATHER, code);
+  if (w.ok) { weatherNew = w; weatherReady = true; }
+  weatherBusy = false;
+  vTaskDelete(nullptr);
+}
+
+void drawIdleWeather();
+void drawIdleBottom();
+extern volatile bool stocksBusy;
+bool haveWeather() { return weather.ok; }
+void weatherTick() {
+  if (weatherReady && !weatherBusy) {           // a download finished
+    weather = weatherNew;
+    weatherReady = false;
+    tzOffset = weather.utcOffset;
+    if (idleMode) drawIdle();
+  }
+  if (!hasLocation || wifiLevel <= 0 || weatherBusy || stocksBusy || trackBusy || claudeBusy) return;   // one download at a time
+  uint32_t every = weather.ok && weatherHttp == 200 ? WEATHER_EVERY_MS : WEATHER_RETRY_MS;
+  if (!weatherDue && millis() - weatherLast < every) return;
+  char url[320];
+  snprintf(url, sizeof(url),
+           "http://api.open-meteo.com/v1/forecast?latitude=%.4f&longitude=%.4f"
+           "&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m,is_day"
+           "&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=4%s",
+           wLat, wLon, wFahrenheit ? "&temperature_unit=fahrenheit&wind_speed_unit=mph" : "");
+  weatherUrl = url;
+  weatherDue = false;
+  weatherLast = millis();
+  weatherBusy = true;
+  if (xTaskCreate(weatherTask, "weather", 6144, nullptr, 1, nullptr) != pdPASS) {
+    weatherBusy = false;                         // no RAM for the task right now: try again in 5 s
+    weatherLast = millis() - every + 5000;
+  }
+}
+
+// ---------------- Stocks (through the manager: the deck has no HTTPS) ----------------
+// GET <pcUrl>/api/board/stocks/  ->  {"range":"1 day","stocks":[{"s","p","c","b","cur","pts":[...]}]}
+static const int STOCK_MAX = 3, STOCK_PTS = 48;
+struct Stock {
+  char  sym[11];
+  char  cur[4];
+  float price, change, base;        // change in %, base = previous close / start of the range
+  uint8_t n;
+  float pts[STOCK_PTS];
+};
+Stock stocks[STOCK_MAX], stocksNew[STOCK_MAX];
+int   stockCount = 0, stocksNewCount = 0;
+char  stockRange[12] = "";
+volatile bool stocksBusy = false, stocksReady = false;
+volatile int  stocksHttp = 0;
+uint32_t stocksLast = 0;
+uint16_t stocksVer = 0;             // bumped when what the stock cards show changes
+String stocksUrl;
+char  stocksErr[24] = "";
+static const uint32_t STOCKS_EVERY_MS = 5UL * 60 * 1000, STOCKS_RETRY_MS = 60UL * 1000;
+
+void stocksTask(void*) {
+  WiFiClient c;
+  int code = httpOpen(c, "GET", stocksUrl, 8000, true);
+  int n = 0;
+  if (code == 200) {
+    JsonDocument doc;
+    DeserializationError err = deserializeJson(doc, c);
+    strlcpy(stocksErr, err.c_str(), sizeof(stocksErr));
+    if (!err) {
+      strlcpy(stockRange, doc["range"] | "", sizeof(stockRange));
+      for (JsonObject o : doc["stocks"].as<JsonArray>()) {
+        if (n >= STOCK_MAX) break;
+        Stock& s = stocksNew[n];
+        strlcpy(s.sym, o["s"] | "?", sizeof(s.sym));
+        strlcpy(s.cur, o["cur"] | "", sizeof(s.cur));
+        s.price = o["p"] | 0.0f;
+        s.change = o["c"] | 0.0f;
+        s.base = o["b"] | s.price;
+        s.n = 0;
+        for (float v : o["pts"].as<JsonArray>()) if (s.n < STOCK_PTS) s.pts[s.n++] = v;
+        n++;
+      }
+    } else code = -2;
+  }
+  c.stop();
+  Serial.printf("Stocks update: %d (%d)\n", code, n);
+  stocksHttp = code;
+  svcHit(SV_STOCKS, code);
+  if (code == 200) { stocksNewCount = n; stocksReady = true; }
+  stocksBusy = false;
+  vTaskDelete(nullptr);
+}
+
+bool haveStocks() { return stockCount > 0; }
+void stocksTick() {
+  if (stocksReady && !stocksBusy) {
+    memcpy(stocks, stocksNew, sizeof(stocks));
+    stockCount = stocksNewCount;
+    stocksReady = false;
+    stocksVer++;
+  }
+  static int shownHttp = 0;
+  if (stocksHttp != shownHttp) { shownHttp = stocksHttp; stocksVer++; }
+  if (!stocksOn || !pcUrl.length() || wifiLevel <= 0 || stocksBusy || weatherBusy || trackBusy || claudeBusy) return;
+  uint32_t every = stocksHttp == 200 ? STOCKS_EVERY_MS : STOCKS_RETRY_MS;
+  if (!stocksDue && millis() - stocksLast < every) return;
+  stocksUrl = pcUrl + "/api/board/stocks/";
+  stocksDue = false;
+  stocksLast = millis();
+  stocksBusy = true;
+  if (xTaskCreate(stocksTask, "stocks", 6144, nullptr, 1, nullptr) != pdPASS) {
+    stocksBusy = false;                          // no RAM for the task right now: try again in 5 s
+    stocksLast = millis() - every + 5000;
+  }
+}
+
+// ---------------- Audio player: what plays on the PC ----------------
+// Windows knows what Spotify, Deezer, Apple Music, a browser... is playing; the manager reads it:
+// GET <pcUrl>/api/board/nowplaying/  ->  {"ok":1,"t":title,"a":artist,"al":album,"app":"Spotify",
+//                                        "st":1 playing / 0 paused,"pos":s,"dur":s,"art":"<hash>"}
+// GET <pcUrl>/api/board/nowplaying/art/  ->  the cover, 96x96 then 56x56 RGB565 (stored in /art.raw),
+//                                           already dithered, with rounded corners blended into the
+//                                           background each one is drawn on ("bg" / CARD_BG)
+static const int ART = 96, ART_S = 56;
+static const size_t ART_BYTES = ART * ART * 2 + ART_S * ART_S * 2;
+struct Track {
+  bool ok = false, playing = false;
+  char t[61] = "", a[41] = "", al[41] = "", app[17] = "", art[11] = "";
+  int32_t pos = 0, dur = 0;
+  uint16_t bg = 0;                     // a dark shade of the cover's colour: the player's background
+};
+Track track, trackNew;                 // track: what the screen shows (main loop only)
+volatile bool trackReady = false;
+volatile int  trackHttp = 0;
+uint32_t trackLast = 0, trackAt = 0;   // trackAt: millis() when track.pos was read
+bool trackDue = true;
+uint16_t trackVer = 0;                 // bumped when the song / cover / play state changes
+char artFile[11] = "";                 // cover hash stored in /art.raw (written by the task only)
+String trackUrl;
+
+void trackTask(void*) {
+  Track tr;
+  WiFiClient c;
+  int code = httpOpen(c, "GET", trackUrl + "nowplaying/", 4000, true);
+  if (code == 200) {
+    JsonDocument doc;
+    if (!deserializeJson(doc, c)) {
+      tr.ok = (doc["ok"] | 0) == 1;
+      strlcpy(tr.t, doc["t"] | "", sizeof(tr.t));
+      strlcpy(tr.a, doc["a"] | "", sizeof(tr.a));
+      strlcpy(tr.al, doc["al"] | "", sizeof(tr.al));
+      strlcpy(tr.app, doc["app"] | "", sizeof(tr.app));
+      strlcpy(tr.art, doc["art"] | "", sizeof(tr.art));
+      tr.playing = (doc["st"] | 0) == 1;
+      tr.pos = doc["pos"] | 0;
+      tr.dur = doc["dur"] | 0;
+      tr.bg = doc["bg"] | 0;
+    } else code = -2;
+  }
+  c.stop();
+  // a new cover: stream it into a file (no 18 KB buffer in RAM)
+  if (code == 200 && tr.ok && tr.art[0] && strcmp(tr.art, artFile) != 0 && fsOk) {
+    WiFiClient a;
+    int artCode = httpOpen(a, "GET", trackUrl + "nowplaying/art/", 5000, true);
+    svcHit(SV_COVER, artCode);
+    if (artCode == 200) {
+      fs::File f = LittleFS.open("/art.tmp", "w");
+      uint8_t buf[512];
+      size_t total = 0;
+      uint32_t t0 = millis();
+      while (f && total < ART_BYTES && millis() - t0 < 6000) {
+        int n = a.read(buf, min(sizeof(buf), ART_BYTES - total));
+        if (n > 0) { f.write(buf, n); total += n; }
+        else if (!a.connected() && !a.available()) break;
+        else delay(5);
+      }
+      if (f) f.close();
+      if (total == ART_BYTES) {
+        artFile[0] = 0;                // nobody draws a half-replaced file
+        LittleFS.remove("/art.raw");
+        LittleFS.rename("/art.tmp", "/art.raw");
+        strlcpy(artFile, tr.art, sizeof(artFile));
+      } else LittleFS.remove("/art.tmp");
+    }
+    a.stop();
+  }
+  trackHttp = code;
+  svcHit(SV_NOWPLAYING, code);
+  if (code == 200) { trackNew = tr; trackReady = true; }
+  trackBusy = false;
+  vTaskDelete(nullptr);
+}
+
+void drawPlayerTrack();
+void drawPlayerProgress();
+void trackTick() {
+  if (trackReady && !trackBusy) {      // a download finished
+    Track& n = trackNew;
+    bool changed = n.ok != track.ok || n.playing != track.playing || strcmp(n.t, track.t) || strcmp(n.a, track.a) ||
+                   strcmp(n.al, track.al) || strcmp(n.art, track.art) || strcmp(n.app, track.app) || n.bg != track.bg;
+    track = trackNew;
+    trackAt = millis();
+    trackReady = false;
+    if (changed) {
+      trackVer++;
+      if (playerMode) drawPlayerTrack();
+    }
+  }
+  static int shownHttp = 0;
+  if (trackHttp != shownHttp) { shownHttp = trackHttp; trackVer++; if (playerMode) drawPlayerTrack(); }
+  uint32_t quietFor = millis() - lastActivity;
+  bool want = playerMode || (idleMode && (musicOnIdle || autoPlayerMin)) ||
+              (autoPlayerMin && quietFor + 15000 > (uint32_t)autoPlayerMin * 60000UL);
+  if (!want || !pcUrl.length() || wifiLevel <= 0 || trackBusy || weatherBusy || stocksBusy || claudeBusy) return;
+  uint32_t every = playerMode ? 2000 : (track.ok && track.playing ? 5000 : 10000);
+  if (trackHttp != 0 && trackHttp != 200) every = playerMode ? 5000 : 30000;
+  if (!trackDue && millis() - trackLast < every) return;
+  trackUrl = pcUrl + "/api/board/";
+  trackDue = false;
+  trackLast = millis();
+  trackBusy = true;
+  if (xTaskCreate(trackTask, "track", 6144, nullptr, 1, nullptr) != pdPASS) {
+    trackBusy = false;
+    trackLast = millis() - every + 1000;     // no RAM for the task right now: try again in 1 s
+  }
+}
+// read again soon (after a play / next / previous press)
+void trackRefreshSoon() {
+  trackDue = false;
+  trackLast = millis() - (playerMode ? 2000 : 5000) + 600;
+}
+int32_t trackPosNow() {
+  int32_t p = track.pos + (track.playing ? (int32_t)((millis() - trackAt) / 1000) : 0);
+  return track.dur > 0 ? min(p, track.dur) : p;
+}
+String mmss(int32_t s) {
+  char b[12];
+  if (s >= 3600) snprintf(b, sizeof(b), "%d:%02d:%02d", (int)(s / 3600), (int)(s / 60 % 60), (int)(s % 60));
+  else snprintf(b, sizeof(b), "%d:%02d", (int)(s / 60), (int)(s % 60));
+  return b;
+}
+
+// ---------------- Idle screen: clock & weather ----------------
+//  +--------------------------------------+
+//  | 14:35                     Sunday     |   time (NTP) + date
+//  |                     6 December 2026  |
+//  +--------------------------------------+
+//  | [sun] 7°C        Partly cloudy       |   now
+//  |                  Feels 4° ...        |
+//  +---------+---------+---------+--------+
+//  | Today   |  Mon    |  Tue    |  Wed   |   4-day forecast
+//  +---------+---------+---------+--------+
+static const char* WDAY[]  = {"Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"};
+static const char* WDAY3[] = {"Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"};
+static const char* MONTH[] = {"January", "February", "March", "April", "May", "June", "July",
+                              "August", "September", "October", "November", "December"};
+static const int WX_Y = 92, WX_H = 72, FC_Y = 170, FC_H = 66;
+int idleShownMinute = -1;
+
+bool localTime(struct tm& t) {
+  time_t now = time(nullptr);
+  if (now < 1700000000) return false;           // not synced with NTP yet
+  now += tzOffset;
+  gmtime_r(&now, &t);
+  return true;
+}
+
+struct WxLook { const uint8_t* big; const uint8_t* small; uint16_t color; const char* text; };
+WxLook wxLook(int code, bool day) {
+  if (code == 0)  return day ? WxLook{IL_wb_sunny, I_wb_sunny, 0xFE60, "Clear"}
+                             : WxLook{IL_bedtime, I_bedtime, 0xBDFF, "Clear"};
+  if (code <= 2)  return day ? WxLook{IL_wb_cloudy, I_wb_cloudy, 0xFEA0, "Partly cloudy"}
+                             : WxLook{IL_nights_stay, I_nights_stay, 0xBDFF, "Partly cloudy"};
+  if (code == 3)  return {IL_cloud, I_cloud, 0xC618, "Cloudy"};
+  if (code == 45 || code == 48) return {IL_foggy, I_foggy, 0xAD55, "Fog"};
+  if (code >= 51 && code <= 57) return {IL_grain, I_grain, 0x7DDF, "Drizzle"};
+  if (code >= 61 && code <= 67) return {IL_umbrella, I_umbrella, 0x4C1F, "Rain"};
+  if (code >= 80 && code <= 82) return {IL_umbrella, I_umbrella, 0x4C1F, "Showers"};
+  if ((code >= 71 && code <= 77) || code == 85 || code == 86) return {IL_ac_unit, I_ac_unit, 0xDF1F, "Snow"};
+  if (code >= 95) return {IL_thunderstorm, I_thunderstorm, 0xFD20, "Thunderstorm"};
+  return {IL_cloud, I_cloud, 0xC618, "Cloudy"};
+}
+
+// large (56px) 4-bit icon, drawn row by row
+void drawIconL(const uint8_t* icon, int x, int y, uint16_t fg, uint16_t bg) {
+  uint16_t row[ICON_L_SIZE];
+  for (int r = 0; r < ICON_L_SIZE; r++) {
+    for (int c = 0; c < ICON_L_SIZE; c += 2) {
+      uint8_t v = pgm_read_byte(icon + (r * ICON_L_SIZE + c) / 2);
+      row[c] = blend(fg, bg, v >> 4);
+      row[c + 1] = blend(fg, bg, v & 0x0F);
+    }
+    tft.pushImage(x, y + r, ICON_L_SIZE, 1, row);
+  }
+}
+
+String deg(float v) { return String((int)lroundf(v)); }
+
+// text (top-left at x,y) followed by a small degree ring; returns x after it
+int drawTemp(const String& s, int x, int y, int font, uint16_t col, uint16_t bg, int ring) {
+  tft.setTextFont(font);
+  tft.setTextDatum(TL_DATUM);
+  tft.setTextColor(col, bg);
+  int w = tft.drawString(s, x, y);
+  int cx = x + w + ring + 2, cy = y + ring + 2;
+  tft.drawCircle(cx, cy, ring, col);
+  if (ring > 2) tft.drawCircle(cx, cy, ring - 1, col);
+  return cx + ring + 3;
+}
+
+void drawIdleClock() {
+  struct tm t;
+  bool ok = localTime(t);
+  tft.fillRect(0, 0, SCR_W, WX_Y - 2, TFT_BLACK);
+  char hm[6];
+  if (ok) snprintf(hm, sizeof(hm), "%02d:%02d", t.tm_hour, t.tm_min);
+  else    strcpy(hm, "--:--");
+  tft.setTextFont(7);                       // 48px 7-segment digits
+  tft.setTextDatum(TL_DATUM);
+  tft.setTextColor(TFT_WHITE, TFT_BLACK);
+  tft.drawString(hm, 10, 18);
+
+  tft.setTextDatum(TR_DATUM);
+  if (ok) {
+    tft.setTextFont(4);
+    tft.drawString(WDAY[t.tm_wday], SCR_W - 10, 16);
+    tft.setTextFont(2);
+    tft.setTextColor(TXT_DIM, TFT_BLACK);
+    tft.drawString(String(t.tm_mday) + " " + MONTH[t.tm_mon] + " " + String(1900 + t.tm_year), SCR_W - 10, 44);
+  } else {
+    tft.setTextFont(2);
+    tft.setTextColor(TXT_DIM, TFT_BLACK);
+    tft.drawString(wifiLevel > 0 ? "Getting the time..." : "No WiFi: no clock", SCR_W - 10, 30);
+  }
+  if (wCity.length()) {
+    tft.setTextFont(2);
+    tft.setTextColor(0x6B4D, TFT_BLACK);
+    tft.drawString(wCity, SCR_W - 10, 62);
+  }
+  idleShownMinute = ok ? t.tm_hour * 60 + t.tm_min : -2;
+}
+
+void idleMessage(const char* l1, const char* l2) {
+  tft.setTextDatum(MC_DATUM);
+  tft.setTextFont(2);
+  tft.setTextColor(TFT_WHITE, CARD_BG);
+  tft.drawString(l1, SCR_W / 2, WX_Y + WX_H / 2 - 9);
+  tft.setTextColor(TXT_DIM, CARD_BG);
+  tft.drawString(l2, SCR_W / 2, WX_Y + WX_H / 2 + 10);
+}
+
+// what the weather area currently says (to redraw it when that changes)
+int weatherViewKey() {
+  if (hasLocation && weather.ok) return 1;
+  return 2 + (hasLocation ? 10 : 0) + (wifiLevel > 0 ? 100 : 0) + (weatherHttp != 0 ? 1000 : 0);
+}
+int idleShownWeather = 0;
+
+void drawIdleWeather() {
+  idleShownWeather = weatherViewKey();
+  tft.fillRect(0, WX_Y, SCR_W, FC_Y - WX_Y, TFT_BLACK);
+  tft.fillRoundRect(4, WX_Y, SCR_W - 8, WX_H, 10, CARD_BG);
+  if (!hasLocation || !weather.ok) {
+    if (!hasLocation)          idleMessage("Set your city in the NDeck Manager", "Clock screen tab, then Sync");
+    else if (wifiLevel <= 0)   idleMessage("No WiFi", "The weather needs an internet connection");
+    else if (weatherHttp != 0) idleMessage("Weather service not reachable", "Trying again in a minute");
+    else                       idleMessage("Loading the weather...", "");
+    drawIdleBottom();
+    return;
+  }
+  // now
+  WxLook L = wxLook(weather.code, weather.day);
+  drawIconL(L.big, 12, WX_Y + 8, L.color, CARD_BG);
+  int x = drawTemp(deg(weather.temp), 76, WX_Y + 12, 6, TFT_WHITE, CARD_BG, 4);
+  tft.setTextFont(4);
+  tft.drawString(wFahrenheit ? "F" : "C", x, WX_Y + 12);
+
+  const int rx = 200;
+  tft.setTextFont(2);
+  tft.setTextDatum(TL_DATUM);
+  tft.setTextColor(TFT_WHITE, CARD_BG);
+  tft.drawString(L.text, rx, WX_Y + 4);
+  tft.setTextColor(TXT_DIM, CARD_BG);
+  tft.drawString("Feels", rx, WX_Y + 20);
+  drawTemp(deg(weather.feels), rx + 40, WX_Y + 20, 2, TXT_DIM, CARD_BG, 2);
+  tft.drawString("Humidity " + String(weather.hum) + "%", rx, WX_Y + 36);
+  tft.drawString("Wind " + deg(weather.wind) + (wFahrenheit ? " mph" : " km/h"), rx, WX_Y + 52);
+
+  drawIdleBottom();
+}
+
+// why the chip last started: a power dip or the reset button shows as "power-on" / "brownout"
+const char* resetReasonName() {
+  switch (esp_reset_reason()) {
+    case ESP_RST_POWERON: return "power-on";
+    case ESP_RST_EXT: return "reset pin";
+    case ESP_RST_SW: return "restart";
+    case ESP_RST_PANIC: return "crash";
+    case ESP_RST_INT_WDT: case ESP_RST_TASK_WDT: case ESP_RST_WDT: return "watchdog";
+    case ESP_RST_BROWNOUT: return "brownout";
+    case ESP_RST_DEEPSLEEP: return "deep sleep";
+    default: return "unknown";
+  }
+}
+
+// ---------------- Claude Code usage (read on the PC by the manager) ----------------
+// GET <pcUrl>/api/board/claude/ -> {"ok":1,"act":1,"bt":tokens in the 5-hour block,"bl":minutes left,
+//   "br":"06:00" (block resets),"td":today's tokens,"to":today's output,"tn":replies,"ts":sessions,"m":"Opus 5.5"}
+// Fetched every minute while the clock screen shows (the card is only there).
+static const int32_t NO_CHANGE = INT32_MIN;   // no earlier data to compare with
+struct ClaudeUse {
+  bool ok = false, act = false;
+  uint64_t bt = 0, td = 0, to = 0;
+  uint16_t bl = 0, tn = 0, ts = 0;
+  char br[6] = "", m[13] = "";
+  // Claude view
+  uint64_t pt[3] = {0, 0, 0};                 // today, this week, this month
+  int32_t  pc[3] = {NO_CHANGE, NO_CHANGE, NO_CHANGE};   // % change vs the same point of the previous period
+  uint64_t gk[3] = {0, 0, 0};                 // gauges: 5-hour block, day, 7-day window: tokens
+  uint8_t  gt[3] = {0, 0, 0};                 //   % of the window gone (the ring)
+  uint16_t gp[3] = {0, 0, 0};                 //   % of your busiest such window
+  uint16_t gl[3] = {0, 0, 0};                 //   minutes to the reset
+  char     gr[3][10] = {"", "", ""};          //   reset time ("06:00", "Sat 14:00")
+  char cm[13] = "", cf[8] = "", pl[13] = "", pu[8] = "", last[6] = "";
+  bool pa = false;
+};
+ClaudeUse claude, claudeNew;
+volatile int  claudeHttp = 0;
+uint32_t claudeLast = 0;
+uint16_t claudeVer = 0;
+String claudeUrl;
+static const uint32_t CLAUDE_EVERY_MS = 60000, CLAUDE_RETRY_MS = 30000, CLAUDE_VIEW_MS = 30000;
+
+void claudeTask(void*) {
+  WiFiClient c;
+  int code = httpOpen(c, "GET", claudeUrl, 6000, true);
+  if (code == 200) {
+    JsonDocument doc;
+    if (!deserializeJson(doc, c)) {
+      claudeNew.ok = (doc["ok"] | 0) != 0;
+      claudeNew.act = (doc["act"] | 0) != 0;
+      claudeNew.bt = doc["bt"].as<uint64_t>();
+      claudeNew.td = doc["td"].as<uint64_t>();
+      claudeNew.to = doc["to"].as<uint64_t>();
+      static const char* PT[3] = {"dt", "wt", "mt"};
+      static const char* PC[3] = {"dc", "wc", "mc"};
+      static const char* G[3] = {"gb", "gd", "gw"};
+      for (int i = 0; i < 3; i++) {
+        claudeNew.pt[i] = doc[PT[i]].as<uint64_t>();
+        claudeNew.pc[i] = doc[PC[i]].isNull() ? NO_CHANGE : doc[PC[i]].as<int32_t>();
+        String g = G[i];
+        claudeNew.gp[i] = min<int32_t>(doc[g].as<int32_t>(), 65535);
+        claudeNew.gt[i] = constrain(doc[g + "t"].as<int>(), 0, 100);
+        claudeNew.gk[i] = doc[g + "k"].as<uint64_t>();
+        claudeNew.gl[i] = min<int32_t>(doc[g + "l"].as<int32_t>(), 65535);
+        strlcpy(claudeNew.gr[i], doc[g + "r"] | "", sizeof(claudeNew.gr[i]));
+      }
+      strlcpy(claudeNew.cm, doc["cm"] | "", sizeof(claudeNew.cm));
+      strlcpy(claudeNew.cf, doc["cf"] | "", sizeof(claudeNew.cf));
+      strlcpy(claudeNew.pl, doc["pl"] | "", sizeof(claudeNew.pl));
+      strlcpy(claudeNew.pu, doc["pu"] | "", sizeof(claudeNew.pu));
+      strlcpy(claudeNew.last, doc["last"] | "", sizeof(claudeNew.last));
+      claudeNew.pa = (doc["pa"] | 0) != 0;
+      claudeNew.bl = doc["bl"] | 0;
+      claudeNew.tn = doc["tn"] | 0;
+      claudeNew.ts = doc["ts"] | 0;
+      strlcpy(claudeNew.br, doc["br"] | "", sizeof(claudeNew.br));
+      strlcpy(claudeNew.m, doc["m"] | "", sizeof(claudeNew.m));
+      claudeReady = true;
+    } else code = -2;
+  }
+  c.stop();
+  claudeHttp = code;
+  svcHit(SV_CLAUDE, code);
+  claudeBusy = false;
+  vTaskDelete(nullptr);
+}
+
+void claudeTick() {
+  bool news = false;
+  if (claudeReady && !claudeBusy) { claude = claudeNew; claudeReady = false; claudeVer++; news = true; }
+  static int shownHttp = 0;
+  if (claudeHttp != shownHttp) { shownHttp = claudeHttp; claudeVer++; news = true; }
+  if (news && claudeMode) drawClaudeView();
+  if (!((claudeOn && idleMode) || claudeMode) || !pcUrl.length() || wifiLevel <= 0 || claudeBusy || weatherBusy ||
+      stocksBusy || trackBusy) return;
+  uint32_t every = claudeHttp != 200 ? CLAUDE_RETRY_MS : claudeMode ? CLAUDE_VIEW_MS : CLAUDE_EVERY_MS;
+  if (!claudeDue && millis() - claudeLast < every) return;
+  claudeUrl = pcUrl + "/api/board/claude/";
+  claudeDue = false;
+  claudeLast = millis();
+  claudeBusy = true;
+  if (xTaskCreate(claudeTask, "claude", 6144, nullptr, 1, nullptr) != pdPASS) {
+    claudeBusy = false;
+    claudeLast = millis() - every + 5000;
+  }
+}
+
+String fmtTokens(uint64_t n) {            // 950, 9.3K, 293K, 67.2M, 1.23B
+  if (n < 1000) return String((uint32_t)n);
+  if (n < 10000) return String(n / 1000.0f, 1) + "K";
+  if (n < 1000000) return String((uint32_t)(n / 1000)) + "K";
+  if (n < 1000000000ULL) return String(n / 1000000.0f, n < 100000000ULL ? 1 : 0) + "M";
+  return String(n / 1000000000.0, n < 10000000000ULL ? 2 : 1) + "B";
+}
+
+static const uint16_t CLAUDE_COL = 0xDBAA;   // #d97757, Claude's orange
+void drawClaudeSpark(int cx, int cy, int r, uint16_t col) {   // the asterisk-like spark
+  for (int k = 0; k < 6; k++) {
+    float a = k * PI / 6;
+    int dx = (int)lroundf(cosf(a) * r), dy = (int)lroundf(sinf(a) * r);
+    tft.drawLine(cx - dx, cy - dy, cx + dx, cy + dy, col);
+    tft.drawLine(cx - dx + 1, cy - dy, cx + dx + 1, cy + dy, col);
+  }
+}
+
+void claudeColumn(int x, const char* label, const String& value, const String& sub, uint16_t valCol) {
+  tft.setTextDatum(TL_DATUM);
+  tft.setTextFont(1);
+  tft.setTextColor(TXT_DIM, CARD_BG);
+  tft.drawString(label, x, FC_Y + 23);
+  tft.setTextFont(2);
+  tft.setTextColor(valCol, CARD_BG);
+  tft.drawString(value, x, FC_Y + 32);
+  tft.setTextFont(1);
+  tft.setTextColor(TXT_DIM, CARD_BG);
+  tft.drawString(sub, x, FC_Y + 50);
+}
+
+void drawClaudeCard() {
+  tft.fillRoundRect(4, FC_Y, SCR_W - 8, FC_H, 8, CARD_BG);
+  drawClaudeSpark(16, FC_Y + 11, 6, CLAUDE_COL);
+  tft.setTextDatum(ML_DATUM);
+  tft.setTextFont(2);
+  tft.setTextColor(TFT_WHITE, CARD_BG);
+  tft.drawString("Claude Code", 28, FC_Y + 11);
+  bool have = claudeHttp == 200 || claude.ok;
+  if (!have || !claude.ok) {
+    tft.setTextDatum(MC_DATUM);
+    tft.setTextColor(TXT_DIM, CARD_BG);
+    tft.drawString(claudeHttp == 0 || claudeBusy ? "Loading usage..." :
+                   claudeHttp == 200 ? "Claude Code not found on the PC" : "NDeck Manager not reachable",
+                   SCR_W / 2, FC_Y + 42);
+    return;
+  }
+  tft.setTextDatum(MR_DATUM);
+  tft.setTextFont(1);
+  tft.setTextColor(TXT_DIM, CARD_BG);
+  String right = claude.m;
+  if (claude.act) right = String(claude.bl / 60) + "h " + (claude.bl % 60 < 10 ? "0" : "") + String(claude.bl % 60) + "m left  " + right;
+  tft.drawString(right, SCR_W - 12, FC_Y + 11);
+
+  const int cx0 = 14, cw = (SCR_W - 28) / 3;
+  if (claude.act) {
+    claudeColumn(cx0, "5H BLOCK", fmtTokens(claude.bt), String("resets ") + claude.br, CLAUDE_COL);
+    int used = 300 - min<int>(claude.bl, 300);              // block time gone, of 5 h
+    drawProgress(cx0, FC_Y + 60, cw - 14, 3, used * 100 / 300, CLAUDE_COL);
+  } else {
+    claudeColumn(cx0, "5H BLOCK", "-", "no block running", TXT_DIM);
+  }
+  claudeColumn(cx0 + cw, "TODAY", fmtTokens(claude.td), String(claude.tn) + (claude.tn == 1 ? " reply" : " replies"), TFT_WHITE);
+  claudeColumn(cx0 + 2 * cw, "OUTPUT", fmtTokens(claude.to),
+               String(claude.ts) + (claude.ts == 1 ? " session" : " sessions"), TFT_WHITE);
+}
+
+// The bottom row shows the 4-day forecast, the stock charts, the song playing on the PC and
+// Claude Code usage, in turn (every 10 s).
+static const uint32_t BOTTOM_SWAP_MS = 10000;
+enum { BV_MSG, BV_FORECAST, BV_STOCKS, BV_MUSIC, BV_CLAUDE };
+bool musicOnBottom() { return musicOnIdle && track.ok && track.playing; }
+// The cards take turns (every 10 s): music, forecast, stocks, Claude Code. With the Matrix screen
+// saver on, it takes the whole screen for 2 turns (20 s) after the last card, then the clock is back.
+static const int MATRIX_SLOTS = 2;
+int bottomCards(int* v) {
+  int n = 0;
+  if (musicOnBottom()) v[n++] = BV_MUSIC;
+  if (hasLocation && weather.ok) v[n++] = BV_FORECAST;
+  if (stocksOn) v[n++] = BV_STOCKS;
+  if (claudeOn) v[n++] = BV_CLAUDE;
+  return n;
+}
+bool matrixTime() {
+  if (!matrixOn || !idleMode) return false;
+  int v[4], n = max(1, bottomCards(v));          // no cards: the clock alone has one turn
+  return (millis() / BOTTOM_SWAP_MS) % (n + MATRIX_SLOTS) >= (uint32_t)n;
+}
+int bottomView() {
+  int v[4], n = bottomCards(v);
+  if (!n) return BV_MSG;
+  uint32_t slot = millis() / BOTTOM_SWAP_MS;
+  if (matrixOn) {                                // the Matrix turns keep the last card underneath
+    slot %= (n + MATRIX_SLOTS);
+    if (slot >= (uint32_t)n) slot = n - 1;
+  }
+  return v[slot % n];
+}
+int bottomViewKey() {
+  switch (bottomView()) {
+    case BV_STOCKS: return 1 + (stocksVer << 2);
+    case BV_FORECAST: return 2;
+    case BV_MUSIC: return 4 + (trackVer << 2);
+    case BV_CLAUDE: return 2 + ((claudeVer + 1) << 2);
+    default: return 3;
+  }
+}
+int idleShownBottom = 0;
+void drawMusicCard();
+void drawMusicCardProgress();
+
+void drawForecast() {
+  const int cw = (SCR_W - 8 - 3 * 4) / 4;
+  for (int i = 0; i < 4; i++) {
+    int cx = 4 + i * (cw + 4);
+    tft.fillRoundRect(cx, FC_Y, cw, FC_H, 8, CARD_BG);
+    WxLook d = wxLook(weather.dCode[i], true);
+    tft.setTextFont(2);
+    tft.setTextDatum(TC_DATUM);
+    tft.setTextColor(i == 0 ? TFT_WHITE : TXT_DIM, CARD_BG);
+    tft.drawString(i == 0 ? "Today" : WDAY3[weather.dWday[i]], cx + cw / 2, FC_Y + 3);
+    drawIcon(d.small, cx + (cw - ICON_SIZE) / 2, FC_Y + 20, d.color, CARD_BG);
+    String mx = deg(weather.dMax[i]), mn = deg(weather.dMin[i]);
+    int total = tft.textWidth(mx) + 7 + 4 + tft.textWidth(mn) + 7;
+    int tx = drawTemp(mx, cx + (cw - total) / 2, FC_Y + 48, 2, TFT_WHITE, CARD_BG, 2);
+    drawTemp(mn, tx + 4, FC_Y + 48, 2, TXT_DIM, CARD_BG, 2);
+  }
+}
+
+String priceText(float p) {
+  float a = fabsf(p);
+  return String(p, a >= 1000 ? 0 : a >= 1 ? 2 : 4);
+}
+
+// One stock: symbol, change %, price and a line chart of the range.
+//  +--------------+
+//  | AAPL  +1.24% |
+//  | 231.50 USD   |
+//  |  /\_/\__/‾‾  |
+//  +--------------+
+void drawStockCard(const Stock& s, int x, int y, int w, int h) {
+  tft.fillRoundRect(x, y, w, h, 8, CARD_BG);
+  bool up = s.change >= 0;
+  uint16_t col = up ? OK_COL : BAD_COL;
+  String sym = s.sym;
+  int dot = sym.indexOf('.');                    // PETR4.SA -> PETR4
+  if (dot > 0) sym.remove(dot);
+  tft.setTextFont(2);
+  tft.setTextDatum(TL_DATUM);
+  tft.setTextColor(TFT_WHITE, CARD_BG);
+  tft.drawString(sym, x + 6, y + 2);
+  tft.setTextDatum(TR_DATUM);
+  tft.setTextColor(col, CARD_BG);
+  tft.drawString(String(up ? "+" : "") + String(s.change, fabsf(s.change) >= 10 ? 1 : 2) + "%", x + w - 5, y + 2);
+  tft.setTextDatum(TL_DATUM);
+  tft.setTextColor(TFT_WHITE, CARD_BG);
+  int pw = tft.drawString(priceText(s.price), x + 6, y + 17);
+  tft.setTextFont(1);
+  tft.setTextColor(TXT_DIM, CARD_BG);
+  tft.drawString(s.cur, x + 6 + pw + 3, y + 22);
+
+  // chart
+  const int cx = x + 5, cw = w - 10, cy = y + 35, ch = h - 39;
+  if (s.n < 2) return;
+  float lo = s.base, hi = s.base;
+  for (int i = 0; i < s.n; i++) { lo = min(lo, s.pts[i]); hi = max(hi, s.pts[i]); }
+  if (hi - lo < 1e-6f) { hi += 1; lo -= 1; }
+  auto yOf = [&](float v) { return cy + ch - 1 - (int)lroundf((v - lo) / (hi - lo) * (ch - 1)); };
+  uint16_t fill = mix(col, CARD_BG, 55);
+  int16_t ys[SCR_W / 2];
+  for (int px = 0; px < cw; px++) {              // tinted area under the line
+    float f = (float)px * (s.n - 1) / (cw - 1);
+    int i = min((int)f, s.n - 2);
+    ys[px] = yOf(s.pts[i] + (s.pts[i + 1] - s.pts[i]) * (f - i));
+    tft.drawFastVLine(cx + px, ys[px], cy + ch - ys[px], fill);
+  }
+  int by = yOf(s.base);                          // start of the range / previous close, dotted
+  for (int px = 0; px < cw; px += 3) tft.drawPixel(cx + px, by, TXT_DIM);
+  for (int px = 1; px < cw; px++) tft.drawLine(cx + px - 1, ys[px - 1], cx + px, ys[px], col);
+}
+
+void drawStocks() {
+  if (!stockCount) {
+    tft.fillRoundRect(4, FC_Y, SCR_W - 8, FC_H, 8, CARD_BG);
+    tft.setTextDatum(MC_DATUM);
+    tft.setTextFont(2);
+    tft.setTextColor(TFT_WHITE, CARD_BG);
+    bool waiting = stocksHttp == 0 || stocksBusy;
+    tft.drawString(waiting ? "Loading stock prices..." :
+                   stocksHttp == 200 ? "No prices for these symbols" : "NDeck Manager not reachable",
+                   SCR_W / 2, FC_Y + FC_H / 2 - 8);
+    tft.setTextColor(TXT_DIM, CARD_BG);
+    tft.drawString(stocksHttp == 200 || waiting ? "" : "Stock prices come through the NDeck Manager",
+                   SCR_W / 2, FC_Y + FC_H / 2 + 10);
+    return;
+  }
+  const int gap = 4, w = (SCR_W - 8 - gap * (STOCK_MAX - 1)) / STOCK_MAX;
+  int total = stockCount * w + (stockCount - 1) * gap, x = (SCR_W - total) / 2;
+  for (int i = 0; i < stockCount; i++, x += w + gap) drawStockCard(stocks[i], x, FC_Y, w, FC_H);
+}
+
+void drawIdleBottom() {
+  idleShownBottom = bottomViewKey();
+  tft.fillRect(0, FC_Y, SCR_W, SCR_H - FC_Y, TFT_BLACK);
+  int v = bottomView();
+  if (v == BV_STOCKS) drawStocks();
+  else if (v == BV_FORECAST) drawForecast();
+  else if (v == BV_MUSIC) drawMusicCard();
+  else if (v == BV_CLAUDE) drawClaudeCard();
+  else {
+    tft.setTextDatum(ML_DATUM);
+    tft.setTextFont(2);
+    tft.setTextColor(0x6B4D, TFT_BLACK);
+    String hint = "Tap anywhere to open NDeck";
+    int w = LOGO_S + 8 + tft.textWidth(hint), x = (SCR_W - w) / 2, cy = FC_Y + FC_H / 2;
+    drawLogo(x, cy - LOGO_S / 2, LOGO_S);
+    tft.drawString(hint, x + LOGO_S + 8, cy);
+  }
+}
+
+void drawIdle() {
+  pageOnScreen = false;
+  tft.fillScreen(TFT_BLACK);
+  drawIdleClock();
+  drawIdleWeather();
+}
+
+// ---------------- Claude Code view (full screen) ----------------
+// Opened by a "Claude Code" key or from the manager. Back with the "< NDeck" bar; a tap elsewhere
+// refreshes. Header: model badge. Tiles: today / week / month with the change against the same
+// point of the previous period. Gauges: the ring counts down to the reset (5-hour block, day,
+// 7-day window), tokens in the middle, red when above your busiest such window. Bottom: the plan.
+static const int CV_HDR = 28, CV_TY = 33, CV_TH = 52, CV_GY = 138, CV_GR = 38, CV_GIR = 31, CV_SY = 205, CV_SH = 32;
+
+uint16_t modelColor(const char* fam) {
+  if (!strcmp(fam, "opus")) return CLAUDE_COL;
+  if (!strcmp(fam, "sonnet")) return tft.color565(74, 144, 226);
+  if (!strcmp(fam, "haiku")) return tft.color565(46, 170, 110);
+  if (!strcmp(fam, "fable")) return tft.color565(155, 100, 220);
+  return 0x6B4D;
+}
+
+String fmtLeft(uint16_t m) {               // 42m, 1h 58m, 5d 9h
+  if (m < 60) return String(m) + "m";
+  if (m < 1440) return String(m / 60) + "h " + (m % 60 < 10 ? "0" : "") + String(m % 60) + "m";
+  return String(m / 1440) + "d " + String((m % 1440) / 60) + "h";
+}
+
+void drawClaudeHeader() {
+  tft.fillRect(0, 0, SCR_W, CV_HDR, BAR_BG);
+  int cx = 12, cy = CV_HDR / 2;                   // "<" chevron: back to the deck
+  for (int d = 0; d < 2; d++) {
+    tft.drawLine(cx + 5 + d, cy - 6, cx - 1 + d, cy, TFT_WHITE);
+    tft.drawLine(cx - 1 + d, cy, cx + 5 + d, cy + 6, TFT_WHITE);
+  }
+  drawLogo(24, (CV_HDR - LOGO_S) / 2, LOGO_S);
+  tft.setTextFont(2);
+  tft.setTextDatum(ML_DATUM);
+  tft.setTextColor(TFT_WHITE, BAR_BG);
+  tft.drawString("NDeck", 24 + LOGO_S + 6, cy);
+  drawClaudeSpark(122, cy, 6, CLAUDE_COL);
+  tft.drawString("Claude Code", 133, cy);
+  const char* name = claude.cm[0] ? claude.cm : claude.m;   // model badge
+  if (name[0]) {
+    tft.setTextFont(1);
+    int w = tft.textWidth(name) + 14, x = SCR_W - 6 - w;
+    uint16_t c = modelColor(claude.cf);
+    tft.fillRoundRect(x, cy - 8, w, 16, 8, c);
+    tft.setTextDatum(MC_DATUM);
+    tft.setTextColor(TFT_WHITE, c);
+    tft.drawString(name, x + w / 2, cy + 1);
+  }
+}
+
+void drawClaudeTile(int i) {
+  static const char* LBL[3] = {"TODAY", "THIS WEEK", "THIS MONTH"};
+  static const char* PREV[3] = {"vs yesterday", "vs last week", "vs last month"};
+  const int w = 101, x = 5 + i * (w + 4), y = CV_TY;
+  tft.fillRoundRect(x, y, w, CV_TH, 8, CARD_BG);
+  tft.setTextFont(1);
+  tft.setTextDatum(TL_DATUM);
+  tft.setTextColor(TXT_DIM, CARD_BG);
+  tft.drawString(LBL[i], x + 8, y + 7);
+  String v = fmtTokens(claude.pt[i]);
+  tft.setTextFont(tft.textWidth(v, 4) <= w - 14 ? 4 : 2);
+  tft.setTextColor(TFT_WHITE, CARD_BG);
+  tft.drawString(v, x + 7, y + 18);
+  tft.setTextFont(1);
+  int32_t c = claude.pc[i];
+  int ty = y + CV_TH - 11;
+  if (c == NO_CHANGE) {
+    tft.setTextColor(TXT_DIM, CARD_BG);
+    tft.drawString("no earlier data", x + 8, ty);
+    return;
+  }
+  uint16_t col = c > 0 ? OK_COL : c < 0 ? BAD_COL : TXT_DIM;
+  int ax = x + 12, ay = ty + 3;                   // up / down triangle
+  if (c > 0) tft.fillTriangle(ax - 4, ay + 3, ax + 4, ay + 3, ax, ay - 4, col);
+  else if (c < 0) tft.fillTriangle(ax - 4, ay - 3, ax + 4, ay - 3, ax, ay + 4, col);
+  else tft.fillRect(ax - 4, ay - 1, 9, 3, col);
+  int32_t a = c < 0 ? -c : c;
+  String s = a >= 1000 ? String((a + 100) / 100.0f, a >= 9900 ? 0 : 1) + "x" : String(a) + "%";
+  tft.setTextColor(col, CARD_BG);
+  tft.drawString(s, x + 20, ty);
+  tft.setTextColor(TXT_DIM, CARD_BG);
+  int sx = x + 20 + tft.textWidth(s) + 4;
+  if (sx + tft.textWidth(PREV[i] + 3) <= x + w - 4) tft.drawString(PREV[i] + 3, sx, ty);   // "yesterday"... if it fits
+}
+
+void drawClaudeGauge(int i) {
+  static const char* LBL[3] = {"5-HOUR", "TODAY", "7-DAY"};
+  const int x = 55 + i * 105, y = CV_GY;
+  const uint32_t a0 = 50, a1 = 310;               // 0 deg = bottom, clockwise: a gap at the bottom
+  bool on = i != 0 || claude.act;
+  if (i == 2 && !claude.gr[2][0]) on = false;
+  uint16_t track = 0x2945, col = claude.gp[i] > 100 ? BAD_COL : CLAUDE_COL;
+  tft.drawSmoothArc(x, y, CV_GR, CV_GIR, a0, a1, track, TFT_BLACK, true);
+  int pct = on ? claude.gt[i] : 0;
+  if (pct > 0) tft.drawSmoothArc(x, y, CV_GR, CV_GIR, a0, a0 + max<uint32_t>(2, (a1 - a0) * pct / 100), col, TFT_BLACK, true);
+  tft.fillCircle(x, y, CV_GIR - 2, TFT_BLACK);
+  String v = on ? fmtTokens(claude.gk[i]) : String("-");
+  tft.setTextDatum(MC_DATUM);
+  tft.setTextFont(tft.textWidth(v, 4) <= 2 * CV_GIR - 8 ? 4 : 2);
+  tft.setTextColor(TFT_WHITE, TFT_BLACK);
+  tft.drawString(v, x, y - 4);
+  tft.setTextFont(1);
+  tft.setTextColor(TXT_DIM, TFT_BLACK);
+  tft.drawString(on ? "tokens" : (i == 0 ? "no block" : "idle"), x, y + 14);
+  tft.setTextColor(on ? col : TXT_DIM, TFT_BLACK);
+  tft.drawString(LBL[i], x, y + CV_GR - 6);
+  tft.setTextColor(TFT_WHITE, TFT_BLACK);
+  tft.drawString(on ? String("resets ") + claude.gr[i] : String("-"), x, y + CV_GR + 9);
+  tft.setTextColor(TXT_DIM, TFT_BLACK);
+  tft.drawString(on ? fmtLeft(claude.gl[i]) + " left" : String(""), x, y + CV_GR + 20);
+}
+
+void drawClaudePlan() {                    // one tag: "(o) Pro  .  paid until 28 Dec"
+  tft.fillRect(0, CV_SY, SCR_W, SCR_H - CV_SY, TFT_BLACK);
+  if (!claude.pl[0]) return;
+  tft.setTextFont(2);
+  String a = claude.pl, b = claude.pu[0] ? String("paid until ") + claude.pu : String(claude.pa ? "active" : "signed out");
+  int wa = tft.textWidth(a), wb = tft.textWidth(b), w = 22 + wa + 14 + wb + 12, h = 22;
+  int x = (SCR_W - w) / 2, y = CV_SY + 8;
+  tft.fillRoundRect(x, y, w, h, h / 2, CARD_BG);
+  tft.fillCircle(x + 12, y + h / 2, 3, claude.pa ? OK_COL : 0xFD20);
+  tft.setTextDatum(ML_DATUM);
+  tft.setTextColor(TFT_WHITE, CARD_BG);
+  tft.drawString(a, x + 22, y + h / 2 + 1);
+  tft.fillCircle(x + 22 + wa + 7, y + h / 2, 1, TXT_DIM);
+  tft.setTextColor(TXT_DIM, CARD_BG);
+  tft.drawString(b, x + 22 + wa + 14, y + h / 2 + 1);
+}
+
+void drawClaudeView() {
+  if (!claudeMode) return;
+  pageOnScreen = false;
+  drawClaudeHeader();
+  tft.fillRect(0, CV_HDR, SCR_W, SCR_H - CV_HDR, TFT_BLACK);
+  if (claudeHttp != 200 || !claude.ok) {
+    tft.setTextDatum(MC_DATUM);
+    tft.setTextFont(4);
+    tft.setTextColor(TFT_WHITE, TFT_BLACK);
+    bool loading = claudeHttp == 0 || (claudeBusy && claudeHttp != 200);
+    tft.drawString(loading ? "Loading..." : claudeHttp == 200 ? "Claude Code not found" : "Manager not reachable",
+                   SCR_W / 2, 118);
+    tft.setTextFont(2);
+    tft.setTextColor(TXT_DIM, TFT_BLACK);
+    tft.drawString(loading ? "asking the NDeck Manager" : claudeHttp == 200 ? "no Claude Code logs on the PC"
+                   : "start the NDeck Manager on the PC", SCR_W / 2, 148);
+    return;
+  }
+  for (int i = 0; i < 3; i++) drawClaudeTile(i);
+  for (int i = 0; i < 3; i++) drawClaudeGauge(i);
+  drawClaudePlan();
+}
+
+void enterClaude() {
+  claudeMode = true;
+  playerMode = idleMode = netMode = aboutMode = inSettings = false;
+  toastUntil = 0;
+  dimmed = false;
+  setBacklight(fullBacklight());
+  claudeDue = true;
+  lastActivity = millis();
+  drawClaudeView();
+}
+
+void exitClaude() {
+  claudeMode = false;
+  lastActivity = millis();
+  drawPage();
+}
+
+void enterIdle() {
+  idleMode = true;
+  claudeMode = false;
+  claudeDue = true;                  // fresh Claude Code numbers for the card
+  inSettings = false;
+  netMode = aboutMode = false;
+  toastUntil = 0;
+  dimmed = false;
+  setBacklight(fullBacklight());
+  drawIdle();
+}
+
+void exitIdle() {
+  idleMode = false;
+  matrixShowing = false;
+  lastActivity = millis();
+  drawPage();
+}
+
+// ---------------- Matrix screen saver ----------------
+// Green characters raining down in 32 columns: a white-green head, a bright trail that fades to
+// dark green, characters that flicker now and then. Each column has its own speed and length.
+static const int MX_CW = 10, MX_CH = 16, MX_COLS = SCR_W / MX_CW, MX_ROWS = SCR_H / MX_CH;
+static const uint16_t MX_HEAD = 0xCFF9, MX_BRIGHT = 0x07E8, MX_MID = 0x0545, MX_DARK = 0x0282;
+struct MxCol { int16_t head; uint8_t len, speed, tick; };
+MxCol mxCol[MX_COLS];
+char mxGlyph[MX_COLS][MX_ROWS];
+uint32_t mxLast = 0;
+
+char mxRandGlyph() {
+  static const char G[] = "0123456789ABCDEFHKLNPRSTUVXZ$+-*=<>:";
+  return G[esp_random() % (sizeof(G) - 1)];
+}
+void mxReset(int c, bool start) {
+  mxCol[c].head = start ? -(int)(esp_random() % (MX_ROWS * 2)) : -(int)(esp_random() % 6);
+  mxCol[c].len = 5 + esp_random() % 9;
+  mxCol[c].speed = 1 + esp_random() % 3;
+  mxCol[c].tick = 0;
+}
+void mxPut(int c, int r, uint16_t col) {
+  if (r < 0 || r >= MX_ROWS) return;
+  int x = c * MX_CW, y = r * MX_CH;
+  tft.fillRect(x, y, MX_CW, MX_CH, TFT_BLACK);
+  if (col == TFT_BLACK) return;
+  tft.setTextColor(col, TFT_BLACK);
+  tft.drawChar(mxGlyph[c][r], x + 1, y, 2);
+}
+void matrixStart() {
+  matrixShowing = true;
+  pageOnScreen = false;
+  tft.fillScreen(TFT_BLACK);
+  for (int c = 0; c < MX_COLS; c++) {
+    mxReset(c, true);
+    for (int r = 0; r < MX_ROWS; r++) mxGlyph[c][r] = mxRandGlyph();
+  }
+  mxLast = 0;
+}
+void matrixFrame() {
+  if (millis() - mxLast < 45) return;
+  mxLast = millis();
+  tft.startWrite();
+  for (int c = 0; c < MX_COLS; c++) {
+    MxCol& m = mxCol[c];
+    if (++m.tick < m.speed) continue;
+    m.tick = 0;
+    int h = ++m.head;
+    if (h >= 0 && h < MX_ROWS) mxGlyph[c][h] = mxRandGlyph();
+    mxPut(c, h, MX_HEAD);
+    mxPut(c, h - 1, MX_BRIGHT);
+    mxPut(c, h - m.len / 2, MX_MID);
+    mxPut(c, h - m.len + 1, MX_DARK);
+    mxPut(c, h - m.len, TFT_BLACK);
+    if (esp_random() % 6 == 0) {                         // a character in the trail flickers
+      int r = h - 1 - (int)(esp_random() % max(1, m.len / 2 - 1));
+      if (r >= 0 && r < MX_ROWS) { mxGlyph[c][r] = mxRandGlyph(); mxPut(c, r, MX_BRIGHT); }
+    }
+    if (h - m.len > MX_ROWS) mxReset(c, false);
+  }
+  tft.endWrite();
+}
+// called every loop: starts / runs / ends the screen saver in its turn of the clock screen
+void matrixTick() {
+  bool want = matrixTime();
+  if (want && !matrixShowing) matrixStart();
+  if (want) { matrixFrame(); return; }
+  if (matrixShowing) {
+    matrixShowing = false;
+    if (idleMode) drawIdle();
+  }
+}
+
+void idleTick() {
+  static uint32_t last = 0;
+  if (!idleMode || matrixShowing || millis() - last < 1000) return;
+  last = millis();
+  struct tm t;
+  int m = localTime(t) ? t.tm_hour * 60 + t.tm_min : -2;
+  if (m != idleShownMinute) drawIdleClock();
+  if (weatherViewKey() != idleShownWeather) drawIdleWeather();
+  else if (bottomViewKey() != idleShownBottom) drawIdleBottom();
+  else if (idleShownBottom % 4 == 0) drawMusicCardProgress();
+}
+
+// ---------------- Audio player screen ----------------
+//  +--------------------------------------------+
+//  | < Deck                          Spotify     |
+//  | +--------+  Song title in big letters       |
+//  | | cover  |  (two lines)                     |
+//  | | 96x96  |  Artist                          |
+//  | +--------+  Album                           |
+//  | 1:23 =============-------------------- 3:45 |
+//  |   (vol-)   (|<)    ( > )    (>|)   (vol+)   |
+//  +--------------------------------------------+
+static const int PL_HDR = 28, PL_ART_X = 10, PL_ART_Y = 36, PL_TX = 116, PL_PROG_Y = 146, PL_BTN_Y = 202;
+static const int PL_BTN_X[5] = {34, 97, 160, 223, 286};
+enum { PB_VOLDN, PB_PREV, PB_PLAY, PB_NEXT, PB_VOLUP };
+
+String fitText(const String& s, int maxW) {      // with the current font
+  if (tft.textWidth(s) <= maxW) return s;
+  String t = s;
+  while (t.length() && tft.textWidth(t + "...") > maxW) t.remove(t.length() - 1);
+  t.trim();
+  return t + "...";
+}
+int wrapAt(const String& s, int maxW) {          // chars of s that fit on a line, cut at a space
+  if (tft.textWidth(s) <= maxW) return s.length();
+  int fit = 0, space = -1;
+  for (int i = 1; i <= (int)s.length(); i++) {
+    if (tft.textWidth(s.substring(0, i)) > maxW) break;
+    fit = i;
+    if (i < (int)s.length() && s[i] == ' ') space = i;
+  }
+  return space > 0 ? space : max(fit, 1);
+}
+
+// The cover from /art.raw at (x,y): D = ART (player) or ART_S (clock screen card)
+bool drawArt(int x, int y, int D) {
+  if (!artFile[0] || strcmp(artFile, track.art) != 0) return false;
+  fs::File f = LittleFS.open("/art.raw", "r");
+  if (!f || f.size() != ART_BYTES) { if (f) f.close(); return false; }
+  if (D != ART) { D = ART_S; f.seek((size_t)ART * ART * 2); }
+  uint16_t row[ART];
+  for (int r = 0; r < D; r++) {
+    f.read((uint8_t*)row, D * 2);
+    tft.pushImage(x, y + r, D, 1, row);
+  }
+  f.close();
+  return true;
+}
+void drawArtPlaceholder(int x, int y, int D, uint16_t bg) {
+  tft.fillRoundRect(x, y, D, D, 8, CARD_BG);
+  int s = D >= 56 ? ICON_L_SIZE : ICON_SIZE;
+  if (s == ICON_L_SIZE) {
+    // the 28px note drawn 2x: big enough for the 96px box
+    tft.startWrite();
+    pushIcon(x + (D - s) / 2, y + (D - s) / 2, s, TXT_DIM, Face::flat(CARD_BG));
+    tft.endWrite();
+  } else drawIcon(I_music_note, x + (D - s) / 2, y + (D - s) / 2, TXT_DIM, CARD_BG);
+}
+
+// Player background: the cover's tint behind the cover and the text, fading to black below.
+static const int PL_FADE_Y = PL_PROG_Y - 12;
+uint16_t plBg(int y) {
+  uint16_t t = track.ok ? track.bg : 0;
+  if (!t || y < PL_FADE_Y) return t;
+  int k = 255 - (y - PL_FADE_Y) * 255 / (SCR_H - PL_FADE_Y);
+  return mix(t, TFT_BLACK, constrain(k, 0, 255));
+}
+void plClear(int x, int y, int w, int h) {
+  for (int r = 0; r < h; r++) tft.drawFastHLine(x, y + r, w, plBg(y + r));
+}
+
+void drawPlayerHeader() {
+  tft.fillRect(0, 0, SCR_W, PL_HDR, BAR_BG);
+  tft.setTextFont(2);
+  tft.setTextDatum(ML_DATUM);
+  tft.setTextColor(TFT_WHITE, BAR_BG);
+  int cx = 12, cy = PL_HDR / 2;                  // "<" chevron
+  for (int d = 0; d < 2; d++) {
+    tft.drawLine(cx + 5 + d, cy - 6, cx - 1 + d, cy, TFT_WHITE);
+    tft.drawLine(cx - 1 + d, cy, cx + 5 + d, cy + 6, TFT_WHITE);
+  }
+  drawLogo(24, (PL_HDR - LOGO_S) / 2, LOGO_S);   // back to NDeck
+  tft.drawString("NDeck", 24 + LOGO_S + 6, cy);
+  tft.setTextDatum(MR_DATUM);
+  tft.setTextColor(OK_COL, BAR_BG);
+  tft.drawString(track.ok ? String(track.app) : String("Audio player"), SCR_W - 10, cy);
+}
+
+void drawPlayerButton(int i, bool pressed = false) {
+  int x = PL_BTN_X[i], y = PL_BTN_Y, r = i == PB_PLAY ? 27 : 22;
+  uint16_t face = i == PB_PLAY ? (pressed ? 0x1C83 : OK_COL) : (pressed ? 0x4208 : mix(TFT_WHITE, plBg(y), 28));
+  uint16_t fg = i == PB_PLAY ? TFT_BLACK : TFT_WHITE;
+  plClear(x - 30, y - 30, 60, 60);
+  tft.fillCircle(x, y, r, face);
+  if (i == PB_PLAY && track.ok && track.playing) {       // pause: two bars
+    tft.fillRoundRect(x - 9, y - 11, 6, 22, 2, fg);
+    tft.fillRoundRect(x + 3, y - 11, 6, 22, 2, fg);
+    return;
+  }
+  const uint8_t* ic = i == PB_VOLDN ? I_volume_down : i == PB_PREV ? I_skip_previous : i == PB_PLAY ? I_play_arrow
+                    : i == PB_NEXT ? I_skip_next : I_volume_up;
+  drawIcon(ic, x - ICON_SIZE / 2 + (i == PB_PLAY ? 1 : 0), y - ICON_SIZE / 2, fg, face);
+}
+
+void drawPlayerProgress() {
+  const int x = 10, w = SCR_W - 20, y = PL_PROG_Y;
+  plClear(0, y - 5, SCR_W, 29);
+  if (!track.ok) return;
+  int32_t p = trackPosNow();
+  int fw = track.dur > 0 ? (int)((int64_t)w * p / track.dur) : 0;
+  tft.fillRoundRect(x, y, w, 5, 2, mix(TFT_WHITE, plBg(y), 60));
+  if (fw > 0) tft.fillRoundRect(x, y, max(fw, 5), 5, 2, OK_COL);
+  if (track.dur > 0) tft.fillCircle(x + fw, y + 2, 5, TFT_WHITE);
+  tft.setTextFont(2);
+  tft.setTextColor(mix(TFT_WHITE, plBg(y + 12), 170));      // transparent: the fade shows through
+  tft.setTextDatum(TL_DATUM);
+  tft.drawString(mmss(p), x, y + 8);
+  tft.setTextDatum(TR_DATUM);
+  tft.drawString(track.dur > 0 ? mmss(track.dur) : String("live"), x + w, y + 8);
+}
+
+void drawPlayerTrack() {
+  if (!playerMode) return;
+  drawPlayerHeader();
+  plClear(0, PL_HDR, SCR_W, PL_PROG_Y - 5 - PL_HDR);
+  const int tw = SCR_W - PL_TX - 8;
+  const uint16_t bg = plBg(PL_ART_Y), dim = track.bg ? mix(TFT_WHITE, bg, 175) : TXT_DIM;
+  if (!track.ok) {
+    drawArtPlaceholder(PL_ART_X, PL_ART_Y, ART, bg);
+    tft.setTextDatum(TL_DATUM);
+    tft.setTextFont(4);
+    tft.setTextColor(TFT_WHITE, bg);
+    bool noPc = trackHttp != 0 && trackHttp != 200;
+    tft.drawString(noPc ? "PC not reachable" : trackHttp == 0 ? "Loading..." : "Nothing playing", PL_TX, PL_ART_Y + 4);
+    tft.setTextFont(2);
+    tft.setTextColor(dim, bg);
+    if (noPc) {
+      tft.drawString("Start the NDeck Manager", PL_TX, PL_ART_Y + 36);
+      tft.drawString("(start_manager.bat) and sync", PL_TX, PL_ART_Y + 54);
+    } else if (trackHttp == 200) {
+      tft.drawString("Play music in Spotify, Deezer,", PL_TX, PL_ART_Y + 36);
+      tft.drawString("Apple Music, a browser...", PL_TX, PL_ART_Y + 54);
+    }
+  } else {
+    if (!drawArt(PL_ART_X, PL_ART_Y, ART)) drawArtPlaceholder(PL_ART_X, PL_ART_Y, ART, bg);
+    tft.setTextDatum(TL_DATUM);
+    tft.setTextFont(4);
+    tft.setTextColor(TFT_WHITE, bg);
+    String t = track.t[0] ? String(track.t) : String("(no title)");
+    int cut = wrapAt(t, tw);
+    int y = PL_ART_Y;
+    tft.drawString(t.substring(0, cut), PL_TX, y);
+    String rest = t.substring(cut);
+    rest.trim();
+    if (rest.length()) { y += 25; tft.drawString(fitText(rest, tw), PL_TX, y); }
+    y += 30;
+    tft.setTextFont(2);
+    tft.setTextColor(TFT_WHITE, bg);
+    tft.drawString(fitText(track.a, tw), PL_TX, y);
+    tft.setTextColor(dim, bg);
+    if (track.al[0] && y + 18 < PL_PROG_Y - 8) tft.drawString(fitText(track.al, tw), PL_TX, y + 18);
+    if (!track.playing) {
+      tft.setTextColor(0xFD20, bg);
+      tft.drawString("paused", PL_TX, PL_ART_Y + ART - 16);
+    }
+  }
+  drawPlayerProgress();
+  plClear(0, PL_PROG_Y + 24, SCR_W, SCR_H - (PL_PROG_Y + 24));   // the button row, gaps included
+  for (int i = 0; i < 5; i++) drawPlayerButton(i);
+}
+
+void drawPlayer() {
+  pageOnScreen = false;
+  drawPlayerTrack();
+}
+
+void enterPlayer() {
+  playerMode = true;
+  claudeMode = false;
+  netMode = aboutMode = inSettings = false;
+  playerAuto = false;
+  idleMode = false;
+  inSettings = false;
+  toastUntil = 0;
+  dimmed = false;
+  setBacklight(fullBacklight());
+  trackDue = true;
+  lastActivity = millis();
+  drawPlayer();
+}
+
+void exitPlayer() {
+  playerMode = false;
+  lastActivity = millis();
+  drawPage();
+}
+
+// Nothing playing (stopped, paused, no player or the PC is off) and nobody touching the player
+// for this long: the clock & weather screen takes over. A short pause between songs doesn't count.
+static const uint32_t PLAYER_QUIET_MS = 20000;
+void playerTick() {                    // once a second: the progress bar moves
+  static uint32_t last = 0, quietSince = 0;
+  if (!playerMode) { quietSince = 0; return; }
+  if (millis() - last < 1000) return;
+  last = millis();
+  if (track.ok && track.playing) drawPlayerProgress();
+  if ((track.ok && track.playing) || trackHttp == 0) { quietSince = 0; return; }   // playing, or no answer yet
+  if (!quietSince) quietSince = millis();
+  if (millis() - quietSince > PLAYER_QUIET_MS && millis() - lastActivity > PLAYER_QUIET_MS) {
+    quietSince = 0;
+    playerAuto = false;
+    playerMode = false;
+    if (idleMinutes > 0) enterIdle();
+    else exitPlayer();
+  }
+}
+
+// Music playing and nobody used the deck for autoPlayerMin minutes: the player takes the screen
+// (also over the clock screen).
+void autoPlayerTick(bool touched) {
+  if (!autoPlayerMin || playerMode || claudeMode || touched || pressedIdx >= 0 || macroPlaying()) return;
+  if (!track.ok || !track.playing || millis() - trackAt > 30000) return;   // fresh news only
+  if (millis() - lastActivity < (uint32_t)autoPlayerMin * 60000UL) return;
+  Serial.println("Music playing: showing the player");
+  enterPlayer();
+  playerAuto = true;
+}
+
+// play / next / previous through Bluetooth (any player), or through the manager without it
+volatile bool pcMediaBusy = false;
+void pcMediaTask(void* arg) {
+  String* url = (String*)arg;
+  WiFiClient c;
+  int code = httpOpen(c, "POST", *url, 4000, true);
+  c.stop();
+  Serial.printf("MEDIA %s -> %d\n", url->c_str(), code);
+  svcHit(SV_PCMEDIA, code);
+  delete url;
+  pcMediaBusy = false;
+  vTaskDelete(nullptr);
+}
+void playerCommand(int b) {
+  if (ble.isConnected()) {
+    switch (b) {
+      case PB_VOLDN: ble.write(KEY_MEDIA_VOLUME_DOWN); svcHit(SV_BLE_MEDIA); break;
+      case PB_VOLUP: ble.write(KEY_MEDIA_VOLUME_UP); svcHit(SV_BLE_MEDIA); break;
+      case PB_PREV:  ble.write(KEY_MEDIA_PREVIOUS_TRACK); svcHit(SV_BLE_MEDIA); break;
+      case PB_NEXT:  ble.write(KEY_MEDIA_NEXT_TRACK); svcHit(SV_BLE_MEDIA); break;
+      case PB_PLAY:  ble.write(KEY_MEDIA_PLAY_PAUSE); svcHit(SV_BLE_MEDIA); break;
+    }
+  } else if (b == PB_VOLDN || b == PB_VOLUP || !pcUrl.length() || pcMediaBusy) {
+    return;                            // volume needs Bluetooth
+  } else {
+    const char* cmd = b == PB_PREV ? "previous" : b == PB_NEXT ? "next" : "play_pause";
+    String* url = new String(pcUrl + "/api/board/media/" + cmd + "/");
+    pcMediaBusy = true;
+    if (xTaskCreate(pcMediaTask, "pcmedia", 6144, url, 1, nullptr) != pdPASS) { delete url; pcMediaBusy = false; }
+  }
+  if (b == PB_PLAY && track.ok) {      // show the new state right away
+    track.pos = trackPosNow();
+    trackAt = millis();
+    track.playing = !track.playing;
+    trackVer++;
+    drawPlayerTrack();
+  }
+  if (b != PB_VOLDN && b != PB_VOLUP) trackRefreshSoon();
+}
+int playerHit(int x, int y) {
+  if (y < PL_HDR + 4) return -2;       // header: back to the deck
+  if (y < PL_BTN_Y - 32) return -1;
+  for (int i = 0; i < 5; i++) if (abs(x - PL_BTN_X[i]) <= 31) return i;
+  return -1;
+}
+
+// The song on the clock screen (bottom row)
+static const int MC_ART = 56;
+void drawMusicCardProgress() {
+  if (!idleMode || bottomView() != BV_MUSIC) return;
+  const int x = 4 + 8 + MC_ART + 8, w = SCR_W - 8 - x, y = FC_Y + 50;
+  tft.fillRect(x, y - 1, w + 2, 14, CARD_BG);
+  int32_t p = trackPosNow();
+  int bw = w - 78;
+  tft.fillRoundRect(x, y + 4, bw, 3, 1, 0x39E7);
+  if (track.dur > 0) tft.fillRoundRect(x, y + 4, max(3, (int)((int64_t)bw * p / track.dur)), 3, 1, OK_COL);
+  tft.setTextFont(1);
+  tft.setTextDatum(TR_DATUM);
+  tft.setTextColor(TXT_DIM, CARD_BG);
+  tft.drawString(mmss(p) + (track.dur > 0 ? " / " + mmss(track.dur) : String("")), x + w - 4, y + 2);
+}
+void drawMusicCard() {
+  tft.fillRoundRect(4, FC_Y, SCR_W - 8, FC_H, 8, CARD_BG);
+  const int ax = 4 + 5, ay = FC_Y + (FC_H - MC_ART) / 2;
+  if (!drawArt(ax, ay, MC_ART)) drawArtPlaceholder(ax, ay, MC_ART, CARD_BG);
+  const int x = ax + MC_ART + 10, w = SCR_W - 8 - x - 6;
+  tft.setTextDatum(TL_DATUM);
+  tft.setTextFont(2);
+  tft.setTextColor(TFT_WHITE, CARD_BG);
+  tft.drawString(fitText(track.t, w), x, FC_Y + 6);
+  tft.setTextColor(TXT_DIM, CARD_BG);
+  tft.drawString(fitText(String(track.a) + (track.app[0] ? String("  -  ") + track.app : String("")), w), x, FC_Y + 25);
+  drawMusicCardProgress();
+}
+
+// ---------------- WiFi ----------------
+String htmlEsc(const String& s);
+String scanOptions;   // <option> list for the setup page, scanned once BEFORE the AP starts
+
+// Scanning makes the radio hop channels, which kicks phones off the setup AP,
+// so we only scan while the AP is down and cache the result.
+void scanNetworksCached() {
+  if (WiFi.getMode() == WIFI_OFF) WiFi.mode(WIFI_STA);
+  int n = WiFi.scanNetworks(false, false);
+  scanOptions = "";
+  std::vector<String> seen;
+  Serial.printf("WiFi scan: %d networks\n", n);
+  for (int i = 0; i < n && seen.size() < 25; i++) {     // results are sorted strongest first
+    String ssid = WiFi.SSID(i);
+    if (ssid.isEmpty()) continue;                       // hidden network
+    bool dup = false;
+    for (auto& s : seen) if (s == ssid) { dup = true; break; }
+    if (dup) continue;
+    seen.push_back(ssid);
+    int rssi = WiFi.RSSI(i);
+    const char* bars = rssi > -60 ? "&#9679;&#9679;&#9679;" : rssi > -75 ? "&#9679;&#9679;&#9675;" : "&#9679;&#9675;&#9675;";
+    scanOptions += "<option value=\"" + htmlEsc(ssid) + "\">" + htmlEsc(ssid) + "  " + bars +
+                   (WiFi.encryptionType(i) == WIFI_AUTH_OPEN ? " (open)" : "") + "</option>";
+    Serial.printf("  %-32s %4d dBm  ch %d\n", ssid.c_str(), rssi, WiFi.channel(i));
+  }
+  WiFi.scanDelete();
+}
+
+void startAP() {
+  if (apActive) return;
+  scanNetworksCached();
+  WiFi.mode(staSsid.length() ? WIFI_AP_STA : WIFI_AP);
+  bool ok = WiFi.softAP(AP_SSID, AP_PASSWORD, 1 /*channel*/, 0 /*visible*/, 2 /*max clients*/);
+  delay(100);
+  dns.start(53, "*", WiFi.softAPIP());       // captive portal: every name -> setup page
+  apActive = ok;
+  Serial.printf("Setup WiFi %s: SSID '%s'  password '%s'  -> http://%s\n", ok ? "started" : "FAILED",
+                AP_SSID, AP_PASSWORD, WiFi.softAPIP().toString().c_str());
+  if (inSettings) drawNetRow();
+}
+
+// USB serial WiFi setup (tools/set_wifi.py):  WIFI {"ssid":"My WiFi","password":"secret"}
+void serialTick() {
+  static String line;
+  while (Serial.available()) {
+    char c = Serial.read();
+    if (c == '\r') continue;
+    if (c != '\n') { if (line.length() < 300) line += c; continue; }
+    svcHit(SV_SERIAL);
+    if (line.startsWith("WIFI ")) {
+      JsonDocument d;
+      if (deserializeJson(d, line.substring(5)) || !d["ssid"].is<const char*>()) {
+        Serial.println("WIFI ERROR bad JSON");
+      } else {
+        prefs.putString("ssid", (const char*)d["ssid"]);
+        prefs.putString("pass", (const char*)(d["password"] | ""));
+        Serial.printf("WIFI SAVED '%s' - rebooting\n", (const char*)d["ssid"]);
+        Serial.flush();
+        delay(300);
+        ESP.restart();
+      }
+    } else if (line == "WIFI?") {
+      Serial.printf("WIFI STATUS ssid='%s' connected=%d ip=%s ap=%d\n", staSsid.c_str(),
+                    wifiLevel > 0, WiFi.localIP().toString().c_str(), apActive);
+    } else if (line == "DMA0" || line == "DMA1") {
+      dmaOk = line == "DMA1";
+      Serial.printf("DMA %d\n", dmaOk);
+    } else if (line == "TFTTEST") {      // time a full page redraw
+      pageOnScreen = true;
+      uint32_t t0 = micros();
+      drawPage();
+      Serial.printf("TFTTEST dma=%d page_redraw_us=%lu\n", dmaOk, micros() - t0);
+    } else if (line == "INVERT 0" || line == "INVERT 1") {   // panel shows colours inverted? flip it
+      tftInvert = line.endsWith("1");
+      prefs.putUChar("invert", tftInvert);
+      tft.invertDisplay(tftInvert);
+      Serial.printf("INVERT %d (saved)\n", tftInvert);
+    } else if (line == "FLASH") {        // sent by tools/pio_flash_screen.py right before an upload
+      flashWaitScreen();
+    } else if (line == "FLASHTEST") {    // play both update screens (nothing is written)
+      flashTestPending = true;
+    } else if (line == "CLAUDE") {       // debug: open the Claude Code view
+      enterClaude();
+      Serial.println("CLAUDE shown");
+    } else if (line == "NETWORK") {      // debug: open the Network screen
+      idleMode = playerMode = claudeMode = false;
+      enterNet();
+      Serial.println("NETWORK shown");
+    } else if (line == "SETTINGS") {     // debug: open the status screen
+      idleMode = playerMode = claudeMode = false;
+      inSettings = true;
+      drawSettings();
+      Serial.println("SETTINGS shown");
+    } else if (line.startsWith("PIX ")) {  // debug: colour of the pixel at x y, read back from the panel
+      int x = line.substring(4).toInt(), y = line.substring(line.lastIndexOf(' ') + 1).toInt();
+      uint16_t c = tft.readPixel(x, y);
+      Serial.printf("PIX %d %d = 0x%04X  rgb(%d,%d,%d)\n", x, y, c, (c >> 11) << 3, ((c >> 5) & 63) << 2, (c & 31) << 3);
+    } else if (line == "WIFI FORGET") {
+      prefs.remove("ssid"); prefs.remove("pass");
+      Serial.println("WIFI FORGOTTEN - rebooting");
+      delay(300);
+      ESP.restart();
+    }
+    line = "";
+  }
+}
+
+void stopAP() {
+  if (!apActive) return;
+  dns.stop();
+  WiFi.softAPdisconnect(true);
+  WiFi.mode(WIFI_STA);
+  apActive = false;
+  Serial.println("Setup WiFi stopped (connected to home network)");
+}
+
+void startWifi() {
+  WiFi.persistent(false);
+  WiFi.setHostname(DECK_HOSTNAME);
+  if (staSsid.length()) {
+    WiFi.mode(WIFI_STA);
+    WiFi.setSleep(true);          // modem sleep is required for WiFi + BLE coexistence
+    WiFi.setAutoReconnect(true);
+    WiFi.begin(staSsid.c_str(), staPass.c_str());
+    staStart = millis();
+    wifiLevel = 0;
+    Serial.printf("Connecting to WiFi '%s'...\n", staSsid.c_str());
+  } else {
+    wifiLevel = -1;
+    startAP();
+  }
+}
+
+void wifiTick() {
+  static uint32_t last = 0;
+  if (millis() - last < 2000) return;
+  last = millis();
+  bool up = staSsid.length() && WiFi.status() == WL_CONNECTED;
+  int lvl = staSsid.length() == 0 ? -1 : (up ? rssiToLevel(WiFi.RSSI()) : 0);
+  if (up) {
+    static bool ntpStarted = false;
+    if (!ntpStarted) {             // clock for the idle screen (UTC; local offset comes from the weather/manager)
+      configTime(0, 0, "pool.ntp.org", "time.google.com");
+      ntpStarted = true;
+      svcHit(SV_NTP);
+    }
+    if (!mdnsStarted && MDNS.begin(DECK_HOSTNAME)) {
+      MDNS.addService("http", "tcp", 80);
+      mdnsStarted = true;
+      svcHit(SV_MDNS);
+    }
+    if (apActive && !apManual) { stopAP(); if (inSettings) drawNetRow(); }   // setup network no longer needed
+  } else if (!apActive && (staSsid.length() == 0 || millis() - staStart > 20000)) {
+    startAP();                     // can't reach home WiFi -> open setup network
+  }
+  if (lvl != wifiLevel) {
+    if (up && wifiLevel <= 0)
+      Serial.printf("WiFi connected: %s  IP %s  http://%s.local\n", staSsid.c_str(),
+                    WiFi.localIP().toString().c_str(), DECK_HOSTNAME);
+    else if (!up && wifiLevel > 0) Serial.println("WiFi disconnected");
+    wifiLevel = lvl;
+    drawWifiIcon();
+    if (inSettings) drawNetRow();
+  }
+}
+
+// ---------------- HTTP API & setup page ----------------
+//  GET  /                 setup page (WiFi) + status
+//  POST /wifi             ssid, password            -> saves and reboots
+//  GET  /api/info         status JSON (cpu, memory, storage, wifi, bluetooth, deck)
+//  GET  /api/config       current config.json (404 if using built-in buttons)
+//  POST /api/config       JSON body                 -> saves to flash, applies immediately
+//  POST /api/config/upload  multipart file config.json -> same, streamed (needs less RAM)
+//  DELETE /api/config     back to built-in buttons
+//  POST /api/icons        multipart file upload     -> /icons/<filename>
+//  POST /api/icons/clear  delete all icons
+//  POST /api/press        page, index               -> press a button remotely
+//  POST /api/page         index                     -> show a page
+//  POST /api/brightness   value (10..100)
+//  POST /api/idle         show the clock & weather screen now
+//  POST /api/flashtest    play the firmware update screens (nothing is written)
+//  POST /api/network/reset  forget WiFi + Bluetooth pairings, restart in setup mode
+// All /api POSTs and /wifi (unless sent over the setup AP) need header X-Api-Key.
+
+bool viaAP() { return apActive && server.client().localIP() == WiFi.softAPIP(); }
+bool authOk() {
+  bool ok = viaAP() || server.header("X-Api-Key") == apiKey || server.arg("key") == apiKey;
+  svcHit(SV_API, ok ? 200 : 401);
+  return ok;
+}
+bool requireAuth() {
+  if (authOk()) return true;
+  server.send(401, "application/json", "{\"error\":\"missing or wrong X-Api-Key\"}");
+  return false;
+}
+void sendJson(int code, JsonDocument& d) {
+  String out;
+  serializeJson(d, out);
+  server.send(code, "application/json", out);
+}
+void sendOk(const char* msg = "ok") {
+  server.send(200, "application/json", String("{\"result\":\"") + msg + "\"}");
+}
+String htmlEsc(const String& s) {
+  String o;
+  for (char c : s) {
+    if (c == '<') o += "&lt;"; else if (c == '>') o += "&gt;";
+    else if (c == '&') o += "&amp;"; else if (c == '"') o += "&quot;"; else o += c;
+  }
+  return o;
+}
+
+void handleRoot() {
+  svcHit(SV_WEB, 200);
+  const String& opts = scanOptions;   // never scan here: it would disconnect the phone
+  String st = wifiLevel > 0 ? "Connected to <b>" + htmlEsc(staSsid) + "</b> - " + WiFi.localIP().toString()
+                            : String("Not connected to a home network");
+  String h = F("<!doctype html><html><head><meta charset=utf-8>"
+    "<meta name=viewport content='width=device-width,initial-scale=1'><title>NDeck</title>"
+    "<link rel=icon href=\"data:image/svg+xml," NDECK_SVG_URI "\">"
+    "<style>body{font-family:system-ui,sans-serif;background:#111;color:#eee;max-width:420px;margin:24px auto;padding:0 16px}"
+    "input,select,button,.btn{display:block;width:100%;box-sizing:border-box;padding:12px;margin:6px 0 14px;"
+    "border-radius:8px;border:1px solid #444;background:#222;color:#eee;font-size:16px;text-align:left}"
+    "button{background:#2e8b57;border:0;font-weight:600;text-align:center}"
+    ".btn{text-align:center;text-decoration:none;background:#333}"
+    ".card{background:#1c1c1c;border-radius:12px;padding:14px 16px;margin:14px 0}small{color:#999}"
+    ".ver{display:inline-block;vertical-align:middle;margin-left:8px;padding:2px 9px;border-radius:20px;"
+    "background:#2fdf30;color:#000;font-size:12px;font-weight:700}"
+    ".logo{width:30px;height:30px;vertical-align:middle;margin-right:10px}</style></head><body>"
+    "<h2><img class=logo alt='' src=\"data:image/svg+xml," NDECK_SVG_URI "\">NDeck<span class=ver title='Firmware version'>v" FW_VERSION "</span></h2><div class=card>");
+  h += st + "<br><small>Bluetooth: " + String(ble.isConnected() ? "connected" : "not connected") +
+       "</small></div>";
+  h += F("<form method=post action=/wifi class=card><b>Connect to WiFi (2.4 GHz)</b><br><br>Network");
+  if (opts.length()) {
+    h += F("<select name=ssid_pick><option value=''>-- choose your network --</option>");
+    h += opts;
+    h += F("</select><small>Not in the list? Type its name:</small>");
+  } else {
+    h += F("<br><small>No scan results yet - type the network name or tap Rescan.</small>");
+  }
+  h += F("<input name=ssid placeholder='Network name (optional if chosen above)' autocomplete=off "
+         "autocapitalize=none>Password<input name=password type=password>");
+  if (!viaAP()) h += F("API key<input name=key placeholder='DECK_API_KEY from .env'>");
+  h += F("<button>Save &amp; reboot</button></form>");
+  if (apActive) h += F("<a class=btn href=/rescan>Rescan networks</a>");
+  h += F("<small>Manage buttons with the Django manager (server/ folder).</small></body></html>");
+  server.send(200, "text/html", h);
+}
+
+bool rescanRequested = false;
+void handleRescan() {
+  if (!requireAuth()) return;
+  server.send(200, "text/html",
+              "<meta name=viewport content='width=device-width'><meta http-equiv=refresh content='12;url=/'>"
+              "<body style='font-family:sans-serif;background:#111;color:#eee;padding:20px'>"
+              "<h3>Scanning for networks...</h3>The NDeck WiFi turns off for a few seconds. "
+              "If your phone doesn't reconnect by itself, join <b>" AP_SSID "</b> again and open "
+              "<b>http://192.168.4.1</b>.</body>");
+  rescanRequested = true;      // done in loop() after this response is sent
+}
+
+void handleWifiSave() {
+  if (!requireAuth()) return;
+  String ssid = server.arg("ssid");
+  ssid.trim();
+  if (ssid.isEmpty()) ssid = server.arg("ssid_pick");   // typed name wins over the dropdown
+  if (ssid.isEmpty()) {
+    server.send(400, "text/html", "<meta name=viewport content='width=device-width'>"
+                "<body style='font-family:sans-serif'><h3>Choose or type a network name.</h3>"
+                "<a href=/>Back</a></body>");
+    return;
+  }
+  prefs.putString("ssid", ssid);
+  prefs.putString("pass", server.arg("password"));
+  server.send(200, "text/html",
+              "<meta name=viewport content='width=device-width'><body style='font-family:sans-serif'>"
+              "<h3>Saved. Rebooting and connecting to " + htmlEsc(ssid) + "...</h3>"
+              "Then open <b>http://" DECK_HOSTNAME ".local</b></body>");
+  delay(800);
+  ESP.restart();
+}
+
+// GET /api/services: what each service did (counts, when, last result) and the state of the radios.
+// The manager adds the names and explanations (server/deck/services.py).
+void handleServices() {
+  JsonDocument d;
+  uint32_t now = millis();
+  d["uptime_ms"] = now;
+  JsonObject w = d["wifi"].to<JsonObject>();
+  w["connected"] = wifiLevel > 0;
+  w["ssid_set"] = staSsid.length() > 0;
+  w["rssi"] = wifiLevel > 0 ? WiFi.RSSI() : 0;
+  w["ap"] = apActive;
+  w["mdns"] = mdnsStarted;
+  w["time_ok"] = time(nullptr) > 1600000000;
+  JsonObject b = d["ble"].to<JsonObject>();
+  b["connected"] = ble.isConnected();
+  b["macro_playing"] = macroPlaying();
+  bool pc = pcUrl.length() > 0;
+  bool on[SV_COUNT] = {
+    wifiLevel > 0, true, hasLocation, stocksOn, pc, pc, pc, pc,
+    wifiLevel > 0, mdnsStarted, ble.isConnected(), ble.isConnected(), ble.isConnected(), macroPlaying(), true, true,
+    claudeOn && pc};
+  JsonArray a = d["services"].to<JsonArray>();
+  for (int i = 0; i < SV_COUNT; i++) {
+    JsonObject o = a.add<JsonObject>();
+    o["id"] = SV_IDS[i];
+    o["on"] = on[i];
+    o["n"] = svc[i].count;
+    if (svc[i].at) o["ago_ms"] = now - svc[i].at;
+    if (svc[i].code) o["code"] = svc[i].code;
+  }
+  String out;
+  serializeJson(d, out);
+  server.send(200, "application/json", out);
+}
+
+void handleInfo() {
+  svcHit(SV_API, 200);
+  JsonDocument d;
+  d["name"] = "NDeck";
+  d["firmware"] = FW_VERSION;
+  d["tft_invert"] = tftInvert;
+  JsonObject cpu = d["cpu"].to<JsonObject>();
+  cpu["model"] = ESP.getChipModel();
+  cpu["revision"] = ESP.getChipRevision();
+  cpu["mhz"] = ESP.getCpuFreqMHz();
+  cpu["cores"] = ESP.getChipCores();
+  cpu["uptime_s"] = millis() / 1000;
+  cpu["reset_reason"] = resetReasonName();
+  JsonObject mem = d["memory"].to<JsonObject>();
+  mem["heap_total"] = ESP.getHeapSize();
+  mem["heap_free"] = ESP.getFreeHeap();
+  mem["heap_min_free"] = ESP.getMinFreeHeap();
+  mem["max_alloc"] = ESP.getMaxAllocHeap();
+  JsonObject sto = d["storage"].to<JsonObject>();
+  sto["flash_size"] = ESP.getFlashChipSize();
+  sto["app_used"] = appUsed;
+  sto["app_total"] = appTotal;
+  sto["fs_used"] = fsOk ? LittleFS.usedBytes() : 0;
+  sto["fs_total"] = fsOk ? LittleFS.totalBytes() : 0;
+  JsonObject w = d["wifi"].to<JsonObject>();
+  w["connected"] = wifiLevel > 0;
+  w["ssid"] = staSsid;
+  w["ip"] = WiFi.localIP().toString();
+  w["rssi"] = wifiLevel > 0 ? WiFi.RSSI() : 0;
+  w["hostname"] = DECK_HOSTNAME ".local";
+  w["setup_ap_active"] = apActive;
+  w["setup_ap_ssid"] = AP_SSID;
+  d["bluetooth"]["connected"] = ble.isConnected();
+  d["bluetooth"]["paired"] = bondCount();
+  JsonObject dk = d["deck"].to<JsonObject>();
+  dk["pages"] = pages.size();
+  dk["current_page"] = page;
+  dk["source"] = customConfig ? "manager" : "built-in";
+  dk["brightness"] = brightnessPct;
+  dk["idle_screen"] = idleMode;
+  dk["player_screen"] = playerMode;
+  dk["claude_screen"] = claudeMode;
+  dk["idle_minutes"] = idleMinutes;
+  dk["pc_url"] = pcUrl;
+  JsonObject mu = d["music"].to<JsonObject>();
+  mu["on_idle"] = musicOnIdle;
+  mu["auto_player_minutes"] = autoPlayerMin;
+  mu["ok"] = track.ok;
+  mu["playing"] = track.playing;
+  mu["title"] = track.t;
+  mu["artist"] = track.a;
+  mu["app"] = track.app;
+  mu["last_http"] = (int)trackHttp;
+  JsonObject wx = d["weather"].to<JsonObject>();
+  wx["city"] = wCity;
+  wx["ok"] = weather.ok;
+  wx["last_http"] = (int)weatherHttp;
+  if (weather.ok) { wx["temp"] = weather.temp; wx["code"] = weather.code; }
+  JsonObject sk = d["stocks"].to<JsonObject>();
+  sk["on"] = stocksOn;
+  sk["last_http"] = (int)stocksHttp;
+  sk["parse"] = stocksErr;
+  JsonArray sl = sk["shown"].to<JsonArray>();
+  for (int i = 0; i < stockCount; i++) sl.add(String(stocks[i].sym) + " " + String(stocks[i].price, 2));
+  sendJson(200, d);
+}
+
+void applyNewConfig() {
+  // icons are named after their content, so if nothing was uploaded and the pack has
+  // every icon the new pages use, it is still valid (saves ~4 s per sync)
+  if (iconsChanged || !packAttach()) packBuild();
+  iconsChanged = false;
+  pageOnScreen = false;                    // theme / page colour may have changed
+  prefs.putBool("iconsOnly", iconsOnly);   // a sync sets the text on/off switch and theme too
+  prefs.putUChar("theme", theme);
+  ble.releaseAll();
+  pressedIdx = -1;
+  if (page >= (int)pages.size()) page = 0;
+  redraw();
+}
+
+void handleConfigGet() {
+  if (!fsOk || !LittleFS.exists("/config.json")) {
+    server.send(404, "application/json", "{\"error\":\"using built-in buttons\"}");
+    return;
+  }
+  fs::File f = LittleFS.open("/config.json", "r");
+  server.streamFile(f, "application/json");
+  f.close();
+}
+
+// Install /config.tmp as the new config. A weather or stock download in progress holds
+// several KB of RAM, so wait for it to finish first (they time out after a few seconds).
+void installConfigTmp() {
+  for (uint32_t t0 = millis(); (weatherBusy || stocksBusy || launchBusy || trackBusy || claudeBusy) && millis() - t0 < 15000;) delay(20);
+  Serial.printf("Parsing new config, free heap %u (largest %u)\n", ESP.getFreeHeap(), ESP.getMaxAllocHeap());
+  fs::File f = LittleFS.open("/config.tmp", "r");
+  String err;
+  bool ok = parseConfig(f, err);
+  f.close();
+  if (!ok) {
+    LittleFS.remove("/config.tmp");
+    Serial.println("New config rejected: " + err);
+    loadConfig();                    // keep the previous config
+    server.send(400, "application/json", "{\"error\":\"" + err + "\"}");
+    return;
+  }
+  if (LittleFS.exists("/config.json")) LittleFS.remove("/config.json");
+  LittleFS.rename("/config.tmp", "/config.json");
+  applyNewConfig();
+  Serial.printf("New config received: %d pages, free heap %u\n", (int)pages.size(), ESP.getFreeHeap());
+  sendOk();
+}
+
+void handleConfigPost() {
+  if (!requireAuth()) return;
+  if (!fsOk) { server.send(500, "application/json", "{\"error\":\"filesystem not available\"}"); return; }
+  {
+    fs::File f = LittleFS.open("/config.tmp", "w");
+    if (!f || f.print(server.arg("plain")) != server.arg("plain").length()) {
+      if (f) f.close();
+      server.send(500, "application/json", "{\"error\":\"could not store the config (flash full?)\"}");
+      return;
+    }
+    f.close();
+  }
+  installConfigTmp();
+}
+
+// POST /api/config/upload (multipart file): the config is written to flash in small chunks
+// and then parsed from the file, so it needs far less free RAM than POST /api/config.
+fs::File cfgUpload;
+bool cfgUploadOk = false;
+void handleConfigUpload() {
+  HTTPUpload& up = server.upload();
+  if (up.status == UPLOAD_FILE_START) {
+    cfgUploadOk = authOk() && fsOk;
+    if (cfgUploadOk) cfgUpload = LittleFS.open("/config.tmp", "w");
+    cfgUploadOk = cfgUploadOk && cfgUpload;
+  } else if (up.status == UPLOAD_FILE_WRITE) {
+    if (cfgUploadOk && cfgUpload.write(up.buf, up.currentSize) != up.currentSize) cfgUploadOk = false;
+  } else if (up.status == UPLOAD_FILE_END || up.status == UPLOAD_FILE_ABORTED) {
+    if (cfgUpload) cfgUpload.close();
+    if (up.status == UPLOAD_FILE_ABORTED) cfgUploadOk = false;
+  }
+}
+void handleConfigUploadDone() {
+  if (!authOk()) { server.send(401, "application/json", "{\"error\":\"missing or wrong X-Api-Key\"}"); return; }
+  if (!cfgUploadOk) {
+    if (fsOk) LittleFS.remove("/config.tmp");
+    server.send(500, "application/json", "{\"error\":\"could not store the config (flash full?)\"}");
+    return;
+  }
+  installConfigTmp();
+}
+
+void handleConfigDelete() {
+  if (!requireAuth()) return;
+  if (fsOk) LittleFS.remove("/config.json");
+  loadBuiltin();
+  applyNewConfig();
+  sendOk("built-in buttons restored");
+}
+
+fs::File uploadFile;
+bool uploadAuthorized = false;
+void handleIconUpload() {
+  HTTPUpload& up = server.upload();
+  if (up.status == UPLOAD_FILE_START) {
+    uploadAuthorized = authOk() && fsOk;
+    if (!uploadAuthorized) return;
+    String name = up.filename;
+    int slash = name.lastIndexOf('/');
+    if (slash >= 0) name = name.substring(slash + 1);
+    String safe;
+    for (char c : name) if (isalnum(c) || c == '.' || c == '_' || c == '-') safe += c;
+    if (safe.isEmpty() || safe.length() > 24) { uploadAuthorized = false; return; }
+    uploadFile = LittleFS.open("/icons/" + safe, "w");
+    iconsChanged = true;
+  } else if (up.status == UPLOAD_FILE_WRITE) {
+    if (uploadAuthorized && uploadFile) uploadFile.write(up.buf, up.currentSize);
+  } else if (up.status == UPLOAD_FILE_END || up.status == UPLOAD_FILE_ABORTED) {
+    if (uploadFile) uploadFile.close();
+  }
+}
+void handleIconUploadDone() {
+  if (!uploadAuthorized) {
+    server.send(401, "application/json", "{\"error\":\"unauthorized, bad filename or no filesystem\"}");
+    return;
+  }
+  sendOk();
+}
+
+void handleIconsClear() {
+  if (!requireAuth()) return;
+  std::vector<String> names;
+  fs::File dir = LittleFS.open("/icons");
+  if (dir && dir.isDirectory()) {
+    for (fs::File f = dir.openNextFile(); f; f = dir.openNextFile()) {
+      names.push_back(String("/icons/") + f.name());
+      f.close();
+    }
+  }
+  for (auto& n : names) LittleFS.remove(n);
+  iconsChanged = true;
+  sendOk();
+}
+
+// GET /api/icons -> {"icons":["name", ...]}: what is stored, so a sync only sends new icons
+void handleIconList() {
+  if (!requireAuth()) return;
+  JsonDocument d;
+  JsonArray a = d["icons"].to<JsonArray>();
+  fs::File dir = LittleFS.open("/icons");
+  if (dir && dir.isDirectory())
+    for (fs::File f = dir.openNextFile(); f; f = dir.openNextFile()) { a.add(String(f.name())); f.close(); }
+  sendJson(200, d);
+}
+
+// POST /api/icons/prune  keep=a.ic,b.ic,...  -> deletes every other icon file
+void handleIconsPrune() {
+  if (!requireAuth()) return;
+  String keep = "," + server.arg("keep") + ",";
+  std::vector<String> gone;
+  fs::File dir = LittleFS.open("/icons");
+  if (dir && dir.isDirectory())
+    for (fs::File f = dir.openNextFile(); f; f = dir.openNextFile()) {
+      String n = f.name();
+      f.close();
+      if (keep.indexOf("," + n + ",") < 0) gone.push_back("/icons/" + n);
+    }
+  for (auto& n : gone) LittleFS.remove(n);
+  JsonDocument d;
+  d["removed"] = gone.size();
+  sendJson(200, d);
+}
+
+void handlePress() {
+  if (!requireAuth()) return;
+  int pg = server.hasArg("page") ? server.arg("page").toInt() : page;
+  int idx = server.arg("index").toInt();
+  if (pg < 0 || pg >= (int)pages.size() || idx < 0 || idx > 11) {
+    server.send(400, "application/json", "{\"error\":\"bad page/index\"}");
+    return;
+  }
+  bool sent = runAction(pg, idx, false);
+  if (!inSettings && !idleMode && pg == page) {   // flash the button on screen
+    drawButton(idx, true); delay(120); drawButton(idx, false);
+  }
+  sendOk(sent ? "pressed" : "not sent (bluetooth not connected or empty button)");
+}
+
+void handlePage() {
+  if (!requireAuth()) return;
+  int idx = server.arg("index").toInt();
+  if (idx < 0 || idx >= (int)pages.size()) { server.send(400, "application/json", "{\"error\":\"bad index\"}"); return; }
+  page = idx;
+  inSettings = false;
+  idleMode = false;
+  playerMode = claudeMode = false;
+  lastActivity = millis();
+  drawPage();
+  sendOk();
+}
+
+// POST /api/macro  {"macro": [[op, value], ...], "rep": 1}  -> play it now (test from the manager)
+void handleMacro() {
+  if (!requireAuth()) return;
+  if (!ble.isConnected()) { server.send(409, "application/json", "{\"error\":\"Bluetooth is not connected to the PC\"}"); return; }
+  JsonDocument doc;
+  if (deserializeJson(doc, server.arg("plain"))) { server.send(400, "application/json", "{\"error\":\"bad JSON\"}"); return; }
+  std::vector<uint32_t> steps;
+  for (JsonArray st : doc["macro"].as<JsonArray>())
+    steps.push_back(((uint32_t)(st[0] | 0) << 24) | ((uint32_t)(st[1] | 0) & 0xFFFFFF));
+  if (steps.empty() || steps.size() > 600) { server.send(400, "application/json", "{\"error\":\"empty or too long\"}"); return; }
+  macroStart(steps, constrain((int)(doc["rep"] | 1), 1, 50));
+  sendOk("playing");
+}
+
+void handlePlayer() {
+  if (!requireAuth()) return;
+  enterPlayer();
+  sendOk();
+}
+
+// POST /api/claude  -> shows the Claude Code usage view
+void handleClaude() {
+  if (!requireAuth()) return;
+  enterClaude();
+  sendOk();
+}
+
+// POST /api/network/reset  -> forgets the WiFi and Bluetooth pairings, restarts in setup mode
+void handleNetworkReset() {
+  if (!requireAuth()) return;
+  sendOk();
+  netResetPending = true;               // after the reply is out (netTick)
+}
+
+// POST /api/flashtest  -> plays the firmware update screens on the deck (nothing is written)
+void handleFlashTest() {
+  if (!requireAuth()) return;
+  flashTestPending = true;
+  sendOk();
+}
+
+void handleIdle() {
+  if (!requireAuth()) return;
+  enterIdle();
+  sendOk();
+}
+
+void handleBrightness() {
+  if (!requireAuth()) return;
+  setBrightness(server.arg("value").toInt());
+  if (inSettings) drawBrightness();
+  sendOk();
+}
+
+void handleNotFound() {
+  if (apActive && !viaAP()) { server.send(404, "text/plain", "not found"); return; }
+  if (apActive) {   // captive portal: send phones/PCs to the setup page
+    server.sendHeader("Location", "http://192.168.4.1/", true);
+    server.send(302, "text/plain", "");
+    return;
+  }
+  server.send(404, "application/json", "{\"error\":\"not found\"}");
+}
+
+void setupServer() {
+  const char* hdrs[] = {"X-Api-Key"};
+  server.collectHeaders(hdrs, 1);
+  server.on("/", HTTP_GET, handleRoot);
+  server.on("/wifi", HTTP_POST, handleWifiSave);
+  server.on("/rescan", HTTP_GET, handleRescan);
+  server.on("/api/info", HTTP_GET, handleInfo);
+  server.on("/api/services", HTTP_GET, handleServices);
+  server.on("/api/config", HTTP_GET, handleConfigGet);
+  server.on("/api/config", HTTP_POST, handleConfigPost);
+  server.on("/api/config", HTTP_DELETE, handleConfigDelete);
+  server.on("/api/config/upload", HTTP_POST, handleConfigUploadDone, handleConfigUpload);
+  server.on("/api/icons", HTTP_POST, handleIconUploadDone, handleIconUpload);
+  server.on("/api/icons/clear", HTTP_POST, handleIconsClear);
+  server.on("/api/icons", HTTP_GET, handleIconList);
+  server.on("/api/icons/prune", HTTP_POST, handleIconsPrune);
+  server.on("/api/press", HTTP_POST, handlePress);
+  server.on("/api/page", HTTP_POST, handlePage);
+  server.on("/api/brightness", HTTP_POST, handleBrightness);
+  server.on("/api/idle", HTTP_POST, handleIdle);
+  server.on("/api/flashtest", HTTP_POST, handleFlashTest);
+  server.on("/api/network/reset", HTTP_POST, handleNetworkReset);
+  server.on("/api/player", HTTP_POST, handlePlayer);
+  server.on("/api/claude", HTTP_POST, handleClaude);
+  server.on("/api/macro", HTTP_POST, handleMacro);
+  server.onNotFound(handleNotFound);
+  server.begin();
+}
+
+// ---------------- Touch ----------------
+enum { HIT_NONE = -1, HIT_PREV = -2, HIT_NEXT = -3, HIT_GEAR = -4, HIT_SLEEP = -7 };
+
+bool readTouch(int& x, int& y) {
+  if (!ts.touched()) return false;
+  TS_Point p = ts.getPoint();
+  if (p.z < 200) return false;
+  x = constrain(map(p.x, TS_MINX, TS_MAXX, 0, SCR_W - 1), 0, SCR_W - 1);
+  y = constrain(map(p.y, TS_MINY, TS_MAXY, 0, SCR_H - 1), 0, SCR_H - 1);
+  return true;
+}
+
+int hitTest(int x, int y) {
+  if (y < BAR_H) {
+    if (x >= GEAR_X - 8 && x < GEAR_X + 34) return HIT_GEAR;
+    if (x >= SLEEP_X - 4 && x < GEAR_X - 8) return HIT_SLEEP;
+    if (x < NAV_W) return HIT_PREV;
+    if (x > SCR_W - NAV_W) return HIT_NEXT;
+    return HIT_NONE;
+  }
+  int c = x / CELL_W, r = (y - BAR_H) / CELL_H;
+  if (c >= COLS || r >= ROWS) return HIT_NONE;
+  return r * COLS + c;
+}
+
+// ---------------- Setup / loop ----------------
+void setup() {
+  Serial.begin(115200);
+  pinMode(LED_R, OUTPUT); pinMode(LED_G, OUTPUT); pinMode(LED_B, OUTPUT);
+  setLed(false, false, false);
+
+  prefs.begin("deck", false);
+  brightnessPct = constrain(prefs.getUChar("bright", 100), 10, 100);
+  staSsid = prefs.getString("ssid", WIFI_SSID);
+  staPass = prefs.getString("pass", WIFI_PASSWORD);
+  apiKey  = DECK_API_KEY;
+
+  ledcSetup(0, 5000, 8);
+  ledcAttachPin(PIN_BL, 0);
+  setBacklight(fullBacklight());
+
+  tft.init();
+  // Some CYD panels show every colour inverted (black as white, green as purple): they need the
+  // display's inversion command. On by default (-D DECK_TFT_INVERT=0 to change the default);
+  // the serial command "INVERT 0" / "INVERT 1" overrides it and is kept in flash.
+  tftInvert = prefs.getUChar("invert", DECK_TFT_INVERT);
+  tft.invertDisplay(tftInvert);
+  tft.setRotation(1);           // landscape, USB on the right
+  tft.setSwapBytes(true);       // for pushImage() of icon buffers
+  dmaOk = tft.initDMA();        // icons are sent with DMA while the next rows are computed
+  showUpdatedOnce();            // "Update complete" on the first boot of a new firmware
+  drawSplash();
+  uint32_t splashAt = millis();
+  touchSPI.begin(XPT_CLK, XPT_MISO, XPT_MOSI, XPT_CS);
+  ts.begin(touchSPI);
+  ts.setRotation(1);
+
+  fsOk = LittleFS.begin(true);  // formats on first boot
+  if (fsOk && !LittleFS.exists("/icons")) LittleFS.mkdir("/icons");
+  if (!fsOk) Serial.println("LittleFS mount failed");
+  loadConfig();
+  if (!packAttach()) packBuild();
+  iconsOnly = prefs.getBool("iconsOnly", iconsOnly);   // last choice made on the board or by a sync
+  theme = prefs.getUChar("theme", theme);
+  if (theme >= TH_COUNT) theme = 0;
+
+  const esp_partition_t* app = esp_ota_get_running_partition();
+  appTotal = app ? app->size : 0;
+  appUsed  = ESP.getSketchSize();
+
+  // Start the Bluetooth controller in BLE-only mode and give Classic Bluetooth's memory back
+  // to the heap (~30+ KB). Arduino would start it in dual mode, leaving very little RAM for
+  // WiFi + the web server (syncs crashed with "out of memory").
+  esp_bt_controller_mem_release(ESP_BT_MODE_CLASSIC_BT);
+  esp_bt_controller_config_t btCfg = BT_CONTROLLER_INIT_CONFIG_DEFAULT();
+  btCfg.mode = ESP_BT_MODE_BLE;
+  if (esp_bt_controller_init(&btCfg) == ESP_OK) esp_bt_controller_enable(ESP_BT_MODE_BLE);
+  ble.begin();
+  Serial.printf("Free heap after BLE: %u (largest block %u)\n", ESP.getFreeHeap(), ESP.getMaxAllocHeap());
+  startWifi();
+  setupServer();
+
+  while (millis() - splashAt < 2000) delay(10);   // keep the logo up long enough to be seen
+  drawPage();
+  lastActivity = millis();
+  Serial.println("NDeck ready. Pair Bluetooth device 'NDeck'.");
+}
+
+void loop() {
+  // The web server allocates its upload buffer (~1.5 KB) when a request comes in; with the RAM
+  // almost gone (a download starting right after boot) that throws and restarts the deck. Let
+  // the request wait in the network stack a moment instead (at most 3 s, then serve it anyway).
+  static uint32_t lowRamSince = 0;
+  if (ESP.getMaxAllocHeap() < 6000 && (!lowRamSince || millis() - lowRamSince < 3000)) {
+    if (!lowRamSince) lowRamSince = millis();
+  } else {
+    lowRamSince = 0;
+    server.handleClient();
+  }
+  if (apActive) dns.processNextRequest();
+  serialTick();
+  if (rescanRequested) {          // restart the setup AP around a fresh scan
+    rescanRequested = false;
+    delay(300);
+    stopAP();
+    startAP();
+  }
+  wifiTick();
+  weatherTick();
+  stocksTick();
+  claudeTick();
+  macroTick();
+  macroBadgeTick();
+  trackTick();
+  matrixTick();
+  idleTick();
+  playerTick();
+  launchFeedback();
+  flashTestTick();
+  netTick();
+  if (toastUntil && (int32_t)(millis() - toastUntil) > 0) {
+    toastUntil = 0;
+    if (!deckHidden()) drawBar();
+  }
+
+  // Bluetooth status changes
+  bool conn = ble.isConnected();
+  if (conn != lastConnected) {
+    lastConnected = conn;
+    drawBtIcon();
+    if (inSettings) drawNetRow();
+    Serial.println(conn ? "BLE connected" : "BLE disconnected");
+    if (!conn) { delay(300); BLEDevice::startAdvertising(); }  // allow re-pairing
+  }
+  if (pressedIdx < 0) setLed(false, false, conn);  // blue LED = connected
+
+  // live values on the settings screen
+  static uint32_t lastInfo = 0;
+  if (aboutMode && millis() - lastInfo > 1000) {
+    lastInfo = millis();
+    drawCardValues();
+  }
+
+  int x, y;
+  bool touched = readTouch(x, y);
+
+  if (touched && !wasTouched) {              // finger down
+    svcHit(SV_TOUCH);
+    lastActivity = millis();
+    wasTouched = true;
+    if (idleMode) {                          // a tap on the clock screen brings the deck back
+      exitIdle();
+      pressedIdx = -99;
+      return;
+    }
+    if (playerMode) {                        // audio player: its own buttons
+      playerAuto = false;                    // someone uses it now (it still yields to the clock when nothing plays)
+      int b = playerHit(x, y);
+      pressedIdx = -99;
+      if (b == -2) { exitPlayer(); return; }
+      if (b >= 0) {
+        drawPlayerButton(b, true);
+        playerCommand(b);
+        pressedIdx = -100 - b;               // un-highlight it when the finger lifts
+      }
+      return;
+    }
+    if (claudeMode) {                        // Claude view: the bar goes back, elsewhere refreshes
+      pressedIdx = -99;
+      if (y < CV_HDR + 4) exitClaude();
+      else claudeDue = true;
+      return;
+    }
+    if (dimmed) {                            // first tap only wakes the screen
+      dimmed = false;
+      setBacklight(fullBacklight());
+      pressedIdx = -99;
+      return;
+    }
+    if (netMode) {                           // Network screen: its own buttons
+      pressedIdx = -99;
+      netTouch(x, y);
+      return;
+    }
+    if (aboutMode) {                         // About: the app bar goes back to Settings
+      pressedIdx = -99;
+      if (y < BAR_H && x < 160) enterSettings();
+      return;
+    }
+    if (inSettings) {                        // Settings list
+      pressedIdx = -99;
+      settingsTouch(x, y);
+      return;
+    }
+    int hit = hitTest(x, y);
+    Serial.printf("touch x=%d y=%d hit=%d\n", x, y, hit);
+    pressedIdx = -99;
+    if (hit >= 0 && pages[page].btn[hit].type == ACT_PLAYER) {
+      Serial.printf("BTN %d %d %s\n", page, hit, pages[page].btn[hit].label.c_str());
+      enterPlayer();                         // "Audio player" key: what plays on the PC
+    } else if (hit >= 0 && pages[page].btn[hit].type == ACT_CLAUDE) {
+      Serial.printf("BTN %d %d %s\n", page, hit, pages[page].btn[hit].label.c_str());
+      enterClaude();                         // "Claude Code" key: the usage view
+    } else if (hit == HIT_SLEEP || (hit >= 0 && pages[page].btn[hit].type == ACT_SLEEP)) {
+      if (hit >= 0) Serial.printf("BTN %d %d %s\n", page, hit, pages[page].btn[hit].label.c_str());
+      enterIdle();                           // moon in the bar or a "Sleep" key: clock screen now
+    } else if (hit == HIT_GEAR) {
+      enterSettings();
+    } else if (hit == HIT_PREV || hit == HIT_NEXT) {
+      int np = pages.size();
+      page = (page + (hit == HIT_NEXT ? 1 : np - 1)) % np;
+      drawPage();
+    } else if (hit >= 0 && pages[page].btn[hit].type != ACT_NONE) {
+      pressedIdx = hit;
+      drawButton(hit, true);
+      setLed(false, true, false);            // green = sent
+      runAction(page, hit);
+    }
+  } else if (touched && briDrag) {           // dragging the brightness slider
+    setBrightnessAt(x, false);
+  } else if (!touched && wasTouched) {       // finger up
+    if (playerMode && pressedIdx <= -100) {
+      drawPlayerButton(-100 - pressedIdx);
+    } else if (pressedIdx >= 0) {
+      if (pages[page].btn[pressedIdx].type == ACT_HOLD && ble.isConnected()) ble.releaseAll();
+      if (pages[page].btn[pressedIdx].type == ACT_MACRO && pages[page].btn[pressedIdx].mmode == MM_HOLD &&
+          macroKeyActive(page, pressedIdx)) macroStop();   // "while held" macro: finger up = stop
+      drawButton(pressedIdx, false);
+    } else if (inSettings) {
+      settingsRelease();                     // store the brightness, un-highlight the row
+    }
+    pressedIdx = -1;
+  }
+  wasTouched = touched;
+
+  uint32_t idleFor = millis() - lastActivity;
+  if (idleMinutes > 0) {                     // clock & weather screen after N minutes
+    if (!idleMode && !playerMode && !claudeMode && !touched && pressedIdx < 0 && idleFor > (uint32_t)idleMinutes * 60000UL) enterIdle();
+  } else if (!dimmed && idleFor > DIM_AFTER_MS) {
+    dimmed = true;
+    setBacklight(fullBacklight() < BL_DIM ? fullBacklight() : BL_DIM);
+  }
+  autoPlayerTick(touched);                   // music playing and nobody touched it: the player
+  delay(10);
+}

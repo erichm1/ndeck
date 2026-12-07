@@ -1,0 +1,115 @@
+# Checks every pull request and every push to the default branch:
+#   - the manager's tests on Windows (where it runs) and Linux, oldest and newest supported Python
+#   - the page's JavaScript (syntax) and the Django migrations (none missing)
+#   - the firmware builds for the CYD (with throw-away settings: nothing from your .env is used)
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Throw-away values: CI has no .env. They are not secrets and are never flashed to a deck.
+  DJANGO_SECRET_KEY: ci-only-django-key-not-a-secret-0123456789abcdefghijklmnop
+  DECK_API_KEY: ci-only-deck-key
+  DJANGO_DEBUG: "0"
+  PYTHONUTF8: "1"
+
+jobs:
+  manager:
+    name: Manager · ${{ matrix.os }} · Python ${{ matrix.python }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            python: "3.15"
+          - os: ubuntu-latest
+            python: "3.12"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+          allow-prereleases: true
+          cache: pip
+          cache-dependency-path: requirements.txt
+
+      - name: Install
+        run: python -m pip install -r requirements.txt
+
+      - name: Byte-compile
+        run: python -m compileall -q server companion tools
+
+      - name: Django checks
+        working-directory: server
+        run: |
+          python manage.py check
+          python manage.py makemigrations --check --dry-run
+
+      - name: Tests
+        working-directory: server
+        run: python manage.py test deck -v 2
+
+  web:
+    name: Manager page JavaScript
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python tools/check_js.py
+
+  firmware:
+    name: Firmware build (CYD)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.platformio
+            .pio/libdeps
+          key: pio-${{ runner.os }}-${{ hashFiles('platformio.ini', 'requirements.txt') }}
+          restore-keys: pio-${{ runner.os }}-
+
+      - name: Install PlatformIO
+        run: python -m pip install "$(grep -i '^platformio==' requirements.txt)"
+
+      - name: Throw-away .env
+        run: |
+          cp .env.example .env
+          sed -i "s/^DECK_API_KEY=.*/DECK_API_KEY=${DECK_API_KEY}/" .env
+
+      - name: Build
+        run: pio run -e cyd
+
+      - name: Size
+        run: |
+          {
+            echo "### Firmware v$(cat version.txt)"
+            echo
+            echo '```'
+            pio run -e cyd -t size | grep -E "^(RAM|Flash):" || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

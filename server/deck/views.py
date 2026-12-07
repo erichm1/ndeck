@@ -1,0 +1,571 @@
+from django.core.paginator import Paginator
+from django.http import HttpResponse
+from django.shortcuts import render
+from rest_framework import status, viewsets
+from rest_framework.decorators import action, api_view
+from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
+from rest_framework.response import Response
+
+from . import claude_usage, keymap, nowplaying, page_templates, programs, services, stocks
+from .middleware import LOCAL
+from .board import BoardClient, BoardError, build_payload
+from .icons import button_preview_png, codepoints, material_preview_png
+from .importer import import_defaults
+from .macros import MODIFIER_KEYS, board_ops
+from .log_query import filter_logs
+from .models import Button, Device, Macro, Page, Profile, SyncLog
+from .serializers import (BrightnessSerializer, ButtonSerializer, DeviceSerializer,
+                          MacroSerializer, PageSerializer, PlayMacroSerializer, PressSerializer, ProfileSerializer,
+                          SyncLogSerializer, WifiSerializer)
+
+
+def index(request):
+    """Single-page web UI for managing the deck."""
+    return render(request, "deck/index.html")
+
+
+def _board_call(fn, *args):
+    try:
+        return Response(fn(*args))
+    except BoardError as e:
+        return Response({"error": str(e)}, status=status.HTTP_502_BAD_GATEWAY)
+
+
+class DeviceViewSet(viewsets.ModelViewSet):
+    """Boards. Extra actions talk to the board over WiFi."""
+    queryset = Device.objects.all()
+    serializer_class = DeviceSerializer
+
+    @action(detail=True, methods=["get"])
+    def status(self, request, pk=None):
+        """Live CPU / memory / storage / WiFi / Bluetooth info from the board."""
+        return _board_call(BoardClient(self.get_object()).info)
+
+    @action(detail=True, methods=["post"])
+    def sync(self, request, pk=None):
+        """Send all pages, buttons and icons to the board (every sync is logged: /api/sync-logs/).
+        The active profile is updated with what is sent."""
+        device = self.get_object()
+        if device.active_profile is not None:
+            device.active_profile.capture(device)
+        source = request.query_params.get("source", "api")
+        source = source if source in dict(SyncLog.SOURCES) else "api"
+        return _board_call(BoardClient(self.get_object()).sync, int(request.get_port() or 8000), source)
+
+    @action(detail=True, methods=["get"], url_path="board-config")
+    def board_config(self, request, pk=None):
+        """Preview the JSON that a sync would send."""
+        try:
+            device = self.get_object()
+            config, icons = build_payload(device, device.pc_url or "(found on sync)")
+        except (BoardError, ValueError) as e:
+            return Response({"error": str(e)}, status=400)
+        return Response({"config": config, "icons": {k: len(v) for k, v in icons.items()}})
+
+    @action(detail=True, methods=["post"], url_path="save-profile")
+    def save_profile(self, request, pk=None):
+        """Save the device's current keys and settings into its active profile."""
+        device = self.get_object()
+        if device.active_profile is None:
+            return Response({"error": "choose a profile first"}, status=400)
+        device.active_profile.capture(device)
+        return Response(ProfileSerializer(device.active_profile).data)
+
+    @action(detail=True, methods=["get"])
+    def services(self, request, pk=None):
+        """What the deck runs: every firmware service with its link (WiFi / Bluetooth / USB / board),
+        why it exists and, from the deck, how often and how recently it ran."""
+        device = self.get_object()
+        live, error = None, ""
+        try:
+            live = BoardClient(device).services()
+        except BoardError as e:
+            error = "firmware older than 2.5: no live numbers" if "404" in str(e) else str(e)
+        return Response({"live": live is not None, "error": error,
+                         "wifi": (live or {}).get("wifi"), "ble": (live or {}).get("ble"),
+                         "uptime_ms": (live or {}).get("uptime_ms"), "services": services.merge(live)})
+
+    @action(detail=True, methods=["post"], url_path="add-page")
+    def add_page(self, request, pk=None):
+        """Add a page at the end: {"source": "blank" | "template" | "profile" | "clipboard",
+        "template": "<id>", "profile": <id>, "page": <index in that profile>,
+        "data": {copied page}, "name": "optional new name"}. Then Sync to deck."""
+        device = self.get_object()
+        source = request.data.get("source", "blank")
+        name = str(request.data.get("name") or "").strip() or None
+        if source == "template":
+            data = page_templates.get(str(request.data.get("template", "")))
+            if data is None:
+                return Response({"error": "unknown template"}, status=400)
+        elif source == "profile":
+            profile = Profile.objects.filter(pk=request.data.get("profile")).first()
+            try:
+                index = int(request.data.get("page", -1))
+            except (TypeError, ValueError):
+                index = -1
+            data = profile and profile.page_layout(index, device)
+            if not data:
+                return Response({"error": "that page is not in the profile"}, status=400)
+        elif source == "clipboard":
+            data = request.data.get("data")
+            if isinstance(data, dict) and 1 in (data.get("ndeck_page"), data.get("cyd_page"))                     and isinstance(data.get("page"), dict):        # cyd_page: copied before the rename
+                data = data["page"]
+            if not isinstance(data, dict) or not isinstance(data.get("buttons"), list):
+                return Response({"error": "the clipboard does not hold a copied page"}, status=400)
+        elif source == "blank":
+            data = {"name": f"Page {device.pages.count() + 1}", "buttons": []}
+        else:
+            return Response({"error": "unknown source"}, status=400)
+        if device.pages.count() >= Page.MAX_PER_DEVICE:
+            return Response({"error": f"the deck holds at most {Page.MAX_PER_DEVICE} pages: delete one first"},
+                            status=400)
+        page = Page.from_layout(device, data, name=name)
+        return Response(PageSerializer(Page.objects.prefetch_related("buttons").get(pk=page.pk)).data, status=201)
+
+    @action(detail=True, methods=["post"], url_path="show-claude")
+    def show_claude(self, request, pk=None):
+        """Open the Claude Code usage view on the deck now."""
+        return _board_call(BoardClient(self.get_object()).show_claude)
+
+    @action(detail=True, methods=["post"], url_path="show-player")
+    def show_player(self, request, pk=None):
+        """Open the audio player on the deck now."""
+        return _board_call(BoardClient(self.get_object()).show_player)
+
+    @action(detail=True, methods=["post"])
+    def press(self, request, pk=None):
+        s = PressSerializer(data=request.data)
+        s.is_valid(raise_exception=True)
+        return _board_call(BoardClient(self.get_object()).press,
+                           s.validated_data["page"], s.validated_data["index"])
+
+    @action(detail=True, methods=["post"], url_path="show-page")
+    def show_page(self, request, pk=None):
+        s = PressSerializer(data={"page": request.data.get("page"), "index": 0})
+        s.is_valid(raise_exception=True)
+        return _board_call(BoardClient(self.get_object()).show_page, s.validated_data["page"])
+
+    @action(detail=True, methods=["post"], url_path="play-macro")
+    def play_macro(self, request, pk=None):
+        """{"steps": [...], "repeat": 1} - play these macro steps on the PC now (no sync needed)."""
+        s = PlayMacroSerializer(data=request.data)
+        s.is_valid(raise_exception=True)
+        return _board_call(BoardClient(self.get_object()).play_macro,
+                           board_ops(s.validated_data["steps"], s.validated_data["delay_mode"],
+                                     s.validated_data["fixed_delay_ms"]), s.validated_data["repeat"])
+
+    @action(detail=True, methods=["post"], url_path="show-idle")
+    def show_idle(self, request, pk=None):
+        """Show the clock & weather screen on the board now."""
+        return _board_call(BoardClient(self.get_object()).show_idle)
+
+    @action(detail=True, methods=["get"])
+    def versions(self, request, pk=None):
+        """Version tracker: the firmware on the deck, the one this project builds, every version seen
+        on this deck (first / last time) and what each version added."""
+        from .changelog import normalize, releases
+        from .models import FirmwareSighting
+        device = self.get_object()
+        current = normalize((device.last_status or {}).get("firmware"))
+        seen = {}                                   # "3.3" and "3.3.0" are the same version
+        for s in FirmwareSighting.objects.filter(device=device):
+            v, old = normalize(s.version), seen.get(normalize(s.version))
+            seen[v] = (min(old[0], s.first_seen), max(old[1], s.last_seen)) if old else (s.first_seen, s.last_seen)
+        latest = firmware_latest()
+        log = releases()
+        versions = []
+        for c in log:
+            s = seen.get(c["version"])
+            versions.append({**c, "on_deck": c["version"] == current,
+                             "first_seen": s[0] if s else None, "last_seen": s[1] if s else None})
+        known = {c["version"] for c in log}
+        others = [{"version": v, "first_seen": s[0], "last_seen": s[1], "on_deck": v == current}
+                  for v, s in seen.items() if v not in known]
+        return Response({"current": current, "latest": latest,
+                         "up_to_date": bool(current and latest and current == latest),
+                         "last_seen": device.last_seen, "versions": versions, "other_seen": others})
+
+    @action(detail=True, methods=["post"], url_path="reset-network")
+    def reset_network(self, request, pk=None):
+        """Deck forgets its WiFi and Bluetooth pairings and restarts with its setup network."""
+        return _board_call(BoardClient(self.get_object()).reset_network)
+
+    @action(detail=True, methods=["post"], url_path="flash-test")
+    def flash_test(self, request, pk=None):
+        """Play the screens the deck shows during a firmware update (nothing is written)."""
+        return _board_call(BoardClient(self.get_object()).flash_test)
+
+    @action(detail=True, methods=["post"])
+    def brightness(self, request, pk=None):
+        s = BrightnessSerializer(data=request.data)
+        s.is_valid(raise_exception=True)
+        return _board_call(BoardClient(self.get_object()).brightness, s.validated_data["value"])
+
+    @action(detail=True, methods=["post"])
+    def wifi(self, request, pk=None):
+        """Change the WiFi network the board connects to (it reboots)."""
+        s = WifiSerializer(data=request.data)
+        s.is_valid(raise_exception=True)
+        BoardClient(self.get_object()).set_wifi(s.validated_data["ssid"], s.validated_data["password"])
+        return Response({"result": "sent; the board reboots and joins the new network"})
+
+    @action(detail=True, methods=["post"], url_path="reset-board")
+    def reset_board(self, request, pk=None):
+        """Make the board forget pushed buttons and use the built-in ones again."""
+        return _board_call(BoardClient(self.get_object()).reset_to_builtin)
+
+    @action(detail=True, methods=["post"], url_path="import-defaults")
+    def import_defaults(self, request, pk=None):
+        """Replace this device's pages with the ones in src/buttons.h."""
+        device = import_defaults(self.get_object(), replace=True)
+        return Response(DeviceSerializer(device).data)
+
+
+class ProfileViewSet(viewsets.ModelViewSet):
+    """Saved looks + settings (+ optionally all pages and buttons) to switch between."""
+    queryset = Profile.objects.all()
+    serializer_class = ProfileSerializer
+
+    def create(self, request):
+        """{"device": id, "name": "...", "description": "", "start": "current" | "empty" | <profile id>,
+        "activate": true} - a new profile: from the device's current keys, empty (one blank page),
+        or a copy of another profile. With activate, the device switches to it right away."""
+        device = Device.objects.filter(pk=request.data.get("device")).first()
+        name = str(request.data.get("name", "")).strip()[:60]
+        if device is None or not name:
+            return Response({"error": "choose a device and a name"}, status=400)
+        if Profile.objects.filter(name=name).exists():
+            return Response({"error": f"a profile called '{name}' already exists"}, status=400)
+        start = str(request.data.get("start", "current"))
+        if "with_layout" in request.data and not request.data.get("with_layout"):
+            start = "settings"                                   # older form: settings only
+        if start.isdigit():
+            source = Profile.objects.filter(pk=int(start)).first()
+            if source is None:
+                return Response({"error": "the profile to copy is gone"}, status=400)
+            if device.active_profile_id == source.pk:
+                source.capture(device)                          # copy its latest edits
+            profile = Profile.objects.get(pk=source.pk)
+            profile.pk, profile.id, profile.name = None, None, name
+            profile.save()
+        else:
+            profile = Profile.from_device(device, name, with_layout=start == "current")
+            if start == "empty":
+                profile.layout = [{"name": "Main", "buttons": []}]
+        profile.description = str(request.data.get("description", ""))[:200]
+        profile.save()
+        if request.data.get("activate"):
+            profile.activate_on(device)
+        return Response(ProfileSerializer(profile).data, status=201)
+
+    def destroy(self, request, pk=None):
+        profile = self.get_object()
+        if profile.active_on.exists() and Profile.objects.count() > 1 and not request.query_params.get("force"):
+            return Response({"error": "this profile is in use: switch to another one first"}, status=400)
+        profile.delete()
+        return Response(status=204)
+
+    @action(detail=True, methods=["post"])
+    def apply(self, request, pk=None):
+        """{"device": id, "with_layout": true} - copy the profile onto a device (then Sync to board)."""
+        device = Device.objects.filter(pk=request.data.get("device")).first()
+        if device is None:
+            return Response({"error": "unknown device"}, status=400)
+        self.get_object().apply_to(device, with_layout=bool(request.data.get("with_layout", True)))
+        return Response({"result": "ok"})
+
+    @action(detail=True, methods=["post"])
+    def activate(self, request, pk=None):
+        """{"device": id} - switch the device to this profile: the current profile keeps its edits,
+        this one's settings and keys are loaded. Then Sync to deck."""
+        device = Device.objects.filter(pk=request.data.get("device")).first()
+        if device is None:
+            return Response({"error": "unknown device"}, status=400)
+        self.get_object().activate_on(device)
+        device.refresh_from_db()
+        return Response(DeviceSerializer(device).data)
+
+
+class MacroViewSet(viewsets.ModelViewSet):
+    """Recorded key sequences. Assign one to a button with the "macro" action."""
+    queryset = Macro.objects.prefetch_related("buttons__page")
+    serializer_class = MacroSerializer
+
+
+class PageViewSet(viewsets.ModelViewSet):
+    serializer_class = PageSerializer
+
+    @action(detail=True, methods=["get"])
+    def export(self, request, pk=None):
+        """The page and its keys as JSON, to paste into another profile (or share)."""
+        return Response({"ndeck_page": 1, "page": self.get_object().to_layout()})
+
+    def get_queryset(self):
+        qs = Page.objects.prefetch_related("buttons")
+        device = self.request.query_params.get("device")
+        return qs.filter(device_id=device) if device else qs
+
+
+class ButtonViewSet(viewsets.ModelViewSet):
+    serializer_class = ButtonSerializer
+    parser_classes = [JSONParser, MultiPartParser, FormParser]
+
+    def get_queryset(self):
+        qs = Button.objects.all()
+        page = self.request.query_params.get("page")
+        return qs.filter(page_id=page) if page else qs
+
+    @action(detail=True, methods=["get"])
+    def preview(self, request, pk=None):
+        """PNG preview of the button as the deck will draw it (Pillow)."""
+        return HttpResponse(button_preview_png(self.get_object()), content_type="image/png")
+
+
+@api_view(["GET"])
+def meta(request):
+    """Choices for building forms: actions, keys, media keys."""
+    return Response({
+        "actions": dict(Button.ACTIONS),
+        "keys": sorted(keymap.SPECIAL_KEYS, key=lambda k: (len(k) > 3, k)),
+        "media": list(keymap.MEDIA_KEYS),
+        "modifier_keys": list(MODIFIER_KEYS),
+        "firmware_latest": firmware_latest(),
+    })
+
+
+def firmware_latest():
+    """FW_VERSION in src/main.cpp: the firmware this project builds, as MAJOR.MINOR.PATCH (None if not found)."""
+    import re
+    from django.conf import settings
+    from .changelog import normalize
+    try:
+        m = re.search(r'#define\s+FW_VERSION\s+"([^"]+)"', (settings.DECK_ROOT / "src" / "main.cpp").read_text(errors="ignore"))
+    except OSError:
+        return None
+    return normalize(m.group(1)) if m else None
+
+
+@api_view(["GET"])
+def icon_search(request):
+    """Search Material icon names: /api/icons/?q=vol"""
+    q = request.query_params.get("q", "").strip().lower()
+    names = [n for n in codepoints() if q in n] if q else list(codepoints())
+    return Response(sorted(names, key=lambda n: (not n.startswith(q), len(n), n))[:60])
+
+
+def icon_png(request, name):
+    """PNG of a Material icon: /api/icons/volume_up.png"""
+    try:
+        return HttpResponse(material_preview_png(name, 48, request.GET.get("color", "#ffffff")),
+                            content_type="image/png")
+    except ValueError:
+        return HttpResponse(status=404)
+
+
+# ---------------- Programs on this PC ----------------
+@api_view(["GET"])
+def program_list(request):
+    """Installed programs: /api/programs/?q=disc  (&refresh=1 rescans the PC)"""
+    items = programs.search_programs(request.query_params.get("q", ""),
+                                     refresh=request.query_params.get("refresh") == "1")
+    return Response([{"name": i["name"], "target": i["target"], "source": i["source"]} for i in items])
+
+
+def program_icon(request):
+    """Icon of a program as an image: /api/programs/icon/?target=..."""
+    data = programs.program_icon(request.GET.get("target", ""))
+    if not data:
+        return HttpResponse(status=404)
+    kind = "image/jpeg" if data[:2] == b"\xff\xd8" else "image/png"
+    return HttpResponse(data, content_type=kind, headers={"Cache-Control": "max-age=3600"})
+
+
+@api_view(["POST"])
+def launch(request, button_id):
+    """Open a button's program on this PC. Called by the deck (X-Api-Key) or by the web page."""
+    button = Button.objects.select_related("page__device").filter(pk=button_id, action="app").first()
+    if button is None:
+        return Response({"error": "no program button with this id - sync the deck again"}, status=404)
+    local = request.META.get("REMOTE_ADDR") in LOCAL
+    if not local and request.headers.get("X-Api-Key") != button.page.device.api_key:
+        return Response({"error": "missing or wrong X-Api-Key"}, status=401)
+    try:
+        programs.launch(button.app_target, button.app_args)
+    except (OSError, ValueError) as e:
+        return Response({"error": f"could not open {button.app_target}: {e}"}, status=500)
+    return Response({"result": f"opened {button.label}"})
+
+
+def _board_device(request):
+    """The device calling with its X-Api-Key, or the first device for this PC's own browser."""
+    local = request.META.get("REMOTE_ADDR") in LOCAL
+    key = request.headers.get("X-Api-Key")
+    return Device.objects.filter(api_key=key).first() if key else (Device.objects.first() if local else None)
+
+
+@api_view(["GET"])
+def board_nowplaying(request):
+    """What plays on this PC, for the deck's audio player (short keys, ASCII text)."""
+    if _board_device(request) is None:
+        return Response({"error": "missing or wrong X-Api-Key"}, status=401)
+    return Response(nowplaying.board_summary())
+
+
+def board_nowplaying_art(request):
+    """The cover for the deck: 96x96 then 56x56 RGB565 (little-endian), dithered, rounded corners."""
+    if _board_device(request) is None:
+        return HttpResponse(status=401)
+    try:
+        raw = nowplaying.art_deck()
+    except nowplaying.MediaError:
+        raw = None
+    if not raw:
+        return HttpResponse(status=404)
+    return HttpResponse(raw, content_type="application/octet-stream")
+
+
+@api_view(["POST"])
+def board_media(request, command):
+    """Play/pause, next or previous on the PC's player (the deck uses this when Bluetooth is off)."""
+    if _board_device(request) is None:
+        return Response({"error": "missing or wrong X-Api-Key"}, status=401)
+    try:
+        ok = nowplaying.control(command)
+    except nowplaying.MediaError as e:
+        return Response({"error": str(e)}, status=400)
+    return Response({"result": "ok" if ok else "no player"})
+
+
+@api_view(["GET"])
+def now_playing(request):
+    """For the web page: what plays on this PC, with the cover at /api/nowplaying/art.png."""
+    try:
+        d = nowplaying.now_playing()
+    except nowplaying.MediaError as e:
+        return Response({"error": str(e)}, status=503)
+    return Response(d or {})
+
+
+@api_view(["POST"])
+def now_playing_control(request):
+    """{"command": "play_pause" | "next" | "previous" | "seek" | "shuffle" | "repeat" |
+    "volume_up" | "volume_down" | "mute", "value": seconds (seek)} - from the web page."""
+    try:
+        ok = nowplaying.control(str(request.data.get("command", "")), request.data.get("value"))
+    except (nowplaying.MediaError, ValueError, TypeError) as e:
+        return Response({"error": str(e)}, status=400)
+    return Response({"result": "ok" if ok else "the player refused"})
+
+
+def now_playing_art(request):
+    try:
+        png = nowplaying.art_png()
+    except nowplaying.MediaError:
+        png = None
+    if not png:
+        return HttpResponse(status=404)
+    return HttpResponse(png, content_type="image/png", headers={"Cache-Control": "no-store"})
+
+
+@api_view(["GET"])
+def board_stocks(request):
+    """Stock charts for the deck's sleep screen. Called by the deck (X-Api-Key) or this PC."""
+    local = request.META.get("REMOTE_ADDR") in LOCAL
+    key = request.headers.get("X-Api-Key")
+    device = Device.objects.filter(api_key=key).first() if key else (Device.objects.first() if local else None)
+    if device is None:
+        return Response({"error": "missing or wrong X-Api-Key"}, status=401)
+    return Response(stocks.board_summary(stocks.parse_symbols(device.stocks), device.stock_range))
+
+
+@api_view(["GET"])
+def board_claude(request):
+    """Claude Code usage on this PC for the deck's clock screen (deck: X-Api-Key, or this PC)."""
+    local = request.META.get("REMOTE_ADDR") in LOCAL
+    key = request.headers.get("X-Api-Key")
+    device = Device.objects.filter(api_key=key).first() if key else (Device.objects.first() if local else None)
+    if device is None:
+        return Response({"error": "missing or wrong X-Api-Key"}, status=401)
+    return Response(claude_usage.board_summary())
+
+
+@api_view(["GET"])
+def claude_usage_view(request):
+    """For the web page: the same totals, readable."""
+    return Response(claude_usage.summary())
+
+
+@api_view(["GET"])
+def stock_quote(request):
+    """Look up one symbol (web page): /api/stocks/?symbol=AAPL&range=1d"""
+    try:
+        return Response(stocks.quote(request.query_params.get("symbol", "").strip().upper(),
+                                     request.query_params.get("range", "1d")))
+    except stocks.StockError as e:
+        return Response({"error": str(e)}, status=404)
+
+
+@api_view(["GET"])
+def stock_catalog(request):
+    """The list of stocks to pick from: [{"group", "items": [{"symbol", "name"}]}]"""
+    return Response([{"group": g, "items": [{"symbol": s, "name": n} for s, n in items]}
+                     for g, items in stocks.CATALOG])
+
+
+@api_view(["GET"])
+def stock_search(request):
+    """Find any symbol: /api/stocks/search/?q=petrobras"""
+    try:
+        return Response(stocks.search(request.query_params.get("q", "")))
+    except stocks.StockError as e:
+        return Response({"error": str(e)}, status=502)
+
+
+LOG_PAGE_SIZE_CHOICES = (10, 25, 50, 100)
+
+
+@api_view(["GET"])
+def page_template_list(request):
+    """Ready-made game pages (deck/page_templates.py)."""
+    return Response(page_templates.catalog())
+
+
+@api_view(["GET"])
+def profile_pages(request, pk):
+    """The pages of a profile (the live ones for the active profile), to pick one to copy."""
+    profile = Profile.objects.filter(pk=pk).first()
+    if profile is None:
+        return Response({"error": "unknown profile"}, status=404)
+    device = Device.objects.filter(pk=request.query_params.get("device")).first()
+    live = device is not None and device.active_profile_id == profile.pk
+    layout = Profile.layout_of(device) if live else (profile.layout or [])
+    return Response({"live": live, "pages": layout})
+
+
+@api_view(["GET", "DELETE"])
+def sync_logs(request):
+    """GET ?q=<query>&device=<id>&page=1&page_size=25 - the sync history, newest first.
+    The query uses the same Grafana/Loki-style syntax as ante's log search (deck/log_query.py),
+    e.g. `error:true since:24h`, `status:>=400`, `duration:>10000 device:cyd`, `json.icons_sent:>0`.
+    DELETE ?device=<id> clears the history."""
+    qs = SyncLog.objects.select_related("device")
+    if request.query_params.get("device"):
+        qs = qs.filter(device_id=request.query_params["device"])
+    if request.method == "DELETE":
+        n, _ = qs.delete()
+        return Response({"deleted": n})
+    query = request.query_params.get("q", "").strip()
+    results, error = filter_logs(qs, query)
+    if error:
+        return Response({"error": error, "query": query}, status=400)
+    try:
+        size = int(request.query_params.get("page_size", 25))
+    except ValueError:
+        size = 25
+    size = size if size in LOG_PAGE_SIZE_CHOICES else 25
+    page = Paginator(results, size).get_page(request.query_params.get("page"))
+    return Response({
+        "query": query, "count": page.paginator.count, "page": page.number,
+        "pages": page.paginator.num_pages, "page_size": size,
+        "results": SyncLogSerializer(page.object_list, many=True).data,
+    })

@@ -1,0 +1,13 @@
+# Same line endings on every machine and in CI (Windows checkouts included)
+* text=auto eol=lf
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+# Binary files: never touched
+*.png binary
+*.jpg binary
+*.ico binary
+*.ttf binary
+*.otf binary
+*.vlw binary
+*.bin binary

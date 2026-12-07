@@ -1,0 +1,2 @@
+# The project keeps one list, in the root folder (paths are relative to this file).
+-r ../requirements.txt

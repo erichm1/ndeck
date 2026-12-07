@@ -1,0 +1,113 @@
+# Changelog
+
+All notable changes to NDeck. The project follows [Semantic Versioning](https://semver.org).
+New entries are written by release-please from the commit messages merged into `main` (see [CONTRIBUTING.md](CONTRIBUTING.md)).
+The manager's version tracker shows this file.
+
+## 3.3.0 (2026-12-07)
+
+> Matrix screen saver, steadier syncs
+
+### Features
+
+* **firmware:** Matrix screen saver: green falling characters over the whole clock screen for 20 s after the last card (on / off in the Clock screen tab).
+* **manager:** Tokens per day chart: real-width rendering, round scale, average line, 7d / 14d / 30d switch and a tooltip with output and replies.
+
+### Bug Fixes
+
+* **firmware:** A sync arriving while the deck is almost out of RAM waits a moment instead of restarting the deck.
+* **firmware:** Downloads (weather, stocks, music, Claude) take turns; the deck reports why it last restarted.
+* **manager:** A sync that times out because the deck restarted now says so, with the reason.
+
+## 3.2.0 (2026-12-07)
+
+> HD theme and work templates
+
+### Features
+
+* **firmware:** HD theme: anti-aliased rounded keys, vivid gradients with a sheen and a coloured glow, smooth Noto Sans text.
+* **firmware:** The top bar in HD: slate with a fine line and a smooth page name.
+* **manager:** Work page templates for Windows and Linux: Coding, Meetings, Desktop, Office & web (Add a page).
+
+## 3.1.0 (2026-12-07)
+
+> Claude Code view
+
+### Features
+
+* **firmware:** Full-screen Claude Code view: tokens today, this week and this month with the change against the same point of the previous period.
+* **firmware:** Three gauges counting down to the 5-hour, daily and weekly resets (red when above your busiest).
+* **firmware:** Your plan and its status, and the model in use as a coloured badge.
+* **manager:** Open it with a 'Claude Code' key or from the manager's new Claude tab.
+
+## 3.0.0 (2026-12-07)
+
+> Claude Code usage on the clock screen
+
+### Features
+
+* **firmware:** New card on the clock screen: Claude Code tokens in the current 5-hour block, when it resets, today's tokens and replies.
+* **manager:** Turn it on in the Clock screen tab (the manager reads Claude Code's logs on this PC).
+
+## 2.9.0 (2026-12-07)
+
+> Android-style Settings
+
+### Features
+
+* **firmware:** Settings is a list: Network & internet, Bluetooth, Brightness slider, Theme, Button labels switch, About NDeck.
+* **firmware:** Theme and button labels moved from the top bar into the list.
+* **firmware:** A running macro's key looks 'on' (light face, red ring) whatever its colour; short macros stay lit 0.4 s.
+* **firmware:** The macro M sits beside the logo, same size, and disappears as soon as the macro stops.
+
+## 2.8.0 (2026-12-07)
+
+> Macro play modes
+
+### Features
+
+* **manager:** Play once, repeat N times, toggle, while held, sequence (one step per touch).
+* **manager:** Delays: as recorded, fixed, or none (applied by the manager).
+* **firmware:** A pulsing red M in the top bar while a macro runs.
+
+## 2.7.0 (2026-12-07)
+
+> Update screens and Network
+
+### Features
+
+* **firmware:** 'Updating firmware' before a USB update and 'Update complete' on the first start of a new version.
+* **firmware:** Network screen: setup WiFi from a phone, re-pair Bluetooth, reset network (also from the manager).
+* **firmware:** NDeck logo on every screen; naming and capitals made consistent.
+
+## 2.6.0 (2026-12-07)
+
+> NDeck
+
+### Features
+
+* Renamed from CYD Deck to NDeck (Bluetooth name, setup network, ndeck.local).
+* WiFi, setup password and API key come from the .env file, not the code.
+
+### Bug Fixes
+
+* **firmware:** Colours fixed on panels that show them inverted; start screen with the logo.
+
+## 2.5.0 (2026-12-07)
+
+> Services report
+
+### Features
+
+* **firmware:** The deck reports what it runs and what WiFi and Bluetooth are used for (/api/services).
+* **manager:** Green version badge.
+
+## 2.4.0 (2026-12-07)
+
+> Version badge and E-ink theme
+
+### Features
+
+* Firmware version shown on the deck and in the manager.
+* **firmware:** E-ink theme (white and black).
+* **firmware:** Clock and weather when nothing plays on the music player.
