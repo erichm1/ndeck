@@ -1,47 +1,166 @@
-# NDeck – Stream Deck for the ESP32-2432S028R
+[![CI](https://github.com/erichm1/ndeck/actions/workflows/ci.yml/badge.svg)](https://github.com/erichm1/ndeck/actions/workflows/ci.yml)
+[![Release](https://github.com/erichm1/ndeck/actions/workflows/release.yml/badge.svg)](https://github.com/erichm1/ndeck/actions/workflows/release.yml)
+[![Version](https://img.shields.io/github/v/release/erichm1/ndeck?label=version&color=blue)](https://github.com/erichm1/ndeck/releases)
+![ESP32](https://img.shields.io/badge/board-ESP32--2432S028R-E7352C?logo=espressif&logoColor=white)
+![PlatformIO](https://img.shields.io/badge/PlatformIO-6.2-F5822A?logo=platformio&logoColor=white)
+![Python](https://img.shields.io/badge/python-3.12%2B-3776AB?logo=python&logoColor=white)
+![Django](https://img.shields.io/badge/django-6.1-092E20?logo=django&logoColor=white)
+[![Conventional Commits](https://img.shields.io/badge/Conventional%20Commits-1.0.0-FE5196?logo=conventionalcommits&logoColor=white)](https://www.conventionalcommits.org)
 
-A 12-button, multi-page touch macro pad on the "Cheap Yellow Display".
-It shows up on your computer as a **Bluetooth keyboard** called `NDeck`, so it works on Windows, macOS, Linux, Android and iOS without any PC software.
+<p align="center"><img src="server/deck/static/deck/ndeck.svg" alt="NDeck" width="96"></p>
 
-## Flash it
-1. Install PlatformIO: the VS Code extension, or run `pip install platformio`.
-   Then create your settings file: copy `.env.example` to `.env` and fill it in (see *Secrets and settings* below).
-2. Plug in the board over USB. If no COM port appears, install the **CH340 driver**.
-3. In this folder, run `pio run -t upload`. If the upload stalls, hold **BOOT** while it connects.
-4. Pair it: go to Windows Settings → Bluetooth → Add device → **NDeck**.
+# NDeck
+
+**A Stream Deck you build yourself: 12 touch keys per page on the ESP32 "Cheap Yellow Display" board.**
+
+NDeck turns the ESP32-2432S028R into a multi-page touch macro pad. It shows up on your computer as a **Bluetooth
+keyboard** called `NDeck`, so its keys work on Windows, macOS, Linux, Android and iOS without any software on the PC.
+The **NDeck Manager**, a small web app on your PC, edits pages and keys, records macros, opens programs, and feeds the
+deck's clock screen with weather, stocks, music and your Claude Code usage.
+
+<p align="center">
+  <img src="server/deck/static/deck/help/keys.png" alt="The Keys tab of the NDeck Manager" width="80%">
+</p>
+
+> **New here?** [GUIDE.md](GUIDE.md) takes you from a new board to a working deck in 11 steps.
+> This README is the reference for every feature.
+
+---
+
+## Contents
+
+- [Features](#features)
+- [Hardware](#hardware)
+- [Tech stack](#tech-stack)
+- [Getting started](#getting-started)
+- [Configuration (.env)](#configuration-env)
+- [WiFi](#wifi)
+- [NDeck Manager](#ndeck-manager)
+- [Customise in code](#customise-in-code)
+- Feature reference:
+  [help & firmware badge](#help-center-guided-tour-and-firmware-badge) ·
+  [what the deck runs](#what-the-deck-runs-device-tab) ·
+  [game & work pages](#game-pages-and-copying-pages-between-profiles) ·
+  [macros](#macros-record-and-play) ·
+  [themes](#button-themes) ·
+  [icons only](#icons-only-hide-the-text) ·
+  [open programs](#open-programs-on-your-pc-vs-code-discord-steam) ·
+  [clock & weather](#clock--weather-screen) ·
+  [audio player](#audio-player-spotify-deezer-apple-music-any-player) ·
+  [settings on the deck](#settings-on-the-deck) ·
+  [USB companion](#optional-pc-companion-over-usb-older-alternative-to-program-buttons)
+- [REST API](#rest-api)
+- [Project structure](#project-structure)
+- [Testing](#testing)
+- [Releases and versions](#releases-and-versions)
+- [Troubleshooting](#troubleshooting)
+- [Contributing](#contributing)
+
+---
+
+## Features
+
+| Area | What it does |
+| --- | --- |
+| **Keys & pages** | 12 keys per page, up to 10 pages. Shortcuts, hold keys, F13–F24, media keys, typed text, macros, programs on the PC, the clock screen, the audio player and the Claude view. |
+| **Works everywhere** | A Bluetooth keyboard: no driver and no PC software needed for shortcuts, media keys, text and macros. |
+| **Profiles** | Each profile has its own pages, keys, theme, clock screen and music settings. Switch from the manager's top bar. |
+| **Page templates** | Ready pages for 11 games (Tibia, LoL, Dota 2, CS2, Valorant, Fortnite, Minecraft, GTA V, Apex, PUBG, WoW), gaming tools, and work pages for Windows and Linux: Coding, Meetings, Desktop, Office & web. |
+| **Macros** | Record in the browser, edit the steps, play once, N times, as a toggle, while held or step by step. |
+| **6 themes** | Classic, Neon, Glossy, Light, E-ink and HD (anti-aliased keys, gradients, glow and Noto Sans). |
+| **Open programs** | Any Start-menu app, Store app, Steam game, file, folder or URL, with its own icon on the key. |
+| **Clock & weather** | Time, date, weather and a 4-day forecast from Open-Meteo, with no API key. Rotating cards for up to 3 stocks, the song playing and Claude Code usage, plus a Matrix screen saver. |
+| **Audio player** | Cover, song, artist and progress from any Windows player (Spotify, Deezer, Apple Music, browsers…), with media controls on the deck and in the web page. |
+| **Claude Code view** | Tokens today, this week and this month, 5-hour, daily and weekly gauges, your plan and the model in use, read locally from Claude Code's logs. |
+| **Version tracker** | A firmware badge that turns amber when the deck needs flashing, and every release's notes, read from [CHANGELOG.md](CHANGELOG.md). |
+| **Sync logs** | Every sync is logged, step by step, with a query search (`error:true since:24h`). |
+| **Help center & tour** | Tutorials with pictures, search, and a guided tour of the app. |
+| **Secrets stay private** | WiFi, setup password and keys live only in `.env`. A test fails if one of them ever appears in the code. |
+
+---
+
+## Hardware
+
+| Part | Notes |
+| --- | --- |
+| **ESP32-2432S028R** ("Cheap Yellow Display", CYD) | 2.8" 320×240 ILI9341 touch screen, ESP32, RGB LED. The 2-USB-port variant with an ST7789 also works (see [Troubleshooting](#troubleshooting)). |
+| USB cable | Data-capable. If no COM port appears, install the **CH340 driver**. |
+| Power | A USB port straight on the PC, or a 5 V 1 A+ charger. Hubs and front-panel ports can brown out during a sync. |
+| A PC on the same network | Only for the manager features (sync, programs, stocks, music, Claude). Keys work over Bluetooth alone. |
+
+WiFi must be **2.4 GHz**. The deck keeps its pages, settings and icons in its own flash (LittleFS), so it works on its
+own after a sync.
+
+---
+
+## Tech stack
+
+| Layer | Technology |
+| --- | --- |
+| Firmware | C++ / Arduino on ESP32 (espressif32 6.9), PlatformIO, TFT_eSPI, XPT2046 touch, ESP32-BLE-Keyboard, ArduinoJson 7, LittleFS |
+| Manager backend | Python 3.12+, Django 6.1, Django REST Framework, Pillow, requests, SQLite |
+| Manager frontend | One page: Django template, Bootstrap 5.3 (dark), vanilla JavaScript |
+| PC integrations | Windows media session (WinRT) for now playing, Start menu / Store / Steam scan for programs, Claude Code logs |
+| Data from the internet | Open-Meteo (weather, by the deck), Yahoo Finance (stocks, by the manager), NTP (time) |
+| CI / release | GitHub Actions, Conventional Commits, release-please, Dependabot |
+
+---
+
+## Getting started
+
+### Prerequisites
+
+- **Python 3.12 or newer** (Django 6 needs it)
+- **PlatformIO**: the VS Code extension, or the `platformio` package from `requirements.txt`
+- **Git**
+- **Node 22+ and Chrome**, only to take the help pictures again
+
+### 1. Install
+
+```bash
+git clone https://github.com/erichm1/ndeck.git
+cd ndeck
+
+python -m venv env
+env\Scripts\python -m pip install -r requirements.txt     # Linux / macOS: env/bin/python -m pip ...
+
+copy .env.example .env                                     # Linux / macOS: cp .env.example .env
+```
+
+Fill in `.env`: see [Configuration](#configuration-env). `requirements.txt` holds everything: the manager, the USB
+tools and PlatformIO. The Windows-only packages are skipped on Linux and macOS.
+
+### 2. Flash the deck
+
+1. Plug the board in over USB.
+2. From the project folder, run `pio run -t upload`. If the upload stalls, hold **BOOT** while it connects.
+3. Pair it: Windows Settings → Bluetooth → Add device → **NDeck**.
+4. Connect it to your WiFi: see [WiFi](#wifi).
 
 While you update the firmware, the deck shows the NDeck logo with **Updating firmware - Do not unplug the deck** just before the write starts. The screen goes dark while the chip is written, and that is normal. On the first start of the new firmware it shows **Update complete - Now running vX.Y**, then the usual start screen. To see both screens without flashing, use **Device → Maintenance → Test update screens** in the manager (or send `FLASHTEST` over serial).
 
 The dot in the top bar is **green** when the deck is connected and red when it isn't. The RGB LED on the back is blue when connected and flashes green on each press.
 To change pages, tap **< prev** or **next >** in the top bar. After 5 minutes without a touch the deck shows a **clock & weather** screen; tap anywhere to get the buttons back (see below).
 
-## Customise
-Edit [src/buttons.h](src/buttons.h) and set each button's label, sub-label, colour and action:
+### 3. Start the manager
 
-| Action | Example |
-|---|---|
-| Shortcut | `KEYS(M_CTRL \| M_SHIFT, 'm')` |
-| F13–F24 (great for OBS/AutoHotkey) | `KEYS(0, KEY_F13)` |
-| Media key | `MEDIA(KEY_MEDIA_VOLUME_UP)` |
-| Type text | `TEXT("hello")` |
-| PC-only action (companion) | `PC()` |
+Double-click **`start_manager.bat`**, or run:
 
-To add a page, append another `{ "Name", { ...12 buttons... } }` block. Use `EMPTY` for blank slots.
+```bash
+cd server
+python manage.py migrate
+python manage.py import_buttons      # optional: load the built-in pages from src/buttons.h
+python manage.py runserver
+```
 
-**OBS:** go to Settings → Hotkeys, click a field, then tap a button on the deck. F13–F18 on page 3 work as scene, record, stream and mic keys.
+Open <http://127.0.0.1:8000>, choose a profile, edit your keys and press **Sync to deck**. More in
+[NDeck Manager](#ndeck-manager).
 
-## WiFi
-1. When it first starts, the deck creates its own WiFi network: `AP_SSID` from `.env` (**`NDeck`** by default), with the password `AP_PASSWORD` from `.env`. The deck also shows that password on its status screen (⚙) while the setup network is on.
-2. Join that network from your phone or PC. A setup page opens; if it doesn't, browse to http://192.168.4.1.
-3. Pick your home WiFi (it must be 2.4 GHz), enter its password and tap **Save & reboot**.
-4. The deck joins your network. It's then reachable at **http://ndeck.local**; its IP is also shown in ⚙ Settings.
-5. If it can't reach your WiFi for 20 seconds, the `NDeck` setup network comes back.
+---
 
-## Secrets and settings (.env)
+## Configuration (.env)
+
 Nothing private is written in the code. The WiFi details, the setup network's password, the deck's API key and Django's secret key all live in **`.env`** at the project root. That file is never committed: `.gitignore` excludes it, along with the database, uploaded pictures and build output.
-
-1. Copy the template: `copy .env.example .env` (Windows) or `cp .env.example .env`.
-2. Fill it in:
 
 | Key | Used by | What it is |
 |---|---|---|
@@ -59,25 +178,26 @@ To make a random value, run: `python -c "import secrets; print(secrets.token_url
 - **Changing the API key:** set the new `DECK_API_KEY` in `.env`, flash the deck, then put the same key in the manager's **Device** tab.
 - A test (`test_no_secret_in_the_code`) fails if a value from your `.env` ever appears in the code or the docs.
 
-## NDeck Manager (Django + DRF + Pillow)
+---
+
+## WiFi
+
+1. When it first starts, the deck creates its own WiFi network: `AP_SSID` from `.env` (**`NDeck`** by default), with the password `AP_PASSWORD` from `.env`. The deck also shows that password on its status screen (⚙) while the setup network is on.
+2. Join that network from your phone or PC. A setup page opens; if it doesn't, browse to http://192.168.4.1.
+3. Pick your home WiFi (it must be 2.4 GHz), enter its password and tap **Save & reboot**.
+4. The deck joins your network. It's then reachable at **http://ndeck.local**; its IP is also shown in ⚙ Settings.
+5. If it can't reach your WiFi for 20 seconds, the `NDeck` setup network comes back.
+
+---
+
+## NDeck Manager
+
 This is a web app for editing pages and buttons, uploading your own icons, and seeing live CPU, memory and storage stats.
 
-**Setup.** You need Python 3.12 or newer. `requirements.txt` in the root folder lists everything: the manager, the USB tools and PlatformIO. The Windows-only packages are skipped on Linux and macOS. From the project folder, run:
-```
-python -m venv env
-env\Scripts\python -m pip install -r requirements.txt
-```
-On Linux or macOS, use `env/bin/python`. `start_manager.bat` uses `env\` when it exists.
+**Setup:** see [Getting started](#getting-started). `start_manager.bat` uses `env\` when it exists.
 
-**After moving or renaming the project folder**, delete `env\` and run the two lines above again. A virtual environment keeps its old path in its scripts (`pip.exe`, `activate`). The project code, `.env` and `server/db.sqlite3` don't depend on the folder name.
+**After moving or renaming the project folder**, delete `env\` and run the [install step](#1-install) again. A virtual environment keeps its old path in its scripts (`pip.exe`, `activate`). The project code, `.env` and `server/db.sqlite3` don't depend on the folder name.
 
-```
-cd server
-pip install -r requirements.txt
-python manage.py migrate
-python manage.py import_buttons      # optional: load the built-in pages from src/buttons.h
-python manage.py runserver
-```
 - Open http://127.0.0.1:8000. **Start by choosing a profile.** Each profile has its own pages, keys, theme, clock screen and music settings. The active profile is shown in the top bar, next to the device, and its menu switches between profiles or creates a new one. Keys and Clock screen stay locked until a profile is chosen.
   - Your edits are saved into the active profile when you sync, when you switch profiles, or when you choose **Save now** in that menu.
   - Switching to another profile loads its keys and settings and sends them to the deck.
@@ -90,9 +210,9 @@ python manage.py runserver
   - **Device:** live status, connection settings, the deck's WiFi and maintenance.
 - When you have changes that are not on the deck yet, an orange dot appears on **Sync to deck**. Press it to send them.
 - Icons can be a Material icon name, or any picture you upload (for example a game sprite). Pillow converts it to 28×28 for the deck.
-- The REST API lives at `/api/` (devices, pages, buttons, plus `sync`, `status`, `press`, `brightness`, `wifi`). The Django admin is at `/admin/`.
+- The REST API lives at `/api/` (see [REST API](#rest-api)). The Django admin is at `/admin/`.
 - Synced buttons are stored on the deck's flash and replace the built-in ones. Use **Board: use built-in** to go back.
-- The manager has no login. Only this PC can use the web page and the API. Other devices can reach just one endpoint, `/api/launch/<id>/`, and it needs the deck's API key.
+- The manager has no login. Only this PC can use the web page and the API. Other devices can reach only the endpoints the deck calls, `/api/launch/<id>/` and `/api/board/…`, and they need the deck's API key.
 
 **Easiest start:** double-click **`start_manager.bat`**. It opens http://127.0.0.1:8000 and listens on the network so the deck can open programs. The first time, Windows asks whether Python may use the network: allow **Private networks**. To start it with Windows, press Win+R, type `shell:startup`, and put a shortcut to `start_manager.bat` in that folder.
 
@@ -114,7 +234,31 @@ The search bar uses the same query syntax as ante's log search. Terms are separa
 
 For example, `error:true since:24h` lists the syncs that failed today. The admin's **Sync logs** search box takes the same queries. The newest 1000 logs are kept.
 
+---
+
+## Customise in code
+
+The manager is the easy way. To change the **built-in** pages (used until the first sync, and after
+**Board: use built-in**):
+
+Edit [src/buttons.h](src/buttons.h) and set each button's label, sub-label, colour and action:
+
+| Action | Example |
+|---|---|
+| Shortcut | `KEYS(M_CTRL \| M_SHIFT, 'm')` |
+| F13–F24 (great for OBS/AutoHotkey) | `KEYS(0, KEY_F13)` |
+| Media key | `MEDIA(KEY_MEDIA_VOLUME_UP)` |
+| Type text | `TEXT("hello")` |
+| PC-only action (companion) | `PC()` |
+
+To add a page, append another `{ "Name", { ...12 buttons... } }` block. Use `EMPTY` for blank slots.
+
+**OBS:** go to Settings → Hotkeys, click a field, then tap a button on the deck. F13–F18 on page 3 work as scene, record, stream and mic keys.
+
+---
+
 ## Help center, guided tour and firmware badge
+
 - **Help** (top bar, or press <kbd>?</kbd>) opens the help center. It has short tutorials with pictures of the app: getting started, keys, game pages, macros, music, the clock screen, themes, the device and logs, plus troubleshooting. You can search it. **Show me in the app** in a tutorial runs the part of the tour about that topic.
 - **Guided tour:** the first time you open the manager in a browser, a tour starts by itself. It highlights each part of the app in turn: deck, firmware, profile, pages, add page, deck preview, key editor, Sync, then the other tabs. Use <kbd>←</kbd> <kbd>→</kbd> to move and <kbd>Esc</kbd> to skip. Start it again from the help center, or open `http://127.0.0.1:8000/#tour`.
 - **Version badge** (top bar, for example `v2.4`): the firmware version the deck runs, read from `/api/info`. It is green when it matches `FW_VERSION` in `src/main.cpp`. It is amber, showing for example `v2.3 → v2.4`, when the deck needs flashing. It is grey when the deck is offline. The deck shows the same green `v2.4` badge at the top right of its status screen (⚙), and in the title of its own web page (http://ndeck.local).
@@ -123,7 +267,10 @@ For example, `error:true since:24h` lists the syncs that failed today. The admin
   - The tracker reads [CHANGELOG.md](CHANGELOG.md), which each release writes. Versions are `MAJOR.MINOR.PATCH` ([semantic versioning](https://semver.org)); a deck with older firmware that reports `3.3` counts as `3.3.0`. See [CONTRIBUTING.md](CONTRIBUTING.md#releases-and-versions).
 - **Help pictures:** the pictures are in `server/deck/static/deck/help/`. To take them again after a UI change, start the manager and run `node tools/help_screenshots.js` (needs Node 22+ and Chrome). The script only opens tabs, and it hides the API key and the WiFi name.
 
+---
+
 ## What the deck runs (Device tab)
+
 At the bottom of **Device**, **What the deck runs** lists every service of the firmware. For each one it shows:
 - its name and the firmware function that runs it (for example `weatherTask`, or `runAction → ble.press`);
 - its link: WiFi, Bluetooth, USB or the board only;
@@ -136,7 +283,10 @@ Two cards on top sum it up:
 
 The deck reports the numbers at `GET /api/services` (firmware 2.5+). The names and explanations are in `server/deck/services.py`; the manager adds them with `GET /api/devices/<id>/services/`. The list refreshes every 15 s while the tab is open.
 
+---
+
 ## Game pages, and copying pages between profiles
+
 In **Keys**, the **+** next to *Pages* opens **Add a page**. A page can come from:
 - **Game templates**: ready pages with each game's default keys for Tibia, League of Legends, Dota 2, Counter-Strike 2, Valorant, Fortnite, Minecraft, GTA V, Apex Legends, PUBG and World of Warcraft. There is also **Gaming tools**, which works in any game: Xbox Game Bar capture, Discord mute and deafen, the Steam overlay, volume and Task Manager. Colours show what a key does: red for attacks, green for heals, blue for mana or defence, and purple for ultimates. Tibia's F1–F10 keys follow the usual hotkey layout. Change a key in the editor if your own bindings differ. Keys like the scoreboard (Tab) are **hold** keys: they stay down while you touch them.
 - **Work templates**: four pages, for **Windows** or **Linux** (GNOME / Ubuntu). Choose the system at the top; the manager remembers it.
@@ -154,7 +304,10 @@ To copy a page, select it and press **Copy** under the page tools. Switch to ano
 
 The deck holds at most **10 pages**, because every page sits in one block of its RAM next to Bluetooth and WiFi. API: `GET /api/page-templates/`, `GET /api/profiles/<id>/pages/`, `GET /api/pages/<id>/export/`, `POST /api/devices/<id>/add-page/` with `{"source": "template"|"profile"|"clipboard"|"blank", ...}`.
 
+---
+
 ## Macros (record and play)
+
 1. Open the **Macros** tab and press the red **record** button. Type your sequence; key downs, key ups and the time between them are all captured. Press the red button again to stop.
 2. Edit the steps: change a delay, reorder or remove steps, or add a key press, delay, text or media key by hand. **Merge into presses** turns each key down + key up pair into a single press.
 3. Under **Playback**, choose what a touch of its key does, then **Save**:
@@ -174,7 +327,10 @@ Notes:
 - A macro can have up to 400 key events.
 - Macros are also listed in the admin.
 
+---
+
 ## Button themes
+
 Choose a theme under the deck preview in **Keys** and press **Sync to deck**. On the board, open ⚙ Settings and tap **Theme: …** in the top bar to try the next one.
 
 | Theme | Look |
@@ -190,12 +346,18 @@ The HD theme's fonts are made by `tools/make_vlw.py` from Noto Sans (SIL Open Fo
 
 All colours are worked out in the screen's own RGB565 format, so the preview matches the board. Each theme keeps text readable: dark text on light colours, white text on dark ones. Dark colours are brightened where they would vanish on black (Neon), and light colours are deepened where they would vanish on white (Light).
 
+---
+
 ## Icons only (hide the text)
+
 - **All buttons:** tick **Icons only** at the top of the manager, then press **Sync to board**. You can also switch it **on the board**: open ⚙ Settings and flip the **Button labels** switch. The last change wins, whether you made it on the board or by syncing.
 - **One button:** in the button editor, tick **hide the text on this button (icon only)**.
 - With the text hidden, the icon is drawn twice as big. A button without an icon keeps its text.
 
+---
+
 ## Open programs on your PC (VS Code, Discord, Steam…)
+
 1. Start the manager with `start_manager.bat`.
 2. Click a slot. Set **Action** to **Open a program / file / website on the PC**.
 3. Type in the search box (`code`, `discord`, `steam`…) and click the program. The manager lists everything in your Start menu, Store apps, and your installed Steam games. Click **Rescan** after you install something new.
@@ -207,7 +369,10 @@ To change what a key does, click the key, change the program or the action, and 
 
 How it works: the deck sends the button's id over WiFi to the manager (`http://<this PC>:8000`, detected when you sync), and the manager opens the program. If the deck shows *"PC not reachable"*, check that the manager is running from `start_manager.bat` and that the firewall allows it. If your PC's IP address changes, sync again. You can also fix the address in **Device settings → Opening programs**.
 
+---
+
 ## Clock & weather screen
+
 Tap the **moon** in the top bar to show it right away, or put a key with the **Sleep** action anywhere on a page (`SLEEP()` in `buttons.h`). Otherwise, after **5 minutes** without a touch, the deck shows the time, the date, the current weather (temperature, feels-like, humidity, wind) and a 4-day forecast. Tap anywhere to go back to the buttons.
 - Set it up in **Device settings → Idle screen**: type your **city** (for example `Bolzano` or `Paris, France`), choose the delay (`0` turns it off and brings back the old 1-minute dimming), and choose °C or °F. Then press **Sync to board**.
 - The deck downloads the weather itself from [Open-Meteo](https://open-meteo.com) every 15 minutes, which needs no API key and no PC. It gets the time from the internet (NTP), with your city's time zone.
@@ -246,7 +411,10 @@ The gauges compare with **your own** busiest block, day and week. They are not y
 
 **Privacy:** the manager reads Claude Code's logs on this PC (`~/.claude/projects`, or `CLAUDE_CONFIG_DIR`). It sends only the totals to the deck over your network, and nothing goes anywhere else. The deck fetches them every minute while the clock screen shows (`/api/board/claude/`, with the API key). If Claude Code isn't installed on the PC, the card says *Claude Code not found on the PC*.
 
+---
+
 ## Audio player (Spotify, Deezer, Apple Music, any player)
+
 The deck shows what plays on your PC: the cover, song, artist, album and progress. It works with any player that Windows shows in its volume pop-up: Spotify, Deezer, Apple Music, iTunes, TIDAL, VLC, or YouTube and SoundCloud in a browser. The NDeck Manager reads this from Windows and passes it to the deck, so **keep `start_manager.bat` running**.
 
 - **On the deck:** add a key with the **Audio player** action (`PLAYER()` in `buttons.h`). The player has buttons for previous, play/pause, next and volume. They send Bluetooth media keys, so they work with any player. Without Bluetooth, play/pause, next and previous go through the manager. Tap **< Deck** to go back.
@@ -256,15 +424,10 @@ The deck shows what plays on your PC: the cover, song, artist, album and progres
 
 The deck's fonts have no accents, so "Beyoncé" is shown as "Beyonce". Titles in non-Latin scripts (for example Japanese) show as "?".
 
-## Optional PC companion over USB (older alternative to program buttons)
-Every press is also sent over USB serial. With the board plugged in, run:
-```
-pip install pyserial
-python companion/deck_companion.py
-```
-Then map buttons in `companion/actions.json` (`"page:index"` → `url` / `open` / `shell`). The companion reloads the file on every press.
+---
 
 ## Settings on the deck
+
 Tap the ⚙ gear in the deck's top bar. Settings is a list, like Android's:
 - **Network & internet** and **Bluetooth** show their status. Tap either one for the Network screen: setup WiFi, re-pair, or reset the network.
 - **Brightness**: tap or drag the slider.
@@ -274,9 +437,117 @@ Tap the ⚙ gear in the deck's top bar. Settings is a list, like Android's:
 
 Tap **←** at the top to go back.
 
+---
+
+## Optional PC companion over USB (older alternative to program buttons)
+
+Every press is also sent over USB serial. With the board plugged in, run:
+```
+pip install pyserial
+python companion/deck_companion.py
+```
+Then map buttons in `companion/actions.json` (`"page:index"` → `url` / `open` / `shell`). The companion reloads the file on every press.
+
+---
+
+## REST API
+
+The manager's API lives at `/api/` (Django REST Framework). The Django admin is at `/admin/`.
+
+| Endpoint | What |
+| --- | --- |
+| `/api/devices/` | Decks, plus actions such as `sync`, `status`, `press`, `brightness`, `wifi`, `services` and `add-page` |
+| `/api/pages/` · `/api/buttons/` | Pages and keys. `GET /api/pages/<id>/export/` gives a page as JSON |
+| `/api/profiles/` · `/api/profiles/<id>/pages/` | Profiles and their pages |
+| `/api/macros/` | Recorded macros |
+| `/api/page-templates/` | Game and work templates |
+| `/api/sync-logs/` | Sync history, with the [query syntax](#sync-logs) |
+| `/api/programs/` | Programs, Store apps and Steam games found on this PC |
+| `/api/icons/` | Material icon search and PNGs |
+| `/api/stocks/` · `/api/nowplaying/` · `/api/claude/usage/` | Data shown on the clock screen and in the web page |
+| `/api/board/…` · `/api/launch/<id>/` | Endpoints the deck calls. They need the deck's API key |
+
+The manager has no login: only this PC can use the web page and the API. From other devices, only the endpoints
+the deck calls answer, and only with the API key. The deck has its own small API at `http://ndeck.local/api/`
+(`info`, `services`…). Every change sent to it (`POST`) needs the `X-Api-Key` header.
+
+---
+
+## Project structure
+
+```text
+ndeck/
+├── README.md · GUIDE.md · CONTRIBUTING.md · CHANGELOG.md
+├── .env.example            every private setting, empty (copy to .env)
+├── requirements.txt        manager, tools and PlatformIO
+├── platformio.ini          firmware build for the CYD
+├── start_manager.bat       starts the manager on Windows
+├── version.txt · release-please-config.json · .release-please-manifest.json
+├── .github/                CI, PR-title check, release-please, Dependabot, PR template
+├── src/                    firmware
+│   ├── main.cpp            screens, touch, Bluetooth keyboard, WiFi, the deck's API (FW_VERSION)
+│   ├── buttons.h           built-in pages and the KEYS / MEDIA / TEXT… macros
+│   ├── wifi_config.h       values from .env, passed in at build time
+│   └── icons.h · fonts_hd.h  generated icons and HD fonts
+├── server/                 NDeck Manager (Django project, manage.py)
+│   ├── deckmanager/        settings, urls, .env loader
+│   └── deck/               models, API, sync to the board, templates, programs, stocks, weather,
+│                           now playing, Claude usage, macros, changelog, page templates, tests
+├── companion/              optional USB-serial companion
+└── tools/                  build hooks (.env, flash screen), icon and font generators,
+                            help screenshots, JavaScript check, WiFi over serial
+```
+
+---
+
+## Testing
+
+```bash
+cd server
+python manage.py test deck                     # the 87 manager tests
+python manage.py makemigrations --check        # no migration missing
+cd .. && python tools/check_js.py              # the page's JavaScript parses (needs Node)
+pio run -e cyd                                 # the firmware builds
+```
+
+CI runs the same checks on every pull request: the tests on Windows (Python 3.15) and Linux (Python 3.12), the
+JavaScript check and the firmware build, with throw-away keys instead of your `.env`.
+
+---
+
+## Releases and versions
+
+- One version for the whole project, `MAJOR.MINOR.PATCH` ([semantic versioning](https://semver.org)), in
+  `version.txt` and `FW_VERSION`.
+- Pull-request titles follow **[Conventional Commits](https://www.conventionalcommits.org/)**: `feat(firmware): …`,
+  `fix(manager): …`, `docs: …`. PRs are squash-merged, so the title becomes the commit.
+- **release-please** keeps a `chore: release X.Y.Z` PR open: `fix` gives a patch, `feat` a minor, `!` or
+  `BREAKING CHANGE` a major release. Merging it tags `vX.Y.Z`, publishes the GitHub release and updates
+  [CHANGELOG.md](CHANGELOG.md), which the manager's version tracker shows.
+- No firmware file is attached to a release: each build carries its builder's own WiFi and API key, so everybody
+  builds and flashes their own. To update, see [GUIDE.md](GUIDE.md).
+
+The details are in [CONTRIBUTING.md](CONTRIBUTING.md#releases-and-versions).
+
+---
+
 ## Troubleshooting
+
 - **Sync fails with "Read timed out"** and the deck restarts: the deck lost power for a moment during the sync, its busiest moment (WiFi plus rewriting the icon pack in flash). The manager then says *the deck restarted during the request (reason: power-on / brownout)*. Plug the deck straight into a USB port on the PC (not a hub or front-panel port), or use a shorter, thicker cable or a 5 V 1 A+ charger, then sync again. The deck also reports the last restart reason as `cpu.reset_reason` in http://ndeck.local/api/info.
 - **White or garbled screen:** some CYD variants (two USB ports) use an ST7789. In `platformio.ini`, replace `ILI9341_2_DRIVER` with `ST7789_DRIVER`.
 - **Colours look inverted** (a black screen shows white, green shows purple, orange shows blue): the panels on CYD boards differ. The firmware turns the panel's colour inversion on by default (`DECK_TFT_INVERT=1` in `platformio.ini`). If your board then shows inverted colours, send `INVERT 0` over the serial monitor; `INVERT 1` turns it back on. The setting is kept on the board, and `/api/info` shows it as `tft_invert`.
 - **Taps land in the wrong place:** watch the serial monitor (`pio device monitor`). Each tap prints `touch x= y=`. Adjust `TS_MINX/MAXX/MINY/MAXY` in `src/main.cpp`. If an axis is inverted, swap that axis's MIN and MAX values.
 - **Won't reconnect after unpairing:** remove `NDeck` from your PC's Bluetooth list, reset the board, then pair again.
+
+More symptoms and fixes are in [GUIDE.md](GUIDE.md).
+
+---
+
+## Contributing
+
+See **[CONTRIBUTING.md](CONTRIBUTING.md)** for the project layout, the commit rules and how a release happens. In short:
+
+1. Branch from `main`.
+2. Keep secrets in `.env` only, and add new ones to `.env.example` (empty).
+3. Add tests, and document what users see in this README.
+4. Open a PR with a Conventional Commit title, and wait for CI to be green.
