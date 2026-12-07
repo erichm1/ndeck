@@ -4,6 +4,18 @@ All notable changes to NDeck. The project follows [Semantic Versioning](https://
 New entries are written by release-please from the commit messages merged into `main` (see [CONTRIBUTING.md](CONTRIBUTING.md)).
 The manager's version tracker shows this file.
 
+## [3.4.0](https://github.com/erichm1/ndeck/compare/v3.3.3...v3.4.0) (2026-12-07)
+
+
+### Features
+
+* wallpaper and performance ([e8376a1](https://github.com/erichm1/ndeck/commit/e8376a14f696b9fb56fdb76b1f24330ee1ba3586))
+
+
+### Documentation
+
+* start the manager on 0.0.0.0 so the deck can reach it ([1b9c5d7](https://github.com/erichm1/ndeck/commit/1b9c5d7e9270a740592c6e9480106652f16b57fb))
+
 ## [3.3.3](https://github.com/erichm1/ndeck/compare/v3.3.2...v3.3.3) (2026-12-07)
 
 
