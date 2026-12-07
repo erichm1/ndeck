@@ -32,7 +32,7 @@ jobs:
       tag: ${{ steps.rp.outputs.tag_name }}
       version: ${{ steps.rp.outputs.version }}
     steps:
-      - uses: googleapis/release-please-action@v4
+      - uses: googleapis/release-please-action@v5
         id: rp
         with:
           # Optional secret RELEASE_PLEASE_TOKEN (a fine-grained token with contents + pull requests
@@ -50,7 +50,7 @@ jobs:
       VERSION: ${{ needs.release-please.outputs.version }}
       GH_TOKEN: ${{ github.token }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ needs.release-please.outputs.tag }}
 
@@ -59,11 +59,11 @@ jobs:
           grep -q "#define FW_VERSION \"${VERSION}\"" src/main.cpp || { echo "FW_VERSION is not ${VERSION}"; exit 1; }
           test "$(cat version.txt)" = "${VERSION}" || { echo "version.txt is not ${VERSION}"; exit 1; }
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
 
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: ~/.platformio
           key: pio-${{ runner.os }}-${{ hashFiles('platformio.ini', 'requirements.txt') }}
