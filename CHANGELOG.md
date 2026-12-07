@@ -4,6 +4,14 @@ All notable changes to NDeck. The project follows [Semantic Versioning](https://
 New entries are written by release-please from the commit messages merged into `main` (see [CONTRIBUTING.md](CONTRIBUTING.md)).
 The manager's version tracker shows this file.
 
+## [3.3.2](https://github.com/erichm1/ndeck/compare/v3.3.1...v3.3.2) (2026-12-07)
+
+
+### Documentation
+
+* firmware and manager versions in README ([d5d5aec](https://github.com/erichm1/ndeck/commit/d5d5aec6f298dfc27428e28bee88ca60247a2b88))
+* firmware and manager versions in README ([64c71fc](https://github.com/erichm1/ndeck/commit/64c71fc45be6b012d6b687fbf118922aea1bf81e))
+
 ## [3.3.1](https://github.com/erichm1/ndeck/compare/v3.3.0...v3.3.1) (2026-12-07)
 
 
