@@ -144,6 +144,12 @@ tools and PlatformIO. The Windows-only packages are skipped on Linux and macOS.
 1. Plug the board in over USB.
 2. From the project folder, run `env\Scripts\python -m platformio run -t upload` (or `pio run -t upload` from the
    PlatformIO extension). If the upload stalls, hold **BOOT** while it connects.
+
+   If it won't flash, use **`env\Scripts\python tools\flash.py`** (force flash). It builds, waits for a busy COM
+   port, tries the normal upload, then slower speeds, then walks you through boot mode (hold **BOOT**, tap **RST**,
+   let go), and shows the build the deck runs after. Add `--erase` to wipe the whole chip first, for when the deck
+   boot-loops or the old firmware still runs after a flash. That also clears the synced pages, icons, wallpapers
+   and pairings, so sync and pair again after.
 3. Pair it: Windows Settings → Bluetooth → Add device → **NDeck**.
 4. Connect it to your WiFi: see [WiFi](#wifi).
 
@@ -550,6 +556,8 @@ The details are in [CONTRIBUTING.md](CONTRIBUTING.md#releases-and-versions).
 - **Taps land in the wrong place:** watch the serial monitor (`pio device monitor`). Each tap prints `touch x= y=`. Adjust `TS_MINX/MAXX/MINY/MAXY` in `src/main.cpp`. If an axis is inverted, swap that axis's MIN and MAX values.
 - **Flashing fails at once with *Application Control policy blocked this file* (`pio.exe`) or *Permission denied*:** Windows 11 **Smart App Control** blocks the unsigned `pio.exe` launcher in `env\Scripts`. Run PlatformIO through Python instead: `env\Scripts\python -m platformio run -t upload`.
 - **Upload fails with *could not open port* / *Access is denied*:** another program holds the COM port (a serial monitor, the USB companion). Close it and flash again.
+- **Flashing keeps failing (timeouts, *Failed to connect*, wrong firmware after a flash):** run `env\Scripts\python tools\flash.py`, or `tools\flash.py --erase` as a last resort.
+- **Bluetooth connects and drops every second after a firmware update:** the keyboard moved to the NimBLE Bluetooth stack, so the PC's old pairing no longer works. Remove `NDeck` in Windows Bluetooth settings and pair again.
 - **Won't reconnect after unpairing:** remove `NDeck` from your PC's Bluetooth list, reset the board, then pair again.
 
 More symptoms and fixes are in [GUIDE.md](GUIDE.md).
