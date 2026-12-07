@@ -4,6 +4,13 @@ All notable changes to NDeck. The project follows [Semantic Versioning](https://
 New entries are written by release-please from the commit messages merged into `main` (see [CONTRIBUTING.md](CONTRIBUTING.md)).
 The manager's version tracker shows this file.
 
+## [3.6.2](https://github.com/erichm1/ndeck/compare/v3.6.1...v3.6.2) (2026-12-07)
+
+
+### Bug Fixes
+
+* navbar new position ([164775f](https://github.com/erichm1/ndeck/commit/164775f357c6bb381809eec5f17127cf204c5678))
+
 ## [3.6.1](https://github.com/erichm1/ndeck/compare/v3.6.0...v3.6.1) (2026-12-07)
 
 
