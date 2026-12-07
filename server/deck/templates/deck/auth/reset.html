@@ -1,0 +1,31 @@
+{% extends "deck/auth/base.html" %}
+{% block title %}Set a new password{% endblock %}
+{% block lockline %}Your reset code is on the deck's screen.{% endblock %}
+{% block content %}
+<h1>Set a new password</h1>
+<p class="muted mb-3">If that account exists, a <b>6-digit code</b> is now on your deck's screen{% if email %} and was emailed to <b>{{ email }}</b>{% endif %}.
+  It works for 10 minutes.</p>
+{% if error %}<div class="alert alert-danger py-2 small">{{ error }}</div>{% endif %}
+<form method="post" novalidate>
+  {% csrf_token %}
+  <div class="mb-3">
+    <label class="form-label small" for="ident">Username or email</label>
+    <input class="form-control" id="ident" name="ident" value="{{ ident }}" autocomplete="username" required>
+  </div>
+  <div class="mb-3">
+    <label class="form-label small" for="code">Code</label>
+    <input class="form-control code-input" id="code" name="code" inputmode="numeric" pattern="[0-9 ]*" maxlength="7"
+           autocomplete="one-time-code" placeholder="••••••" autofocus required>
+  </div>
+  <div class="mb-3">
+    <label class="form-label small" for="password1">New password</label>
+    <input class="form-control" id="password1" name="password1" type="password" autocomplete="new-password" required>
+  </div>
+  <div class="mb-3">
+    <label class="form-label small" for="password2">Repeat the new password</label>
+    <input class="form-control" id="password2" name="password2" type="password" autocomplete="new-password" required>
+  </div>
+  <button class="btn btn-acc w-100 py-2"><i class="bi bi-shield-check me-1"></i>Change password and unlock</button>
+</form>
+<p class="muted text-center mt-3 mb-0">No code? <a href="/recover/">Ask for a new one</a> · <a href="/login/">Log in</a></p>
+{% endblock %}

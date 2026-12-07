@@ -11,9 +11,8 @@
 #include <TFT_eSPI.h>
 #include <XPT2046_Touchscreen.h>
 #include <BleKeyboard.h>
-#include <BLEDevice.h>
+#include <NimBLEDevice.h>    // NimBLE (USE_NIMBLE): far less RAM than Bluedroid
 #include <esp_bt.h>
-#include <esp_gap_ble_api.h>
 #include <WiFi.h>
 #include <WebServer.h>
 #include <DNSServer.h>
@@ -24,6 +23,8 @@
 #include <esp_ota_ops.h>
 #include <time.h>
 #include <vector>
+#include <deque>
+#include <new>
 #include "buttons.h"
 #include "fonts_hd.h"     // anti-aliased Noto Sans for the HD theme (tools/make_vlw.py)
 #include "wifi_config.h"
@@ -73,7 +74,34 @@ SPIClass touchSPI(VSPI);
 XPT2046_Touchscreen ts(XPT_CS, XPT_IRQ);
 BleKeyboard ble("NDeck", "DIY", 100);
 Preferences prefs;
-WebServer server(80);
+// The Arduino WebServer, made safe for a deck that is short of RAM. Reading a multipart upload
+// (a sync's icons and config) it allocates ~1 KB of form arguments and a 1.4 KB HTTPUpload; when
+// the WiFi buffers hold the free RAM right then, operator new threw and the deck aborted.
+// Now that request is dropped (the manager asks again) and the deck goes on.
+// Logged when an allocation fails: how much was asked for (RAM is tight with BLE + WiFi).
+void allocFailed(size_t size, uint32_t caps, const char* fn) {
+  ets_printf("RAM: %u bytes asked by %s, free %u, largest %u\n", (unsigned)size, fn ? fn : "?",
+             (unsigned)heap_caps_get_free_size(MALLOC_CAP_8BIT), (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_8BIT));
+}
+class DeckServer : public WebServer {
+ public:
+  using WebServer::WebServer;
+  void serve() {
+    // The form arguments of the last request are no longer needed: free them now (a ~1 KB block
+    // less at rest, and a failed new[] can't leave a freed pointer behind for the next form).
+    if (_postArgs) { delete[] _postArgs; _postArgs = nullptr; _postArgsLen = 0; }
+    try {
+      handleClient();
+    } catch (const std::bad_alloc&) {
+      Serial.printf("web: out of RAM in a request (free %u, largest %u): dropped\n", ESP.getFreeHeap(), ESP.getMaxAllocHeap());
+      _currentClient.stop();
+      _currentClient = WiFiClient();
+      _currentUpload.reset();
+      _currentStatus = HC_NONE;
+    }
+  }
+};
+DeckServer server(80);
 DNSServer dns;
 
 // ---------------- Runtime button model ----------------
@@ -96,7 +124,9 @@ struct RtPage {
   String name;
   RtButton btn[12];
 };
-std::vector<RtPage> pages;
+// a deque: each page is its own ~1.3 KB block, so a new config never needs one big free block
+// for all pages (RAM is fragmented with BLE + WiFi; a failed vector resize aborted the deck)
+std::deque<RtPage> pages;
 bool customConfig = false;
 bool fsOk = false;
 
@@ -122,14 +152,22 @@ uint32_t toastUntil = 0;     // a message covers the top bar until then
 #endif
 bool tftInvert = DECK_TFT_INVERT;   // panel colour inversion (see setup)
 
+// NDeck lock: the deck works only while someone is logged in to the NDeck Manager (see lockTick).
+// DECK_LOCK=0 in .env builds a deck without it.
+#ifndef DECK_LOCK
+#define DECK_LOCK 1
+#endif
+static const bool LOCK_ON = DECK_LOCK;
+bool locked = DECK_LOCK;      // locked until the manager says someone is logged in
+
 // ---------------- Service stats (GET /api/services, listed in the manager's Device tab) ----------------
 // Each service counts its runs and keeps when it last ran and how it went (HTTP status, <0 = error).
 enum : uint8_t { SV_API, SV_WEB, SV_WEATHER, SV_STOCKS, SV_NOWPLAYING, SV_COVER, SV_LAUNCH, SV_PCMEDIA,
                  SV_NTP, SV_MDNS, SV_BLE_KEYS, SV_BLE_MEDIA, SV_BLE_TEXT, SV_MACRO, SV_TOUCH, SV_SERIAL, SV_CLAUDE,
-                 SV_COUNT };
+                 SV_LOCK, SV_COUNT };
 static const char* SV_IDS[SV_COUNT] = {"api", "web", "weather", "stocks", "nowplaying", "cover", "launch", "pcmedia",
                                        "ntp", "mdns", "ble_keys", "ble_media", "ble_text", "macro", "touch", "serial",
-                                       "claude"};
+                                       "claude", "lock"};
 struct SvcStat { uint32_t at = 0, count = 0; int16_t code = 0; };
 SvcStat svc[SV_COUNT];
 void svcHit(uint8_t i, int code = 0) {   // also called from download tasks: a torn read only skews one number
@@ -154,6 +192,21 @@ bool   musicOnIdle = true;   // clock screen shows what plays on the PC (through
 bool   claudeOn = false;     // clock screen shows Claude Code usage on the PC (through the manager)
 bool   claudeDue = true;
 volatile bool claudeBusy = false, claudeReady = false;   // a Claude usage download is running
+volatile bool lockBusy = false, lockReady = false;       // a lock check (GET /api/board/lock/) is running
+struct LockInfo { bool l = true; char u[17] = ""; char c[8] = ""; char cu[17] = ""; uint16_t ct = 0; };
+LockInfo lockNew;                                         // the state a lock check (or a sync) brought
+bool cfgLive = false;                                     // parseConfig is reading a config that a sync just sent
+extern String wpWant[2];
+extern volatile bool wpBusy;
+extern volatile int wpHttp;
+extern uint8_t wpFails;
+extern uint32_t wpRetryAt;
+extern bool wpWantKnown;
+extern volatile uint8_t lockFails;
+extern volatile uint32_t lockStarts, lockEnds;
+extern uint32_t lockLast;
+extern uint32_t lockOkAt;
+extern volatile int lockHttp;
 bool   matrixOn = false;     // clock screen: Matrix screen saver after the last card
 bool   matrixShowing = false;  // ...and it is on screen now
 bool   playerMode = false;   // the full-screen audio player is showing
@@ -163,14 +216,16 @@ bool   playerAuto = false;   // the player was opened by that timer (it closes w
 volatile bool trackBusy = false;   // a now-playing download is running (see Audio player)
 bool netMode = false;         // Network screen (Settings > WiFi / Bluetooth row)
 bool aboutMode = false;       // About NDeck screen (Settings > About)
-bool deckHidden() { return idleMode || playerMode || netMode || aboutMode || claudeMode; }   // the deck's top bar is not on screen
+bool lockMode = false;        // the lock screen shows (nobody is logged in to the manager)
+bool deckHidden() { return idleMode || playerMode || netMode || aboutMode || claudeMode || lockMode; }   // the deck's top bar is not on screen
 bool   iconsOnly = false;    // hide the text of every button that has an icon
+uint8_t keyAlpha = 255;      // key faces over the keys wallpaper: 255 solid, less shows the wallpaper through
 enum : uint8_t { TH_CLASSIC, TH_NEON, TH_GLOSSY, TH_LIGHT, TH_EINK, TH_HD, TH_COUNT };
 static const char* THEME_NAMES[TH_COUNT] = {"Classic", "Neon", "Glossy", "Light", "E-ink", "HD"};
 uint8_t theme = TH_CLASSIC;  // button theme (see drawButton)
 
 void resetSyncedSettings() {
-  pcUrl = ""; idleMinutes = 5; hasLocation = false; wCity = ""; wFahrenheit = false; iconsOnly = false; theme = 0;
+  pcUrl = ""; idleMinutes = 5; hasLocation = false; wCity = ""; wFahrenheit = false; iconsOnly = false; theme = 0; keyAlpha = 255;
   weatherDue = true; stocksOn = false; stocksDue = true; musicOnIdle = true; autoPlayerMin = 4; claudeOn = false; matrixOn = false;
 }
 
@@ -234,6 +289,10 @@ struct Face {
     return t < 128 ? mix(mid, top, t * 2) : mix(bot, mid, (t - 128) * 2);
   }
 };
+
+// see-through keys (glass): set while a key is drawn over the keys wallpaper, see glassOn()
+bool glassKey = false;
+uint16_t glassPx(int x, int y, uint16_t face);
 
 // ---------------- Icon engine ----------------
 // Sources: built-in icons (icons.h: 28px, 4-bit alpha) or icon files pushed by the manager:
@@ -417,7 +476,13 @@ void pushIcon(int x, int y, int D, uint16_t fg, const Face& face) {
     // blend against this screen row's background (16-entry palette for mono icons)
     uint16_t bg = face.at(y + oy);
     uint16_t* o = iconBand[bi] + rows * D;
-    if (pic) {
+    if (glassKey) {                                    // see-through key: what is under each pixel differs
+      for (int ox = 0; ox < D; ox++) {
+        uint16_t under = glassPx(x + ox, y + oy, bg);
+        uint16_t col = pic ? (theme == TH_EINK ? grey565(C[ox]) : C[ox]) : fg;
+        o[ox] = blend(col, under, A[ox]);
+      }
+    } else if (pic) {
       if (theme == TH_EINK) for (int ox = 0; ox < D; ox++) C[ox] = grey565(C[ox]);   // paper look
       for (int ox = 0; ox < D; ox++) o[ox] = blend(C[ox], bg, A[ox]);
     } else {
@@ -466,22 +531,24 @@ String fmtKB(uint32_t bytes) {
 // ---------------- Config loading ----------------
 // Make pages hold n blank pages. The memory of the old pages is reused when the count is the
 // same: RAM is tight and fragmented with BLE + WiFi, so a new ~1.2 KB-per-page block may not exist.
-void resetPages(size_t n) {
-  if (pages.size() != n) {
-    pages.clear();
-    pages.shrink_to_fit();
-    pages.resize(n);
-    return;
-  }
+// Returns false when RAM ran out (the pages there are then blank, but none is missing).
+bool resetPages(size_t n) {
+  if (pages.size() > n) { pages.resize(n); pages.shrink_to_fit(); }
   for (auto& p : pages) {
     p.name = String();
     for (auto& b : p.btn) b = RtButton();
   }
+  try {
+    pages.resize(n);
+  } catch (const std::bad_alloc&) {
+    return false;
+  }
+  return true;
 }
 
 void loadBuiltin() {
-  resetPages(NUM_PAGES);
-  for (int p = 0; p < NUM_PAGES; p++) {
+  if (!resetPages(NUM_PAGES) && pages.empty()) pages.resize(1);
+  for (int p = 0; p < NUM_PAGES && p < (int)pages.size(); p++) {
     RtPage& rp = pages[p];
     rp.name = PAGES[p].name;
     for (int i = 0; i < 12; i++) {
@@ -532,14 +599,23 @@ void readPage(JsonObject p, RtPage& rp) {
 // Version 2 is a single object holding a "pages" array (it needs the whole JSON in RAM).
 bool haveWeather();
 bool haveStocks();
+bool parseConfigBody(fs::File& input, String& err);
 bool parseConfig(fs::File& input, String& err) {
+  try {
+    return parseConfigBody(input, err);
+  } catch (const std::bad_alloc&) {
+    err = "NoMemory";
+    return false;
+  }
+}
+bool parseConfigBody(fs::File& input, String& err) {
   JsonDocument doc;
   DeserializationError e = deserializeJson(doc, input);
   if (e) { err = String("bad JSON: ") + e.c_str(); return false; }
   int count = (doc["version"] | 2) >= 3 ? (doc["npages"] | 0) : doc["pages"].size();
   if (count <= 0 || count > 50) { err = "no pages"; return false; }
   // Read straight into pages (a failed read is undone by the caller with loadConfig()).
-  resetPages(count);
+  if (!resetPages(count)) { err = "NoMemory"; return false; }
   if ((doc["version"] | 2) >= 3) {
     for (int k = 0; k < count; k++) {
       JsonDocument pd;
@@ -561,6 +637,27 @@ bool parseConfig(fs::File& input, String& err) {
   resetSyncedSettings();
   stocksKey = "";
   iconsOnly = doc["icons_only"] | false;
+  keyAlpha = constrain((int)(doc["key_opacity"] | 100), 20, 100) * 255 / 100;
+  if (doc["wp"].is<JsonObject>()) {                    // wallpapers to download (wpTick)
+    wpWant[0] = (const char*)(doc["wp"]["keys"] | "");
+    wpWant[1] = (const char*)(doc["wp"]["clock"] | "");
+    wpFails = 0;
+    wpHttp = 0;
+    wpRetryAt = 0;
+    wpWantKnown = true;
+  }
+  if (cfgLive && doc["lock"].is<JsonObject>()) {      // the manager's lock state, sent with every sync (never
+                                                       // from config.json at boot: that one may be old)
+    JsonObject lk = doc["lock"];
+    LockInfo in;
+    in.l = (lk["l"] | 1) != 0;
+    strlcpy(in.u, lk["u"] | "", sizeof(in.u));
+    strlcpy(in.c, lk["c"] | "", sizeof(in.c));
+    strlcpy(in.cu, lk["cu"] | "", sizeof(in.cu));
+    in.ct = lk["ct"] | 0;
+    lockNew = in;
+    lockReady = true;                                  // applied by lockTick (it may redraw the screen)
+  }
   theme = doc["theme"] | 0;
   if (theme >= TH_COUNT) theme = 0;
   pcUrl = (const char*)(doc["pc"] | "");
@@ -668,11 +765,15 @@ void packBuild() {
 
 void loadConfig() {
   if (fsOk && LittleFS.exists("/config.json")) {
-    fs::File f = LittleFS.open("/config.json", "r");
     String err;
-    bool ok = parseConfig(f, err);
-    f.close();
-    if (ok) { Serial.println("Loaded custom config from flash"); return; }
+    for (int i = 0; i < 4; i++) {
+      if (i) { delay(250 * i); Serial.printf("config.json: out of RAM, again (free %u, largest %u)\n", ESP.getFreeHeap(), ESP.getMaxAllocHeap()); }
+      fs::File f = LittleFS.open("/config.json", "r");
+      bool ok = parseConfig(f, err);
+      f.close();
+      if (ok) { Serial.println("Loaded custom config from flash"); return; }
+      if (err.indexOf("NoMemory") < 0) break;          // only a lack of RAM is worth another try
+    }
     Serial.println("config.json invalid (" + err + "), using built-in buttons");
   }
   loadBuiltin();
@@ -704,13 +805,107 @@ uint16_t pageBg() { return theme == TH_LIGHT ? 0xD69A : theme == TH_EINK ? TFT_W
 uint16_t barBg() { return theme == TH_EINK ? TFT_WHITE : theme == TH_HD ? HD_BAR_BG : BAR_BG; }
 uint16_t barFg() { return theme == TH_EINK ? TFT_BLACK : TFT_WHITE; }
 
+// ---------------- Wallpapers ----------------
+// 320x240 pictures from the manager, RGB565 little-endian row by row (like the colour icons):
+// one behind the keys, one on the clock screen. Rows are read from flash as they are drawn,
+// so a wallpaper needs no RAM. Without one, the theme's plain colour is used.
+enum : uint8_t { WP_KEYS, WP_CLOCK };
+static const char* WP_FILE[2] = {"/wp_keys.565", "/wp_clock.565"};
+static const char* WP_IDF[2] = {"/wp_keys.id", "/wp_clock.id"};
+static const uint32_t WP_BYTES = (uint32_t)SCR_W * SCR_H * 2;
+fs::File wpFile[2];
+String wpId[2];                       // content id from the manager (an unchanged wallpaper isn't sent again)
+volatile bool wpDirty = false;        // a wallpaper changed: redraw the screen it is on
+
+extern int glassY;
+void wpLoad() {
+  glassY = -1;
+  for (int s = 0; s < 2; s++) {
+    if (wpFile[s]) wpFile[s].close();
+    wpId[s] = "";
+    if (!fsOk || !LittleFS.exists(WP_FILE[s])) continue;
+    fs::File f = LittleFS.open(WP_FILE[s], "r");
+    if (f && f.size() == WP_BYTES) wpFile[s] = f;
+    else if (f) f.close();
+    if (wpFile[s] && LittleFS.exists(WP_IDF[s])) {
+      fs::File i = LittleFS.open(WP_IDF[s], "r");
+      wpId[s] = i.readString();
+      wpId[s].trim();
+      i.close();
+    }
+  }
+}
+
+bool wpOn(uint8_t s) { return (bool)wpFile[s]; }
+
+// fill a rectangle with the wallpaper, or with the colour when there is none
+uint16_t lineBuf[SCR_W];                               // one screen line, shared by the drawing below
+void wpRect(uint8_t s, int x, int y, int w, int h, uint16_t fallback) {
+  if (x < 0) { w += x; x = 0; }
+  if (y < 0) { h += y; y = 0; }
+  if (x + w > SCR_W) w = SCR_W - x;
+  if (y + h > SCR_H) h = SCR_H - y;
+  if (w <= 0 || h <= 0) return;
+  if (!wpFile[s]) { tft.fillRect(x, y, w, h, fallback); return; }
+  uint16_t* row = lineBuf;
+  for (int r = 0; r < h; r++) {
+    wpFile[s].seek(((uint32_t)(y + r) * SCR_W + x) * 2);
+    if (wpFile[s].read((uint8_t*)row, w * 2) != (size_t)w * 2) { tft.fillRect(x, y + r, w, h - r, fallback); return; }
+    tft.pushImage(x, y + r, w, 1, row);
+  }
+}
+void keysBg(int x, int y, int w, int h) { wpRect(WP_KEYS, x, y, w, h, pageBg()); }
+
+// ---- see-through keys: the face mixed with the wallpaper under it (key_opacity) ----
+// The rows of the key being drawn are read from the wallpaper file (only the key's width), so
+// it needs no RAM for the picture. A running macro key stays solid, to be seen at once.
+bool glassOn() { return keyAlpha < 255 && theme != TH_EINK && wpOn(WP_KEYS); }
+int glassX = 0, glassW = SCR_W, glassY = -1;
+uint16_t glassBuf[SCR_W];
+void glassSpan(int x, int w) {
+  x = constrain(x, 0, SCR_W - 1);
+  glassX = x;
+  glassW = constrain(w, 1, SCR_W - x);
+  glassY = -1;
+}
+uint16_t glassUnder(int x, int y) {                    // the wallpaper pixel at x, y
+  if (x < glassX || x >= glassX + glassW) glassSpan(0, SCR_W);
+  y = constrain(y, 0, SCR_H - 1);
+  if (y != glassY) {
+    wpFile[WP_KEYS].seek(((uint32_t)y * SCR_W + glassX) * 2);
+    if (wpFile[WP_KEYS].read((uint8_t*)glassBuf, glassW * 2) != (size_t)glassW * 2) memset(glassBuf, 0, glassW * 2);
+    glassY = y;
+  }
+  return glassBuf[x - glassX];
+}
+uint16_t glassPx(int x, int y, uint16_t face) { return mix(face, glassUnder(x, y), keyAlpha); }
+void glassHLine(int x, int y, int w, uint16_t face) {
+  uint16_t* line = lineBuf;
+  if (w <= 0) return;
+  for (int i = 0; i < w; i++) line[i] = glassPx(x + i, y, face);
+  tft.pushImage(x, y, w, 1, line);
+}
+void faceHLine(int x, int y, int w, uint16_t c) { if (glassKey) glassHLine(x, y, w, c); else tft.drawFastHLine(x, y, w, c); }
+// while it exists, the key being drawn is see-through (when the setting and a wallpaper say so)
+struct GlassScope {
+  GlassScope(bool on, int x, int w) { glassKey = on && glassOn(); if (glassKey) glassSpan(x, w); }
+  ~GlassScope() { glassKey = false; }
+};
+// clock screen text: on a wallpaper it has no background box (the area was just redrawn)
+void clockText(uint16_t col) { if (wpOn(WP_CLOCK)) tft.setTextColor(col); else tft.setTextColor(col, TFT_BLACK); }
+
 // fill a rounded (radius 8) rectangle row by row with a Face (used for gradients)
 void fillFace(int x, int y, int w, int h, const Face& f) {
   static const uint8_t IN[8] = {5, 3, 2, 1, 1, 0, 0, 0};   // corner inset per row
   for (int r = 0; r < h; r++) {
     int in = r < 8 ? IN[r] : (h - 1 - r < 8 ? IN[h - 1 - r] : 0);
-    tft.drawFastHLine(x + in, y + r, w - 2 * in, f.at(y + r));
+    faceHLine(x + in, y + r, w - 2 * in, f.at(y + r));
   }
+}
+// a radius-8 key face: one colour, or see-through
+void faceRound(int x, int y, int w, int h, const Face& f) {
+  if (glassKey) fillFace(x, y, w, h, f);
+  else tft.fillRoundRect(x, y, w, h, 8, f.at(y));
 }
 
 void drawButtonBody(int idx, bool pressed);
@@ -722,14 +917,14 @@ bool macroPlaying();
 // whole cell: fewer pixels over SPI, and no flash.
 void clearCellEdges(int x, int y, int w, int h, uint16_t bg) {
   const int k = 9;
-  tft.fillRect(x - 1, y - 1, w + 2, 1, bg);
-  tft.fillRect(x - 1, y + h, w + 2, 1, bg);
-  tft.fillRect(x - 1, y, 1, h, bg);
-  tft.fillRect(x + w, y, 1, h, bg);
-  tft.fillRect(x, y, k, k, bg);
-  tft.fillRect(x + w - k, y, k, k, bg);
-  tft.fillRect(x, y + h - k, k, k, bg);
-  tft.fillRect(x + w - k, y + h - k, k, k, bg);
+  wpRect(WP_KEYS, x - 1, y - 1, w + 2, 1, bg);
+  wpRect(WP_KEYS, x - 1, y + h, w + 2, 1, bg);
+  wpRect(WP_KEYS, x - 1, y, 1, h, bg);
+  wpRect(WP_KEYS, x + w, y, 1, h, bg);
+  wpRect(WP_KEYS, x, y, k, k, bg);
+  wpRect(WP_KEYS, x + w - k, y, k, k, bg);
+  wpRect(WP_KEYS, x, y + h - k, k, k, bg);
+  wpRect(WP_KEYS, x + w - k, y + h - k, k, k, bg);
 }
 
 // Shadow under a key: only its visible strips (right of and below the face) are sent.
@@ -774,6 +969,24 @@ void hdCoverage() {
 // an anti-aliased rounded rectangle filled with a Face (gradient), over a flat background
 void hdFill(int x, int y, int w, int h, const Face& f, uint16_t bg) {
   hdCoverage();
+  if (glassKey) {                                      // see-through: corners fade into the wallpaper itself
+    uint16_t* line = lineBuf;
+    for (int r = 0; r < h; r++) {
+      uint16_t c = f.at(y + r);
+      int j = r < HD_R ? r : (h - 1 - r < HD_R ? h - 1 - r : -1);
+      for (int i = 0; i < w; i++) {
+        uint16_t under = glassUnder(x + i, y + r), g = mix(c, under, keyAlpha);
+        int ci = i < HD_R ? i : (w - 1 - i < HD_R ? w - 1 - i : -1);
+        if (j >= 0 && ci >= 0) {
+          uint8_t a = hdCov[j][ci];
+          g = a == 0 ? under : a == 255 ? g : mix(g, under, a);
+        }
+        line[i] = g;
+      }
+      tft.pushImage(x, y + r, w, 1, line);
+    }
+    return;
+  }
   for (int r = 0; r < h; r++) {
     uint16_t c = f.at(y + r);
     int j = r < HD_R ? r : (h - 1 - r < HD_R ? h - 1 - r : -1);
@@ -790,7 +1003,10 @@ void hdFill(int x, int y, int w, int h, const Face& f, uint16_t bg) {
 
 // smooth text: the glyph edges are blended with the key's own gradient row (no panel read-back)
 const Face* hdTextFace = nullptr;
-uint16_t hdTextBg(uint16_t, uint16_t y) { return hdTextFace ? hdTextFace->at(y) : HD_PAGE_BG; }
+uint16_t hdTextBg(uint16_t x, uint16_t y) {
+  if (!hdTextFace) return HD_PAGE_BG;
+  return glassKey ? glassPx(x, y, hdTextFace->at(y)) : hdTextFace->at(y);
+}
 void hdText(const uint8_t* font, const String& s, int cx, int cy, uint16_t col, const Face& f, int maxW = 0) {
   tft.loadFont(font);
   String txt = s;
@@ -827,12 +1043,12 @@ void drawButtonHD(int idx, bool pressed, int x, int y, int w, int h) {
   }
   f.y0 = fy;
   f.h = fh;
-  if (pressed) tft.fillRect(x, y, w, 2, bg);                         // the key sank
+  if (pressed) keysBg(x, y, w, 2);                                   // the key sank
   hdFill(x, fy, w, fh, f, bg);
   int gy = fy + fh;                                                  // glow / clear below the face
   for (int k = 0; y + h - gy - k > 0 && k < 3; k++) {
-    tft.drawFastHLine(x, gy + k, w, bg);
-    if (!pressed) {
+    keysBg(x, gy + k, w, 1);
+    if (!pressed && !glassKey) {
       static const uint8_t A[3] = {90, 45, 18};
       int in = HD_R - 3 + 2 * k;
       tft.drawFastHLine(x + in, gy + k, w - 2 * in, mix(cv, bg, A[k]));
@@ -841,7 +1057,7 @@ void drawButtonHD(int idx, bool pressed, int x, int y, int w, int h) {
   if (keyOn) {
     tft.drawSmoothRoundRect(x, fy, HD_R, HD_R - 2, w, fh, MACRO_ON_COL, bg);   // red ring: running
   } else if (!pressed) {
-    tft.drawFastHLine(x + HD_R, fy + 1, w - 2 * HD_R, mix(TFT_WHITE, f.at(fy + 1), 90));   // sheen
+    faceHLine(x + HD_R, fy + 1, w - 2 * HD_R, mix(TFT_WHITE, f.at(fy + 1), 90));   // sheen
   }
   uint16_t txt = keyOn ? atMost(cv, 110) : onColor(cv);
   uint16_t icon = txt, sub = mix(txt, f.mid, 180);
@@ -879,12 +1095,13 @@ void drawButtonBody(int idx, bool pressed) {
   int x, y, w, h;
   cellRect(idx, x, y, w, h);
   if (b.type == ACT_NONE && b.label.isEmpty()) {
-    tft.fillRect(x - 1, y - 1, w + 2, h + 2, pageBg());
+    keysBg(x - 1, y - 1, w + 2, h + 2);
     if (theme == TH_HD) tft.drawSmoothRoundRect(x, y, HD_R, HD_R - 1, w, h - 3, 0x18E4, pageBg());
     else tft.drawRoundRect(x, y, w, h, 8, theme == TH_LIGHT ? 0xB596 : theme == TH_EINK ? 0xC618 : 0x2104);
     return;
   }
   clearCellEdges(x, y, w, h, pageBg());
+  GlassScope glass(!keyLit(page, idx), x - 1, w + 2);  // see-through over the wallpaper (key_opacity)
   if (theme == TH_HD) { drawButtonHD(idx, pressed, x, y, w, h); return; }
   // Its macro is running: the key is "on". It must look different whatever its own colour
   // (a red key stays recognisable): a light face tinted with its colour, icon and text in that
@@ -892,7 +1109,7 @@ void drawButtonBody(int idx, bool pressed) {
   bool keyOn = keyLit(page, idx);
   if (keyOn && theme == TH_EINK) pressed = true;
   const uint16_t c = b.color;
-  bool lift = !pressed && !keyOn && theme != TH_NEON && theme != TH_EINK;   // raised key with a shadow
+  bool lift = !pressed && !keyOn && !glassKey && theme != TH_NEON && theme != TH_EINK;   // raised key with a shadow
   int fw = lift ? w - 2 : w, fh = lift ? h - 3 : h;   // face size
   Face f = Face::flat(c);
   uint16_t icon, txt, sub;
@@ -911,7 +1128,7 @@ void drawButtonBody(int idx, bool pressed) {
     case TH_NEON: {
       uint16_t glow = atLeast(c, 120);
       f = Face::flat(pressed ? glow : mix(c, TFT_BLACK, 40));
-      tft.fillRoundRect(x, y, fw, fh, 8, f.mid);
+      faceRound(x, y, fw, fh, f);
       tft.drawRoundRect(x, y, fw, fh, 8, glow);
       tft.drawRoundRect(x + 1, y + 1, fw - 2, fh - 2, 7, glow);
       icon = txt = pressed ? onColor(glow) : glow;
@@ -926,7 +1143,7 @@ void drawButtonBody(int idx, bool pressed) {
       f.h = fh;
       if (lift) drawShadow(x + 2, y + 3, w - 2, h - 2, x + fw, y + fh, darken(c));
       fillFace(x, y, fw, fh, f);
-      if (!pressed) tft.drawFastHLine(x + 7, y + 2, fw - 14, mix(TFT_WHITE, c, 200));   // shine
+      if (!pressed) faceHLine(x + 7, y + 2, fw - 14, mix(TFT_WHITE, c, 200));   // shine
       icon = txt = onColor(c);
       sub = mix(txt, c, 190);
       break;
@@ -943,15 +1160,16 @@ void drawButtonBody(int idx, bool pressed) {
     }
     case TH_LIGHT: {
       if (lift) drawShadow(x + 1, y + 2, w - 1, h - 1, x + fw, y + fh, 0xAD55);   // soft shadow
-      tft.fillRoundRect(x, y, fw, fh, 8, c);
+      if (pressed || !glassKey) faceRound(x, y, fw, fh, Face::flat(c));
       if (pressed) {
         icon = txt = onColor(c);
         sub = mix(txt, c, 190);
       } else {
-        tft.fillRoundRect(x, y, fw, fh - 5, 8, TFT_WHITE);  // colour stays as a strip at the bottom
         f = Face::flat(TFT_WHITE);
         f.stripY = y + fh - 5;
         f.strip = c;
+        if (glassKey) fillFace(x, y, fw, fh, f);            // white with the colour strip, see-through
+        else tft.fillRoundRect(x, y, fw, fh - 5, 8, TFT_WHITE);  // colour stays as a strip at the bottom
         icon = atMost(c, 150);                              // dark enough to read on white
         txt = 0x2945;
         sub = 0x7BEF;
@@ -961,7 +1179,7 @@ void drawButtonBody(int idx, bool pressed) {
     default: {                                              // Classic
       if (lift) drawShadow(x + 2, y + 3, w - 2, h - 2, x + fw, y + fh, darken(c));
       f = Face::flat(pressed ? TFT_WHITE : c);
-      tft.fillRoundRect(x, y, fw, fh, 8, f.mid);
+      faceRound(x, y, fw, fh, f);
       icon = txt = pressed ? atMost(c, 150) : onColor(c);
       sub = mix(txt, f.mid, 190);
     }
@@ -1234,11 +1452,19 @@ void drawBar() {
 }
 
 bool pageOnScreen = false;    // the deck page is showing: page changes need no full clear
+void enterLock();
+void drawLockScreen();
+extern uint8_t unlockPhase;
 
 void drawPage() {
+  if (lockMode || locked) {                  // nobody logged in: the lock screen instead of the keys
+    if (!lockMode) enterLock();
+    else if (!unlockPhase) drawLockScreen();
+    return;
+  }
   // Clearing the whole screen makes it flash black; each key clears its own cell, so only do
   // it when coming from another screen or after a theme change.
-  if (!pageOnScreen) tft.fillScreen(pageBg());
+  if (!pageOnScreen) keysBg(0, BAR_H, SCR_W, SCR_H - BAR_H);
   pageOnScreen = true;
   drawBar();
   for (int i = 0; i < 12; i++) drawButton(i, false);
@@ -1551,16 +1777,14 @@ volatile bool netResetPending = false;   // set by POST /api/network/reset, done
 void startAP();
 void stopAP();
 
-int bondCount() { return esp_ble_get_bond_device_num(); }
+int bondCount() { return NimBLEDevice::getNumBonds(); }
 
 void forgetPairings() {
-  int n = esp_ble_get_bond_device_num();
+  int n = NimBLEDevice::getNumBonds();
   if (n <= 0) return;
-  esp_ble_bond_dev_t* list = (esp_ble_bond_dev_t*)malloc(sizeof(esp_ble_bond_dev_t) * n);
-  if (!list) return;
-  esp_ble_get_bond_device_list(&n, list);
-  for (int i = 0; i < n; i++) esp_ble_remove_bond_device(list[i].bd_addr);   // also drops the link
-  free(list);
+  NimBLEServer* srv = NimBLEDevice::getServer();
+  if (srv) for (uint16_t h : srv->getPeerDevices()) srv->disconnect(h);   // drop the link too
+  NimBLEDevice::deleteAllBonds();
   Serial.printf("Bluetooth: %d pairing(s) forgotten\n", n);
 }
 
@@ -1704,7 +1928,7 @@ void netTouch(int x, int y) {
   if (b == NB_RESET) { resetNetwork(); return; }
   forgetPairings();                          // re-pair: the PC must add NDeck again
   delay(300);
-  BLEDevice::startAdvertising();
+  NimBLEDevice::startAdvertising();
   drawNetScreen();
 }
 
@@ -1772,6 +1996,10 @@ int httpOpen(WiFiClient& c, const char* method, const String& url, uint32_t time
 // ---------------- Open a program on the PC ----------------
 // The deck POSTs  <pcUrl>/api/launch/<button id>/  (header X-Api-Key) to the Django manager,
 // which opens the program. Runs in a background task so the screen stays responsive.
+// A wallpaper upload (150 KB) needs the network's RAM for itself: while it runs, the background
+// downloads (weather, stocks, now playing, Claude, lock check) don't start. Each takes ~10 KB.
+volatile uint32_t netQuietUntil = 0;
+bool netQuiet() { return netQuietUntil && (int32_t)(millis() - netQuietUntil) < 0; }
 volatile bool launchBusy = false;
 volatile int  launchResult = 0;      // set by the task: HTTP status, or -1 = PC not reachable
 
@@ -2086,7 +2314,7 @@ void weatherTick() {
     tzOffset = weather.utcOffset;
     if (idleMode) drawIdle();
   }
-  if (!hasLocation || wifiLevel <= 0 || weatherBusy || stocksBusy || trackBusy || claudeBusy) return;   // one download at a time
+  if (!hasLocation || wifiLevel <= 0 || weatherBusy || stocksBusy || trackBusy || claudeBusy || lockBusy || netQuiet()) return;   // one download at a time
   uint32_t every = weather.ok && weatherHttp == 200 ? WEATHER_EVERY_MS : WEATHER_RETRY_MS;
   if (!weatherDue && millis() - weatherLast < every) return;
   char url[320];
@@ -2169,7 +2397,7 @@ void stocksTick() {
   }
   static int shownHttp = 0;
   if (stocksHttp != shownHttp) { shownHttp = stocksHttp; stocksVer++; }
-  if (!stocksOn || !pcUrl.length() || wifiLevel <= 0 || stocksBusy || weatherBusy || trackBusy || claudeBusy) return;
+  if (!stocksOn || !pcUrl.length() || wifiLevel <= 0 || stocksBusy || weatherBusy || trackBusy || claudeBusy || lockBusy || netQuiet()) return;
   uint32_t every = stocksHttp == 200 ? STOCKS_EVERY_MS : STOCKS_RETRY_MS;
   if (!stocksDue && millis() - stocksLast < every) return;
   stocksUrl = pcUrl + "/api/board/stocks/";
@@ -2279,7 +2507,7 @@ void trackTick() {
   uint32_t quietFor = millis() - lastActivity;
   bool want = playerMode || (idleMode && (musicOnIdle || autoPlayerMin)) ||
               (autoPlayerMin && quietFor + 15000 > (uint32_t)autoPlayerMin * 60000UL);
-  if (!want || !pcUrl.length() || wifiLevel <= 0 || trackBusy || weatherBusy || stocksBusy || claudeBusy) return;
+  if (!want || !pcUrl.length() || wifiLevel <= 0 || trackBusy || weatherBusy || stocksBusy || claudeBusy || lockBusy || netQuiet()) return;
   uint32_t every = playerMode ? 2000 : (track.ok && track.playing ? 5000 : 10000);
   if (trackHttp != 0 && trackHttp != 200) every = playerMode ? 5000 : 30000;
   if (!trackDue && millis() - trackLast < every) return;
@@ -2379,13 +2607,13 @@ int drawTemp(const String& s, int x, int y, int font, uint16_t col, uint16_t bg,
 void drawIdleClock() {
   struct tm t;
   bool ok = localTime(t);
-  tft.fillRect(0, 0, SCR_W, WX_Y - 2, TFT_BLACK);
+  wpRect(WP_CLOCK, 0, 0, SCR_W, WX_Y - 2, TFT_BLACK);
   char hm[6];
   if (ok) snprintf(hm, sizeof(hm), "%02d:%02d", t.tm_hour, t.tm_min);
   else    strcpy(hm, "--:--");
   tft.setTextFont(7);                       // 48px 7-segment digits
   tft.setTextDatum(TL_DATUM);
-  tft.setTextColor(TFT_WHITE, TFT_BLACK);
+  clockText(TFT_WHITE);
   tft.drawString(hm, 10, 18);
 
   tft.setTextDatum(TR_DATUM);
@@ -2393,16 +2621,16 @@ void drawIdleClock() {
     tft.setTextFont(4);
     tft.drawString(WDAY[t.tm_wday], SCR_W - 10, 16);
     tft.setTextFont(2);
-    tft.setTextColor(TXT_DIM, TFT_BLACK);
+    clockText(TXT_DIM);
     tft.drawString(String(t.tm_mday) + " " + MONTH[t.tm_mon] + " " + String(1900 + t.tm_year), SCR_W - 10, 44);
   } else {
     tft.setTextFont(2);
-    tft.setTextColor(TXT_DIM, TFT_BLACK);
+    clockText(TXT_DIM);
     tft.drawString(wifiLevel > 0 ? "Getting the time..." : "No WiFi: no clock", SCR_W - 10, 30);
   }
   if (wCity.length()) {
     tft.setTextFont(2);
-    tft.setTextColor(0x6B4D, TFT_BLACK);
+    clockText(wpOn(WP_CLOCK) ? TXT_DIM : 0x6B4D);
     tft.drawString(wCity, SCR_W - 10, 62);
   }
   idleShownMinute = ok ? t.tm_hour * 60 + t.tm_min : -2;
@@ -2426,7 +2654,7 @@ int idleShownWeather = 0;
 
 void drawIdleWeather() {
   idleShownWeather = weatherViewKey();
-  tft.fillRect(0, WX_Y, SCR_W, FC_Y - WX_Y, TFT_BLACK);
+  wpRect(WP_CLOCK, 0, WX_Y, SCR_W, FC_Y - WX_Y, TFT_BLACK);
   tft.fillRoundRect(4, WX_Y, SCR_W - 8, WX_H, 10, CARD_BG);
   if (!hasLocation || !weather.ok) {
     if (!hasLocation)          idleMessage("Set your city in the NDeck Manager", "Clock screen tab, then Sync");
@@ -2551,7 +2779,7 @@ void claudeTick() {
   if (claudeHttp != shownHttp) { shownHttp = claudeHttp; claudeVer++; news = true; }
   if (news && claudeMode) drawClaudeView();
   if (!((claudeOn && idleMode) || claudeMode) || !pcUrl.length() || wifiLevel <= 0 || claudeBusy || weatherBusy ||
-      stocksBusy || trackBusy) return;
+      stocksBusy || trackBusy || lockBusy || netQuiet()) return;
   uint32_t every = claudeHttp != 200 ? CLAUDE_RETRY_MS : claudeMode ? CLAUDE_VIEW_MS : CLAUDE_EVERY_MS;
   if (!claudeDue && millis() - claudeLast < every) return;
   claudeUrl = pcUrl + "/api/board/claude/";
@@ -2767,7 +2995,7 @@ void drawStocks() {
 
 void drawIdleBottom() {
   idleShownBottom = bottomViewKey();
-  tft.fillRect(0, FC_Y, SCR_W, SCR_H - FC_Y, TFT_BLACK);
+  wpRect(WP_CLOCK, 0, FC_Y, SCR_W, SCR_H - FC_Y, TFT_BLACK);
   int v = bottomView();
   if (v == BV_STOCKS) drawStocks();
   else if (v == BV_FORECAST) drawForecast();
@@ -2776,7 +3004,7 @@ void drawIdleBottom() {
   else {
     tft.setTextDatum(ML_DATUM);
     tft.setTextFont(2);
-    tft.setTextColor(0x6B4D, TFT_BLACK);
+    clockText(wpOn(WP_CLOCK) ? TXT_DIM : 0x6B4D);
     String hint = "Tap anywhere to open NDeck";
     int w = LOGO_S + 8 + tft.textWidth(hint), x = (SCR_W - w) / 2, cy = FC_Y + FC_H / 2;
     drawLogo(x, cy - LOGO_S / 2, LOGO_S);
@@ -2786,7 +3014,7 @@ void drawIdleBottom() {
 
 void drawIdle() {
   pageOnScreen = false;
-  tft.fillScreen(TFT_BLACK);
+  wpRect(WP_CLOCK, 0, 0, SCR_W, SCR_H, TFT_BLACK);
   drawIdleClock();
   drawIdleWeather();
 }
@@ -2941,6 +3169,7 @@ void drawClaudeView() {
 }
 
 void enterClaude() {
+  if (lockMode) return;
   claudeMode = true;
   playerMode = idleMode = netMode = aboutMode = inSettings = false;
   toastUntil = 0;
@@ -2958,6 +3187,7 @@ void exitClaude() {
 }
 
 void enterIdle() {
+  if (lockMode) return;
   idleMode = true;
   claudeMode = false;
   claudeDue = true;                  // fresh Claude Code numbers for the card
@@ -3235,6 +3465,7 @@ void drawPlayer() {
 }
 
 void enterPlayer() {
+  if (lockMode) return;
   playerMode = true;
   claudeMode = false;
   netMode = aboutMode = inSettings = false;
@@ -3425,6 +3656,12 @@ void serialTick() {
     } else if (line == "WIFI?") {
       Serial.printf("WIFI STATUS ssid='%s' connected=%d ip=%s ap=%d\n", staSsid.c_str(),
                     wifiLevel > 0, WiFi.localIP().toString().c_str(), apActive);
+    } else if (line == "STATE") {        // debug: what the background downloads are doing
+      Serial.printf("STATE busy: weather=%d stocks=%d track=%d claude=%d lock=%d wallpaper=%d launch=%d quiet=%d | lock: locked=%d fails=%d last_ok=%lus ago http=%d | heap %u (largest %u) dram %u (largest %u, min %u) | wifiLevel %d | checks %u/%u, last %lus ago, pc '%s' \n",
+                    (int)weatherBusy, (int)stocksBusy, (int)trackBusy, (int)claudeBusy, (int)lockBusy, (int)wpBusy, (int)launchBusy,
+                    (int)netQuiet(), (int)locked, (int)lockFails, (unsigned long)((millis() - lockOkAt) / 1000), (int)lockHttp,
+                    ESP.getFreeHeap(), ESP.getMaxAllocHeap(), (unsigned)heap_caps_get_free_size(MALLOC_CAP_8BIT), (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_8BIT), (unsigned)heap_caps_get_minimum_free_size(MALLOC_CAP_8BIT), wifiLevel,
+                    (unsigned)lockStarts, (unsigned)lockEnds, (unsigned long)((millis() - lockLast) / 1000), pcUrl.c_str());
     } else if (line == "DMA0" || line == "DMA1") {
       dmaOk = line == "DMA1";
       Serial.printf("DMA %d\n", dmaOk);
@@ -3549,6 +3786,10 @@ bool viaAP() { return apActive && server.client().localIP() == WiFi.softAPIP(); 
 bool authOk() {
   bool ok = viaAP() || server.header("X-Api-Key") == apiKey || server.arg("key") == apiKey;
   svcHit(SV_API, ok ? 200 : 401);
+  // The manager is syncing (it starts with GET /api/icons) or changing something: the deck's own
+  // downloads (weather, stocks, now playing, Claude, lock check) wait, so the sync has the RAM.
+  // With them running, a new config didn't fit (NoMemory) and the deck fell back to its built-in keys.
+  if (ok && (server.method() != HTTP_GET || server.uri() == "/api/icons")) netQuietUntil = millis() + 20000;
   return ok;
 }
 bool requireAuth() {
@@ -3663,7 +3904,7 @@ void handleServices() {
   bool on[SV_COUNT] = {
     wifiLevel > 0, true, hasLocation, stocksOn, pc, pc, pc, pc,
     wifiLevel > 0, mdnsStarted, ble.isConnected(), ble.isConnected(), ble.isConnected(), macroPlaying(), true, true,
-    claudeOn && pc};
+    claudeOn && pc, LOCK_ON && pc};
   JsonArray a = d["services"].to<JsonArray>();
   for (int i = 0; i < SV_COUNT; i++) {
     JsonObject o = a.add<JsonObject>();
@@ -3722,6 +3963,10 @@ void handleInfo() {
   dk["claude_screen"] = claudeMode;
   dk["idle_minutes"] = idleMinutes;
   dk["pc_url"] = pcUrl;
+  dk["locked"] = locked;
+  dk["lock_screen"] = lockMode;
+  dk["wallpaper_keys"] = wpId[WP_KEYS];
+  dk["wallpaper_clock"] = wpId[WP_CLOCK];
   JsonObject mu = d["music"].to<JsonObject>();
   mu["on_idle"] = musicOnIdle;
   mu["auto_player_minutes"] = autoPlayerMin;
@@ -3772,12 +4017,19 @@ void handleConfigGet() {
 // Install /config.tmp as the new config. A weather or stock download in progress holds
 // several KB of RAM, so wait for it to finish first (they time out after a few seconds).
 void installConfigTmp() {
-  for (uint32_t t0 = millis(); (weatherBusy || stocksBusy || launchBusy || trackBusy || claudeBusy) && millis() - t0 < 15000;) delay(20);
+  for (uint32_t t0 = millis(); (weatherBusy || stocksBusy || launchBusy || trackBusy || claudeBusy || lockBusy || wpBusy) && millis() - t0 < 15000;) delay(20);
   Serial.printf("Parsing new config, free heap %u (largest %u)\n", ESP.getFreeHeap(), ESP.getMaxAllocHeap());
-  fs::File f = LittleFS.open("/config.tmp", "r");
   String err;
-  bool ok = parseConfig(f, err);
-  f.close();
+  bool ok = false;
+  for (int i = 0; i < 3 && !ok; i++) {
+    if (i) { delay(300 * i); Serial.printf("New config: out of RAM, again (free %u, largest %u)\n", ESP.getFreeHeap(), ESP.getMaxAllocHeap()); }
+    fs::File f = LittleFS.open("/config.tmp", "r");
+    cfgLive = true;
+    ok = parseConfig(f, err);
+    cfgLive = false;
+    f.close();
+    if (!ok && err.indexOf("NoMemory") < 0) break;
+  }
   if (!ok) {
     LittleFS.remove("/config.tmp");
     Serial.println("New config rejected: " + err);
@@ -3810,27 +4062,30 @@ void handleConfigPost() {
 // POST /api/config/upload (multipart file): the config is written to flash in small chunks
 // and then parsed from the file, so it needs far less free RAM than POST /api/config.
 fs::File cfgUpload;
-bool cfgUploadOk = false;
+bool cfgUploadOk = false, cfgUploadCut = false;     // cut: the upload stopped half way (lossy WiFi)
 void handleConfigUpload() {
   HTTPUpload& up = server.upload();
   if (up.status == UPLOAD_FILE_START) {
     cfgUploadOk = authOk() && fsOk;
+    cfgUploadCut = false;
     if (cfgUploadOk) cfgUpload = LittleFS.open("/config.tmp", "w");
     cfgUploadOk = cfgUploadOk && cfgUpload;
   } else if (up.status == UPLOAD_FILE_WRITE) {
     if (cfgUploadOk && cfgUpload.write(up.buf, up.currentSize) != up.currentSize) cfgUploadOk = false;
   } else if (up.status == UPLOAD_FILE_END || up.status == UPLOAD_FILE_ABORTED) {
     if (cfgUpload) cfgUpload.close();
-    if (up.status == UPLOAD_FILE_ABORTED) cfgUploadOk = false;
+    if (up.status == UPLOAD_FILE_ABORTED) { cfgUploadOk = false; cfgUploadCut = true; }
   }
 }
 void handleConfigUploadDone() {
   if (!authOk()) { server.send(401, "application/json", "{\"error\":\"missing or wrong X-Api-Key\"}"); return; }
   if (!cfgUploadOk) {
     if (fsOk) LittleFS.remove("/config.tmp");
+    if (cfgUploadCut) { server.send(503, "application/json", "{\"error\":\"the upload was cut off: send it again\"}"); return; }
     server.send(500, "application/json", "{\"error\":\"could not store the config (flash full?)\"}");
     return;
   }
+  cfgUploadOk = false;                                 // the next upload starts from scratch
   installConfigTmp();
 }
 
@@ -3915,8 +4170,14 @@ void handleIconsPrune() {
   sendJson(200, d);
 }
 
+bool refuseLocked() {
+  if (!locked) return false;
+  server.send(423, "application/json", "{\"error\":\"the deck is locked: log in to the NDeck Manager\"}");
+  return true;
+}
+
 void handlePress() {
-  if (!requireAuth()) return;
+  if (!requireAuth() || refuseLocked()) return;
   int pg = server.hasArg("page") ? server.arg("page").toInt() : page;
   int idx = server.arg("index").toInt();
   if (pg < 0 || pg >= (int)pages.size() || idx < 0 || idx > 11) {
@@ -3931,7 +4192,7 @@ void handlePress() {
 }
 
 void handlePage() {
-  if (!requireAuth()) return;
+  if (!requireAuth() || refuseLocked()) return;
   int idx = server.arg("index").toInt();
   if (idx < 0 || idx >= (int)pages.size()) { server.send(400, "application/json", "{\"error\":\"bad index\"}"); return; }
   page = idx;
@@ -3945,7 +4206,7 @@ void handlePage() {
 
 // POST /api/macro  {"macro": [[op, value], ...], "rep": 1}  -> play it now (test from the manager)
 void handleMacro() {
-  if (!requireAuth()) return;
+  if (!requireAuth() || refuseLocked()) return;
   if (!ble.isConnected()) { server.send(409, "application/json", "{\"error\":\"Bluetooth is not connected to the PC\"}"); return; }
   JsonDocument doc;
   if (deserializeJson(doc, server.arg("plain"))) { server.send(400, "application/json", "{\"error\":\"bad JSON\"}"); return; }
@@ -3958,14 +4219,14 @@ void handleMacro() {
 }
 
 void handlePlayer() {
-  if (!requireAuth()) return;
+  if (!requireAuth() || refuseLocked()) return;
   enterPlayer();
   sendOk();
 }
 
 // POST /api/claude  -> shows the Claude Code usage view
 void handleClaude() {
-  if (!requireAuth()) return;
+  if (!requireAuth() || refuseLocked()) return;
   enterClaude();
   sendOk();
 }
@@ -3985,7 +4246,7 @@ void handleFlashTest() {
 }
 
 void handleIdle() {
-  if (!requireAuth()) return;
+  if (!requireAuth() || refuseLocked()) return;
   enterIdle();
   sendOk();
 }
@@ -3995,6 +4256,418 @@ void handleBrightness() {
   setBrightness(server.arg("value").toInt());
   if (inSettings) drawBrightness();
   sendOk();
+}
+
+// ---------------- Lock: the deck works only while someone is logged in to the NDeck Manager ----------------
+//  [logo] NDeck                                   wifi  bt
+//                      (red shield + padlock)
+//   +--------------------------------------------------+
+//   |                NDeck locked                       |
+//   |      Log in to the NDeck Manager to unlock        |
+//   +--------------------------------------------------+
+//            On your PC, open the NDeck Manager / reset code
+// The deck asks the manager (GET /api/board/lock/) every 3 s while locked and every 5 s while
+// unlocked; logging in or out also pushes the new state (POST /api/lock). No answer for 20 s
+// (manager closed, PC off, WiFi gone) locks it again. Unlocking plays: the badge turns green and
+// the padlock opens, then the screen fades out over 3 s and the keys fade in.
+volatile int lockHttp = 0;
+String lockUrl, lockUser;
+uint32_t lockLast = 0, lockOkAt = 0;
+bool lockHeard = false;              // the manager has answered at least once since boot
+volatile uint8_t lockFails = 0;      // lock checks in a row that got no answer
+volatile uint32_t lockStarts = 0, lockEnds = 0;   // diagnostics (serial STATE)
+char resetCode[8] = "", resetFor[17] = "";
+uint32_t resetUntil = 0;
+uint8_t unlockPhase = 0;              // 1 badge turns green, 2 hold, 3 fade out (3 s), 4 keys fade in
+uint32_t unlockAt = 0;
+int lockInfoShown = -1;
+// unlocked: a check every 15 s is only the fallback for a manager that went away (logging in
+// and out reach the deck at once by POST /api/lock); each check costs ~8 KB of RAM for a moment
+static const uint32_t LOCK_EVERY_LOCKED = 3000, LOCK_EVERY = 15000, LOCK_SILENT_MS = 45000;
+static const uint8_t LOCK_FAILS = 3;
+static const uint16_t LK_BG = 0x0861, LK_RED = 0xE249, LK_GREEN = 0x2DE9, LK_PINK = 0xFE18, LK_DIM = 0x9CF3;
+static const int LK_BADGE_Y = 34, LK_BOX_Y = 112, LK_BOX_H = 58, LK_INFO_Y = 176;
+
+// security badge: a shield (64 x 66 px, top at y) with a padlock, closed or open
+void drawShield(int cx, int top, uint16_t col, bool open) {
+  for (int y = 0; y < 66; y++) {
+    int hw;
+    if (y < 9) hw = 1 + 25 * y / 9;                     // the point at the top
+    else if (y < 28) hw = 26;                           // straight sides
+    else { float t = (y - 28) / 38.0f; hw = (int)(26 * sqrtf(1 - t * t)); }   // rounded bottom
+    tft.drawFastHLine(cx - hw, top + y, 2 * hw + 1, col);
+  }
+  int sy = top + (open ? 20 : 27), by = top + 31;       // shackle centre, padlock body top
+  tft.fillCircle(cx, sy, 10, TFT_WHITE);
+  tft.fillCircle(cx, sy, 6, col);
+  tft.fillRect(cx - 10, sy + 1, 21, 11, col);           // keep the upper half of the ring
+  tft.fillRect(cx + 6, sy, 5, by - sy + 1, TFT_WHITE);  // right leg
+  tft.fillRect(cx - 10, sy, 5, open ? 4 : by - sy + 1, TFT_WHITE);   // left leg: out of the body when open
+  tft.fillRoundRect(cx - 13, by, 26, 19, 4, TFT_WHITE);
+  tft.fillCircle(cx, by + 8, 3, col);                   // keyhole
+  tft.fillRect(cx - 1, by + 9, 3, 6, col);
+}
+
+void drawLockBox(bool open) {
+  uint16_t edge = open ? LK_GREEN : LK_RED, fill = mix(edge, LK_BG, 50);
+  tft.fillRoundRect(14, LK_BOX_Y, SCR_W - 28, LK_BOX_H, 10, fill);
+  tft.drawRoundRect(14, LK_BOX_Y, SCR_W - 28, LK_BOX_H, 10, edge);
+  tft.drawRoundRect(15, LK_BOX_Y + 1, SCR_W - 30, LK_BOX_H - 2, 9, edge);
+  tft.setTextDatum(MC_DATUM);
+  tft.setTextFont(4);
+  tft.setTextColor(TFT_WHITE, fill);
+  tft.drawString(open ? "NDeck unlocked" : "NDeck locked", SCR_W / 2, LK_BOX_Y + 20);
+  tft.setTextFont(2);
+  tft.setTextColor(open ? 0xC7F8 : LK_PINK, fill);
+  String l2 = open ? (lockUser.length() ? "Welcome, " + lockUser : String("Welcome back"))
+                   : String("Log in to the NDeck Manager to unlock");
+  tft.drawString(fitText(l2, SCR_W - 44), SCR_W / 2, LK_BOX_Y + 43);
+}
+
+int lockInfoKey() {
+  if (resetCode[0]) return 1000 + (int)(resetCode[5] - '0');
+  return (wifiLevel > 0 ? 1 : 0) + (pcUrl.length() ? 2 : 0) + (lockHttp == 200 ? 4 : 0);
+}
+
+void drawLockInfo() {
+  lockInfoShown = lockInfoKey();
+  tft.fillRect(0, LK_INFO_Y, SCR_W, SCR_H - LK_INFO_Y, LK_BG);
+  tft.setTextDatum(MC_DATUM);
+  if (resetCode[0]) {                                   // "forgot password": the code to type in the manager
+    tft.fillRoundRect(46, LK_INFO_Y + 4, SCR_W - 92, 56, 10, CARD_BG);
+    tft.setTextFont(2);
+    tft.setTextColor(LK_DIM, CARD_BG);
+    String who = String("Password reset code") + (resetFor[0] ? String(" for ") + resetFor : String(""));
+    tft.drawString(fitText(who, SCR_W - 104), SCR_W / 2, LK_INFO_Y + 16);
+    char shown[8];
+    snprintf(shown, sizeof(shown), "%.3s %.3s", resetCode, resetCode + 3);
+    tft.setTextFont(4);
+    tft.setTextColor(0xFFE0, CARD_BG);
+    tft.drawString(shown, SCR_W / 2, LK_INFO_Y + 41);
+    return;
+  }
+  const char* a;
+  const char* b;
+  if (wifiLevel <= 0)          { a = "No WiFi";                         b = "The deck must reach the NDeck Manager"; }
+  else if (!pcUrl.length())    { a = "Not set up yet";                  b = "Sync once from the NDeck Manager on your PC"; }
+  else if (lockHttp != 200 && lockHttp != 0)
+                               { a = "NDeck Manager not reachable";     b = "Start it on your PC (start_manager.bat)"; }
+  else                         { a = "On your PC, open the NDeck Manager"; b = "and log in: the deck unlocks by itself"; }
+  tft.setTextFont(2);
+  tft.setTextColor(TFT_WHITE, LK_BG);
+  tft.drawString(a, SCR_W / 2, LK_INFO_Y + 20);
+  tft.setTextColor(LK_DIM, LK_BG);
+  tft.drawString(b, SCR_W / 2, LK_INFO_Y + 40);
+}
+
+void drawLockScreen() {
+  pageOnScreen = false;
+  tft.fillScreen(LK_BG);
+  tft.fillRect(0, 0, SCR_W, BAR_H, barBg());
+  if (theme == TH_EINK) tft.drawFastHLine(0, BAR_H - 1, SCR_W, TFT_BLACK);
+  drawBarLogo(8);
+  tft.setTextFont(2);
+  tft.setTextDatum(ML_DATUM);
+  tft.setTextColor(barFg(), barBg());
+  tft.drawString("NDeck", 34, BAR_H / 2);
+  drawWifiIcon();
+  drawBtIcon();
+  drawShield(SCR_W / 2, LK_BADGE_Y, LK_RED, false);
+  drawLockBox(false);
+  drawLockInfo();
+}
+
+void enterLock() {
+  lockMode = true;
+  idleMode = playerMode = claudeMode = netMode = aboutMode = inSettings = false;
+  matrixShowing = false;
+  toastUntil = 0;
+  dimmed = false;
+  unlockPhase = 0;
+  setBacklight(fullBacklight());
+  drawLockScreen();
+}
+
+void setLock(bool l, const char* why) {
+  if (!LOCK_ON || l == locked) return;
+  locked = l;
+  if (l) {
+    Serial.printf("Locked (%s)\n", why);
+    macroStop();
+    if (ble.isConnected()) ble.releaseAll();
+    enterLock();
+  } else {
+    Serial.printf("Unlocked by %s\n", lockUser.c_str());
+    if (lockMode) {                                     // the unlock animation (unlockTick)
+      unlockPhase = 1;
+      unlockAt = millis();
+      drawLockBox(true);
+      tft.fillRect(0, LK_INFO_Y, SCR_W, SCR_H - LK_INFO_Y, LK_BG);
+    }
+  }
+}
+
+void lockApply(const LockInfo& in) {
+  lockOkAt = millis();
+  lockHeard = true;
+  lockFails = 0;
+  lockUser = in.u;
+  bool codeChanged = strcmp(resetCode, in.c) != 0;
+  strlcpy(resetCode, in.c, sizeof(resetCode));
+  strlcpy(resetFor, in.cu, sizeof(resetFor));
+  resetUntil = resetCode[0] ? millis() + (uint32_t)in.ct * 1000UL : 0;
+  setLock(in.l, "the manager says nobody is logged in");
+  if (codeChanged && lockMode && !unlockPhase) drawLockInfo();
+}
+
+void lockTask(void*) {
+  WiFiClient c;
+  int code = httpOpen(c, "GET", lockUrl, 4000, true);
+  if (code == 200) {
+    JsonDocument doc;
+    if (!deserializeJson(doc, c)) {
+      lockNew.l = (doc["l"] | 1) != 0;
+      strlcpy(lockNew.u, doc["u"] | "", sizeof(lockNew.u));
+      strlcpy(lockNew.c, doc["c"] | "", sizeof(lockNew.c));
+      strlcpy(lockNew.cu, doc["cu"] | "", sizeof(lockNew.cu));
+      lockNew.ct = doc["ct"] | 0;
+      if (lockNew.l != locked) Serial.printf("lock: poll says l=%d u=%s\n", (int)lockNew.l, lockNew.u);
+      lockReady = true;
+    } else code = -2;
+  }
+  c.stop();
+  if (code != 200) Serial.printf("lock: poll failed %d, heap %u (largest %u), wifi %d\n", code, ESP.getFreeHeap(), ESP.getMaxAllocHeap(), (int)WiFi.status());
+  lockHttp = code;
+  if (code != 200 && lockFails < 255) lockFails++;
+  svcHit(SV_LOCK, code);
+  lockEnds++;
+  lockBusy = false;
+  vTaskDelete(nullptr);
+}
+
+void unlockTick() {
+  if (!unlockPhase) return;
+  static uint32_t lastFrame = 0;
+  uint32_t t = millis() - unlockAt;
+  uint8_t full = fullBacklight();
+  if (unlockPhase == 1) {                               // red -> green, the padlock opens halfway
+    if (t < 900 && millis() - lastFrame < 40) return;
+    lastFrame = millis();
+    uint8_t k = t >= 900 ? 255 : t * 255 / 900;
+    drawShield(SCR_W / 2, LK_BADGE_Y, mix(LK_GREEN, LK_RED, k), t > 450);
+    if (t >= 900) unlockPhase = 2;
+  } else if (unlockPhase == 2) {                        // a moment to see it green
+    if (t >= 1400) unlockPhase = 3;
+  } else if (unlockPhase == 3) {                        // 3 s fade out
+    uint32_t f = t - 1400;
+    if (f < 3000) { setBacklight(full - (uint32_t)full * f / 3000); return; }
+    setBacklight(0);
+    lockMode = false;
+    pageOnScreen = false;
+    unlockPhase = 4;                                    // drawPage must not see an animation running
+    drawPage();
+    unlockAt = millis() - 4400;
+  } else if (unlockPhase == 4) {                        // the keys fade in
+    uint32_t f = t - 4400;
+    if (f < 400) { setBacklight((uint32_t)full * f / 400); return; }
+    setBacklight(full);
+    unlockPhase = 0;
+    lastActivity = millis();
+  }
+}
+
+void lockTick() {
+  if (!LOCK_ON) return;
+  if (lockReady && !lockBusy) { lockReady = false; lockApply(lockNew); }
+  unlockTick();
+  if (resetCode[0] && (int32_t)(millis() - resetUntil) > 0) {   // the code expired
+    resetCode[0] = 0;
+    if (lockMode && !unlockPhase) drawLockInfo();
+  }
+  if (lockMode && !unlockPhase && lockInfoKey() != lockInfoShown) drawLockInfo();
+  if (netQuiet() && !locked) { lockOkAt = millis(); return; }   // a sync or a wallpaper download is running
+  if (netQuiet() && wpBusy) return;                    // (locked: it asks, but not next to the wallpaper download)
+  // the manager stopped answering (closed, PC off, WiFi gone): lock. Only checks that really
+  // failed count: a check that waited for its turn behind a slow download proves nothing.
+  if (!locked && lockHeard && lockFails >= LOCK_FAILS && millis() - lockOkAt > LOCK_SILENT_MS && pcUrl.length()) {
+    lockUser = "";
+    Serial.printf("lock: no answer from the manager for %lu ms (last http %d)\n", (unsigned long)(millis() - lockOkAt), lockHttp);
+    setLock(true, "the NDeck Manager stopped answering");
+  }
+  if (!pcUrl.length() || wifiLevel <= 0 || lockBusy || weatherBusy || stocksBusy || trackBusy || claudeBusy) return;
+  if (millis() - lockLast < (locked ? LOCK_EVERY_LOCKED : LOCK_EVERY)) return;
+  lockUrl = pcUrl + "/api/board/lock/";
+  lockLast = millis();
+  lockBusy = true;
+  lockStarts++;
+  if (xTaskCreate(lockTask, "lock", 5120, nullptr, 1, nullptr) != pdPASS) lockBusy = false;
+}
+
+// POST /api/lock  l=0|1 u=<user> c=<reset code> cu=<its user> ct=<seconds>  (the manager, on login/logout)
+void handleLock() {
+  if (!requireAuth()) return;
+  LockInfo in;
+  in.l = server.arg("l") != "0";
+  strlcpy(in.u, server.arg("u").c_str(), sizeof(in.u));
+  strlcpy(in.c, server.arg("c").c_str(), sizeof(in.c));
+  strlcpy(in.cu, server.arg("cu").c_str(), sizeof(in.cu));
+  in.ct = server.arg("ct").toInt();
+  Serial.printf("lock: pushed by %s: l=%s u=%s\n", server.client().remoteIP().toString().c_str(), server.arg("l").c_str(), in.u);
+  sendOk(in.l ? "locked" : "unlocked");
+  lockApply(in);
+}
+
+// ---------------- Wallpaper download (the deck fetches it from the manager) ----------------
+// A sync tells the deck which pictures it should have ("wp": {"keys": "<id>", "clock": "<id>"},
+// "" = none). When one differs from what is on flash, a background task downloads it:
+//   GET <pcUrl>/api/board/wallpaper/<slot>/?id=<id>&from=N&len=M  ->  that part of the 153,600 bytes
+// into /wp.tmp, 512 bytes at a time, like the album cover. The deck reads at its own pace: while
+// it writes to flash it doesn't read, and TCP makes the manager wait. (Receiving it as an upload
+// through the web server ran the deck out of memory.) Only a complete file replaces the old one.
+// GET /api/wallpaper  ->  {"keys": "<id>", "clock": "<id>", "want_keys": ..., "want_clock": ...,
+//                          "busy": bool, "got": bytes so far, "fails": n, "free": bytes}
+static const char* WP_TMP = "/wp.tmp";
+static const char* WP_TMP_ID = "/wp.tmpid";
+static const uint8_t WP_MAX_FAILS = 10;
+static const uint32_t WP_RETRY_MS = 15000, WP_STALL_MS = 3000, WP_CHUNK = 16384;
+static const uint8_t WP_MAX_MISSES = 20;
+String wpWant[2];                     // the ids the last sync asked for
+bool wpWantKnown = false;             // a config without "wp" (older manager) changes nothing
+volatile bool wpBusy = false, wpReady = false;
+volatile uint32_t wpGot = 0;          // bytes downloaded so far (for /api/wallpaper)
+volatile int wpHttp = 0;
+uint8_t wpFails = 0, wpTaskSlot = 0;
+uint32_t wpRetryAt = 0;
+String wpTaskUrl, wpTaskId;
+
+// Downloaded in chunks (?from=N&len=WP_CHUNK) and resumable: on a busy or lossy WiFi (and the
+// deck's modem sleep, needed next to Bluetooth) a long transfer stalls now and then. A chunk that
+// stalls for WP_STALL_MS is cut and asked for again from the byte where it stopped. What arrived
+// stays in /wp.tmp (named in /wp.tmpid), so a later try, even after a restart, goes on from there.
+uint32_t wpTmpHave(const String& id) {                  // bytes of this picture already in /wp.tmp
+  if (!LittleFS.exists(WP_TMP) || !LittleFS.exists(WP_TMP_ID)) return 0;
+  fs::File i = LittleFS.open(WP_TMP_ID, "r");
+  String have = i ? i.readString() : String();
+  if (i) i.close();
+  have.trim();
+  if (have != id) return 0;
+  fs::File f = LittleFS.open(WP_TMP, "r");
+  uint32_t n = f ? f.size() : 0;
+  if (f) f.close();
+  return n <= WP_BYTES ? n : 0;
+}
+
+void wpTask(void*) {
+  uint32_t total = wpTmpHave(wpTaskId), t0 = millis();
+  fs::File f;
+  if (total) f = LittleFS.open(WP_TMP, "a");
+  else {
+    fs::File i = LittleFS.open(WP_TMP_ID, "w");
+    if (i) { i.print(wpTaskId); i.close(); }
+    f = LittleFS.open(WP_TMP, "w");
+  }
+  uint8_t buf[512];
+  uint8_t misses = 0;                                   // chunks in a row that brought nothing
+  int code = f ? 200 : -4;
+  uint32_t first = total;
+  wpGot = total;
+  while (code == 200 && total < WP_BYTES && misses < WP_MAX_MISSES) {
+    netQuietUntil = millis() + 20000;                   // the heavy downloads keep waiting
+    uint32_t want = min<uint32_t>(WP_CHUNK, WP_BYTES - total), got = 0;
+    WiFiClient c;
+    int r = httpOpen(c, "GET", wpTaskUrl + "&from=" + String(total) + "&len=" + String(want), 5000, true);
+    if (r == 200) {
+      uint32_t last = millis();
+      while (got < want && millis() - last < WP_STALL_MS) {
+        int n = c.read(buf, min<uint32_t>(sizeof(buf), want - got));
+        if (n > 0) {
+          if (f.write(buf, n) != (size_t)n) { r = -4; break; }   // flash full
+          got += n;
+          last = millis();
+        } else if (!c.connected() && !c.available()) break;
+        else delay(5);
+      }
+    } else if (r == 401 || r == 404 || r == 409) {
+      code = r;                                         // not ours / gone / changed: stop
+    }
+    c.stop();
+    if (r == -4) code = -4;
+    total += got;
+    wpGot = total;
+    misses = got ? 0 : misses + 1;
+    if (got < want && code == 200) delay(500);          // stalled or failed: ask again from here
+  }
+  if (f) f.close();
+  bool ok = code == 200 && total == WP_BYTES;
+  if (code == 200 && total < WP_BYTES) code = -3;       // gave up for now: the next try goes on
+  if (code == 409 || code == 404 || code == -4) { LittleFS.remove(WP_TMP); LittleFS.remove(WP_TMP_ID); }
+  Serial.printf("Wallpaper download: %u of %u bytes (%u now) in %lu ms (%d)\n", total, WP_BYTES, total - first,
+                (unsigned long)(millis() - t0), code);
+  wpHttp = ok ? 200 : code;
+  wpReady = ok;
+  wpBusy = false;
+  vTaskDelete(nullptr);
+}
+
+void wpStore(int s, bool fromTmp) {                     // main loop only: nobody draws meanwhile
+  if (wpFile[s]) wpFile[s].close();
+  LittleFS.remove(WP_FILE[s]);
+  LittleFS.remove(WP_IDF[s]);
+  LittleFS.remove(WP_TMP_ID);
+  if (fromTmp && LittleFS.rename(WP_TMP, WP_FILE[s])) {
+    fs::File i = LittleFS.open(WP_IDF[s], "w");
+    if (i) { i.print(wpWant[s]); i.close(); }
+  }
+  wpLoad();
+  wpDirty = true;
+}
+
+void wpTick() {
+  if (wpReady && !wpBusy) {                             // a download finished
+    wpReady = false;
+    wpFails = 0;
+    wpStore(wpTaskSlot, true);
+    netQuietUntil = millis() + 500;
+    Serial.printf("Wallpaper %s for %s: stored\n", wpWant[wpTaskSlot].c_str(), wpTaskSlot == WP_KEYS ? "keys" : "clock");
+  }
+  if (wpBusy || !fsOk || !wpWantKnown) return;
+  for (int s = 0; s < 2; s++) {
+    if (wpWant[s] == wpId[s]) continue;
+    if (!wpWant[s].length()) { wpStore(s, false); continue; }   // removed in the manager
+    if (wpFails >= WP_MAX_FAILS || (wpRetryAt && (int32_t)(millis() - wpRetryAt) < 0)) return;
+    if (!pcUrl.length() || wifiLevel <= 0 || weatherBusy || stocksBusy || trackBusy || claudeBusy || lockBusy || launchBusy) return;
+    if (wpHttp != 0 && wpHttp != 200) {                 // the last try failed: count it, wait a bit
+      wpFails++;
+      wpRetryAt = millis() + WP_RETRY_MS;
+      Serial.printf("Wallpaper download failed (%d), try %d of %d\n", wpHttp, wpFails, WP_MAX_FAILS);
+      wpHttp = 0;
+      return;
+    }
+    // room for the new one next to the old one? If not, the old one goes first
+    if (LittleFS.totalBytes() - LittleFS.usedBytes() < WP_BYTES + 16384 && wpFile[s]) wpStore(s, false);
+    wpTaskSlot = s;
+    wpTaskId = wpWant[s];
+    wpTaskUrl = pcUrl + "/api/board/wallpaper/" + (s == WP_KEYS ? "keys" : "clock") + "/?id=" + wpWant[s];
+    wpRetryAt = 0;
+    wpBusy = true;
+    netQuietUntil = millis() + 60000;                   // the other downloads wait (RAM)
+    if (xTaskCreate(wpTask, "wallpaper", 6144, nullptr, 1, nullptr) != pdPASS) { wpBusy = false; netQuietUntil = 0; }
+    return;
+  }
+}
+
+void handleWallpaperGet() {
+  if (!requireAuth()) return;
+  JsonDocument d;
+  d["keys"] = wpId[WP_KEYS];
+  d["clock"] = wpId[WP_CLOCK];
+  d["want_keys"] = wpWant[WP_KEYS];
+  d["want_clock"] = wpWant[WP_CLOCK];
+  d["busy"] = (bool)wpBusy;
+  d["got"] = (uint32_t)wpGot;
+  d["fails"] = wpFails;
+  d["free"] = fsOk ? LittleFS.totalBytes() - LittleFS.usedBytes() : 0;
+  sendJson(200, d);
 }
 
 void handleNotFound() {
@@ -4032,6 +4705,8 @@ void setupServer() {
   server.on("/api/player", HTTP_POST, handlePlayer);
   server.on("/api/claude", HTTP_POST, handleClaude);
   server.on("/api/macro", HTTP_POST, handleMacro);
+  server.on("/api/lock", HTTP_POST, handleLock);
+  server.on("/api/wallpaper", HTTP_GET, handleWallpaperGet);
   server.onNotFound(handleNotFound);
   server.begin();
 }
@@ -4098,6 +4773,7 @@ void setup() {
   if (!fsOk) Serial.println("LittleFS mount failed");
   loadConfig();
   if (!packAttach()) packBuild();
+  wpLoad();
   iconsOnly = prefs.getBool("iconsOnly", iconsOnly);   // last choice made on the board or by a sync
   theme = prefs.getUChar("theme", theme);
   if (theme >= TH_COUNT) theme = 0;
@@ -4106,14 +4782,15 @@ void setup() {
   appTotal = app ? app->size : 0;
   appUsed  = ESP.getSketchSize();
 
-  // Start the Bluetooth controller in BLE-only mode and give Classic Bluetooth's memory back
-  // to the heap (~30+ KB). Arduino would start it in dual mode, leaving very little RAM for
-  // WiFi + the web server (syncs crashed with "out of memory").
-  esp_bt_controller_mem_release(ESP_BT_MODE_CLASSIC_BT);
-  esp_bt_controller_config_t btCfg = BT_CONTROLLER_INIT_CONFIG_DEFAULT();
-  btCfg.mode = ESP_BT_MODE_BLE;
-  if (esp_bt_controller_init(&btCfg) == ESP_OK) esp_bt_controller_enable(ESP_BT_MODE_BLE);
+  // Bluetooth runs on NimBLE, in BLE-only mode (NimBLE gives Classic Bluetooth's memory back
+  // itself). Bluedroid left so little RAM that WiFi, the web server and syncs ran out of memory.
+  heap_caps_register_failed_alloc_callback(allocFailed);   // log which allocation ran out of RAM
   ble.begin();
+  // The deck has no way to show or type a PIN: "Just Works" pairing (bond + secure connections).
+  // The library asks for MITM too, which NimBLE can't satisfy without IO: the PC then
+  // connected and dropped in a loop.
+  NimBLEDevice::setSecurityAuth(true, false, true);
+  NimBLEDevice::setSecurityIOCap(BLE_HS_IO_NO_INPUT_OUTPUT);
   Serial.printf("Free heap after BLE: %u (largest block %u)\n", ESP.getFreeHeap(), ESP.getMaxAllocHeap());
   startWifi();
   setupServer();
@@ -4133,7 +4810,7 @@ void loop() {
     if (!lowRamSince) lowRamSince = millis();
   } else {
     lowRamSince = 0;
-    server.handleClient();
+    server.serve();
   }
   if (apActive) dns.processNextRequest();
   serialTick();
@@ -4147,6 +4824,8 @@ void loop() {
   weatherTick();
   stocksTick();
   claudeTick();
+  lockTick();
+  wpTick();
   macroTick();
   macroBadgeTick();
   trackTick();
@@ -4156,6 +4835,11 @@ void loop() {
   launchFeedback();
   flashTestTick();
   netTick();
+  if (wpDirty) {                             // a wallpaper arrived or was removed
+    wpDirty = false;
+    if (idleMode && !matrixShowing) drawIdle();
+    else if (!deckHidden()) { pageOnScreen = false; drawPage(); }
+  }
   if (toastUntil && (int32_t)(millis() - toastUntil) > 0) {
     toastUntil = 0;
     if (!deckHidden()) drawBar();
@@ -4168,7 +4852,7 @@ void loop() {
     drawBtIcon();
     if (inSettings) drawNetRow();
     Serial.println(conn ? "BLE connected" : "BLE disconnected");
-    if (!conn) { delay(300); BLEDevice::startAdvertising(); }  // allow re-pairing
+    if (!conn) { delay(300); NimBLEDevice::startAdvertising(); }  // allow re-pairing
   }
   if (pressedIdx < 0) setLed(false, false, conn);  // blue LED = connected
 
@@ -4212,6 +4896,10 @@ void loop() {
     if (dimmed) {                            // first tap only wakes the screen
       dimmed = false;
       setBacklight(fullBacklight());
+      pressedIdx = -99;
+      return;
+    }
+    if (lockMode) {                          // locked: no key works until someone logs in
       pressedIdx = -99;
       return;
     }
@@ -4273,7 +4961,7 @@ void loop() {
 
   uint32_t idleFor = millis() - lastActivity;
   if (idleMinutes > 0) {                     // clock & weather screen after N minutes
-    if (!idleMode && !playerMode && !claudeMode && !touched && pressedIdx < 0 && idleFor > (uint32_t)idleMinutes * 60000UL) enterIdle();
+    if (!idleMode && !playerMode && !claudeMode && !lockMode && !touched && pressedIdx < 0 && idleFor > (uint32_t)idleMinutes * 60000UL) enterIdle();
   } else if (!dimmed && idleFor > DIM_AFTER_MS) {
     dimmed = true;
     setBacklight(fullBacklight() < BL_DIM ? fullBacklight() : BL_DIM);

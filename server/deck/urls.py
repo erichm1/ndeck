@@ -1,7 +1,7 @@
 from django.urls import include, path
 from rest_framework.routers import DefaultRouter
 
-from . import views
+from . import auth_views, views
 
 router = DefaultRouter()
 router.register("devices", views.DeviceViewSet)
@@ -9,9 +9,19 @@ router.register("pages", views.PageViewSet, basename="page")
 router.register("buttons", views.ButtonViewSet, basename="button")
 router.register("profiles", views.ProfileViewSet)
 router.register("macros", views.MacroViewSet)
+router.register("wallpapers", views.WallpaperViewSet)
 
 urlpatterns = [
     path("", views.index, name="index"),
+    path("login/", auth_views.login_view, name="login"),
+    path("logout/", auth_views.logout_view, name="logout"),
+    path("register/", auth_views.register_view, name="register"),
+    path("recover/", auth_views.recover_view, name="recover"),
+    path("reset/", auth_views.reset_view, name="reset"),
+    path("api/lock/", views.lock_state),
+    path("api/board/lock/", views.board_lock),
+    path("api/board/wallpaper/<str:slot>/", views.board_wallpaper),
+    path("api/wallpapers/clear/", views.wallpaper_clear),
     path("api/meta/", views.meta),
     path("api/icons/", views.icon_search),
     path("api/icons/<str:name>.png", views.icon_png),

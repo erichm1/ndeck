@@ -1,6 +1,7 @@
 """HTTP client for the deck firmware API (see the comment block in src/main.cpp)."""
 import hashlib
 import json
+import logging
 import socket
 import time
 
@@ -11,12 +12,18 @@ from django.utils import timezone
 from .icons import button_icon_bytes
 from .stocks import parse_symbols
 
+log = logging.getLogger(__name__)
+
 
 class BoardError(Exception):
     pass
 
 
 class BoardClient:
+    retries = 0                # connection retries per request: only during a sync (see sync())
+    SYNC_RETRIES = 2
+    RETRY_PAUSE = 1.5
+
     def __init__(self, device):
         self.device = device
         self.base = f"http://{device.host}"
@@ -30,11 +37,21 @@ class BoardClient:
             self.steps.append(step)
         t0 = time.monotonic()
         try:
-            try:
-                r = requests.request(method, self.base + path, headers={**self.headers, **(headers or {})},
-                                     timeout=timeout or self.timeout, **kw)
-            except requests.RequestException as e:
-                raise BoardError(f"cannot reach {self.device.host}: {e}{self._restart_hint(e)}") from e
+            attempt = 0
+            while True:
+                try:
+                    r = requests.request(method, self.base + path, headers={**self.headers, **(headers or {})},
+                                         timeout=timeout or self.timeout, **kw)
+                    break
+                except requests.RequestException as e:
+                    # A dropped connection on a lossy WiFi: during a sync, ask again (a streamed body
+                    # can only be sent again if it never left: a connect timeout)
+                    again = attempt < self.retries and (isinstance(e, requests.ConnectTimeout) or not _streamed(kw))
+                    if not again:
+                        raise BoardError(f"cannot reach {self.device.host}: {e}{self._restart_hint(e)}") from e
+                    attempt += 1
+                    step["retries"] = attempt
+                    time.sleep(self.RETRY_PAUSE)
             step["status"] = r.status_code
             if r.status_code >= 400:
                 try:
@@ -133,6 +150,7 @@ class BoardClient:
         log = SyncLog(device=self.device, host=self.device.host, source=source)
         self.steps = []
         t0 = time.monotonic()
+        self.retries = self.SYNC_RETRIES
         try:
             result = self._sync(port)
         except Exception as e:
@@ -153,6 +171,18 @@ class BoardClient:
             SyncLog.prune()
             if log.ok:
                 result["log_id"] = log.pk          # the same dict the caller gets back
+
+    def _wallpapers_pending(self, config):
+        """The wallpapers the deck still has to download (it fetches them by itself after the
+        sync, from /api/board/wallpaper/<slot>/). Firmware without wallpapers: none."""
+        want = config.get("wp") or {}
+        if not any(want.values()):
+            return []
+        try:
+            have = self._request("GET", "/api/wallpaper", timeout=8)
+        except BoardError:
+            return []
+        return [slot for slot in ("keys", "clock") if want.get(slot) and have.get(slot) != want[slot]]
 
     def _sync(self, port):
         pc_url = self.device.pc_url or self.auto_pc_url(port)
@@ -178,7 +208,8 @@ class BoardClient:
                 self._request("POST", "/api/config/upload", **upload,
                               files={"file": ("config.json", stream, "application/json")})
             except BoardError as e:
-                if "board answered" in str(e) or "timed out" in str(e):
+                cut = "board answered 503" in str(e)          # the upload was cut off half way (lossy WiFi)
+                if not cut and ("board answered" in str(e) or "timed out" in str(e)):
                     raise
                 time.sleep(3)    # connection dropped: the board was short of RAM for a moment
                 self._request("POST", "/api/config/upload", **upload,
@@ -197,7 +228,8 @@ class BoardClient:
         self.device.last_sync = timezone.now()
         self.device.save(update_fields=["last_sync"])
         result = {"pages": len(config["pages"]), "icons": len(icons), "icons_sent": len(new),
-                  "icon_bytes": sum(len(b) for b in new.values()), "pc_url": pc_url}
+                  "icon_bytes": sum(len(b) for b in new.values()), "pc_url": pc_url,
+                  "wallpapers_downloading": self._wallpapers_pending(config)}
         if self.device.pages.filter(buttons__action="app").exists() and not reachable(pc_url):
             result["warning"] = (f"The deck can't reach this manager at {pc_url}, so program buttons won't work. "
                                  "Start it with start_manager.bat (it listens on the network) and allow "
@@ -220,6 +252,12 @@ class BoardClient:
         finally:
             s.close()
         return f"http://{ip}:{port}"
+
+
+def _streamed(kw):
+    """True if the request body is a stream (a generator): it can't be sent twice."""
+    data = kw.get("data")
+    return data is not None and not isinstance(data, (bytes, str, dict, list, tuple))
 
 
 def _body_size(kw):
@@ -291,4 +329,20 @@ def build_payload(device, pc_url=""):
         idle.update(lat=device.latitude, lon=device.longitude,
                     city=device.weather_city.split(",")[0][:20])
     return {"version": 2, "pages": pages, "pc": pc_url, "idle": idle,
-            "icons_only": device.icons_only, "theme": device.theme}, icons
+            "icons_only": device.icons_only, "theme": device.theme, "key_opacity": device.key_opacity,
+            "wp": wallpaper_ids(device),
+            "lock": _lock_state()}, icons
+
+
+def _lock_state():
+    """The lock state rides along with every sync: a deck that just started knows it at once."""
+    from . import lock
+    return lock.board_state()
+
+
+def wallpaper_ids(device):
+    """The pictures the deck should have, named after their content ("" = none). The deck
+    downloads one when its own differs."""
+    from . import wallpapers
+    return {slot: wallpapers.deck_file(getattr(device, f"wallpaper_{slot}"))[0]
+            for slot in ("keys", "clock")}

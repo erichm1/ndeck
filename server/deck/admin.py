@@ -168,7 +168,7 @@ class DeviceAdmin(admin.ModelAdmin):
     actions = ["sync_to_board", "save_as_profile"]
     fieldsets = [
         (None, {"fields": ["name", "host", "api_key", "active_profile"]}),
-        ("Look", {"fields": ["theme", "icons_only"],
+        ("Look", {"fields": ["theme", "icons_only", "key_opacity"],
                   "description": "Classic, Neon, Glossy or Light; 'icons only' hides the text of every "
                                  "button that has an icon. Press 'Sync to board' afterwards."}),
         ("Clock & weather screen", {"fields": ["idle_minutes", "weather_city", "fahrenheit",

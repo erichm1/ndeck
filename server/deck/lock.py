@@ -1,0 +1,151 @@
+"""NDeck lock: the deck works only while someone is logged in to this manager.
+
+- Unlocked = at least one logged-in session that hasn't expired (DECK_SESSION_HOURS in .env).
+- The deck asks GET /api/board/lock/ every few seconds. When the manager doesn't answer (it isn't
+  running, the PC is off) the deck locks itself.
+- Logging in or out, and asking for a password-reset code, also tell the deck at once
+  (POST /api/lock on the deck), so it unlocks without waiting for its next question.
+- "Forgot password": the 6-digit code is shown on the deck's lock screen, and emailed when SMTP is set.
+"""
+import logging
+import secrets
+import threading
+from datetime import timedelta
+from importlib import import_module
+
+from django.conf import settings
+from django.core import signing
+from django.contrib.auth import get_user_model
+from django.contrib.sessions.models import Session
+from django.core.cache import cache
+from django.core.mail import send_mail
+from django.utils import timezone
+
+from .models import Device, PasswordResetCode
+
+log = logging.getLogger(__name__)
+DECK_SEEN_KEY = "ndeck-lock-seen-{}"      # cache: when each deck last asked (web panel badge)
+
+
+def _session_data(s, store):
+    """A session's data, or None when it can't be read. Session.get_decoded() would log
+    "Session data corrupted" each time, and the deck asks every few seconds."""
+    try:
+        return signing.loads(s.session_data, salt=store.key_salt, serializer=store.serializer)
+    except Exception:       # signed with another SECRET_KEY, or damaged: it can never log anyone in
+        return None
+
+
+def logged_in_user():
+    """The most recent user with a live session, or None (the deck is then locked)."""
+    ids, unreadable = [], []
+    store = import_module(settings.SESSION_ENGINE).SessionStore()
+    for s in Session.objects.filter(expire_date__gt=timezone.now()).order_by("-expire_date")[:50]:
+        data = _session_data(s, store)
+        if data is None:
+            unreadable.append(s.pk)
+            continue
+        uid = data.get("_auth_user_id")
+        if uid:
+            ids.append(uid)
+    if unreadable:
+        Session.objects.filter(pk__in=unreadable).delete()
+    if not ids:
+        return None
+    users = {str(u.pk): u for u in get_user_model().objects.filter(pk__in=ids, is_active=True)}
+    return next((users[i] for i in ids if i in users), None)
+
+
+def state():
+    """What the deck needs: locked or not, who unlocked it, and a reset code to show."""
+    user = logged_in_user()
+    code = PasswordResetCode.active()
+    left = int((code.expires_at - timezone.now()).total_seconds()) if code else 0
+    return {
+        "locked": user is None,
+        "user": user.get_username() if user else "",
+        "code": code.code if code else "",
+        "code_user": code.user.get_username() if code else "",
+        "code_ttl": max(0, left),
+    }
+
+
+def board_state():
+    """Short keys for the deck (little RAM)."""
+    s = state()
+    return {"l": int(s["locked"]), "u": s["user"][:16], "c": s["code"], "cu": s["code_user"][:16], "ct": s["code_ttl"]}
+
+
+def note_deck_seen(device):
+    cache.set(DECK_SEEN_KEY.format(device.pk), timezone.now().timestamp(), 600)
+
+
+def deck_seen_seconds(device):
+    t = cache.get(DECK_SEEN_KEY.format(device.pk))
+    return None if t is None else max(0, int(timezone.now().timestamp() - t))
+
+
+def push(sync=False):
+    """Tell every deck the new state now (in the background: login must not wait for the deck)."""
+    from .board import BoardClient, BoardError
+    data = board_state()
+
+    def run():
+        for d in Device.objects.all():
+            try:
+                BoardClient(d)._request("POST", "/api/lock", data=data, timeout=4)
+            except BoardError as e:          # offline, or firmware without the lock: it asks by itself
+                log.info("lock push to %s: %s", d, e)
+            except Exception:                 # never break a login because of the deck
+                log.exception("lock push to %s", d)
+    if sync:
+        run()
+    else:
+        threading.Thread(target=run, daemon=True).start()
+
+
+def email_configured():
+    backend = getattr(settings, "MAILERS", {}).get("default", {}).get("BACKEND", "")
+    return backend.endswith("smtp.EmailBackend")
+
+
+def new_reset_code(user):
+    """Make a code (the older ones stop working), show it on the deck, email it. Returns (code, emailed)."""
+    PasswordResetCode.objects.filter(user=user, used=False).update(used=True)
+    code = PasswordResetCode.objects.create(
+        user=user, code=f"{secrets.randbelow(1_000_000):06d}",
+        expires_at=timezone.now() + timedelta(minutes=PasswordResetCode.TTL_MINUTES))
+    push()
+    emailed = False
+    if email_configured() and user.email:
+        try:
+            send_mail("NDeck password reset code",
+                      f"Your NDeck password reset code is {code.code}.\n\n"
+                      f"It works for {PasswordResetCode.TTL_MINUTES} minutes. The same code is on your deck's screen.\n"
+                      "If you didn't ask for it, ignore this email: your password stays the same.",
+                      None, [user.email])
+            emailed = True
+        except Exception:
+            log.exception("reset code email")
+    return code, emailed
+
+
+def check_reset_code(user, typed):
+    """True if typed is the user's live code (each wrong try counts; 5 and the code is gone)."""
+    code = PasswordResetCode.objects.filter(user=user, used=False, expires_at__gt=timezone.now(),
+                                            tries__lt=PasswordResetCode.MAX_TRIES).first()
+    if not code:
+        return False
+    if secrets.compare_digest(code.code, (typed or "").strip().replace(" ", "")):
+        code.used = True
+        code.save(update_fields=["used"])
+        push()                               # the code leaves the deck's screen
+        return True
+    code.tries += 1
+    code.save(update_fields=["tries"])
+    return False
+
+
+def mask_email(email):
+    name, _, domain = email.partition("@")
+    return (name[:1] + "***@" + domain) if domain else ""

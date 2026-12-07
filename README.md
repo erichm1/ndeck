@@ -106,7 +106,7 @@ own after a sync.
 
 | Layer | Technology |
 | --- | --- |
-| Firmware | C++ / Arduino on ESP32 (espressif32 6.9), PlatformIO, TFT_eSPI, XPT2046 touch, ESP32-BLE-Keyboard, ArduinoJson 7, LittleFS |
+| Firmware | C++ / Arduino on ESP32 (espressif32 6.9), PlatformIO, TFT_eSPI, XPT2046 touch, ESP32-BLE-Keyboard on NimBLE, ArduinoJson 7, LittleFS |
 | Manager backend | Python 3.12+, Django 6.1, Django REST Framework, Pillow, requests, SQLite |
 | Manager frontend | One page: Django template, Bootstrap 5.3 (dark), vanilla JavaScript |
 | PC integrations | Windows media session (WinRT) for now playing, Start menu / Store / Steam scan for programs, Claude Code logs |

@@ -8,6 +8,7 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css"
       integrity="sha384-9ndCyUaIbzAi2FUVXJi0CjmCapSmO7SnpJef0486qhLnuZ2cdeRhO02iuK6FUUVM" crossorigin="anonymous">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css">
+<link rel="stylesheet" href="/static/deck/security.css">
 <style>
   :root, [data-bs-theme=dark] {
     --acc: #44d62c; --acc-dim: rgba(68,214,44,.15); --acc-glow: rgba(68,214,44,.45);
@@ -20,13 +21,59 @@
   ::selection { background: var(--acc); color: #000; }
 
   /* ---- top bar ---- */
-  .topbar { background: linear-gradient(#141416, #0e0e10); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 1030; }
-  .brand { font-weight: 700; letter-spacing: .18em; font-size: 15px; color: #fff; white-space: nowrap; }
-  .brand-logo { width: 24px; height: 24px; vertical-align: -6px; margin-right: 8px; border-radius: 6px; }
-  .modnav .nav-link { color: #9a9aa2; text-transform: uppercase; letter-spacing: .12em; font-size: 12.5px; font-weight: 600;
-                      padding: 18px 16px 15px; border-bottom: 3px solid transparent; border-radius: 0; }
+  /* two rows: header (brand, what you edit, status, actions) and the section tabs */
+  .topbar { background: rgba(14,14,16,.92); backdrop-filter: saturate(140%) blur(10px); border-bottom: 1px solid var(--line);
+            position: sticky; top: 0; z-index: 1030; box-shadow: 0 6px 24px rgba(0,0,0,.35); }
+  .tb-top { display: flex; align-items: center; gap: 12px; padding: 8px 16px; flex-wrap: wrap; }
+  .brand { font-weight: 700; letter-spacing: .18em; font-size: 15px; color: #fff; white-space: nowrap; text-decoration: none; }
+  .brand:hover { color: #fff; }
+  .brand-logo { width: 26px; height: 26px; vertical-align: -7px; margin-right: 9px; border-radius: 7px;
+                box-shadow: 0 0 0 1px rgba(255,255,255,.08), 0 0 14px var(--acc-dim); }
+  .tb-sep { width: 1px; height: 26px; background: var(--line); flex: none; }
+  .tb-ctx { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .tb-ctx .form-select { background-color: var(--bg2); border-color: var(--line); }
+  .tb-right { margin-left: auto; display: flex; align-items: center; gap: 10px; }
+  .tb-status { display: flex; align-items: center; gap: 12px; padding: 4px 6px 4px 12px; border: 1px solid var(--line);
+               border-radius: 999px; background: var(--bg1); }
+  .tb-status .lock-pill { border: 0; padding: 3px 10px 3px 6px; }
+  .tb-icon { width: 34px; height: 34px; padding: 0; display: inline-flex; align-items: center; justify-content: center; border-radius: 10px; }
+  .tb-avatar { width: 26px; height: 26px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center;
+               background: var(--acc-dim); color: var(--acc); font-weight: 700; font-size: 12px; text-transform: uppercase; }
+  .tb-nav { position: relative; display: flex; align-items: stretch; padding: 0 10px; border-top: 1px solid rgba(255,255,255,.04); }
+  .tb-nav::before, .tb-nav::after { content: ""; position: absolute; top: 0; bottom: 0; width: 28px; pointer-events: none; z-index: 2;
+                                    opacity: 0; transition: opacity .2s; }
+  .tb-nav::before { left: 0; background: linear-gradient(90deg, #0e0e10, transparent); }
+  .tb-nav::after { right: 0; background: linear-gradient(-90deg, #0e0e10, transparent); }
+  .tb-nav.fade-l::before, .tb-nav.fade-r::after { opacity: 1; }
+  .modnav { position: relative; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; gap: 2px; align-items: center; }
+  .modnav::-webkit-scrollbar { display: none; }
+  .modnav .nav-group { font-size: 10px; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; color: #5d5d66;
+                       padding: 0 6px 0 14px; white-space: nowrap; user-select: none; }
+  .modnav .nav-group:first-child { padding-left: 4px; }
+  .modnav .nav-group::before { content: ""; display: inline-block; width: 1px; height: 14px; background: var(--line);
+                               vertical-align: -3px; margin-right: 14px; }
+  .modnav .nav-group:first-child::before { display: none; }
+  .modnav .nav-link { color: #9a9aa2; font-size: 13.5px; font-weight: 600; padding: 12px 12px 13px; border: 0; border-radius: 0;
+                      background: none; white-space: nowrap; display: inline-flex; align-items: center; gap: 7px; position: relative; isolation: isolate; }
+  .modnav .nav-link i { font-size: 15px; opacity: .8; transition: color .15s, opacity .15s; }
+  .modnav .nav-link::after { content: ""; position: absolute; left: 8px; right: 8px; top: 7px; bottom: 8px; border-radius: 8px;
+                             background: rgba(255,255,255,.05); opacity: 0; transition: opacity .15s; z-index: -1; }
   .modnav .nav-link:hover { color: #fff; }
-  .modnav .nav-link.active { color: #fff; border-bottom-color: var(--acc); background: linear-gradient(transparent 60%, var(--acc-dim)); }
+  .modnav .nav-link:hover::after { opacity: 1; }
+  .modnav .nav-link:focus-visible { outline: 2px solid var(--acc); outline-offset: -6px; border-radius: 10px; }
+  .modnav .nav-link.active { color: #fff; }
+  .modnav .nav-link.active i { color: var(--acc); opacity: 1; }
+  .modnav .nav-ink { position: absolute; bottom: 0; height: 3px; border-radius: 3px 3px 0 0; background: var(--acc);
+                     box-shadow: 0 0 12px var(--acc); transition: left .25s cubic-bezier(.3,.9,.3,1), width .25s cubic-bezier(.3,.9,.3,1);
+                     pointer-events: none; }
+  .tb-nav .tb-seen { margin-left: auto; align-self: center; padding-left: 12px; }
+  @media (max-width: 991.98px) {
+    .modnav .nav-link .lbl, .modnav .nav-group { display: none; }
+    .modnav .nav-link { padding: 12px 14px 13px; }
+    .modnav .nav-link i { font-size: 17px; }
+    .tb-sep, .tb-status .stat-pill { display: none; }
+  }
+  @media (prefers-reduced-motion: reduce) { .modnav .nav-ink { transition: none; } }
   .stat-pill { font-size: 12px; color: #9a9aa2; white-space: nowrap; }
   .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #555; margin-right: 5px; }
   .dot.on { background: var(--acc); box-shadow: 0 0 8px var(--acc); } .dot.off { background: #e5484d; }
@@ -241,6 +288,7 @@
                    --bs-dropdown-link-active-bg: var(--acc-dim); --bs-dropdown-link-active-color: #fff; min-width: 260px; }
   .dropdown-item small { color: #8b8b93; }
   .modnav .nav-link.locked { opacity: .45; }
+  .modnav .nav-link.locked::before { content: "\F47B"; font-family: bootstrap-icons; font-size: 10px; position: absolute; top: 9px; right: 4px; color: #8b8b93; }
   .steps-bar { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 14px; }
   .steps-bar .st { display: flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 20px; background: var(--bg2); border: 1px solid var(--line); font-size: 13px; color: #9a9aa2; }
   .steps-bar .st b { width: 20px; height: 20px; border-radius: 50%; background: var(--bg3); display: inline-flex; align-items: center; justify-content: center; font-size: 11px; }
@@ -420,33 +468,66 @@
   .svc-table .why { color: var(--bs-secondary-color); font-size: 12.5px; }
   .svc-filter .btn { font-size: 12px; }
   .svc-filter .btn.active { border-color: var(--acc); color: var(--acc); background: var(--acc-dim); }
+  /* ---- wallpapers ---- */
+  .wp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 14px; }
+  .wp-card { background: var(--bg1); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; cursor: pointer;
+             transition: border-color .15s, transform .15s; }
+  .wp-card:hover { border-color: #3a3a40; transform: translateY(-1px); }
+  .wp-card.sel { border-color: var(--acc); box-shadow: 0 0 0 1px var(--acc); }
+  .wp-card img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; display: block; background: #000; image-rendering: pixelated; }
+  .wp-card .wp-meta { padding: 8px 10px; display: flex; align-items: center; gap: 6px; }
+  .wp-card .wp-name { font-weight: 600; font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
+  .wp-tag { font-size: 10.5px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; padding: 2px 6px; border-radius: 5px;
+            background: var(--acc-dim); color: var(--acc); }
+  .wp-add { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 210px;
+            border: 1px dashed #3a3a40; border-radius: 12px; color: #9a9aa2; cursor: pointer; background: transparent; }
+  .wp-add:hover { border-color: var(--acc); color: var(--acc); }
+  .wp-add.drag { border-color: var(--acc); background: var(--acc-dim); }
+  .wp-stage { position: relative; width: 100%; max-width: 640px; aspect-ratio: 4 / 3; border-radius: 14px; overflow: hidden;
+              background: #000; border: 8px solid #1b1b1f; box-shadow: 0 10px 30px rgba(0,0,0,.5); }
+  .wp-stage img { width: 100%; height: 100%; display: block; image-rendering: pixelated; }
+  .wp-stage .wp-over { position: absolute; inset: 0; pointer-events: none; }
+  .wp-over.keys { display: grid; grid-template-columns: repeat(4, 1fr); grid-template-rows: 12% repeat(3, 1fr); gap: 3.5%; padding: 0 2.5% 2.5%; }
+  .wp-over.keys .bar { grid-column: 1 / -1; background: rgba(0,0,0,.65); margin: 0 -2.6%; }
+  .wp-over.keys i { background: rgba(255,255,255,.16); border: 1px solid rgba(255,255,255,.3); border-radius: 10%; }
+  .wp-over.keys.glass i { background: rgba(60,130,255,var(--key-op, 1)); border-color: rgba(255,255,255,.35); }
+  .key-glass { background: var(--bg2); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
+  .key-glass .form-range { max-width: 260px; }
+  .kg-box.off .kg-row { opacity: .4; pointer-events: none; }
+  .key-glass-mini .form-range { max-width: 200px; }
+  .wp-over.clock { color: #fff; font-family: ui-monospace, Consolas, monospace; }
+  .wp-over.clock b { position: absolute; left: 3%; top: 6%; font-size: clamp(28px, 9vw, 62px); text-shadow: 0 2px 8px rgba(0,0,0,.6); }
+  .wp-over.clock i { position: absolute; left: 1.5%; right: 1.5%; top: 38%; height: 30%; border-radius: 12px; background: rgba(28,28,32,.85); }
+  .wp-ctl .form-range { accent-color: var(--acc); }
+  .wp-ctl .val { font-variant-numeric: tabular-nums; color: #9a9aa2; font-size: 12px; min-width: 40px; text-align: right; }
+  .wp-busy { position: absolute; right: 10px; top: 10px; }
 </style>
 </head>
 <body>
+{% if just_unlocked %}
+<div class="unlock-overlay" id="unlockOverlay" aria-live="polite">
+  {% include "deck/auth/badge.html" with state="locked" size="xl" badge_id="unlockBadge" %}
+  <div class="ndeck-alert" id="unlockAlert"><i class="bi bi-shield-lock-fill" id="unlockIcon"></i>
+    <div><b id="unlockTitle">NDeck locked</b><span id="unlockLine">Checking your login…</span></div></div>
+</div>
+{% endif %}
 
 <!-- ================= top bar ================= -->
-<nav class="topbar">
-  <div class="container-fluid d-flex align-items-center flex-wrap gap-3 px-3">
-    <div class="brand py-2"><img src="/static/deck/ndeck.svg" alt="" class="brand-logo">NDECK</div>
-    <select id="deviceSel" class="form-select form-select-sm" style="width:auto;max-width:220px" title="Device"></select>
-    <span class="fw-badge" id="fwBadge" role="button" tabindex="0" title="Firmware on the deck - click for the version tracker">v—</span>
-    <div class="dropdown">
-      <button class="prof-pill" id="profPill" data-bs-toggle="dropdown" type="button" title="The profile you are editing">
-        <span class="ic"><i class="bi bi-person-badge"></i></span>
-        <span><small>Profile</small><b id="profPillName">—</b></span><i class="bi bi-chevron-down ms-1 small"></i></button>
-      <ul class="dropdown-menu" id="profMenu"></ul>
+<nav class="topbar" aria-label="NDeck Manager">
+  <div class="tb-top">
+    <a class="brand" href="/" title="NDeck Manager"><img src="/static/deck/ndeck.svg" alt="" class="brand-logo">NDECK</a>
+    <span class="tb-sep"></span>
+    <div class="tb-ctx">
+      <select id="deviceSel" class="form-select form-select-sm" style="width:auto;max-width:220px" title="Device" aria-label="Device"></select>
+      <span class="fw-badge" id="fwBadge" role="button" tabindex="0" title="Firmware on the deck - click for the version tracker">v—</span>
+      <div class="dropdown">
+        <button class="prof-pill" id="profPill" data-bs-toggle="dropdown" type="button" title="The profile you are editing">
+          <span class="ic"><i class="bi bi-person-badge"></i></span>
+          <span><small>Profile</small><b id="profPillName">—</b></span><i class="bi bi-chevron-down ms-1 small"></i></button>
+        <ul class="dropdown-menu" id="profMenu"></ul>
+      </div>
     </div>
-    <ul class="nav modnav flex-nowrap overflow-auto" role="tablist">
-      <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabProfiles" type="button"><i class="bi bi-person-badge me-1"></i>Profiles</button></li>
-      <li class="nav-item"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#tabKeys" type="button"><i class="bi bi-grid-3x3-gap me-1"></i>Keys</button></li>
-      <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabMacros" type="button"><i class="bi bi-record-circle me-1"></i>Macros</button></li>
-      <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabMusic" type="button"><i class="bi bi-music-note-beamed me-1"></i>Music</button></li>
-      <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabClock" type="button"><i class="bi bi-clock me-1"></i>Clock screen</button></li>
-      <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabClaude" type="button"><i class="bi bi-asterisk me-1 cl-spark"></i>Claude</button></li>
-      <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabDevice" type="button"><i class="bi bi-cpu me-1"></i>Device</button></li>
-      <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabLogs" type="button"><i class="bi bi-journal-text me-1"></i>Logs</button></li>
-    </ul>
-    <div class="ms-auto d-flex align-items-center gap-3 py-2">
+    <div class="tb-right">
       <div class="mini position-relative d-none" id="mini">
         <img id="miniArt" alt="" class="d-none"><span class="ph" id="miniPh"><i class="bi bi-music-note-beamed"></i></span>
         <div class="txt" id="miniTxt" title="Open the player"><b id="miniTitle"></b><span id="miniArtist"></span></div>
@@ -455,16 +536,48 @@
         <button class="np-btn" data-cmd="next" title="Next"><i class="bi bi-skip-end-fill"></i></button>
         <div class="bar"><i id="miniBar" style="width:0"></i></div>
       </div>
-      <span class="stat-pill"><span class="dot" id="hdrWifi"></span>WiFi</span>
-      <span class="stat-pill"><span class="dot" id="hdrBt"></span>Bluetooth</span>
-      <span class="stat-pill d-none d-xl-inline" id="seen"></span>
-      <button class="btn btn-sm btn-ghost help-btn" id="btnHelp" type="button" title="Help center and guided tour (?)"><i class="bi bi-question-circle me-1"></i>Help</button>
+      <div class="tb-status" title="The deck right now">
+        <span class="stat-pill"><span class="dot" id="hdrWifi"></span>WiFi</span>
+        <span class="stat-pill"><span class="dot" id="hdrBt"></span>Bluetooth</span>
+        <span class="lock-pill is-offline" id="lockPill" title="NDeck lock: the deck works while you are logged in">
+          {% include "deck/auth/badge.html" with state="offline" size="sm" badge_id="lockBadge" %}<span id="lockTxt">Deck…</span></span>
+      </div>
+      <button class="btn btn-sm btn-ghost tb-icon help-btn" id="btnHelp" type="button" title="Help center and guided tour (?)" aria-label="Help"><i class="bi bi-question-circle"></i></button>
+      <div class="dropdown">
+        <button class="btn btn-sm btn-ghost d-inline-flex align-items-center gap-2 px-1 pe-2" data-bs-toggle="dropdown" type="button" title="Your account">
+          <span class="tb-avatar">{{ user.get_username|slice:":1" }}</span><span id="whoami" class="d-none d-md-inline">{{ user.get_username }}</span><i class="bi bi-chevron-down small"></i></button>
+        <div class="dropdown-menu dropdown-menu-end">
+          <span class="dropdown-item-text small muted">Logged in as <b>{{ user.get_username }}</b><br>The deck locks when you log out.</span>
+          {% if user.is_staff %}<a class="dropdown-item" href="/admin/" target="_blank"><i class="bi bi-gear me-2"></i>Admin</a>{% endif %}
+          <div class="dropdown-divider"></div>
+          <form method="post" action="/logout/" class="px-2">{% csrf_token %}
+            <button class="dropdown-item text-danger rounded"><i class="bi bi-lock me-2"></i>Log out and lock the deck</button></form>
+        </div>
+      </div>
       <div class="sync-wrap">
         <button id="btnSync" class="btn btn-acc px-4" title="Send pages, icons and settings to the deck over WiFi">
           <i class="bi bi-arrow-repeat me-1"></i><span>Sync to deck</span></button>
         <span class="sync-badge d-none" id="syncBadge" title="You have changes that are not on the deck yet"></span>
       </div>
     </div>
+  </div>
+  <div class="tb-nav" id="tbNav">
+    <ul class="nav modnav" role="tablist" aria-label="Sections">
+      <li class="nav-group" role="presentation" aria-hidden="true">Build</li>
+      <li class="nav-item" role="presentation"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabProfiles" type="button" role="tab" title="Profiles  (Alt+1)" aria-keyshortcuts="Alt+1"><i class="bi bi-person-badge"></i><span class="lbl">Profiles</span></button></li>
+      <li class="nav-item" role="presentation"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#tabKeys" type="button" role="tab" title="Keys  (Alt+2)" aria-keyshortcuts="Alt+2"><i class="bi bi-grid-3x3-gap"></i><span class="lbl">Keys</span></button></li>
+      <li class="nav-item" role="presentation"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabMacros" type="button" role="tab" title="Macros  (Alt+3)" aria-keyshortcuts="Alt+3"><i class="bi bi-record-circle"></i><span class="lbl">Macros</span></button></li>
+      <li class="nav-group" role="presentation" aria-hidden="true">Screens</li>
+      <li class="nav-item" role="presentation"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabMusic" type="button" role="tab" title="Music  (Alt+4)" aria-keyshortcuts="Alt+4"><i class="bi bi-music-note-beamed"></i><span class="lbl">Music</span></button></li>
+      <li class="nav-item" role="presentation"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabClock" type="button" role="tab" title="Clock screen  (Alt+5)" aria-keyshortcuts="Alt+5"><i class="bi bi-clock"></i><span class="lbl">Clock screen</span></button></li>
+      <li class="nav-item" role="presentation"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabClaude" type="button" role="tab" title="Claude  (Alt+6)" aria-keyshortcuts="Alt+6"><i class="bi bi-asterisk cl-spark"></i><span class="lbl">Claude</span></button></li>
+      <li class="nav-item" role="presentation"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabWallpapers" type="button" role="tab" title="Wallpapers  (Alt+7)" aria-keyshortcuts="Alt+7"><i class="bi bi-image"></i><span class="lbl">Wallpapers</span></button></li>
+      <li class="nav-group" role="presentation" aria-hidden="true">System</li>
+      <li class="nav-item" role="presentation"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabDevice" type="button" role="tab" title="Device  (Alt+8)" aria-keyshortcuts="Alt+8"><i class="bi bi-cpu"></i><span class="lbl">Device</span></button></li>
+      <li class="nav-item" role="presentation"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabLogs" type="button" role="tab" title="Logs  (Alt+9)" aria-keyshortcuts="Alt+9"><i class="bi bi-journal-text"></i><span class="lbl">Logs</span></button></li>
+      <li class="nav-ink" id="navInk" aria-hidden="true"></li>
+    </ul>
+    <span class="stat-pill tb-seen d-none d-xl-inline" id="seen"></span>
   </div>
 </nav>
 
@@ -529,6 +642,18 @@
               <div class="form-check form-switch mb-2">
                 <input class="form-check-input" type="checkbox" role="switch" id="iconsOnly">
                 <label class="form-check-label" for="iconsOnly">Icons only <span class="muted">(hide the text)</span></label>
+              </div>
+              <div class="kg-box key-glass-mini mb-2">
+                <div class="form-check form-switch mb-1">
+                  <input class="form-check-input kg-switch" type="checkbox" role="switch" id="keyGlassK">
+                  <label class="form-check-label" for="keyGlassK">See-through keys <span class="muted">(over the wallpaper)</span></label>
+                </div>
+                <div class="kg-row d-flex align-items-center gap-2">
+                  <i class="bi bi-transparency text-secondary" title="Key opacity"></i>
+                  <input type="range" class="form-range kg-range" min="20" max="95" step="5" value="70" aria-label="Key opacity">
+                  <span class="kg-val muted" style="width:34px">70%</span>
+                </div>
+                <div class="kg-note muted small"></div>
               </div>
               <div class="d-flex align-items-center gap-2">
                 <i class="bi bi-brightness-low text-secondary"></i>
@@ -919,6 +1044,92 @@
 </div>
 
 <!-- ================= DEVICE ================= -->
+<!-- ================= WALLPAPERS ================= -->
+<div class="tab-pane fade" id="tabWallpapers">
+  <div class="row g-3">
+    <div class="col-xl-5">
+      <div class="panel h-100">
+        <div class="panel-h"><i class="bi bi-images"></i><b>Wallpapers</b>
+          <span class="muted small ms-auto" id="wpCount"></span></div>
+        <div class="panel-b">
+          <div class="d-flex flex-wrap gap-2 mb-3 small" id="wpInUse"></div>
+          <div class="key-glass kg-box mb-3">
+            <div class="form-check form-switch mb-1">
+              <input class="form-check-input kg-switch" type="checkbox" role="switch" id="keyGlass">
+              <label class="form-check-label" for="keyGlass"><b>See-through keys</b> <span class="muted">(the keys show the wallpaper)</span></label>
+            </div>
+            <div class="kg-row d-flex align-items-center gap-2">
+              <span class="small muted">Key opacity</span>
+              <input type="range" class="form-range flex-grow-1 kg-range" min="20" max="95" step="5" value="70" aria-label="Key opacity">
+              <b class="small kg-val" style="min-width:38px">70%</b>
+            </div>
+            <div class="muted small mt-1 kg-note"></div>
+          </div>
+          <div class="wp-grid" id="wpGrid"></div>
+          <input type="file" id="wpFile" accept="image/*" class="d-none">
+          <p class="muted small mt-3 mb-0">Any picture works (JPG, PNG, WebP…, up to 15 MB). It's kept as uploaded; the deck gets a
+            320×240 copy with your formatting. Press <b>Sync to deck</b> after a change.</p>
+        </div>
+      </div>
+    </div>
+    <div class="col-xl-7">
+      <div class="panel h-100">
+        <div class="panel-h"><i class="bi bi-sliders"></i><b id="wpEdTitle">Formatting</b>
+          <div class="btn-group btn-group-sm ms-auto" role="group" title="Preview it behind">
+            <input type="radio" class="btn-check" name="wpOver" id="wpOverKeys" value="keys" checked>
+            <label class="btn btn-ghost" for="wpOverKeys"><i class="bi bi-grid-3x3-gap me-1"></i>Keys</label>
+            <input type="radio" class="btn-check" name="wpOver" id="wpOverClock" value="clock">
+            <label class="btn btn-ghost" for="wpOverClock"><i class="bi bi-clock me-1"></i>Clock</label>
+            <input type="radio" class="btn-check" name="wpOver" id="wpOverNone" value="none">
+            <label class="btn btn-ghost" for="wpOverNone">Plain</label>
+          </div>
+        </div>
+        <div class="panel-b">
+          <div id="wpEmpty" class="text-center muted py-5"><i class="bi bi-image fs-1 d-block mb-2"></i>Add a picture, or choose one on the left.</div>
+          <form id="wpForm" class="d-none" autocomplete="off">
+            <div class="row g-3">
+              <div class="col-lg-7">
+                <div class="wp-stage mx-auto">
+                  <img id="wpPreview" alt="Preview of the wallpaper as the deck shows it">
+                  <div class="wp-over keys" id="wpOver"></div>
+                  <div class="spinner-border spinner-border-sm text-light wp-busy d-none" id="wpBusy"></div>
+                </div>
+                <p class="muted small text-center mt-2 mb-0">Exactly what the deck shows (its 65,536 colours).</p>
+              </div>
+              <div class="col-lg-5 wp-ctl">
+                <label class="form-label small mb-1">Name</label>
+                <input class="form-control form-control-sm mb-2" name="name" maxlength="60" required>
+                <div class="row g-2 mb-2">
+                  <div class="col-6"><label class="form-label small mb-1">Fit</label>
+                    <select class="form-select form-select-sm" name="fit">
+                      <option value="cover">Fill (crop)</option><option value="contain">Fit (bars)</option><option value="stretch">Stretch</option></select></div>
+                  <div class="col-6"><label class="form-label small mb-1">Position</label>
+                    <select class="form-select form-select-sm" name="position">
+                      <option value="center">Center</option><option value="top">Top</option><option value="bottom">Bottom</option>
+                      <option value="left">Left</option><option value="right">Right</option></select></div>
+                </div>
+                <div id="wpRanges"></div>
+                <div class="d-flex flex-wrap gap-2 mt-3">
+                  <button type="submit" class="btn btn-acc btn-sm"><i class="bi bi-check-lg me-1"></i>Save</button>
+                  <button type="button" class="btn btn-ghost btn-sm" id="wpReset"><i class="bi bi-arrow-counterclockwise me-1"></i>Reset formatting</button>
+                  <button type="button" class="btn btn-ghost btn-sm text-danger ms-auto" id="wpDelete"><i class="bi bi-trash"></i></button>
+                </div>
+                <hr>
+                <div class="small muted mb-2">Show it on the deck</div>
+                <div class="d-flex flex-wrap gap-2">
+                  <button type="button" class="btn btn-ghost btn-sm" data-wp-use="keys"><i class="bi bi-grid-3x3-gap me-1"></i>Behind the keys</button>
+                  <button type="button" class="btn btn-ghost btn-sm" data-wp-use="clock"><i class="bi bi-clock me-1"></i>Clock screen</button>
+                  <button type="button" class="btn btn-ghost btn-sm" data-wp-use="both">Both</button>
+                </div>
+              </div>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
 <div class="tab-pane fade" id="tabDevice">
   <div class="row g-3">
     <div class="col-lg-7">
@@ -1188,10 +1399,13 @@ async function api(path, opts={}) {
   const o = {...opts};
   if (o.json !== undefined) { o.body = JSON.stringify(o.json); o.headers = {'Content-Type':'application/json'}; delete o.json; }
   const r = await fetch(path, o);
+  if (r.status === 401 && data401(r)) { location.href = '/login/?next=' + encodeURIComponent(location.pathname + location.hash); throw new Error('Logged out'); }
   const data = r.status === 204 ? null : await r.json().catch(() => null);
   if (!r.ok) throw new Error(errText(data) || r.statusText);
   return data;
 }
+// the session ended (logout in another tab, expired): the manager's own 401, not the deck's
+function data401(r) { return !r.url.includes('/api/board/'); }
 function errText(d) {
   if (!d) return '';
   if (typeof d === 'string') return d;
@@ -1253,6 +1467,7 @@ function fillDeviceForms() {
   $('#musicForm').player_after_minutes.value = device.player_after_minutes ?? 4;
   setStockSlots((device.stocks || '').split(',').map(x => x.trim()).filter(Boolean));
   $('#iconsOnly').checked = device.icons_only;
+  keyGlassUi();
   $(`#th${device.theme}`).checked = true;
   applyThemeBg();
   $('#placeInfo').innerHTML = device.latitude != null
@@ -1294,8 +1509,67 @@ $('#btnImport').onclick = async () => {
 
 // ---------- look: theme, icons only, brightness ----------
 const THEME_BG = {3: '#d5d2d5', 4: '#fff', 5: '#080c10'};   // page colour on the deck (RGB565 0xD69A, white, 0x0862); others black
-function applyThemeBg() { $('#screen').style.background = THEME_BG[device.theme] || '#000';
-  $('#screen').style.color = device.theme == 3 || device.theme == 4 ? '#333' : ''; $('#screen').classList.toggle('eink', device.theme == 4); }
+function applyThemeBg() { $('#screen').style.background = device.wallpaper_keys
+    ? `#000 url(/api/wallpapers/${device.wallpaper_keys}/preview/?v=${wpStamp}) center / cover no-repeat` : (THEME_BG[device.theme] || '#000');
+  $('#screen').style.color = device.theme == 3 || device.theme == 4 ? '#333' : ''; $('#screen').classList.toggle('eink', device.theme == 4);
+  // see-through keys: only over a keys wallpaper, never on E-ink (as on the deck)
+  $('#wpOver')?.style.setProperty('--key-op', (device.key_opacity ?? 100) / 100);
+  $('#wpOver')?.classList.toggle('glass', (device.key_opacity ?? 100) < 100);
+  // keys wallpaper set or cleared, theme or opacity changed: the key previews look different
+  const sig = `${device.id}|${!!device.wallpaper_keys}|${device.theme}|${device.key_opacity}`;
+  if (sig !== keyLookSig) {
+    const first = keyLookSig === null;
+    keyLookSig = sig;
+    keyGlassUi();
+    if (!first && page) { imgStamp = Date.now(); renderGrid(); }
+  } }
+var keyLookSig = null;             // var: applyThemeBg may run before this line
+
+// ---------- see-through keys (key_opacity: 100 = solid) ----------
+// The same control is on the Keys tab and the Wallpapers tab. The key previews are drawn by the
+// manager like the deck draws them: translucent face, solid icon and text, wallpaper behind.
+let keyOpPreview = null;                             // slider value being dragged (not saved yet)
+function keyGlassNote() {
+  const on = (device.key_opacity ?? 100) < 100;
+  if (device.theme == 4) return '<i class="bi bi-info-circle me-1"></i>E-ink keys are always solid.';
+  if (on && !device.wallpaper_keys) return '<i class="bi bi-info-circle me-1"></i>Choose a wallpaper for the keys to see it through them.';
+  return on ? 'Icons, text and a running macro key stay solid.' : 'Off: solid keys.';
+}
+function keyGlassUi() {
+  const op = device.key_opacity ?? 100, on = op < 100;
+  $$('.kg-box').forEach(box => {
+    box.classList.toggle('off', !on);
+    box.querySelector('.kg-switch').checked = on;
+    const r = box.querySelector('.kg-range');
+    if (on) r.value = op;
+    box.querySelector('.kg-val').textContent = r.value + '%';
+    box.querySelector('.kg-note').innerHTML = keyGlassNote();
+  });
+}
+async function saveKeyOpacity(v) {
+  try {
+    device = await api(`/api/devices/${device.id}/`, {method:'PATCH', json:{key_opacity: v}});
+    keyOpPreview = null;
+    keyGlassUi(); applyThemeBg(); imgStamp = Date.now(); renderGrid(); markDirty();
+  } catch (e) { toast(e.message, true); }
+}
+let keyOpTimer = 0;
+$$('.kg-switch').forEach(sw => sw.onchange = e => {
+  const r = e.target.closest('.kg-box').querySelector('.kg-range');
+  saveKeyOpacity(e.target.checked ? +r.value : 100);
+});
+$$('.kg-range').forEach(r => {
+  r.oninput = e => {                                 // live: both sliders, the editor overlay, the key previews
+    const v = +e.target.value;
+    $$('.kg-range').forEach(o => { o.value = v; });
+    $$('.kg-val').forEach(o => { o.textContent = v + '%'; });
+    $('#wpOver').style.setProperty('--key-op', v / 100);
+    keyOpPreview = v;
+    clearTimeout(keyOpTimer);
+    keyOpTimer = setTimeout(renderGrid, 120);
+  };
+  r.onchange = e => saveKeyOpacity(+e.target.value);
+});
 $$('[name=theme]').forEach(r => r.onchange = async () => {
   try { device = await api(`/api/devices/${device.id}/`, {method:'PATCH', json:{theme: +r.value}});
         applyThemeBg(); imgStamp = Date.now(); renderGrid(); markDirty(); }
@@ -1486,7 +1760,7 @@ function renderGrid() {
     const b = btnAt(i);
     return `<div class="key ${b ? 'filled' : ''} ${selPos === i ? 'selected' : ''}" data-pos="${i}" ${b ? 'draggable="true"' : ''}
       title="${b ? esc(b.label) + ' - ' + esc((ACTION_UI[b.action] || [, b.action])[1]) : 'Empty key: click to set it up'}"><span class="knum">${i + 1}</span>` +
-      (b ? `<img src="${b.preview_url}?t=${imgStamp}" alt="${esc(b.label)}">` : '<i class="bi bi-plus-lg"></i>') + '</div>';
+      (b ? `<img src="${b.preview_url}?t=${imgStamp}${keyOpPreview ? '&opacity=' + keyOpPreview : ''}" alt="${esc(b.label)}">` : '<i class="bi bi-plus-lg"></i>') + '</div>';
   }).join('');
   $$('#grid .key').forEach(k => {
     k.onclick = () => { if (!page) { toast('Add a page first', true); return; } selPos = +k.dataset.pos; renderGrid(); showEditor(); };
@@ -1698,7 +1972,8 @@ $('#btnSync').onclick = async () => {
   try { const r = await api(`/api/devices/${device.id}/sync/?source=web`, {method:'POST'});
         markDirty(false);
         if (r.warning) toast(r.warning, true);
-        else toast(`Synced ${r.pages} pages, ${r.icons} icons` + (r.icons_sent ? ` (${r.icons_sent} new, ${fmtB(r.icon_bytes)})` : ' (icons unchanged)'));
+        else toast(`Synced ${r.pages} pages, ${r.icons} icons` + (r.icons_sent ? ` (${r.icons_sent} new, ${fmtB(r.icon_bytes)})` : ' (icons unchanged)')
+                   + (r.wallpapers_downloading?.length ? `. The deck is downloading the ${r.wallpapers_downloading.join(' and ')} wallpaper (a few seconds)` : ''));
         refreshStatus(true); refreshProfiles(); }
   catch (e) { toast(e.message, true); }
   btn.disabled = false; label.textContent = 'Sync to deck';
@@ -2560,14 +2835,193 @@ $('#btnShowPlayer').onclick = async () => {
   catch (e) { toast(e.message, true); }
 };
 
+// ---------- lock (login) ----------
+// The deck works only while someone is logged in here. The pill shows what the deck itself reports.
+async function lockPoll() {
+  let st = null;
+  try { st = await api('/api/lock/' + (device ? `?device=${device.id}` : '')); } catch (e) { return; }
+  const state = !st.deck_online ? 'offline' : st.locked ? 'locked' : 'unlocked';
+  $('#lockPill').className = 'lock-pill is-' + state;
+  $('#lockBadge').className = 'sec-badge sec-sm is-' + (state === 'offline' ? 'offline' : st.locked ? 'locked' : 'unlocked');
+  $('#lockTxt').textContent = state === 'offline' ? 'Deck offline' : st.locked ? 'Deck locked' : 'Deck unlocked';
+  $('#lockPill').title = state === 'offline'
+    ? 'The deck has not called this manager for a minute: it is off, or not on this network'
+    : st.locked ? 'Nobody is logged in: the deck is locked' : `Unlocked by ${st.user}. It locks when you log out.`;
+}
+// right after logging in: the red badge turns green and opens, then everything fades out in 3 s
+(function playUnlock() {
+  const ov = $('#unlockOverlay');
+  if (!ov) return;
+  const name = $('#whoami').textContent.trim();
+  setTimeout(() => {
+    $('#unlockBadge').classList.replace('is-locked', 'is-unlocked');
+    $('#unlockAlert').classList.add('is-unlocked');
+    $('#unlockIcon').className = 'bi bi-shield-check';
+    $('#unlockTitle').textContent = 'NDeck unlocked';
+    $('#unlockLine').textContent = name ? `Welcome, ${name}. Your deck is ready.` : 'Your deck is ready.';
+  }, 700);
+  setTimeout(() => ov.classList.add('fading'), 1900);                          // 3 s fade out (CSS)
+  ov.addEventListener('transitionend', e => { if (e.propertyName === 'opacity') ov.remove(); });
+  ov.addEventListener('click', () => ov.classList.add('fading'));
+})();
+
+// ---------- wallpapers ----------
+const WP_RANGES = [   // name, label, min, max, step, default, unit
+  ['zoom', 'Zoom', 100, 300, 5, 100, '%'], ['brightness', 'Brightness', -80, 80, 1, 0, ''],
+  ['contrast', 'Contrast', -80, 80, 1, 0, ''], ['saturation', 'Saturation', -100, 100, 1, 0, ''],
+  ['blur', 'Blur', 0, 20, 1, 0, ' px']];
+const WP_DEFAULTS = {fit: 'cover', position: 'center', ...Object.fromEntries(WP_RANGES.map(r => [r[0], r[5]]))};
+let wallpapers = [], wpCur = null, wpStamp = Date.now(), wpTimer = null;
+$('#wpRanges').innerHTML = WP_RANGES.map(([n, l, mn, mx, st]) => `
+  <div class="d-flex align-items-center gap-2 mb-1"><label class="small flex-shrink-0" style="width:78px" for="wp_${n}">${l}</label>
+    <input type="range" class="form-range" id="wp_${n}" name="${n}" min="${mn}" max="${mx}" step="${st}">
+    <span class="val" id="wpv_${n}"></span></div>`).join('');
+const wpForm = $('#wpForm');
+const wpVal = (n, v) => { const r = WP_RANGES.find(x => x[0] === n); $('#wpv_' + n).textContent = (n !== 'zoom' && n !== 'blur' && v > 0 ? '+' : '') + v + r[6]; };
+
+async function loadWallpapers(selectId) {
+  wallpapers = await api('/api/wallpapers/');
+  renderWallpapers();
+  const pick = wallpapers.find(w => w.id == (selectId ?? wpCur?.id)) || null;
+  openWallpaper(pick);
+}
+function renderWallpapers() {
+  $('#wpCount').textContent = wallpapers.length ? `${wallpapers.length} picture${wallpapers.length > 1 ? 's' : ''}` : '';
+  const tag = w => (device && device.wallpaper_keys === w.id ? '<span class="wp-tag">Keys</span>' : '')
+                 + (device && device.wallpaper_clock === w.id ? '<span class="wp-tag">Clock</span>' : '');
+  $('#wpGrid').innerHTML = `<button type="button" class="wp-add" id="wpAdd"><i class="bi bi-cloud-arrow-up fs-3"></i>
+      <b>Add a picture</b><span class="small">or drop it here</span></button>` +
+    wallpapers.map(w => `<div class="wp-card${wpCur && wpCur.id === w.id ? ' sel' : ''}" data-wp="${w.id}" tabindex="0">
+      <img src="${w.preview_url}" alt="" loading="lazy"><div class="wp-meta"><span class="wp-name">${esc(w.name)}</span>${tag(w)}</div></div>`).join('');
+  const k = device && wallpapers.find(w => w.id === device.wallpaper_keys), c = device && wallpapers.find(w => w.id === device.wallpaper_clock);
+  const chip = (slot, w, icon, label) => `<span class="lock-pill ${w ? 'is-unlocked' : 'is-offline'}"><i class="bi ${icon}"></i>${label}: ${w ? esc(w.name) : 'none'}
+      ${w ? `<button type="button" class="btn btn-link btn-sm p-0 ms-1 text-reset" data-wp-clear="${slot}" title="No wallpaper here"><i class="bi bi-x-lg"></i></button>` : ''}</span>`;
+  $('#wpInUse').innerHTML = chip('keys', k, 'bi-grid-3x3-gap', 'Keys') + chip('clock', c, 'bi-clock', 'Clock screen');
+}
+function openWallpaper(w) {
+  wpCur = w;
+  $$('.wp-card').forEach(el => el.classList.toggle('sel', w && +el.dataset.wp === w.id));
+  $('#wpEmpty').classList.toggle('d-none', !!w);
+  wpForm.classList.toggle('d-none', !w);
+  $('#wpEdTitle').textContent = w ? `Formatting · ${w.name}` : 'Formatting';
+  if (!w) return;
+  wpForm.name.value = w.name; wpForm.fit.value = w.fit; wpForm.position.value = w.position;
+  WP_RANGES.forEach(([n]) => { wpForm[n].value = w[n]; wpVal(n, w[n]); });
+  wpPreview(true);
+}
+function wpParams() { return Object.fromEntries(['fit', 'position', ...WP_RANGES.map(r => r[0])].map(k => [k, wpForm[k].value])); }
+function wpPreview(now) {
+  clearTimeout(wpTimer);
+  wpTimer = setTimeout(() => {
+    $('#wpBusy').classList.remove('d-none');
+    const img = $('#wpPreview');
+    img.onload = img.onerror = () => $('#wpBusy').classList.add('d-none');
+    img.src = `/api/wallpapers/${wpCur.id}/preview/?` + new URLSearchParams(wpParams());
+  }, now ? 0 : 180);
+}
+function wpOverlay() {
+  const mode = $('[name=wpOver]:checked').value, o = $('#wpOver');
+  o.className = 'wp-over ' + mode + (mode === 'keys' && device && (device.key_opacity ?? 100) < 100 ? ' glass' : '');
+  o.innerHTML = mode === 'keys' ? '<span class="bar"></span>' + '<i></i>'.repeat(12)
+              : mode === 'clock' ? `<b>${new Date().toTimeString().slice(0, 5)}</b><i></i>` : '';
+}
+$$('[name=wpOver]').forEach(r => r.onchange = wpOverlay);
+wpOverlay();
+wpForm.addEventListener('input', e => {
+  if (WP_RANGES.some(r => r[0] === e.target.name)) wpVal(e.target.name, e.target.value);
+  if (e.target.name !== 'name') wpPreview();
+});
+wpForm.addEventListener('change', e => { if (e.target.tagName === 'SELECT') wpPreview(true); });
+wpForm.onsubmit = async e => {
+  e.preventDefault();
+  try {
+    const w = await api(`/api/wallpapers/${wpCur.id}/`, {method: 'PATCH', json: {name: wpForm.name.value, ...wpParams()}});
+    Object.assign(wpCur, w);
+    wallpapers = wallpapers.map(x => x.id === w.id ? w : x);
+    renderWallpapers();
+    if (device && (device.wallpaper_keys === w.id || device.wallpaper_clock === w.id)) { markDirty(); wpStamp = Date.now(); applyThemeBg(); }
+    toast(`Saved ${w.name}`);
+  } catch (err) { toast(err.message, true); }
+};
+$('#wpReset').onclick = () => {
+  Object.entries(WP_DEFAULTS).forEach(([k, v]) => { wpForm[k].value = v; if (WP_RANGES.some(r => r[0] === k)) wpVal(k, v); });
+  wpPreview(true);
+};
+$('#wpDelete').onclick = async () => {
+  if (!wpCur || !confirm(`Delete the wallpaper "${wpCur.name}"? Decks using it go back to no wallpaper after the next sync.`)) return;
+  try {
+    const used = device && (device.wallpaper_keys === wpCur.id || device.wallpaper_clock === wpCur.id);
+    await api(`/api/wallpapers/${wpCur.id}/`, {method: 'DELETE'});
+    wpCur = null;
+    if (used) { device = await api(`/api/devices/${device.id}/`); markDirty(); applyThemeBg(); }
+    await loadWallpapers();
+    toast('Wallpaper deleted');
+  } catch (err) { toast(err.message, true); }
+};
+async function wpUpload(file) {
+  if (!file) return;
+  if (!file.type.startsWith('image/')) return toast('Choose a picture (JPG, PNG, WebP…)', true);
+  const fd = new FormData();
+  fd.append('image', file);
+  fd.append('name', file.name.replace(/\.[^.]+$/, '').slice(0, 60) || 'Wallpaper');
+  try {
+    const w = await api('/api/wallpapers/', {method: 'POST', body: fd});
+    toast(`Added ${w.name}: choose where the deck shows it`);
+    await loadWallpapers(w.id);
+  } catch (err) { toast(err.message, true); }
+}
+$('#wpFile').onchange = e => { wpUpload(e.target.files[0]); e.target.value = ''; };
+$('#tabWallpapers').addEventListener('click', async e => {
+  const card = e.target.closest('[data-wp]'), use = e.target.closest('[data-wp-use]'), clr = e.target.closest('[data-wp-clear]');
+  if (e.target.closest('#wpAdd')) return $('#wpFile').click();
+  if (card) return openWallpaper(wallpapers.find(w => w.id === +card.dataset.wp));
+  if (!use && !clr) return;
+  try {
+    device = use ? await api(`/api/wallpapers/${wpCur.id}/use/`, {method: 'POST', json: {device: device.id, slot: use.dataset.wpUse}})
+                 : await api('/api/wallpapers/clear/', {method: 'POST', json: {device: device.id, slot: clr.dataset.wpClear}});
+    devices = devices.map(d => d.id === device.id ? device : d);
+    wpStamp = Date.now(); applyThemeBg(); renderWallpapers(); markDirty();
+    toast(use ? 'Set. Press Sync to deck to send it' : 'Removed. Press Sync to deck');
+  } catch (err) { toast(err.message, true); }
+});
+$('#tabWallpapers').addEventListener('keydown', e => { const c = e.target.closest('[data-wp]'); if (c && e.key === 'Enter') c.click(); });
+['dragenter', 'dragover'].forEach(t => $('#tabWallpapers').addEventListener(t, e => {
+  if (![...e.dataTransfer.types].includes('Files')) return;
+  e.preventDefault(); $('#wpAdd')?.classList.add('drag'); }));
+['dragleave', 'drop'].forEach(t => $('#tabWallpapers').addEventListener(t, e => { $('#wpAdd')?.classList.remove('drag'); }));
+$('#tabWallpapers').addEventListener('drop', e => { if (e.dataTransfer.files.length) { e.preventDefault(); wpUpload(e.dataTransfer.files[0]); } });
+
 // ---------- tabs ----------
+const navList = document.querySelector('.modnav'), navBar = $('#tbNav');
+function navInk() {                                  // the accent line slides under the active tab
+  const a = navList.querySelector('.nav-link.active'), ink = $('#navInk');
+  if (!a) { ink.style.width = '0'; return; }
+  ink.style.left = (a.offsetLeft + 10) + 'px';
+  ink.style.width = Math.max(0, a.offsetWidth - 20) + 'px';
+}
+function navFades() {                                // shadows at the edges when the tabs scroll
+  navBar.classList.toggle('fade-l', navList.scrollLeft > 2);
+  navBar.classList.toggle('fade-r', navList.scrollLeft + navList.clientWidth < navList.scrollWidth - 2);
+}
+navList.addEventListener('scroll', navFades, {passive: true});
+addEventListener('resize', () => { navInk(); navFades(); });
+document.fonts?.ready.then(() => { navInk(); navFades(); });
+navInk(); navFades();
+document.addEventListener('keydown', e => {          // Alt+1..9 jump to a section
+  if (!e.altKey || e.ctrlKey || e.metaKey || !/^[1-9]$/.test(e.key)) return;
+  const b = navList.querySelectorAll('.nav-link')[+e.key - 1];
+  if (b) { e.preventDefault(); bootstrap.Tab.getOrCreateInstance(b).show(); }
+});
 $$('[data-bs-toggle="tab"]').forEach(t => t.addEventListener('shown.bs.tab', e => {
   const id = e.target.dataset.bsTarget;
+  navInk();
+  e.target.scrollIntoView({block: 'nearest', inline: 'nearest', behavior: 'smooth'});
   history.replaceState(null, '', id.replace('#tab', '#').toLowerCase());
   if (id === '#tabProfiles') refreshProfiles().then(renderProfileCards);
   if (id === '#tabMacros') loadMacros();             // refresh the list, keep what is being edited
   if (id === '#tabDevice') { refreshStatus(true); loadServices(true); }
   if (id === '#tabLogs') loadLogs();
+  if (id === '#tabWallpapers') loadWallpapers();
   if (id === '#tabMusic') pollNow();
 }));
 
@@ -2819,13 +3273,14 @@ addEventListener('resize', () => { if (tour) tourGo(tour.i); });
   await loadDevices();
   await refreshProfiles();
   renderMacroList(); openMacro(null);
-  const tab = {'#macros':'#tabMacros', '#music':'#tabMusic', '#profiles':'#tabProfiles', '#clock':'#tabClock', '#device':'#tabDevice', '#logs':'#tabLogs'}[location.hash.split('?')[0]];
+  const tab = {'#keys':'#tabKeys', '#claude':'#tabClaude', '#wallpapers':'#tabWallpapers', '#macros':'#tabMacros', '#music':'#tabMusic', '#profiles':'#tabProfiles', '#clock':'#tabClock', '#device':'#tabDevice', '#logs':'#tabLogs'}[location.hash.split('?')[0]];
   if (!hasProfile()) showTab('#tabProfiles');        // 1. choose a profile, 2. keys and settings
   else if (tab) showTab(tab);
   const k = location.hash.match(/^#key-(\d+)$/);   // #key-3 opens key 4 of the first page
   if (k && page) { selPos = Math.min(11, +k[1]); renderGrid(); showEditor(); }
   refreshStatus(true);
   pollNow();
+  lockPoll(); setInterval(lockPoll, 10000);
   fetch('/api/programs/').catch(() => {});      // warm up the program list (scanning takes a few seconds)
   setInterval(() => { refreshStatus(true); if ($('#tabDevice').classList.contains('active')) loadServices(true); }, 15000);
   if (location.hash === '#help') openHelp();

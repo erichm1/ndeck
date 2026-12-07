@@ -1,0 +1,24 @@
+{% extends "deck/auth/base.html" %}
+{% block title %}Log in{% endblock %}
+{% block content %}
+<h1>Log in</h1>
+<p class="muted mb-3">Your deck unlocks as soon as you're in.</p>
+{% if logged_out %}<div class="alert alert-secondary py-2 small">You logged out. The deck is locked.</div>{% endif %}
+{% if reset_done %}<div class="alert alert-success py-2 small">Password changed. Log in with the new one.</div>{% endif %}
+{% if error %}<div class="alert alert-danger py-2 small">{{ error }}</div>{% endif %}
+<form method="post" novalidate>
+  {% csrf_token %}
+  <input type="hidden" name="next" value="{{ next }}">
+  <div class="mb-3">
+    <label class="form-label small" for="username">Username or email</label>
+    <input class="form-control" id="username" name="username" value="{{ username }}" autocomplete="username" autofocus required>
+  </div>
+  <div class="mb-2">
+    <label class="form-label small" for="password">Password</label>
+    <input class="form-control" id="password" name="password" type="password" autocomplete="current-password" required>
+  </div>
+  <div class="text-end mb-3"><a href="/recover/" class="small">Forgot your password?</a></div>
+  <button class="btn btn-acc w-100 py-2"><i class="bi bi-unlock me-1"></i>Log in and unlock</button>
+</form>
+<p class="muted text-center mt-3 mb-0">No account yet? <a href="/register/">Create one</a></p>
+{% endblock %}

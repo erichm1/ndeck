@@ -6,22 +6,23 @@ from rest_framework.decorators import action, api_view
 from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.response import Response
 
-from . import claude_usage, keymap, nowplaying, page_templates, programs, services, stocks
+from . import claude_usage, keymap, lock, nowplaying, page_templates, programs, services, stocks, wallpapers
 from .middleware import LOCAL
 from .board import BoardClient, BoardError, build_payload
 from .icons import button_preview_png, codepoints, material_preview_png
 from .importer import import_defaults
 from .macros import MODIFIER_KEYS, board_ops
 from .log_query import filter_logs
-from .models import Button, Device, Macro, Page, Profile, SyncLog
-from .serializers import (BrightnessSerializer, ButtonSerializer, DeviceSerializer,
+from .models import Button, Device, Macro, Page, Profile, SyncLog, Wallpaper
+from .serializers import (WallpaperSerializer, BrightnessSerializer, ButtonSerializer, DeviceSerializer,
                           MacroSerializer, PageSerializer, PlayMacroSerializer, PressSerializer, ProfileSerializer,
                           SyncLogSerializer, WifiSerializer)
 
 
 def index(request):
     """Single-page web UI for managing the deck."""
-    return render(request, "deck/index.html")
+    just_unlocked = request.session.pop("ndeck_unlocked", False)      # play the unlock animation once
+    return render(request, "deck/index.html", {"just_unlocked": just_unlocked})
 
 
 def _board_call(fn, *args):
@@ -317,8 +318,19 @@ class ButtonViewSet(viewsets.ModelViewSet):
 
     @action(detail=True, methods=["get"])
     def preview(self, request, pk=None):
-        """PNG preview of the button as the deck will draw it (Pillow)."""
-        return HttpResponse(button_preview_png(self.get_object()), content_type="image/png")
+        """PNG preview of the button as the deck will draw it (Pillow).
+        ?opacity=20..100 previews an unsaved key opacity (the see-through keys slider)."""
+        button = self.get_object()
+        opacity = None
+        if request.query_params.get("opacity"):
+            try:
+                opacity = max(20, min(100, int(request.query_params["opacity"])))
+            except ValueError:
+                opacity = None
+            device = button.page.device
+            if not device.wallpaper_keys_id or device.theme == 4:     # as on the deck: solid
+                opacity = 100
+        return HttpResponse(button_preview_png(button, opacity=opacity), content_type="image/png")
 
 
 @api_view(["GET"])
@@ -400,7 +412,12 @@ def _board_device(request):
     """The device calling with its X-Api-Key, or the first device for this PC's own browser."""
     local = request.META.get("REMOTE_ADDR") in LOCAL
     key = request.headers.get("X-Api-Key")
-    return Device.objects.filter(api_key=key).first() if key else (Device.objects.first() if local else None)
+    if key:
+        device = Device.objects.filter(api_key=key).first()
+        if device is not None:
+            lock.note_deck_seen(device)        # any call from the deck shows it is online (web panel badge)
+        return device
+    return Device.objects.first() if local else None
 
 
 @api_view(["GET"])
@@ -569,3 +586,100 @@ def sync_logs(request):
         "pages": page.paginator.num_pages, "page_size": size,
         "results": SyncLogSerializer(page.object_list, many=True).data,
     })
+
+
+# ---------------- Lock (login) ----------------
+@api_view(["GET"])
+def board_lock(request):
+    """The deck asks every few seconds: locked or not, and a password-reset code to show (X-Api-Key)."""
+    device = _board_device(request)
+    if device is None:
+        return Response({"error": "missing or wrong X-Api-Key"}, status=401)
+    lock.note_deck_seen(device)
+    return Response(lock.board_state())
+
+
+def board_wallpaper(request, slot):
+    """The deck downloads a wallpaper here (X-Api-Key): 153,600 bytes RGB565. ?id= must still be
+    the current picture (409 otherwise: the next sync tells the deck the new one)."""
+    from . import wallpapers
+    device = _board_device(request)
+    if device is None:
+        return HttpResponse('{"error":"missing or wrong X-Api-Key"}', status=401, content_type="application/json")
+    if slot not in ("keys", "clock"):
+        return HttpResponse(status=404)
+    fid, data = wallpapers.deck_file(getattr(device, f"wallpaper_{slot}"))
+    if not data:
+        return HttpResponse('{"error":"no wallpaper"}', status=404, content_type="application/json")
+    if request.GET.get("id") and request.GET["id"] != fid:
+        return HttpResponse('{"error":"this wallpaper changed: sync again"}', status=409, content_type="application/json")
+    lock.note_deck_seen(device)
+    # ?from=N&len=M: one chunk (the deck asks again from where a stalled chunk stopped)
+    try:
+        start = max(0, int(request.GET.get("from", 0)))
+        length = int(request.GET.get("len", len(data)))
+    except ValueError:
+        return HttpResponse('{"error":"from and len must be numbers"}', status=400, content_type="application/json")
+    r = HttpResponse(data[start:start + max(0, length)], content_type="application/octet-stream")
+    r["X-Wallpaper-Id"] = fid
+    r["X-Wallpaper-Size"] = len(data)
+    return r
+
+
+@api_view(["GET"])
+def lock_state(request):
+    """For the web panel's badge: who is logged in, and whether the deck is asking (online)."""
+    s = lock.state()
+    device = Device.objects.filter(pk=request.query_params.get("device")).first() or Device.objects.first()
+    seen = lock.deck_seen_seconds(device) if device else None
+    return Response({"locked": s["locked"], "user": s["user"], "deck_seen_s": seen,
+                     "deck_online": seen is not None and seen < 60, "code_active": bool(s["code"])})
+
+
+# ---------------- Wallpapers ----------------
+class WallpaperViewSet(viewsets.ModelViewSet):
+    """Pictures for the deck: behind the keys and on the clock screen, with their formatting."""
+    queryset = Wallpaper.objects.all()
+    serializer_class = WallpaperSerializer
+    parser_classes = [MultiPartParser, FormParser, JSONParser]
+
+    def perform_destroy(self, wp):
+        path = wp.image.name
+        wp.delete()                                       # devices using it fall back to no wallpaper
+        if path:
+            wp.image.storage.delete(path)
+
+    @action(detail=True, methods=["get"])
+    def preview(self, request, pk=None):
+        """PNG of what the deck shows. Query parameters (fit, zoom, brightness...) preview unsaved changes."""
+        try:
+            png = wallpapers.preview_png(self.get_object(), request.query_params)
+        except (OSError, ValueError) as e:
+            return Response({"error": f"can't read the picture: {e}"}, status=400)
+        resp = HttpResponse(png, content_type="image/png")
+        resp["Cache-Control"] = "private, max-age=86400" if "v" in request.query_params else "no-store"
+        return resp
+
+    @action(detail=True, methods=["post"])
+    def use(self, request, pk=None):
+        """{"device": id, "slot": "keys" | "clock" | "both"}: show it on the deck (after the next sync)."""
+        wp = self.get_object()
+        return _set_wallpaper(request, wp)
+
+
+@api_view(["POST"])
+def wallpaper_clear(request):
+    """{"device": id, "slot": "keys" | "clock" | "both"}: no wallpaper there."""
+    return _set_wallpaper(request, None)
+
+
+def _set_wallpaper(request, wp):
+    device = Device.objects.filter(pk=request.data.get("device")).first() or Device.objects.first()
+    slot = request.data.get("slot", "keys")
+    if device is None or slot not in ("keys", "clock", "both"):
+        return Response({"error": "choose a device and keys, clock or both"}, status=400)
+    fields = ["wallpaper_keys", "wallpaper_clock"] if slot == "both" else [f"wallpaper_{slot}"]
+    for f in fields:
+        setattr(device, f, wp)
+    device.save(update_fields=fields)
+    return Response(DeviceSerializer(device).data)

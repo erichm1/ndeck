@@ -15,6 +15,18 @@ from .icons import ICON_FILE_SIZE, ICON_SIZE, encode_color, encode_mono, materia
 from .importer import import_defaults
 from .models import Button, Device, Page, SyncLog
 
+# These tests use the API the way the web page does once someone is logged in: the login itself
+# (and the deck lock) is tested in tests_security.py.
+_no_login = override_settings(DECK_REQUIRE_LOGIN=False)
+
+
+def setUpModule():
+    _no_login.enable()
+
+
+def tearDownModule():
+    _no_login.disable()
+
 N = ICON_SIZE * ICON_SIZE
 MEDIA_TMP = tempfile.mkdtemp()
 
@@ -1050,7 +1062,7 @@ class RenameTests(TestCase):
         import os
         from pathlib import Path
         root = Path(conf.DECK_ROOT)
-        secrets_ = [os.environ[k] for k in ("DECK_API_KEY", "DJANGO_SECRET_KEY", "AP_PASSWORD", "WIFI_PASSWORD")
+        secrets_ = [os.environ[k] for k in ("DECK_API_KEY", "DJANGO_SECRET_KEY", "AP_PASSWORD", "WIFI_PASSWORD", "EMAIL_HOST_PASSWORD")
                     if len(os.environ.get(k, "")) >= 8]
         files = [p for d in ("src", "server/deck", "server/deckmanager", "tools", "companion")
                  for p in (root / d).rglob("*") if p.suffix in (".py", ".h", ".cpp", ".html", ".js", ".ini", ".bat")]

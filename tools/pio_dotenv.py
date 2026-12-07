@@ -41,4 +41,7 @@ if len(values["AP_PASSWORD"]) < 8:
     env.Exit(1)  # noqa: F821
 
 env.Append(CPPDEFINES=[(k, env.StringifyMacro(values.get(k, ""))) for k in FIRMWARE_KEYS])  # noqa: F821
+# DECK_LOCK=0 builds a deck that works without anyone logged in to the manager (default 1: locked)
+lock_on = values.get("DECK_LOCK", "1").strip().lower() not in ("0", "false", "no", "off")
+env.Append(CPPDEFINES=[("DECK_LOCK", "1" if lock_on else "0")])  # noqa: F821
 print("Secrets and settings from .env:", ", ".join(k for k in FIRMWARE_KEYS if values.get(k)))

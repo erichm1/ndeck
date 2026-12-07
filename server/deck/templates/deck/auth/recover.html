@@ -1,0 +1,15 @@
+{% extends "deck/auth/base.html" %}
+{% block title %}Forgot your password{% endblock %}
+{% block content %}
+<h1>Forgot your password?</h1>
+<p class="muted mb-3">We'll show a 6-digit code on your <b>deck's screen</b>{% if email_on %} and email it to you{% endif %}. It works for 10 minutes.</p>
+<form method="post" novalidate>
+  {% csrf_token %}
+  <div class="mb-3">
+    <label class="form-label small" for="ident">Username or email</label>
+    <input class="form-control" id="ident" name="ident" autocomplete="username" autofocus required>
+  </div>
+  <button class="btn btn-acc w-100 py-2"><i class="bi bi-key me-1"></i>Send me a code</button>
+</form>
+<p class="muted text-center mt-3 mb-0"><a href="/login/">Back to log in</a></p>
+{% endblock %}

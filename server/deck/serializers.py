@@ -5,7 +5,7 @@ from rest_framework import serializers
 from . import keymap
 from .icons import codepoints
 from .macros import DELAY_MODES, MAX_BOARD_OPS, MacroError, board_ops, clean_steps
-from .models import Button, Device, Macro, Page, Profile, SyncLog
+from .models import Button, Device, Macro, Page, Profile, SyncLog, Wallpaper
 from .stocks import MAX_STOCKS, StockError, parse_symbols, quote
 from .weather import GeocodeError, geocode
 
@@ -139,6 +139,7 @@ class DeviceSerializer(serializers.ModelSerializer):
         model = Device
         fields = ["id", "name", "host", "api_key", "pc_url", "idle_minutes", "weather_city",
                   "latitude", "longitude", "fahrenheit", "icons_only", "theme", "stocks", "stock_range", "music_on_idle", "player_after_minutes", "claude_on_idle", "matrix_on_idle", "page_count",
+                  "wallpaper_keys", "wallpaper_clock", "key_opacity",
                   "active_profile", "active_profile_name", "last_status", "last_seen", "last_sync"]
         read_only_fields = ["latitude", "longitude", "active_profile", "last_status", "last_seen", "last_sync"]
 
@@ -225,3 +226,43 @@ class SyncLogSerializer(serializers.ModelSerializer):
         model = SyncLog
         fields = ["id", "created_at", "device", "device_name", "source", "host", "ok", "status_code",
                   "duration_ms", "pages", "icons", "icons_sent", "bytes_sent", "error", "warning", "steps", "details"]
+
+
+class WallpaperSerializer(serializers.ModelSerializer):
+    MAX_MB = 15
+    preview_url = serializers.SerializerMethodField()
+    used_for = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Wallpaper
+        fields = ["id", "name", "image", "fit", "position", "zoom", "brightness", "contrast", "saturation", "blur",
+                  "preview_url", "used_for", "created_at", "updated_at"]
+        read_only_fields = ["created_at", "updated_at"]
+
+    def get_preview_url(self, obj):
+        return f"/api/wallpapers/{obj.pk}/preview/?v={int(obj.updated_at.timestamp())}" if obj.pk else None
+
+    def get_used_for(self, obj):
+        used = set()
+        for d in Device.objects.filter(models_q_wallpaper(obj)):
+            if d.wallpaper_keys_id == obj.pk:
+                used.add("keys")
+            if d.wallpaper_clock_id == obj.pk:
+                used.add("clock")
+        return sorted(used)
+
+    def validate_image(self, f):
+        if f and f.size > self.MAX_MB * 1024 * 1024:
+            raise serializers.ValidationError(f"the picture is larger than {self.MAX_MB} MB")
+        return f
+
+    def validate_name(self, v):
+        v = v.strip()
+        if not v:
+            raise serializers.ValidationError("give it a name")
+        return v
+
+
+def models_q_wallpaper(wp):
+    from django.db.models import Q
+    return Q(wallpaper_keys=wp) | Q(wallpaper_clock=wp)

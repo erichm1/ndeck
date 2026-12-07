@@ -60,6 +60,14 @@ class Device(models.Model):
                                        related_name="active_on",
                                        help_text="The profile being edited: the keys and settings of this device "
                                                  "are saved into it (on sync and when switching profiles)")
+    wallpaper_keys = models.ForeignKey("Wallpaper", null=True, blank=True, on_delete=models.SET_NULL,
+                                       related_name="+", verbose_name="Wallpaper behind the keys")
+    wallpaper_clock = models.ForeignKey("Wallpaper", null=True, blank=True, on_delete=models.SET_NULL,
+                                        related_name="+", verbose_name="Wallpaper of the clock screen")
+    key_opacity = models.PositiveSmallIntegerField(
+        default=100, validators=[MinValueValidator(20), MaxValueValidator(100)],
+        verbose_name="Key opacity (%)",
+        help_text="100 = solid keys. Less lets the keys wallpaper show through the keys (E-ink stays solid).")
     last_status = models.JSONField(null=True, blank=True)
     last_seen = models.DateTimeField(null=True, blank=True)
     last_sync = models.DateTimeField(null=True, blank=True)
@@ -450,3 +458,50 @@ class FirmwareSighting(models.Model):
         obj, created = cls.objects.get_or_create(device=device, version=normalize(version)[:20])
         if not created:
             obj.save(update_fields=["last_seen"])
+
+
+class Wallpaper(models.Model):
+    """A picture for the deck (320x240): behind the keys and/or on the clock screen. The upload is kept
+    as it is; the formatting below is applied when it is sent (see wallpapers.py)."""
+    FITS = [("cover", "Fill (crop)"), ("contain", "Fit (bars)"), ("stretch", "Stretch")]
+    POSITIONS = [("center", "Center"), ("top", "Top"), ("bottom", "Bottom"), ("left", "Left"), ("right", "Right")]
+    name = models.CharField(max_length=60)
+    image = models.ImageField(upload_to="wallpapers/")
+    fit = models.CharField(max_length=8, choices=FITS, default="cover")
+    position = models.CharField(max_length=8, choices=POSITIONS, default="center")
+    zoom = models.PositiveSmallIntegerField(default=100, validators=[MinValueValidator(100), MaxValueValidator(300)],
+                                            help_text="% (100 = the whole picture)")
+    brightness = models.SmallIntegerField(default=0, validators=[MinValueValidator(-80), MaxValueValidator(80)],
+                                          help_text="-80 (darker, keeps keys and text readable) to +80")
+    contrast = models.SmallIntegerField(default=0, validators=[MinValueValidator(-80), MaxValueValidator(80)])
+    saturation = models.SmallIntegerField(default=0, validators=[MinValueValidator(-100), MaxValueValidator(100)],
+                                          help_text="-100 = black and white")
+    blur = models.PositiveSmallIntegerField(default=0, validators=[MaxValueValidator(20)], help_text="pixels")
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-updated_at"]
+
+    def __str__(self):
+        return self.name
+
+
+class PasswordResetCode(models.Model):
+    """'Forgot password': a 6-digit code shown on the deck (and emailed when SMTP is set), valid 10 minutes."""
+    TTL_MINUTES = 10
+    MAX_TRIES = 5
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="reset_codes")
+    code = models.CharField(max_length=6)
+    created_at = models.DateTimeField(auto_now_add=True)
+    expires_at = models.DateTimeField()
+    tries = models.PositiveSmallIntegerField(default=0)
+    used = models.BooleanField(default=False)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    @classmethod
+    def active(cls):
+        from django.utils import timezone
+        return cls.objects.filter(used=False, expires_at__gt=timezone.now(), tries__lt=cls.MAX_TRIES).first()

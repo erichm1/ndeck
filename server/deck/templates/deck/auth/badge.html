@@ -1,0 +1,10 @@
+<span class="sec-badge sec-{{ size|default:'sm' }} is-{{ state|default:'locked' }}"{% if badge_id %} id="{{ badge_id }}"{% endif %} role="img"
+      aria-label="{% if state == 'unlocked' %}NDeck unlocked{% else %}NDeck locked{% endif %}">
+  <svg viewBox="0 0 64 72" aria-hidden="true">
+    <path class="sb-shield" d="M32 3 7 12v19c0 17 11 31 25 37 14-6 25-20 25-37V12L32 3z"/>
+    <path class="sb-rim" d="M32 3 7 12v19c0 17 11 31 25 37 14-6 25-20 25-37V12L32 3z"/>
+    <path class="sb-shackle" d="M24 33v-6a8 8 0 0 1 16 0v6"/>
+    <rect class="sb-body" x="20" y="32" width="24" height="18" rx="3.5"/>
+    <circle class="sb-hole" cx="32" cy="41" r="2.6"/>
+  </svg>
+</span>

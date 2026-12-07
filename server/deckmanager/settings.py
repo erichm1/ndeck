@@ -44,9 +44,9 @@ INSTALLED_APPS = [
     'django.contrib.contenttypes',
     'django.contrib.sessions',
     'django.contrib.messages',
+    'deck',                          # before staticfiles: its runserver listens on the LAN (0.0.0.0)
     'django.contrib.staticfiles',
     'rest_framework',
-    'deck',
 ]
 
 MIDDLEWARE = [
@@ -56,6 +56,7 @@ MIDDLEWARE = [
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
+    'deck.middleware.LoginRequiredMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
 ]
@@ -155,8 +156,34 @@ DECK_HOSTNAME = os.environ.get('DECK_HOSTNAME', 'ndeck')      # .env: the deck's
 # Email
 # https://docs.djangoproject.com/en/6.1/topics/email/#topic-email-configuration
 
-MAILERS = {
-    'default': {
-        'BACKEND': 'django.core.mail.backends.console.EmailBackend',
-    },
-}
+# ---- Login (web panel) and the deck lock ----
+# The web panel needs a login, and the deck works only while someone is logged in (see deck/lock.py).
+DECK_REQUIRE_LOGIN = dotenv.flag('DECK_REQUIRE_LOGIN', True)
+SESSION_COOKIE_AGE = int(float(os.environ.get('DECK_SESSION_HOURS', '12') or 12) * 3600)
+LOGIN_URL = '/login/'
+LOGIN_REDIRECT_URL = '/'
+
+# ---- Email: only for "forgot password" codes (the code is also shown on the deck) ----
+# Set EMAIL_HOST (and the rest) in .env to send them; without it nothing is emailed.
+DECK_EMAIL_HOST = os.environ.get('EMAIL_HOST', '')    # .env name; Django's EMAIL_* settings are replaced by MAILERS
+DEFAULT_FROM_EMAIL = os.environ.get('DEFAULT_FROM_EMAIL') or os.environ.get('EMAIL_HOST_USER') or 'ndeck@localhost'
+if DECK_EMAIL_HOST:
+    MAILERS = {
+        'default': {
+            'BACKEND': 'django.core.mail.backends.smtp.EmailBackend',
+            'OPTIONS': {
+                'host': DECK_EMAIL_HOST,
+                'port': int(os.environ.get('EMAIL_PORT', '587') or 587),
+                'username': os.environ.get('EMAIL_HOST_USER', ''),
+                'password': os.environ.get('EMAIL_HOST_PASSWORD', ''),
+                'use_tls': dotenv.flag('EMAIL_USE_TLS', True),
+                'timeout': 15,
+            },
+        },
+    }
+else:
+    MAILERS = {
+        'default': {
+            'BACKEND': 'django.core.mail.backends.console.EmailBackend',
+        },
+    }

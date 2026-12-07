@@ -202,15 +202,31 @@ def _gradient(size, top, mid, bot):
     return col.resize((w, h))
 
 
-def button_preview_png(button, theme=None) -> bytes:
-    """Render a button the way the deck draws it, in the device's theme."""
+def key_opacity(device, theme=None):
+    """How solid the key faces are on the deck (%): see-through only over a keys wallpaper, never E-ink."""
+    theme = device.theme if theme is None else theme
+    if not device.wallpaper_keys_id or theme == THEME_EINK:
+        return 100
+    return max(20, min(100, device.key_opacity or 100))
+
+
+def button_preview_png(button, theme=None, opacity=None) -> bytes:
+    """Render a button the way the deck draws it, in the device's theme.
+
+    opacity < 100 (see-through keys over a wallpaper): the face is drawn translucent without its
+    shadow or glow, and the icon and text stay solid, like the deck. The PNG is transparent there,
+    so the web panel's wallpaper shows through it."""
     from . import keymap
     s = SCALE
     w, h = BTN_W * s, BTN_H * s
+    device = button.page.device
     if theme is None:
-        theme = button.page.device.theme
+        theme = device.theme
+    if opacity is None:
+        opacity = key_opacity(device, theme)
+    glass = opacity < 100 and theme != THEME_EINK
     c = keymap.hex_to_rgb565(button.color)
-    lift = theme not in (THEME_NEON, THEME_EINK)
+    lift = theme not in (THEME_NEON, THEME_EINK) and not glass
     fw, fh = (BTN_W - 2, BTN_H - 3) if lift else (BTN_W, BTN_H)
     if theme == THEME_HD:
         fw, fh = BTN_W, BTN_H - 3
@@ -226,7 +242,8 @@ def button_preview_png(button, theme=None) -> bytes:
         icon = txt = glow
         sub = mix565(txt, face, 170)
     elif theme == THEME_GLOSSY:
-        d.rounded_rectangle(box(2, 3, BTN_W, BTN_H), radius=r8, fill=rgb(darken565(c)))
+        if lift:
+            d.rounded_rectangle(box(2, 3, BTN_W, BTN_H), radius=r8, fill=rgb(darken565(c)))
         grad = _gradient((fw * s, fh * s), mix565(WHITE, c, 110), c, mix565(c, BLACK, 150))
         mask = Image.new("L", grad.size, 0)
         ImageDraw.Draw(mask).rounded_rectangle((0, 0, grad.width - 1, grad.height - 1), radius=r8, fill=255)
@@ -237,7 +254,7 @@ def button_preview_png(button, theme=None) -> bytes:
     elif theme == THEME_HD:                        # vivid gradient, sheen, coloured glow, smooth text
         cv = vivid565(c)
         bg = HD_PAGE_BG
-        for k, a in enumerate((90, 45, 18)):
+        for k, a in enumerate(() if glass else (90, 45, 18)):
             inn = HD_R - 3 + 2 * k
             d.rectangle(box(inn, fh + k, BTN_W - inn, fh + k + 1), fill=rgb(mix565(cv, bg, a)))
         grad = _gradient((fw * s, fh * s), mix565(WHITE, cv, 50), cv, mix565(BLACK, cv, 70))
@@ -252,15 +269,24 @@ def button_preview_png(button, theme=None) -> bytes:
         icon = txt = BLACK
         sub = 0x4208
     elif theme == THEME_LIGHT:
-        d.rounded_rectangle(box(1, 2, BTN_W, BTN_H), radius=r8, fill=rgb(0xAD55))
+        if lift:
+            d.rounded_rectangle(box(1, 2, BTN_W, BTN_H), radius=r8, fill=rgb(0xAD55))
         d.rounded_rectangle(box(0, 0, fw, fh), radius=r8, fill=rgb(c))
         d.rounded_rectangle(box(0, 0, fw, fh - 5), radius=r8, fill=rgb(WHITE))
         icon, txt, sub = at_most(c, 150), 0x2945, 0x7BEF
     else:
-        d.rounded_rectangle(box(2, 3, BTN_W, BTN_H), radius=r8, fill=rgb(darken565(c)))
+        if lift:
+            d.rounded_rectangle(box(2, 3, BTN_W, BTN_H), radius=r8, fill=rgb(darken565(c)))
         d.rounded_rectangle(box(0, 0, fw, fh), radius=r8, fill=rgb(c))
         icon = txt = on_color(c)
         sub = mix565(txt, c, 190)
+
+    face = None
+    if glass:                                      # icon and text go on their own solid layer
+        face = img
+        face.putalpha(face.getchannel("A").point(lambda v: v * opacity // 100))
+        img = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+        d = ImageDraw.Draw(img)
 
     cx = fw * s // 2
     big = button.icon_only
@@ -300,6 +326,9 @@ def button_preview_png(button, theme=None) -> bytes:
         if button.sublabel:
             d.text((cx, cy + (15 if hd else 16) * s), button.sublabel, font=_hd_font(11 * s, 450) if hd else _font(7 * s),
                    fill=rgb(sub), anchor="mm")
+    if face is not None:
+        face.alpha_composite(img)
+        img = face
     buf = io.BytesIO()
     img.save(buf, "PNG")
     return buf.getvalue()

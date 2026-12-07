@@ -1,0 +1,36 @@
+{% extends "deck/auth/base.html" %}
+{% block title %}Create an account{% endblock %}
+{% block lockline %}{% if has_users %}Create an account to unlock your deck.{% else %}First start: create the first account.{% endif %}{% endblock %}
+{% block content %}
+<h1>Create an account</h1>
+<p class="muted mb-3">{% if has_users %}Each person who uses this deck can have their own login.{% else %}This first account can also open the admin (<code>/admin/</code>).{% endif %}</p>
+<form method="post" novalidate>
+  {% csrf_token %}
+  {% if form.non_field_errors %}<div class="alert alert-danger py-2 small">{{ form.non_field_errors|join:" " }}</div>{% endif %}
+  <div class="mb-3">
+    <label class="form-label small" for="id_username">Username</label>
+    <input class="form-control{% if form.username.errors %} is-invalid{% endif %}" id="id_username" name="username"
+           value="{{ form.username.value|default:'' }}" autocomplete="username" autofocus required>
+    <div class="invalid-feedback">{{ form.username.errors|join:" " }}</div>
+  </div>
+  <div class="mb-3">
+    <label class="form-label small" for="id_email">Email <span class="muted">(optional, for password reset codes)</span></label>
+    <input class="form-control{% if form.email.errors %} is-invalid{% endif %}" id="id_email" name="email" type="email"
+           value="{{ form.email.value|default:'' }}" autocomplete="email">
+    <div class="invalid-feedback">{{ form.email.errors|join:" " }}</div>
+  </div>
+  <div class="mb-3">
+    <label class="form-label small" for="id_password1">Password</label>
+    <input class="form-control{% if form.password1.errors %} is-invalid{% endif %}" id="id_password1" name="password1" type="password" autocomplete="new-password" required>
+    <div class="invalid-feedback">{{ form.password1.errors|join:" " }}</div>
+    <div class="form-text">At least 8 characters, not only numbers, not a common password.</div>
+  </div>
+  <div class="mb-3">
+    <label class="form-label small" for="id_password2">Repeat the password</label>
+    <input class="form-control{% if form.password2.errors %} is-invalid{% endif %}" id="id_password2" name="password2" type="password" autocomplete="new-password" required>
+    <div class="invalid-feedback">{{ form.password2.errors|join:" " }}</div>
+  </div>
+  <button class="btn btn-acc w-100 py-2"><i class="bi bi-person-plus me-1"></i>Create account and unlock</button>
+</form>
+{% if has_users %}<p class="muted text-center mt-3 mb-0">Already have one? <a href="/login/">Log in</a></p>{% endif %}
+{% endblock %}
