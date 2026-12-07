@@ -18,9 +18,8 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  # Throw-away values: CI has no .env. They are not secrets and are never flashed to a deck.
-  DJANGO_SECRET_KEY: ci-only-django-key-not-a-secret-0123456789abcdefghijklmnop
-  DECK_API_KEY: ci-only-deck-key
+  # CI has no .env. Each job makes throw-away DJANGO_SECRET_KEY / DECK_API_KEY values at run time
+  # ("Throw-away keys" step): written here, the test that looks for secrets in the code would find them.
   DJANGO_DEBUG: "0"
   PYTHONUTF8: "1"
 
@@ -45,6 +44,12 @@ jobs:
           allow-prereleases: true
           cache: pip
           cache-dependency-path: requirements.txt
+
+      - name: Throw-away keys
+        shell: bash
+        run: |
+          echo "DJANGO_SECRET_KEY=$(python -c 'import secrets; print(secrets.token_urlsafe(48))')" >> "$GITHUB_ENV"
+          echo "DECK_API_KEY=$(python -c 'import secrets; print(secrets.token_hex(16))')" >> "$GITHUB_ENV"
 
       - name: Install
         run: python -m pip install -r requirements.txt
@@ -95,6 +100,12 @@ jobs:
 
       - name: Install PlatformIO
         run: python -m pip install "$(grep -i '^platformio==' requirements.txt)"
+
+      - name: Throw-away keys
+        shell: bash
+        run: |
+          echo "DJANGO_SECRET_KEY=$(python -c 'import secrets; print(secrets.token_urlsafe(48))')" >> "$GITHUB_ENV"
+          echo "DECK_API_KEY=$(python -c 'import secrets; print(secrets.token_hex(16))')" >> "$GITHUB_ENV"
 
       - name: Throw-away .env
         run: |
