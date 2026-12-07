@@ -58,7 +58,7 @@ Each check, and the command that runs it (the same ones CI runs):
 4. **Open a pull request.** Its **title must be a Conventional Commit** (see the next section). The PR template has the checklist.
 5. **CI must be green**, then the PR is **squash-merged**. The PR title becomes the commit on the default branch and the changelog line.
 
-Don't edit `FW_VERSION`, `version.txt` or released CHANGELOG.md entries in a feature PR: the release does it.
+Don't edit `FW_VERSION`, `version.txt`, the versions in README.md or released CHANGELOG.md entries in a feature PR: the release does it.
 
 ## Commit messages and PR titles: Conventional Commits
 
@@ -103,7 +103,7 @@ A PR check (`PR title`) rejects other titles. The commits inside a PR can be any
 NDeck has **one version for the whole project**: the firmware, the manager and the docs ship together. It follows [Semantic Versioning](https://semver.org): `MAJOR.MINOR.PATCH`.
 
 - `FW_VERSION` in `src/main.cpp` is what the deck reports. The manager compares it with the deck: this is the green or amber badge.
-- `version.txt` and `.release-please-manifest.json` hold the same version, and a test checks that all three match.
+- `version.txt` and `.release-please-manifest.json` hold the same version, and so do the firmware and manager versions at the top of README.md (lines marked `x-release-please-version`). A test checks that they all match.
 - Decks with older firmware report two-part versions (`3.3`). The manager reads those as `3.3.0`.
 
 Releases are automated with [release-please](https://github.com/googleapis/release-please), in `.github/workflows/release.yml`:
@@ -111,7 +111,7 @@ Releases are automated with [release-please](https://github.com/googleapis/relea
 1. Each merge into the default branch updates one open pull request, **`chore: release X.Y.Z`**. It contains:
    - the next version, worked out from the commit types since the last release;
    - the new CHANGELOG.md entry: grouped by type, with the scope in bold and links to each commit and PR;
-   - the new version in `version.txt`, the manifest and `FW_VERSION`.
+   - the new version in `version.txt`, the manifest, `FW_VERSION` and README.md.
 2. When you want to release, **merge that pull request.** The workflow then:
    - tags `vX.Y.Z` and publishes a GitHub release with the same notes;
    - builds the firmware at the tag as a check;
