@@ -4,6 +4,13 @@ All notable changes to NDeck. The project follows [Semantic Versioning](https://
 New entries are written by release-please from the commit messages merged into `main` (see [CONTRIBUTING.md](CONTRIBUTING.md)).
 The manager's version tracker shows this file.
 
+## [3.3.1](https://github.com/erichm1/ndeck/compare/v3.3.0...v3.3.1) (2026-12-07)
+
+
+### Documentation
+
+* rich README with features, hardware, stack, API and project layout ([b4e2723](https://github.com/erichm1/ndeck/commit/b4e272347be5eb1ca333995ed10073ed934d5b5e))
+
 ## 3.3.0 (2026-12-07)
 
 > Matrix screen saver, steadier syncs
