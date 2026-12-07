@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f1511" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#f6fbf3" media="(prefers-color-scheme: light)">
+<meta name="color-scheme" content="dark light">
+<title>Log in · NDeck Remote</title>
+<link rel="manifest" href="/m/manifest.webmanifest">
+<link rel="icon" type="image/svg+xml" href="/static/deck/ndeck.svg">
+<link rel="stylesheet" href="/static/deck/m3.css">
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; min-height: 100%; background: var(--md-surface); color: var(--md-on-surface); }
+  body { font-family: Roboto, "Roboto Flex", system-ui, sans-serif; font-size: 14px; line-height: 20px; letter-spacing: .25px;
+         display: flex; flex-direction: column; justify-content: center; min-height: 100vh;
+         padding: calc(24px + env(safe-area-inset-top)) 24px calc(24px + env(safe-area-inset-bottom)); }
+  .wrap { width: 100%; max-width: 400px; margin: 0 auto; }
+  .logo { width: 72px; height: 72px; display: block; margin: 0 0 24px; filter: drop-shadow(0 4px 12px rgba(68,214,44,.25)); }
+  h1 { font-size: 28px; line-height: 36px; font-weight: 400; margin: 0 0 8px; }               /* headline-medium */
+  .lead { color: var(--md-on-surface-variant); margin: 0 0 32px; font-size: 16px; line-height: 24px; letter-spacing: .5px; }
+  /* outlined text field */
+  .field { position: relative; margin-bottom: 24px; }
+  .field input { width: 100%; height: 56px; padding: 16px; border: 1px solid var(--md-outline); border-radius: 4px;
+                 background: transparent; color: var(--md-on-surface); font: inherit; font-size: 16px; letter-spacing: .5px;
+                 outline: none; transition: border-color 150ms; caret-color: var(--md-primary); }
+  .field input:focus { border: 2px solid var(--md-primary); padding: 15px; }
+  .field label { position: absolute; left: 12px; top: 18px; padding: 0 4px; background: var(--md-surface); color: var(--md-on-surface-variant);
+                 font-size: 16px; line-height: 20px; pointer-events: none; transition: 150ms var(--md-ease); }
+  .field input:focus + label, .field input:not(:placeholder-shown) + label { top: -9px; font-size: 12px; line-height: 16px; }
+  .field input:focus + label { color: var(--md-primary); }
+  .field.error input { border-color: var(--md-error); }
+  .field.error label { color: var(--md-error); }
+  .support { font-size: 12px; line-height: 16px; letter-spacing: .4px; padding: 4px 16px 0; color: var(--md-error); }
+  /* filled button */
+  .btn { width: 100%; height: 48px; border: 0; border-radius: 24px; background: var(--md-primary); color: var(--md-on-primary);
+         font: inherit; font-size: 14px; font-weight: 500; letter-spacing: .1px; display: flex; align-items: center; justify-content: center;
+         gap: 8px; cursor: pointer; position: relative; overflow: hidden; }
+  .btn::before { content: ""; position: absolute; inset: 0; background: currentColor; opacity: 0; transition: opacity 150ms; }
+  .btn:active::before { opacity: .12; }
+  .btn svg { width: 18px; height: 18px; fill: currentColor; }
+  .note { margin-top: 24px; text-align: center; color: var(--md-on-surface-variant); font-size: 12px; line-height: 16px; letter-spacing: .4px; }
+  .banner { border-radius: 12px; padding: 12px 16px; margin-bottom: 24px; background: var(--md-secondary-container); color: var(--md-on-secondary-container); }
+  .banner.err { background: var(--md-error-container); color: var(--md-on-error-container); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <svg class="logo" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#44d62c"/><g fill="#0b0b0c"><rect x="16" y="13" width="9" height="31"/><rect x="39" y="13" width="9" height="31"/><polygon points="16,13 25,13 48,44 39,44"/><circle cx="24" cy="52" r="2.5"/><circle cx="32" cy="52" r="2.5"/><circle cx="40" cy="52" r="2.5"/></g></svg>
+  <h1>NDeck Remote</h1>
+  <p class="lead">Log in to use your deck from this phone. The deck unlocks as soon as you're in.</p>
+  {% if logged_out %}<div class="banner">You logged out. The deck is locked.</div>{% endif %}
+  {% if error and "Too many" in error %}<div class="banner err">{{ error }}</div>{% endif %}
+  <form method="post" novalidate>
+    {% csrf_token %}
+    <input type="hidden" name="next" value="{{ next|default:'/m/' }}">
+    <div class="field{% if error %} error{% endif %}">
+      <input id="username" name="username" value="{{ username }}" placeholder=" " autocomplete="username" autocapitalize="none" required>
+      <label for="username">Username or email</label>
+    </div>
+    <div class="field{% if error %} error{% endif %}">
+      <input id="password" name="password" type="password" placeholder=" " autocomplete="current-password" required>
+      <label for="password">Password</label>
+      {% if error and "Too many" not in error %}<div class="support">{{ error }}</div>{% endif %}
+    </div>
+    <button class="btn"><svg viewBox="0 -960 960 960"><path d="M240-640h360v-80q0-50-35-85t-85-35q-50 0-85 35t-35 85h-80q0-83 58.5-141.5T480-920q83 0 141.5 58.5T680-720v80h40q33 0 56.5 23.5T800-560v400q0 33-23.5 56.5T720-80H240q-33 0-56.5-23.5T160-160v-400q0-33 23.5-56.5T240-640Zm240 360q33 0 56.5-23.5T560-360q0-33-23.5-56.5T480-440q-33 0-56.5 23.5T400-360q0 33 23.5 56.5T480-280Z"/></svg>Log in and unlock</button>
+  </form>
+  <p class="note">New account or forgotten password: on the PC that runs the manager.</p>
+</div>
+</body>
+</html>

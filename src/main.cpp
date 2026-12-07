@@ -194,7 +194,9 @@ bool   claudeOn = false;     // clock screen shows Claude Code usage on the PC (
 bool   claudeDue = true;
 volatile bool claudeBusy = false, claudeReady = false;   // a Claude usage download is running
 volatile bool lockBusy = false, lockReady = false;       // a lock check (GET /api/board/lock/) is running
-struct LockInfo { bool l = true; char u[17] = ""; char c[8] = ""; char cu[17] = ""; uint16_t ct = 0; };
+struct LockInfo { bool l = true; char u[17] = ""; char c[8] = ""; char cu[17] = ""; uint16_t ct = 0; char a = 0; };
+char appsOn = 0;                                          // the apps using the deck: 'D' web panel, 'P' phone, 'B' both
+void drawAppsIcon();
 LockInfo lockNew;                                         // the state a lock check (or a sync) brought
 uint32_t otaSlotSize();                                   // firmware update over WiFi (see otaTask)
 bool cfgLive = false;                                     // parseConfig is reading a config that a sync just sent
@@ -657,6 +659,7 @@ bool parseConfigBody(fs::File& input, String& err) {
     strlcpy(in.c, lk["c"] | "", sizeof(in.c));
     strlcpy(in.cu, lk["cu"] | "", sizeof(in.cu));
     in.ct = lk["ct"] | 0;
+    in.a = ((const char*)(lk["a"] | ""))[0];
     lockNew = in;
     lockReady = true;                                  // applied by lockTick (it may redraw the screen)
   }
@@ -1233,6 +1236,7 @@ static const int GEAR_X = 196;      // left edge of the settings gear (28px)
 static const int WIFI_X = 238;      // left edge of wifi bars
 static const int BT_X   = 272;      // centre of bluetooth rune
 static const int NAV_W  = 44;       // touch zone width of < and >
+static const int APPS_X = 282;      // left edge of the apps tile (D / P / B), right of the BT rune
 
 int rssiToLevel(int rssi) {
   if (rssi > -55) return 4;
@@ -1270,6 +1274,22 @@ void drawWifiIcon() {
     tft.drawLine(x, ICON_Y - 9, x + 8, ICON_Y - 1, BAD_COL);
     tft.drawLine(x + 8, ICON_Y - 9, x, ICON_Y - 1, BAD_COL);
   }
+}
+
+// which apps use the deck (the manager says, with the lock check): D the web panel on the PC,
+// P the phone remote, B both. A small tile right of the Bluetooth rune; nothing when none is open.
+void drawAppsIcon() {
+  if (deckHidden() || toastUntil || inSettings) return;
+  int y = ICON_Y - 8;
+  tft.fillRect(APPS_X, y, 13, 17, barBg());
+  if (appsOn != 'D' && appsOn != 'P' && appsOn != 'B') return;
+  uint16_t c = appsOn == 'D' ? 0x3D9F : appsOn == 'P' ? 0x46A5 : 0xFD20;   // blue, green, amber
+  tft.fillRoundRect(APPS_X, y, 13, 17, 3, c);
+  char t[2] = {appsOn, 0};
+  tft.setTextFont(2);
+  tft.setTextDatum(MC_DATUM);
+  tft.setTextColor(TFT_BLACK, c);
+  tft.drawString(t, APPS_X + 7, ICON_Y + 1);
 }
 
 // short message over the top bar (e.g. "Opening Discord on the PC")
@@ -1451,6 +1471,7 @@ void drawBar() {
   drawIcon(I_bedtime, SLEEP_X, 0, theme == TH_EINK ? TFT_BLACK : 0xBDFF, barBg());   // clock screen now
   drawWifiIcon();
   drawBtIcon();
+  drawAppsIcon();
 }
 
 bool pageOnScreen = false;    // the deck page is showing: page changes need no full clear
@@ -4375,6 +4396,7 @@ void drawLockScreen() {
   tft.drawString("NDeck", 34, BAR_H / 2);
   drawWifiIcon();
   drawBtIcon();
+  drawAppsIcon();
   drawShield(SCR_W / 2, LK_BADGE_Y, LK_RED, false);
   drawLockBox(false);
   drawLockInfo();
@@ -4415,6 +4437,11 @@ void lockApply(const LockInfo& in) {
   lockHeard = true;
   lockFails = 0;
   lockUser = in.u;
+  if (in.a != appsOn) {
+    appsOn = in.a;
+    Serial.printf("apps: %s\n", appsOn == 'D' ? "web panel" : appsOn == 'P' ? "phone" : appsOn == 'B' ? "web panel + phone" : "none");
+    drawAppsIcon();
+  }
   bool codeChanged = strcmp(resetCode, in.c) != 0;
   strlcpy(resetCode, in.c, sizeof(resetCode));
   strlcpy(resetFor, in.cu, sizeof(resetFor));
@@ -4434,6 +4461,7 @@ void lockTask(void*) {
       strlcpy(lockNew.c, doc["c"] | "", sizeof(lockNew.c));
       strlcpy(lockNew.cu, doc["cu"] | "", sizeof(lockNew.cu));
       lockNew.ct = doc["ct"] | 0;
+      lockNew.a = ((const char*)(doc["a"] | ""))[0];
       if (lockNew.l != locked) Serial.printf("lock: poll says l=%d u=%s\n", (int)lockNew.l, lockNew.u);
       lockReady = true;
     } else code = -2;
@@ -4494,6 +4522,7 @@ void lockTick() {
   // failed count: a check that waited for its turn behind a slow download proves nothing.
   if (!locked && lockHeard && lockFails >= LOCK_FAILS && millis() - lockOkAt > LOCK_SILENT_MS && pcUrl.length()) {
     lockUser = "";
+    appsOn = 0;                                        // no manager, no apps
     Serial.printf("lock: no answer from the manager for %lu ms (last http %d)\n", (unsigned long)(millis() - lockOkAt), lockHttp);
     setLock(true, "the NDeck Manager stopped answering");
   }
@@ -4515,6 +4544,7 @@ void handleLock() {
   strlcpy(in.c, server.arg("c").c_str(), sizeof(in.c));
   strlcpy(in.cu, server.arg("cu").c_str(), sizeof(in.cu));
   in.ct = server.arg("ct").toInt();
+  in.a = server.arg("a")[0];
   Serial.printf("lock: pushed by %s: l=%s u=%s\n", server.client().remoteIP().toString().c_str(), server.arg("l").c_str(), in.u);
   sendOk(in.l ? "locked" : "unlocked");
   lockApply(in);

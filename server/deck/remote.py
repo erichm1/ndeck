@@ -1,0 +1,191 @@
+"""Phone remote: a web app (PWA) at /m/ to use the deck from a phone on the same WiFi.
+
+The phone talks to the manager, never to the deck: the manager has the pages and the key pictures,
+the login (logging in on the phone unlocks the deck, as on this PC) and the deck's API key, which
+stays on this PC. Only what the remote needs is open to the network (middleware.LAN_ALLOWED), and
+all of it needs a logged-in user (LoginRequiredMiddleware).
+
+  GET  /m/                       the app (installable: manifest.webmanifest, sw.js, icon-*.png: the NDeck logo)
+  GET  /api/remote/              device, lock state, pages and keys (with picture links)
+  GET  /api/remote/key/<id>.png  a key as the deck draws it
+  POST /api/remote/press/        {"page": n, "index": 0..11}  press a key on the deck
+  POST /api/remote/page/         {"page": n}                  show a page on the deck
+  POST /api/remote/brightness/   {"value": 10..100}
+"""
+import hashlib
+import io
+from functools import lru_cache
+
+from django.contrib.auth import get_user
+from django.http import HttpResponse
+from django.shortcuts import render
+from django.views.decorators.cache import never_cache
+from PIL import Image, ImageDraw
+from rest_framework.decorators import api_view
+from rest_framework.response import Response
+
+from . import lock
+from .board import BoardClient, BoardError
+from .icons import button_preview_png, key_opacity
+from .models import Button, Device
+from .serializers import BrightnessSerializer, PressSerializer
+
+
+def _device():
+    return Device.objects.first()
+
+
+def _key_version(b):
+    """Changes when anything drawn on the key changes: the phone then loads the new picture."""
+    d = b.page.device
+    sig = "|".join(str(getattr(b, f.attname)) for f in b._meta.concrete_fields)
+    sig += f"|{d.theme}|{d.icons_only}|{d.key_opacity}|{d.wallpaper_keys_id}"
+    return hashlib.md5(sig.encode()).hexdigest()[:10]
+
+
+@never_cache
+def app(request):
+    return render(request, "deck/remote.html", {"user": request.user})
+
+
+def manifest(request):
+    import json
+    data = {
+        "name": "NDeck Remote", "short_name": "NDeck", "start_url": "/m/", "scope": "/m/",
+        "display": "standalone", "orientation": "any", "background_color": "#0f1511", "theme_color": "#0f1511",
+        "description": "Use your NDeck from your phone",
+        "icons": [{"src": f"/m/icon-{s}.png", "sizes": f"{s}x{s}", "type": "image/png", "purpose": "any"}
+                  for s in (192, 512)]
+                 + [{"src": f"/m/icon-maskable-{s}.png", "sizes": f"{s}x{s}", "type": "image/png", "purpose": "maskable"}
+                    for s in (192, 512)]
+                 + [{"src": "/static/deck/ndeck.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any"}],
+    }
+    return HttpResponse(json.dumps(data), content_type="application/manifest+json")
+
+
+SW = """// NDeck Remote: keeps the app's shell for a quick start; everything live comes from the manager.
+const CACHE = 'ndeck-remote-v1';
+self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(['/m/'])).catch(() => {})); self.skipWaiting(); });
+self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
+self.addEventListener('fetch', e => {
+  const u = new URL(e.request.url);
+  if (e.request.method !== 'GET' || u.pathname !== '/m/') return;      // the API is always live
+  e.respondWith(fetch(e.request).catch(() => caches.match('/m/')));
+});
+"""
+
+
+def service_worker(request):
+    r = HttpResponse(SW, content_type="application/javascript")
+    r["Service-Worker-Allowed"] = "/m/"
+    r["Cache-Control"] = "no-cache"
+    return r
+
+
+LOGO_GREEN, LOGO_INK = "#44d62c", "#0b0b0c"
+
+
+def _draw_logo(d, x0, y0, k):
+    """The NDeck mark from static/deck/ndeck.svg (64 x 64 units: the N and three dots), at x0, y0, k px per unit."""
+    p = lambda x, y: (x0 + x * k, y0 + y * k)
+    d.rectangle([p(16, 13), p(25, 44)], fill=LOGO_INK)
+    d.rectangle([p(39, 13), p(48, 44)], fill=LOGO_INK)
+    d.polygon([p(16, 13), p(25, 13), p(48, 44), p(39, 44)], fill=LOGO_INK)
+    for cx in (24, 32, 40):
+        d.ellipse([p(cx - 2.5, 49.5), p(cx + 2.5, 54.5)], fill=LOGO_INK)
+
+
+@lru_cache(maxsize=8)
+def _icon(size, maskable=False):
+    """The app icon: the NDeck logo, drawn here (no image file or SVG renderer needed).
+    any: the logo's rounded green tile on transparent corners. maskable: green to the edges with the
+    mark inside Android's safe zone (the launcher cuts it to a circle, squircle...)."""
+    s = size * 4                                            # drawn large, scaled down: smooth edges
+    img = Image.new("RGBA", (s, s), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    if maskable:
+        d.rectangle([0, 0, s, s], fill=LOGO_GREEN)
+        k = s * 0.62 / 64                                   # the mark at 62%: well inside the 80% safe circle
+        _draw_logo(d, (s - 64 * k) / 2, (s - 64 * k) / 2 + k * 1.5, k)
+    else:
+        k = s / 64
+        d.rounded_rectangle([0, 0, s - 1, s - 1], radius=14 * k, fill=LOGO_GREEN)
+        _draw_logo(d, 0, 0, k)
+    img = img.resize((size, size), Image.LANCZOS)
+    buf = io.BytesIO()
+    img.save(buf, "PNG")
+    return buf.getvalue()
+
+
+def icon(request, size, kind=""):
+    if size not in (192, 512):
+        return HttpResponse(status=404)
+    return HttpResponse(_icon(size, kind == "maskable"), content_type="image/png",
+                        headers={"Cache-Control": "max-age=86400"})
+
+
+@api_view(["GET"])
+def state(request):
+    """Everything the phone shows: the device, the lock, and its pages with their keys."""
+    device = _device()
+    if device is None:
+        return Response({"device": None, "pages": []})
+    s = lock.state()
+    seen = lock.deck_seen_seconds(device)
+    pages = []
+    for i, page in enumerate(device.pages.prefetch_related("buttons")):
+        keys = {}
+        for b in page.buttons.all():
+            if b.position < 12:
+                keys[b.position] = {"id": b.id, "label": b.label, "action": b.action,
+                                    "img": f"/api/remote/key/{b.id}.png?v={_key_version(b)}"}
+        pages.append({"index": i, "name": page.name, "keys": [keys.get(p) for p in range(12)]})
+    return Response({
+        "device": {"id": device.id, "name": device.name, "theme": device.theme,
+                   "firmware": (device.last_status or {}).get("firmware"),
+                   "last_sync": device.last_sync},
+        "lock": {"locked": s["locked"], "user": s["user"], "deck_online": seen is not None and seen < 60},
+        "you": get_user(request._request).get_username(),   # from the session (DRF's user is None here)
+        "pages": pages,
+    })
+
+
+def key_png(request, button_id):
+    b = Button.objects.select_related("page__device").filter(pk=button_id).first()
+    if b is None:
+        return HttpResponse(status=404)
+    png = button_preview_png(b, opacity=key_opacity(b.page.device))
+    return HttpResponse(png, content_type="image/png", headers={"Cache-Control": "max-age=604800"})
+
+
+def _call(fn, *args):
+    try:
+        return Response(fn(*args) or {"result": "ok"})
+    except BoardError as e:
+        msg = str(e)
+        if "423" in msg:
+            msg = "The deck is locked: log in on the manager"
+        elif "cannot reach" in msg:
+            msg = "Can't reach the deck: is it on, and on this WiFi?"
+        return Response({"error": msg}, status=502)
+
+
+@api_view(["POST"])
+def press(request):
+    s = PressSerializer(data=request.data)
+    s.is_valid(raise_exception=True)
+    return _call(BoardClient(_device()).press, s.validated_data["page"], s.validated_data["index"])
+
+
+@api_view(["POST"])
+def page(request):
+    s = PressSerializer(data={"page": request.data.get("page"), "index": 0})
+    s.is_valid(raise_exception=True)
+    return _call(BoardClient(_device()).show_page, s.validated_data["page"])
+
+
+@api_view(["POST"])
+def brightness(request):
+    s = BrightnessSerializer(data=request.data)
+    s.is_valid(raise_exception=True)
+    return _call(BoardClient(_device()).brightness, s.validated_data["value"])

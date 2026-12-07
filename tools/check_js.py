@@ -12,7 +12,8 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-PAGES = [ROOT / "server" / "deck" / "templates" / "deck" / "index.html"]
+PAGES = [ROOT / "server" / "deck" / "templates" / "deck" / "index.html",
+         ROOT / "server" / "deck" / "templates" / "deck" / "remote.html"]
 SCRIPT = re.compile(r"<script(?P<attrs>[^>]*)>(?P<body>.*?)</script>", re.S | re.I)
 
 

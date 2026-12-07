@@ -57,6 +57,7 @@ MIDDLEWARE = [
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'deck.middleware.LoginRequiredMiddleware',
+    'deck.clients.ClientSeenMiddleware',          # which apps use the deck: D / P / B on its screen
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
 ]
@@ -159,6 +160,7 @@ DECK_HOSTNAME = os.environ.get('DECK_HOSTNAME', 'ndeck')      # .env: the deck's
 # ---- Login (web panel) and the deck lock ----
 # The web panel needs a login, and the deck works only while someone is logged in (see deck/lock.py).
 DECK_REQUIRE_LOGIN = dotenv.flag('DECK_REQUIRE_LOGIN', True)
+DECK_PHONE_REMOTE = dotenv.flag('DECK_PHONE_REMOTE', True)   # the phone remote at /m/ from the WiFi (needs the login)
 SESSION_COOKIE_AGE = int(float(os.environ.get('DECK_SESSION_HOURS', '12') or 12) * 3600)
 LOGIN_URL = '/login/'
 LOGIN_REDIRECT_URL = '/'

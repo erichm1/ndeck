@@ -17,8 +17,9 @@
     <label class="form-label small" for="password">Password</label>
     <input class="form-control" id="password" name="password" type="password" autocomplete="current-password" required>
   </div>
-  <div class="text-end mb-3"><a href="/recover/" class="small">Forgot your password?</a></div>
+  {% if not lan %}<div class="text-end mb-3"><a href="/recover/" class="small">Forgot your password?</a></div>{% endif %}
   <button class="btn btn-acc w-100 py-2"><i class="bi bi-unlock me-1"></i>Log in and unlock</button>
 </form>
-<p class="muted text-center mt-3 mb-0">No account yet? <a href="/register/">Create one</a></p>
+{% if lan %}<p class="muted text-center mt-3 mb-0 small">New account or forgotten password: on the PC that runs the manager.</p>
+{% else %}<p class="muted text-center mt-3 mb-0">No account yet? <a href="/register/">Create one</a></p>{% endif %}
 {% endblock %}

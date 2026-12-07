@@ -14,7 +14,14 @@ from . import lock
 User = get_user_model()
 
 
+def _lan(request):
+    from .middleware import LOCAL
+    return request.META.get("REMOTE_ADDR") not in LOCAL
+
+
 def _next(request, default="/"):
+    if default == "/" and _lan(request):
+        default = "/m/"                              # from the phone: only the remote is open
     nxt = request.POST.get("next") or request.GET.get("next") or default
     return nxt if url_has_allowed_host_and_scheme(nxt, {request.get_host()}) else default
 
@@ -27,6 +34,7 @@ def _sign_in(request, user):
 
 def _page(request, template, **ctx):
     ctx.setdefault("has_users", User.objects.exists())
+    ctx.setdefault("lan", _lan(request))             # from the phone: register / recover are on the PC only
     ctx.setdefault("next", _next(request, ""))
     return render(request, f"deck/auth/{template}", ctx)
 
@@ -35,19 +43,22 @@ def login_view(request):
     if request.user.is_authenticated:
         return redirect(_next(request))
     error = ""
-    if request.method == "POST":
+    if request.method == "POST" and _too_many_tries(request):
+        error = "Too many wrong passwords. Wait 10 minutes and try again."
+    elif request.method == "POST":
         ident = request.POST.get("username", "").strip()
         found = _find_user(ident)                  # a username or an email
         user = auth.authenticate(request, username=found.get_username() if found else ident,
                                  password=request.POST.get("password", ""))
         if user is None:
+            _note_failed_try(request)
             error = "Wrong username or password."
         else:
             _sign_in(request, user)
             return redirect(_next(request))
     if not User.objects.exists():
         return redirect("/register/")              # first start: make the first account
-    return _page(request, "login.html", error=error, username=request.POST.get("username", ""),
+    return _page(request, "login_phone.html" if _lan(request) else "login.html", error=error, username=request.POST.get("username", ""),
                  reset_done=request.GET.get("reset") == "1", logged_out=request.GET.get("out") == "1")
 
 
@@ -55,7 +66,30 @@ def login_view(request):
 def logout_view(request):
     auth.logout(request)
     lock.push()
-    return redirect("/login/?out=1")
+    return redirect("/login/?out=1" + ("&next=/m/" if _lan(request) else ""))
+
+
+LOGIN_TRIES = 8                 # wrong passwords from one address ...
+LOGIN_WINDOW = 10 * 60          # ... within this many seconds: wait that long
+
+
+def _tries_key(request):
+    return "login-fails:" + request.META.get("REMOTE_ADDR", "?")
+
+
+def _too_many_tries(request):
+    from django.core.cache import cache
+    return cache.get(_tries_key(request), 0) >= LOGIN_TRIES
+
+
+def _note_failed_try(request):
+    from django.core.cache import cache
+    key = _tries_key(request)
+    cache.add(key, 0, LOGIN_WINDOW)
+    try:
+        cache.incr(key)
+    except ValueError:
+        cache.set(key, 1, LOGIN_WINDOW)
 
 
 class RegisterForm(forms.Form):

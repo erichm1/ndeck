@@ -72,8 +72,10 @@ def state():
 
 def board_state():
     """Short keys for the deck (little RAM)."""
+    from . import clients
     s = state()
-    return {"l": int(s["locked"]), "u": s["user"][:16], "c": s["code"], "cu": s["code_user"][:16], "ct": s["code_ttl"]}
+    return {"l": int(s["locked"]), "u": s["user"][:16], "c": s["code"], "cu": s["code_user"][:16], "ct": s["code_ttl"],
+            "a": "" if s["locked"] else clients.active()}      # the apps in use: D, P, B (clients.py)
 
 
 def note_deck_seen(device):

@@ -1,0 +1,39 @@
+/* NDeck phone remote: Material Design 3 color roles (seed: NDeck green #36C26B), dark and light,
+   the type scale, motion and shapes. Used by /m/ (remote.html) and the phone's login page. */
+/* ---- Material Design 3 color roles (seed: NDeck green #36C26B), dark and light ---- */
+:root {
+  --md-primary: #6fdc8c; --md-on-primary: #003919; --md-primary-container: #005226; --md-on-primary-container: #8bf9a6;
+  --md-secondary-container: #384b3b; --md-on-secondary-container: #d2e8d3;
+  --md-error: #ffb4ab; --md-on-error: #690005; --md-error-container: #93000a; --md-on-error-container: #ffdad6;
+  --md-surface: #0f1511; --md-on-surface: #dfe4dc; --md-on-surface-variant: #c0c9bf;
+  --md-surface-container-low: #171d18; --md-surface-container: #1b211c; --md-surface-container-high: #252b26;
+  --md-surface-container-highest: #303631;
+  --md-outline: #8a938a; --md-outline-variant: #404941;
+  --md-inverse-surface: #dfe4dc; --md-inverse-on-surface: #2c322d; --md-inverse-primary: #1a6c38;
+  /* motion and shape */
+  --md-ease: cubic-bezier(.2, 0, 0, 1); --md-ease-emph: cubic-bezier(.05, .7, .1, 1);
+  --md-shape-s: 8px; --md-shape-m: 12px; --md-shape-l: 16px; --md-shape-xl: 28px;
+}
+@media (prefers-color-scheme: light) {
+  :root {
+    --md-primary: #1a6c38; --md-on-primary: #ffffff; --md-primary-container: #a3f5b2; --md-on-primary-container: #00210c;
+    --md-secondary-container: #d2e8d3; --md-on-secondary-container: #0d1f12;
+    --md-error: #ba1a1a; --md-on-error: #ffffff; --md-error-container: #ffdad6; --md-on-error-container: #410002;
+    --md-surface: #f6fbf3; --md-on-surface: #181d19; --md-on-surface-variant: #414941;
+    --md-surface-container-low: #f0f5ed; --md-surface-container: #eaefe7; --md-surface-container-high: #e4eae2;
+    --md-surface-container-highest: #dfe4dc;
+    --md-outline: #717970; --md-outline-variant: #c0c9bf;
+    --md-inverse-surface: #2c322d; --md-inverse-on-surface: #edf2ea; --md-inverse-primary: #88d89b;
+  }
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html { background: var(--md-surface); color: var(--md-on-surface);
+       font-family: Roboto, "Roboto Flex", system-ui, -apple-system, "Segoe UI", sans-serif; }
+svg.i { width: 24px; height: 24px; fill: currentColor; flex: none; display: block; }
+button { font: inherit; color: inherit; }
+.title-large { font-size: 22px; line-height: 28px; font-weight: 400; letter-spacing: 0; }
+.title-medium { font-size: 16px; line-height: 24px; font-weight: 500; letter-spacing: .15px; }
+.label-large { font-size: 14px; line-height: 20px; font-weight: 500; letter-spacing: .1px; }
+.label-medium { font-size: 12px; line-height: 16px; font-weight: 500; letter-spacing: .5px; }
+.body-small { font-size: 12px; line-height: 16px; letter-spacing: .4px; }
+

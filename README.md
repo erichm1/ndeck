@@ -45,6 +45,7 @@ Both are released together under one version. See [Releases and versions](#relea
 - [Configuration (.env)](#configuration-env)
 - [WiFi](#wifi)
 - [NDeck Manager](#ndeck-manager)
+- [Phone remote (web app)](#phone-remote-web-app)
 - [Customise in code](#customise-in-code)
 - Feature reference:
   [help & firmware badge](#help-center-guided-tour-and-firmware-badge) ·
@@ -268,6 +269,40 @@ The search bar uses the same query syntax as ante's log search. Terms are separa
 For example, `error:true since:24h` lists the syncs that failed today. The admin's **Sync logs** search box takes the same queries. The newest 1000 logs are kept.
 
 ---
+
+## Phone remote (web app)
+
+Use the deck from your phone on the same WiFi. You get its keys and pages, now playing and brightness.
+
+1. Find this PC's address: run `ipconfig` and look for the *IPv4 Address*, for example `192.168.1.4`.
+2. On the phone, open **`http://192.168.1.4:8000/m/`** and log in with your NDeck account. That unlocks the
+   deck, like logging in on the PC.
+3. Install it: Chrome menu **⋮** → **Add to Home screen**.
+
+What it does:
+- **Keys**: tap a key to press it on the deck, with a short vibration and a green or red flash. Swipe left or right
+  for the next or previous page. The sync button in the top bar makes the deck follow the page you pick.
+- **One screen**: Material Design 3 (light or dark, as the phone is set). The keys grow to fill the space, so there
+  is nothing to scroll; in landscape, now playing and brightness sit beside the keys.
+- **Now playing**: song, cover, previous / play-pause / next.
+- **Brightness** of the deck, and the lock and online status at the top.
+- **On the deck**: a letter tile right of the Bluetooth sign shows which app is in use: **D** (blue) the web panel on
+  the PC, **P** (green) the phone, **B** (amber) both. An app counts while it's open: the phone up to 30 s after you
+  leave it, the web panel up to 75 s after you close its tab. It shows at once when an app opens, and goes away
+  at the deck's next lock check (every 15 s).
+
+Notes:
+- The phone talks to the manager, never to the deck, so the deck's API key stays on the PC. From the WiFi only the
+  remote answers (`/m/`, `/api/remote/`, now playing, login). The web panel, settings, sync and register / forgot
+  password stay on the PC. Every change needs the page's CSRF token, and 8 wrong passwords from one address wait
+  10 minutes.
+- It's plain HTTP on your home WiFi: the password crosses the WiFi unencrypted when you log in (then only the
+  session cookie does). Without HTTPS, Chrome adds a home-screen shortcut that opens in a browser tab. For a
+  full-screen app while developing, open `chrome://flags/#unsafely-treat-insecure-origin-as-secure` on the
+  phone, add `http://192.168.1.4:8000`, restart Chrome, then add it to the home screen again.
+- The keys are the ones in the manager: sync after changing them, so the deck has the same.
+- `DECK_PHONE_REMOTE=0` in `.env` turns it off. It is never open while the login is off (`DECK_REQUIRE_LOGIN=0`).
+- Windows Firewall must let the phone reach port 8000. Allow Python on *private* networks when Windows asks.
 
 ## Customise in code
 
@@ -499,9 +534,10 @@ The manager's API lives at `/api/` (Django REST Framework). The Django admin is 
 | `/api/icons/` | Material icon search and PNGs |
 | `/api/stocks/` · `/api/nowplaying/` · `/api/claude/usage/` | Data shown on the clock screen and in the web page |
 | `/api/board/…` · `/api/launch/<id>/` | Endpoints the deck calls. They need the deck's API key |
+| `/api/remote/…` · `/m/` | The phone remote: state, key pictures, press, page, brightness (login) |
 
-The manager has no login: only this PC can use the web page and the API. From other devices, only the endpoints
-the deck calls answer, and only with the API key. The deck has its own small API at `http://ndeck.local/api/`
+The web panel and its API need a login and answer only on this PC. From other devices on the network, only the
+endpoints the deck calls (with its API key) and the [phone remote](#phone-remote-web-app) (with a login) answer. The deck has its own small API at `http://ndeck.local/api/`
 (`info`, `services`…). Every change sent to it (`POST`) needs the `X-Api-Key` header.
 
 ---

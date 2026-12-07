@@ -1,9 +1,12 @@
-"""The manager listens on the network only so the deck can ask it to open programs.
-Everything except the launch endpoint stays reachable from this PC only."""
+"""The manager listens on the network for the deck (it opens programs, checks the lock...) and for
+the phone remote (remote.py, /m/). Everything else, the web panel included, stays on this PC only."""
 from django.http import JsonResponse
 
 LOCAL = {"127.0.0.1", "::1", "::ffff:127.0.0.1"}
-LAN_ALLOWED = ("/api/launch/", "/api/board/")       # deck -> manager calls (API key)
+DECK_ONLY = ("/api/launch/", "/api/board/")         # deck -> manager calls (API key)
+# the phone remote (all of it needs a login: LoginRequiredMiddleware); off with DECK_PHONE_REMOTE=0
+PHONE = ("/m/", "/api/remote/", "/api/nowplaying/", "/login/", "/logout/", "/static/")
+LAN_ALLOWED = DECK_ONLY + PHONE
 
 
 class LocalOnlyMiddleware:
@@ -11,9 +14,22 @@ class LocalOnlyMiddleware:
         self.get_response = get_response
 
     def __call__(self, request):
-        if request.META.get("REMOTE_ADDR") not in LOCAL and not request.path.startswith(LAN_ALLOWED):
-            return JsonResponse({"error": "the Deck Manager only accepts this from the PC it runs on"},
-                                status=403)
+        if request.META.get("REMOTE_ADDR") not in LOCAL:
+            from django.conf import settings
+            phone = getattr(settings, "DECK_PHONE_REMOTE", True) and getattr(settings, "DECK_REQUIRE_LOGIN", True)
+            allowed = LAN_ALLOWED if phone else DECK_ONLY       # never without a login
+            if not request.path.startswith(allowed):
+                return JsonResponse({"error": "the Deck Manager only accepts this from the PC it runs on"},
+                                    status=403)
+            # From the network, a change needs the page's CSRF token (the deck's calls use its API key).
+            # DRF checks CSRF only with SessionAuthentication, which this API doesn't use: another
+            # site open on the phone could otherwise send a POST with the phone's login.
+            if (request.method not in ("GET", "HEAD", "OPTIONS")
+                    and not request.path.startswith(("/api/board/", "/api/launch/"))):
+                from django.middleware.csrf import CsrfViewMiddleware
+                refused = CsrfViewMiddleware(self.get_response).process_view(request, None, (), {})
+                if refused is not None:
+                    return JsonResponse({"error": "refused: reload the page and try again (CSRF)"}, status=403)
         return self.get_response(request)
 
 
