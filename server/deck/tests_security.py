@@ -18,6 +18,18 @@ User = get_user_model()
 PASSWORD = "deck-pass-2026!"
 
 
+
+_real_push = lock.push                      # LockPushTests checks the real one
+_no_push = mock.patch("deck.lock.push")     # never a real deck (clients.py pushes when an app opens)
+
+
+def setUpModule():
+    _no_push.start()
+
+
+def tearDownModule():
+    _no_push.stop()
+
 class LoginTestCase(TestCase):
     def setUp(self):
         p = mock.patch("deck.lock.push")          # never call a real deck
@@ -142,7 +154,7 @@ class LockPushTests(TestCase):
         Device.objects.create(host="a.test")
         Device.objects.create(host="b.test")
         with mock.patch.object(BoardClient, "_request") as req:
-            lock.push(sync=True)
+            _real_push(sync=True)
         self.assertEqual(req.call_count, 2)
         self.assertEqual(req.call_args[0][:2], ("POST", "/api/lock"))
         self.assertEqual(req.call_args[1]["data"]["l"], 1)

@@ -195,7 +195,7 @@ class DeviceAdmin(admin.ModelAdmin):
     def sync_to_board(self, request, queryset):
         for device in queryset:
             try:
-                r = BoardClient(device).sync(int(request.get_port() or 8000), source="admin")
+                r = BoardClient(device).sync(int(request.get_port() or 8000), source="admin", client="desktop")
                 messages.success(request, f"{device}: synced {r['pages']} pages and {r['icons']} icons")
                 if r.get("warning"):
                     messages.warning(request, r["warning"])
@@ -288,11 +288,11 @@ class ProfileAdmin(admin.ModelAdmin):
 class SyncLogAdmin(admin.ModelAdmin):
     """The search box takes the same query syntax as the Logs tab (deck/log_query.py),
     e.g. error:true since:24h  or  status:>=400 duration:>10000."""
-    list_display = ["created_at", "device", "result", "status_code", "duration", "pages", "icons", "icons_sent",
-                    "source", "short_error"]
-    list_filter = ["ok", "source", "device"]
+    list_display = ["created_at", "device", "action", "client", "result", "status_code", "duration", "pages", "icons",
+                    "icons_sent", "source", "short_error"]
+    list_filter = ["ok", "action", "client", "source", "device"]
     search_fields = ["error"]          # replaced by the query syntax in get_search_results
-    search_help_text = "Query: status:>=400  error:true  since:24h  duration:>5000  step:/api/icons  json.pc_url:192.168  or any word"
+    search_help_text = "Query: client:phone  action:press  status:>=400  error:true  since:24h  duration:>5000  step:/api/icons  json.pc_url:192.168  or any word"
     date_hierarchy = "created_at"
     readonly_fields = [f.name for f in SyncLog._meta.fields] + ["steps_table"]
     exclude = ["steps"]

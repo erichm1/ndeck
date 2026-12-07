@@ -251,7 +251,7 @@ This is a web app for editing pages and buttons, uploading your own icons, and s
 **Easiest start:** double-click **`start_manager.bat`**. It opens http://127.0.0.1:8000 and listens on the network so the deck can open programs. The first time, Windows asks whether Python may use the network: allow **Private networks**. To start it with Windows, press Win+R, type `shell:startup`, and put a shortcut to `start_manager.bat` in that folder.
 
 ### Sync logs
-Every **Sync to deck** is logged, whether it came from the web page, the admin or the API. Open the **Logs** tab to see each sync, and click a row to see every request made to the deck, with its status and how long it took.
+Every call to the deck is logged: each **Sync to deck**, and each key press, page change, brightness change, macro and screen (player, clock, Claude) sent from the web panel or the phone remote. Open the **Logs** tab: each row shows the **action** (with the key, page or value) and the **client** that made the call, **Web panel** (the PC) or **Phone**. Click a row to see every request made to the deck, with its status and how long it took.
 
 The search bar uses the same query syntax as ante's log search. Terms are separated by spaces and must all match; put quotes around a value that has spaces. A word with no field searches the error, warning, address, device name and request paths.
 
@@ -260,6 +260,8 @@ The search bar uses the same query syntax as ante's log search. Terms are separa
 | `error:true` / `error:false` | failed / successful syncs |
 | `status:400`, `status:>=400`, `status:none` | the last HTTP status the deck answered; `none` means it never answered |
 | `device:cyd`, `host:192.168`, `source:web` | the device, the deck's address, and who started the sync (`web`, `admin` or `api`) |
+| `client:phone`, `client:desktop`, `client:none` | the app that called the deck: the phone remote, the web panel on the PC, or nothing (the admin, a script) |
+| `action:press` | `sync`, `press`, `page`, `brightness`, `macro`, `player`, `claude`, `idle`, `flash-test`, `reset-network`, `reset-config` |
 | `step:/api/icons/prune` | syncs that made this request to the deck |
 | `duration:>10000`, `pages:4`, `icons:>40`, `sent:>0` | numbers, compared with `> >= < <= !=` |
 | `since:1h` (also `30m`, `2d`, `45s`) | only recent syncs |

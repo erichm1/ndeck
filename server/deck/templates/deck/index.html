@@ -508,6 +508,8 @@
   .wp-ctl .form-range { accent-color: var(--acc); }
   .wp-ctl .val { font-variant-numeric: tabular-nums; color: #9a9aa2; font-size: 12px; min-width: 40px; text-align: right; }
   .wp-busy { position: absolute; right: 10px; top: 10px; }
+.log-client.desktop { color: #7cc4ff; border-color: rgba(124,196,255,.35); }
+.log-client.phone { color: var(--acc); border-color: rgba(68,214,44,.35); }
 </style>
 </head>
 <body>
@@ -1232,6 +1234,9 @@
     <button type="button" class="log-tpl" data-q="duration:>10000">slow &gt;10 s</button>
     <button type="button" class="log-tpl" data-q="sent:>0">icons uploaded</button>
     <button type="button" class="log-tpl" data-q="since:1h">all · 1h</button>
+    <button type="button" class="log-tpl" data-q="client:phone">from the phone</button>
+    <button type="button" class="log-tpl" data-q="client:desktop">from the web panel</button>
+    <button type="button" class="log-tpl" data-q="action:sync">syncs only</button>
   </div>
   <div class="d-flex justify-content-between align-items-center mb-2 gap-2 flex-wrap">
     <button class="btn btn-sm btn-link px-0 muted" type="button" data-bs-toggle="collapse" data-bs-target="#logSyntax">Query syntax ▾</button>
@@ -2733,6 +2738,19 @@ function logChip(l) {
   if (l.warning) return `<span class="status-chip warn">ok · warning</span>`;
   return `<span class="status-chip ok">ok</span>`;
 }
+// the app that called the deck (clients.py): web panel on the PC, phone remote, or none (admin, script, manager)
+const LOG_CLIENT = {desktop: ['bi-display', 'Web panel', 'D'], phone: ['bi-phone', 'Phone', 'P']};
+function logClient(l) {
+  const c = LOG_CLIENT[l.client];
+  return c ? `<span class="tag log-client ${esc(l.client)}" title="Called from the ${c[1].toLowerCase()}"><i class="bi ${c[0]} me-1"></i>${c[1]}</span>`
+           : `<span class="muted small" title="The admin, a script or the manager by itself">${esc(l.source)}</span>`;
+}
+function logAction(l) {
+  const d = l.details || {};
+  const what = {press: `key ${(d.index ?? 0) + 1} · page ${(d.page ?? 0) + 1}`, page: `page ${(d.page ?? 0) + 1}`,
+                brightness: `${d.value}`, macro: `${d.steps} steps${d.repeat > 1 ? ' ×' + d.repeat : ''}`}[l.action];
+  return `<span class="tag">${esc(l.action || 'sync')}</span>${what ? ` <span class="muted small">${esc(what)}</span>` : ''}`;
+}
 function logDetail(l) {
   const max = Math.max(1, ...l.steps.map(s => s.ms));
   const steps = l.steps.map(s => `<tr><td class="mono">${esc(s.method)}</td><td class="mono">${esc(s.path)}</td>
@@ -2766,28 +2784,29 @@ async function loadLogs(pageNo) {
   $('#logError').classList.add('d-none');
   logPage = d.page;
   if (!d.results.length) {
-    $('#logBody').innerHTML = `<div class="empty-state"><i class="bi bi-journal-x"></i>${q ? 'No sync matches this query.' : 'No syncs yet. Press <b>Sync to deck</b>.'}</div>`;
+    $('#logBody').innerHTML = `<div class="empty-state"><i class="bi bi-journal-x"></i>${q ? 'No call to the deck matches this query.' : 'Nothing yet. Press <b>Sync to deck</b>, or a key here or on the phone.'}</div>`;
   } else {
     d.results.forEach(l => logRows[l.id] = l);
     $('#logBody').innerHTML = `<table class="table table-sm align-middle mb-0 logs-table">
-      <thead><tr><th style="width:24px"></th><th>Time</th><th>Result</th><th>Device</th><th class="text-end">Duration</th>
-        <th class="text-end">Pages</th><th class="text-end">Icons</th><th>From</th><th>Message</th><th class="text-end">#</th></tr></thead>
+      <thead><tr><th style="width:24px"></th><th>Time</th><th>Result</th><th>Action</th><th>Client</th><th>Device</th><th class="text-end">Duration</th>
+        <th class="text-end">Pages</th><th class="text-end">Icons</th><th>Message</th><th class="text-end">#</th></tr></thead>
       <tbody>${d.results.map(l => `
         <tr class="log-row" data-id="${l.id}">
           <td><i class="bi bi-chevron-right chev"></i></td>
           <td class="mono small text-nowrap">${new Date(l.created_at).toLocaleString()}</td>
           <td>${logChip(l)}</td>
+          <td class="text-nowrap">${logAction(l)}</td>
+          <td class="text-nowrap">${logClient(l)}</td>
           <td class="small">${esc(l.device_name)} <span class="muted mono">${esc(l.host)}</span></td>
           <td class="mono text-end text-nowrap">${fmtMs(l.duration_ms)}</td>
           <td class="mono text-end">${l.pages || ''}</td>
           <td class="mono text-end text-nowrap">${l.icons ? l.icons + (l.icons_sent ? ` <span style="color:var(--acc)">+${l.icons_sent}</span>` : '') : ''}</td>
-          <td><span class="tag">${esc(l.source)}</span></td>
           <td class="small text-truncate" style="max-width:340px" title="${esc(l.error || l.warning)}">${esc(l.error || l.warning) || '<span class="muted">—</span>'}</td>
           <td class="mono text-end muted">${l.id}</td>
         </tr>
-        <tr class="log-detail d-none" data-for="${l.id}"><td colspan="10"></td></tr>`).join('')}</tbody></table>`;
+        <tr class="log-detail d-none" data-for="${l.id}"><td colspan="11"></td></tr>`).join('')}</tbody></table>`;
   }
-  $('#logCount').textContent = `${d.count} sync${d.count === 1 ? '' : 's'}` + (q ? ' match' + (d.count === 1 ? 'es' : '') : '');
+  $('#logCount').textContent = `${d.count} call${d.count === 1 ? '' : 's'}` + (q ? ' match' + (d.count === 1 ? 'es' : '') : '');
   const pg = [];
   if (d.pages > 1) {
     const btn = (n, label, dis=false, act=false) => `<li class="page-item ${dis ? 'disabled' : ''} ${act ? 'active' : ''}"><a class="page-link" href="#" data-p="${n}">${label}</a></li>`;
@@ -3274,7 +3293,7 @@ const TOUR = [
   {t:['all','clock'], tab:'#tabClock', sel:'[data-bs-target="#tabClock"]', title:'Clock screen', text:'Clock, weather and stocks, shown when the deck is idle.'},
   {t:['all','claude'], tab:'#tabClaude', sel:'[data-bs-target="#tabClaude"]', title:'Claude', text:'Claude Code usage on this PC: today, this week and this month, gauges to the next resets, your plan and model. Show it on the deck from here.'},
   {t:['all','device'], tab:'#tabDevice', sel:'#statusBody', title:'Device status', text:'Live CPU, memory, storage, WiFi and Bluetooth of the deck. Further down, What the deck runs lists every service and what WiFi and Bluetooth are used for.'},
-  {t:['all','logs'], tab:'#tabLogs', sel:'[data-bs-target="#tabLogs"]', title:'Logs', text:'Every sync with each request to the deck. Search it with field:value, like status:error.'},
+  {t:['all','logs'], tab:'#tabLogs', sel:'[data-bs-target="#tabLogs"]', title:'Logs', text:'Every call to the deck (syncs, key presses, pages, brightness) with the app that made it: web panel or phone. Search it with field:value, like client:phone.'},
   {t:['all','start'], sel:'#btnHelp', title:'Help is always here', text:'Tutorials with pictures and this tour, any time. Press ? to open it. Have fun! 🎮'},
 ];
 let tour = null;

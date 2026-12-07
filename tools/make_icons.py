@@ -3,8 +3,8 @@ Generates src/icons.h from the Material Icons font (Apache 2.0, Google).
 
 It scans src/buttons.h and src/main.cpp for every  I_<name>  used and renders that
 icon as a 28x28 4-bit anti-aliased alpha map. IL_<name> gives a large 56x56 version
-(used by the clock & weather screen). IS_<name> gives a 20x20 version for the top bar:
-the glyph fills the box (the size of the NDeck logo there), with no font padding around it. Icon names: https://fonts.google.com/icons
+(used by the clock & weather screen). IS_<name> gives a 12x12 glyph for the top bar:
+drawn in a 20x20 tile like the NDeck logo, it fills the tile as the logo's N does. Icon names: https://fonts.google.com/icons
 (use the snake_case name, e.g. I_volume_up, I_sports_esports).
 
     pip install pillow
@@ -23,7 +23,7 @@ BUTTONS = ROOT / "src" / "buttons.h"
 OUT = ROOT / "src" / "icons.h"
 SIZE = 28
 LARGE = 56
-BAR = 20                     # IS_: the top bar's icons, as big as the logo in it
+BAR = 12                     # IS_: the glyph in a top bar tile (20 px, like the logo)
 
 codepoints = {}
 for line in CODEPOINTS.read_text().splitlines():
@@ -66,8 +66,8 @@ for name in used:
     render("I_", name, SIZE)
 for name in used_large:
     render("IL_", name, LARGE)
-for name in used_bar:                # Material glyphs fill 20 of their 24 units: a 24 px font fills 20 px
-    render("IS_", name, BAR, em=BAR * 24 // 20)
+for name in used_bar:                # Material glyphs fill 20 of their 24 units: a 14 px font fills 12 px
+    render("IS_", name, BAR, em=round(BAR * 24 / 20))
 
 OUT.write_text("\n".join(out) + "\n")
 print(f"Wrote {len(used)} icons + {len(used_large)} large + {len(used_bar)} bar icons to {OUT.relative_to(ROOT)}")

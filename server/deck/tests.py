@@ -20,12 +20,17 @@ from .models import Button, Device, Page, SyncLog
 _no_login = override_settings(DECK_REQUIRE_LOGIN=False)
 
 
+_no_push = mock.patch("deck.lock.push")     # a logged-in page tells the deck which app is open: never a real deck
+
+
 def setUpModule():
     _no_login.enable()
+    _no_push.start()
 
 
 def tearDownModule():
     _no_login.disable()
+    _no_push.stop()
 
 N = ICON_SIZE * ICON_SIZE
 MEDIA_TMP = tempfile.mkdtemp()

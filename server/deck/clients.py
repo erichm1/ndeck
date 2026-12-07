@@ -35,6 +35,14 @@ def kind_of(request):
     return "D"
 
 
+def client_of(request):
+    """The app that makes this call, for the Logs tab: "desktop" (the web panel, or anything else
+    on this PC), "phone" (the phone remote) or "" (no request: the manager by itself)."""
+    if request is None:
+        return ""
+    return {"D": "desktop", "P": "phone"}.get(kind_of(request), "")
+
+
 def note(kind):
     before = active()
     cache.set(SEEN_KEY.format(kind), time.time(), 600)

@@ -404,14 +404,20 @@ class Profile(models.Model):
 
 
 class SyncLog(models.Model):
-    """One 'Sync to deck': what was sent, every request to the board, how long it took and why it
-    failed. Searched with the query bar in the Logs tab (see deck/log_query.py)."""
+    """One call to the deck: a 'Sync to deck' (what was sent), or a key press, page change, brightness...
+    from the web panel or the phone remote. Every request to the board, how long it took, why it
+    failed, and which app asked. Searched with the query bar in the Logs tab (see deck/log_query.py)."""
     SOURCES = [("web", "Web page"), ("admin", "Admin"), ("api", "API")]
+    CLIENTS = [("desktop", "Web panel"), ("phone", "Phone"), ("", "Other")]   # clients.py: D / P
     KEEP = 1000                       # newest logs kept; older ones are deleted on each sync
 
     device = models.ForeignKey(Device, on_delete=models.CASCADE, related_name="sync_logs")
     created_at = models.DateTimeField(auto_now_add=True, db_index=True)
     source = models.CharField(max_length=10, choices=SOURCES, default="api")
+    action = models.CharField(max_length=20, default="sync", db_index=True,
+                              help_text="sync, press, page, brightness, macro, player, claude, idle...")
+    client = models.CharField(max_length=10, choices=CLIENTS, blank=True, db_index=True,
+                              help_text="The app that called the deck (empty: the admin, a script, the manager)")
     host = models.CharField(max_length=120, blank=True)
     ok = models.BooleanField(default=False)
     status_code = models.PositiveSmallIntegerField(null=True, blank=True,

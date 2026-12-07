@@ -158,9 +158,12 @@ def key_png(request, button_id):
     return HttpResponse(png, content_type="image/png", headers={"Cache-Control": "max-age=604800"})
 
 
-def _call(fn, *args):
+def _call(request, action, info, fn, *args):
+    """Call the deck and keep it in the Logs tab, with the phone as the app that asked."""
+    from . import clients
     try:
-        return Response(fn(*args) or {"result": "ok"})
+        r = fn.__self__.logged(action, fn, *args, source="web", client=clients.client_of(request), info=info)
+        return Response(r or {"result": "ok"})
     except BoardError as e:
         msg = str(e)
         if "423" in msg:
@@ -174,18 +177,21 @@ def _call(fn, *args):
 def press(request):
     s = PressSerializer(data=request.data)
     s.is_valid(raise_exception=True)
-    return _call(BoardClient(_device()).press, s.validated_data["page"], s.validated_data["index"])
+    p, i = s.validated_data["page"], s.validated_data["index"]
+    return _call(request, "press", {"page": p, "index": i}, BoardClient(_device()).press, p, i)
 
 
 @api_view(["POST"])
 def page(request):
     s = PressSerializer(data={"page": request.data.get("page"), "index": 0})
     s.is_valid(raise_exception=True)
-    return _call(BoardClient(_device()).show_page, s.validated_data["page"])
+    p = s.validated_data["page"]
+    return _call(request, "page", {"page": p}, BoardClient(_device()).show_page, p)
 
 
 @api_view(["POST"])
 def brightness(request):
     s = BrightnessSerializer(data=request.data)
     s.is_valid(raise_exception=True)
-    return _call(BoardClient(_device()).brightness, s.validated_data["value"])
+    v = s.validated_data["value"]
+    return _call(request, "brightness", {"value": v}, BoardClient(_device()).brightness, v)

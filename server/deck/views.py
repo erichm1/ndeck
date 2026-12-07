@@ -25,8 +25,13 @@ def index(request):
     return render(request, "deck/index.html", {"just_unlocked": just_unlocked})
 
 
-def _board_call(fn, *args):
+def _board_call(fn, *args, request=None, action=None, info=None):
+    """Call the deck. With action, the call is kept in the Logs tab with the app that asked (clients.py)."""
+    from . import clients
     try:
+        if action:
+            return Response(fn.__self__.logged(action, fn, *args, source="web",
+                                               client=clients.client_of(request), info=info))
         return Response(fn(*args))
     except BoardError as e:
         return Response({"error": str(e)}, status=status.HTTP_502_BAD_GATEWAY)
@@ -64,7 +69,12 @@ class DeviceViewSet(viewsets.ModelViewSet):
             device.active_profile.capture(device)
         source = request.query_params.get("source", "api")
         source = source if source in dict(SyncLog.SOURCES) else "api"
-        return _board_call(BoardClient(self.get_object()).sync, int(request.get_port() or 8000), source)
+        from . import clients
+        try:
+            return Response(BoardClient(self.get_object()).sync(int(request.get_port() or 8000), source,
+                                                                clients.client_of(request)))
+        except BoardError as e:
+            return Response({"error": str(e)}, status=status.HTTP_502_BAD_GATEWAY)
 
     @action(detail=True, methods=["get"], url_path="board-config")
     def board_config(self, request, pk=None):
@@ -139,25 +149,28 @@ class DeviceViewSet(viewsets.ModelViewSet):
     @action(detail=True, methods=["post"], url_path="show-claude")
     def show_claude(self, request, pk=None):
         """Open the Claude Code usage view on the deck now."""
-        return _board_call(BoardClient(self.get_object()).show_claude)
+        return _board_call(BoardClient(self.get_object()).show_claude, request=request, action="claude")
 
     @action(detail=True, methods=["post"], url_path="show-player")
     def show_player(self, request, pk=None):
         """Open the audio player on the deck now."""
-        return _board_call(BoardClient(self.get_object()).show_player)
+        return _board_call(BoardClient(self.get_object()).show_player, request=request, action="player")
 
     @action(detail=True, methods=["post"])
     def press(self, request, pk=None):
         s = PressSerializer(data=request.data)
         s.is_valid(raise_exception=True)
-        return _board_call(BoardClient(self.get_object()).press,
-                           s.validated_data["page"], s.validated_data["index"])
+        p, i = s.validated_data["page"], s.validated_data["index"]
+        return _board_call(BoardClient(self.get_object()).press, p, i,
+                           request=request, action="press", info={"page": p, "index": i})
 
     @action(detail=True, methods=["post"], url_path="show-page")
     def show_page(self, request, pk=None):
         s = PressSerializer(data={"page": request.data.get("page"), "index": 0})
         s.is_valid(raise_exception=True)
-        return _board_call(BoardClient(self.get_object()).show_page, s.validated_data["page"])
+        p = s.validated_data["page"]
+        return _board_call(BoardClient(self.get_object()).show_page, p,
+                           request=request, action="page", info={"page": p})
 
     @action(detail=True, methods=["post"], url_path="play-macro")
     def play_macro(self, request, pk=None):
@@ -166,12 +179,14 @@ class DeviceViewSet(viewsets.ModelViewSet):
         s.is_valid(raise_exception=True)
         return _board_call(BoardClient(self.get_object()).play_macro,
                            board_ops(s.validated_data["steps"], s.validated_data["delay_mode"],
-                                     s.validated_data["fixed_delay_ms"]), s.validated_data["repeat"])
+                                     s.validated_data["fixed_delay_ms"]), s.validated_data["repeat"],
+                           request=request, action="macro",
+                           info={"steps": len(s.validated_data["steps"]), "repeat": s.validated_data["repeat"]})
 
     @action(detail=True, methods=["post"], url_path="show-idle")
     def show_idle(self, request, pk=None):
         """Show the clock & weather screen on the board now."""
-        return _board_call(BoardClient(self.get_object()).show_idle)
+        return _board_call(BoardClient(self.get_object()).show_idle, request=request, action="idle")
 
     @action(detail=True, methods=["get"])
     def versions(self, request, pk=None):
@@ -202,18 +217,20 @@ class DeviceViewSet(viewsets.ModelViewSet):
     @action(detail=True, methods=["post"], url_path="reset-network")
     def reset_network(self, request, pk=None):
         """Deck forgets its WiFi and Bluetooth pairings and restarts with its setup network."""
-        return _board_call(BoardClient(self.get_object()).reset_network)
+        return _board_call(BoardClient(self.get_object()).reset_network, request=request, action="reset-network")
 
     @action(detail=True, methods=["post"], url_path="flash-test")
     def flash_test(self, request, pk=None):
         """Play the screens the deck shows during a firmware update (nothing is written)."""
-        return _board_call(BoardClient(self.get_object()).flash_test)
+        return _board_call(BoardClient(self.get_object()).flash_test, request=request, action="flash-test")
 
     @action(detail=True, methods=["post"])
     def brightness(self, request, pk=None):
         s = BrightnessSerializer(data=request.data)
         s.is_valid(raise_exception=True)
-        return _board_call(BoardClient(self.get_object()).brightness, s.validated_data["value"])
+        v = s.validated_data["value"]
+        return _board_call(BoardClient(self.get_object()).brightness, v,
+                           request=request, action="brightness", info={"value": v})
 
     @action(detail=True, methods=["post"])
     def wifi(self, request, pk=None):
@@ -226,7 +243,7 @@ class DeviceViewSet(viewsets.ModelViewSet):
     @action(detail=True, methods=["post"], url_path="reset-board")
     def reset_board(self, request, pk=None):
         """Make the board forget pushed buttons and use the built-in ones again."""
-        return _board_call(BoardClient(self.get_object()).reset_to_builtin)
+        return _board_call(BoardClient(self.get_object()).reset_to_builtin, request=request, action="reset-config")
 
     @action(detail=True, methods=["post"], url_path="import-defaults")
     def import_defaults(self, request, pk=None):

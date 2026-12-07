@@ -188,3 +188,50 @@ class ConnectedAppsTests(RemoteTestCase):
         from . import clients
         clients.note("P")
         self.assertEqual(self.board(), "")                    # nobody logged in: locked
+
+
+class CallLogTests(RemoteTestCase):
+    """The Logs tab keeps every call to the deck with the app that made it (SyncLog.client / action)."""
+
+    def setUp(self):
+        super().setUp()
+        p = mock.patch("deck.board.BoardClient._request", side_effect=lambda *a, **k: {"result": "ok"})
+        p.start()
+        self.addCleanup(p.stop)
+
+    def logs(self):
+        from .models import SyncLog
+        return list(SyncLog.objects.order_by("pk").values_list("action", "client", "ok", "details"))
+
+    def test_the_phone_is_logged_as_the_phone(self):
+        self.login()
+        self.phone.post("/api/remote/press/", {"page": 1, "index": 4}, content_type="application/json")
+        self.phone.post("/api/remote/brightness/", {"value": 60}, content_type="application/json")
+        self.assertEqual(self.logs(), [("press", "phone", True, {"page": 1, "index": 4, "result": "ok"}),
+                                       ("brightness", "phone", True, {"value": 60, "result": "ok"})])
+
+    def test_the_web_panel_is_logged_as_desktop(self):
+        pc = Client()
+        pc.force_login(self.user)
+        pc.post(f"/api/devices/{self.dev.pk}/press/", {"page": 0, "index": 2}, content_type="application/json")
+        pc.post(f"/api/devices/{self.dev.pk}/show-page/", {"page": 1}, content_type="application/json")
+        self.assertEqual([(a, c) for a, c, *_ in self.logs()], [("press", "desktop"), ("page", "desktop")])
+
+    def test_a_failed_call_is_logged_too(self):
+        from .board import BoardError
+        self.login()
+        with mock.patch("deck.board.BoardClient._request", side_effect=BoardError("cannot reach the deck")):
+            r = self.phone.post("/api/remote/page/", {"page": 0}, content_type="application/json")
+        self.assertEqual(r.status_code, 502)
+        action, client, ok, details = self.logs()[0]
+        self.assertEqual((action, client, ok, details), ("page", "phone", False, {"page": 0}))
+
+    def test_the_logs_tab_can_filter_by_app(self):
+        self.login()
+        self.phone.post("/api/remote/press/", {"page": 1, "index": 4}, content_type="application/json")
+        pc = Client()
+        pc.force_login(self.user)
+        pc.post(f"/api/devices/{self.dev.pk}/press/", {"page": 0, "index": 2}, content_type="application/json")
+        for q, want in (("client:phone", ["phone"]), ("client:desktop", ["desktop"]), ("action:press", ["desktop", "phone"])):
+            rows = pc.get("/api/sync-logs/", {"q": q}).json()["results"]
+            self.assertEqual(sorted(r["client"] for r in rows), want, q)

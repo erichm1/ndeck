@@ -224,7 +224,7 @@ class SyncLogSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = SyncLog
-        fields = ["id", "created_at", "device", "device_name", "source", "host", "ok", "status_code",
+        fields = ["id", "created_at", "device", "device_name", "source", "action", "client", "host", "ok", "status_code",
                   "duration_ms", "pages", "icons", "icons_sent", "bytes_sent", "error", "warning", "steps", "details"]
 
 

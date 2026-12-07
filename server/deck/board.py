@@ -29,7 +29,7 @@ class BoardClient:
         self.base = f"http://{device.host}"
         self.headers = {"X-Api-Key": device.api_key}
         self.timeout = settings.DECK_HTTP_TIMEOUT
-        self.steps = None             # a list while a sync is being logged
+        self.steps = None             # a list while a call is being logged (logged)
 
     def _request(self, method, path, headers=None, timeout=None, **kw):
         step = {"method": method, "path": path, "status": None, "ms": 0, "bytes": _body_size(kw)}
@@ -142,25 +142,35 @@ class BoardClient:
         return self._request("DELETE", "/api/config")
 
     # ---- sync ----
-    def sync(self, port=8000, source="api"):
+    def sync(self, port=8000, source="api", client=""):
         """Push all pages, buttons and icons of the device to the board, and keep a SyncLog of it.
         port: the port this manager is served on (to tell the deck where to send program launches).
-        source: who asked for it (web, admin or api)."""
+        source: who asked for it (web, admin or api); client: the app (desktop, phone or "")."""
+        self.retries = self.SYNC_RETRIES
+        return self.logged("sync", self._sync, port, source=source, client=client)
+
+    def logged(self, action, fn, *args, source="api", client="", info=None):
+        """Run fn(*args), one of this client's calls, and keep a SyncLog of it: every request it made,
+        how long it took, why it failed and which app asked (client: desktop, phone or "").
+        info: what was asked (page, key...), saved with the result in the log's details."""
         from .models import SyncLog
-        log = SyncLog(device=self.device, host=self.device.host, source=source)
+        log = SyncLog(device=self.device, host=self.device.host, source=source, action=action, client=client)
         self.steps = []
         t0 = time.monotonic()
-        self.retries = self.SYNC_RETRIES
+        result = None
         try:
-            result = self._sync(port)
+            result = fn(*args)
         except Exception as e:
             log.error = str(e) or e.__class__.__name__
+            log.details = dict(info or {})
             raise
         else:
             log.ok = True
-            log.warning = result.get("warning", "")
-            log.pages, log.icons, log.icons_sent = result["pages"], result["icons"], result["icons_sent"]
-            log.details = result
+            res = result if isinstance(result, dict) else {}
+            log.warning = res.get("warning", "")
+            if action == "sync":
+                log.pages, log.icons, log.icons_sent = res["pages"], res["icons"], res["icons_sent"]
+            log.details = {**(info or {}), **res}
             return result
         finally:
             log.duration_ms = round((time.monotonic() - t0) * 1000)
@@ -169,7 +179,7 @@ class BoardClient:
             log.bytes_sent = sum(s["bytes"] for s in log.steps)
             log.save()
             SyncLog.prune()
-            if log.ok:
+            if log.ok and isinstance(result, dict):
                 result["log_id"] = log.pk          # the same dict the caller gets back
 
     def _wallpapers_pending(self, config):

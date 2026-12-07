@@ -1228,19 +1228,23 @@ void drawButtonBody(int idx, bool pressed) {
 }
 
 // ---------------- Status bar ----------------
-//  [<] [logo][D/P/B][M]   Page name   [moon][gear][wifi][bt] [>]     moon = clock screen now
-// Every item is a 20 x 20 box like the logo, 4 px from the top and bottom of the 28 px bar,
-// 6 px apart (and 6 px from the < and > arrows).
+//  [<] [logo][D/P/B][M]  Page name  [moon][gear][wifi][bt] [. o . .] [>]     moon = clock screen now
+// Every item is a 20 x 20 tile like the NDeck logo: rounded (radius 4), filled, with a dark glyph
+// in it the size of the logo's N. 4 px apart, and 4 px from the top and bottom of the 28 px bar.
+// The page dots sit right of the tiles, before the > arrow; the tiles move left to make room.
 static const int ICON_Y = BAR_H / 2;
-static const int BAR_ICON = 20, BAR_ICON_Y = (BAR_H - BAR_ICON) / 2, BAR_GAP = 6;
-static const int LOGO_X  = 26;                                  // the NDeck logo (< ends at 20)
-static const int APPS_X  = LOGO_X + BAR_ICON + BAR_GAP;         // 52: which apps use the deck (D / P / B)
-static const int BT_BOX  = SCR_W - 24 - BAR_GAP - BAR_ICON;     // 270: Bluetooth (> starts at 296)
-static const int WIFI_X  = BT_BOX - BAR_GAP - BAR_ICON;         // 244: WiFi
-static const int GEAR_X  = WIFI_X - BAR_GAP - BAR_ICON;         // 218: settings
-static const int SLEEP_X = GEAR_X - BAR_GAP - BAR_ICON;         // 192: the clock screen
-static const int BT_X    = BT_BOX + BAR_ICON / 2;               // centre of the Bluetooth rune
+static const int BAR_ICON = 20, BAR_ICON_Y = (BAR_H - BAR_ICON) / 2, BAR_GAP = 4, BAR_R = 4;
+static const int BAR_INK = 0x0841;                              // the logo's ink (#0b0b0c)
+static const int DOT_GAP = 6;                                   // page dots: 5 px wide, 6 px apart
+static const int LOGO_X  = 20 + BAR_GAP;                        // 24: the NDeck logo (< ends at 20)
+static const int APPS_X  = LOGO_X + BAR_ICON + BAR_GAP;         // 48: which apps use the deck (D / P / B)
+static const int BAR_RIGHT = SCR_W - 24 - BAR_GAP;              // 292: the > arrow starts at 296
 static const int NAV_W  = 44;       // touch zone width of < and >
+int barDotsW() { int n = pages.size(); return n > 1 ? (n - 1) * DOT_GAP + 5 : 0; }
+int barBtX()   { return BAR_RIGHT - (barDotsW() ? barDotsW() + BAR_GAP : 0) - BAR_ICON; }
+int barWifiX() { return barBtX() - BAR_GAP - BAR_ICON; }
+int barGearX() { return barWifiX() - BAR_GAP - BAR_ICON; }
+int barMoonX() { return barGearX() - BAR_GAP - BAR_ICON; }
 
 int rssiToLevel(int rssi) {
   if (rssi > -55) return 4;
@@ -1249,66 +1253,88 @@ int rssiToLevel(int rssi) {
   return 1;
 }
 
-void drawBtIcon() {
-  if (deckHidden() || toastUntil || inSettings) return;       // bar is hidden / covered
-  uint16_t c = ble.isConnected() ? OK_COL : BAD_COL;   // green = connected, red = not
-  int cx = BT_X - 1, cy = ICON_Y, h = BAR_ICON / 2 - 1, a = 5;  // the rune fills the 20 px box, like the logo
-  tft.fillRect(BT_BOX, BAR_ICON_Y, BAR_ICON, BAR_ICON, barBg());
-  for (int d = 0; d <= 1; d++) {           // 2px thick
-    tft.drawLine(cx + d, cy - h, cx + d, cy + h, c);
-    tft.drawLine(cx + d, cy - h, cx + a + d, cy - a, c);
-    tft.drawLine(cx + a + d, cy - a, cx - a + d, cy + a, c);
-    tft.drawLine(cx + d, cy + h, cx + a + d, cy + a, c);
-    tft.drawLine(cx + a + d, cy + a, cx - a + d, cy - a, c);
-  }
-}
-
-void drawWifiIcon() {
-  if (deckHidden() || toastUntil || inSettings) return;
-  int x = WIFI_X, base = BAR_ICON_Y + BAR_ICON;   // four bars in the 20 x 20 box: 5, 10, 15, 20 px
-  bool ok = wifiLevel > 0;
-  uint16_t c = ok ? OK_COL : BAD_COL;      // green = connected, red = not
+// a bar tile at x: filled with col, like the logo; returns the glyph's colour. E-ink: black with
+// a white glyph like its logo, or white with a black edge when off (no colour to say "off" there).
+uint16_t barTile(int x, uint16_t col, bool on = true) {
   tft.fillRect(x, BAR_ICON_Y, BAR_ICON, BAR_ICON, barBg());
-  for (int i = 0; i < 4; i++) {
-    int bh = 5 + i * 5, bx = x + i * 5 + 1;
-    if (wifiLevel > i) tft.fillRect(bx, base - bh, 4, bh, c);   // signal strength
-    else               tft.drawRect(bx, base - bh, 4, bh, ok ? darken(c) : c);
+  if (theme == TH_EINK) {
+    if (on) { tft.fillRoundRect(x, BAR_ICON_Y, BAR_ICON, BAR_ICON, BAR_R, TFT_BLACK); return TFT_WHITE; }
+    tft.fillRoundRect(x, BAR_ICON_Y, BAR_ICON, BAR_ICON, BAR_R, TFT_WHITE);
+    tft.drawRoundRect(x, BAR_ICON_Y, BAR_ICON, BAR_ICON, BAR_R, TFT_BLACK);
+    return TFT_BLACK;
   }
-  if (!ok) {                               // red X = disconnected / not configured
-    tft.drawLine(x, BAR_ICON_Y, x + 8, BAR_ICON_Y + 8, BAD_COL);
-    tft.drawLine(x + 8, BAR_ICON_Y, x, BAR_ICON_Y + 8, BAD_COL);
-  }
+  tft.fillRoundRect(x, BAR_ICON_Y, BAR_ICON, BAR_ICON, BAR_R, col);
+  return BAR_INK;
 }
+uint16_t barTileFill(uint16_t col, bool on = true) { return theme == TH_EINK ? (on ? TFT_BLACK : TFT_WHITE) : col; }
 
-// which apps use the deck (the manager says, with the lock check): D the web panel on the PC,
-// P the phone remote, B both. A tile right of the logo, with its size and corners; nothing when none is open.
-void drawAppsIcon() {
-  if (deckHidden() || toastUntil || inSettings || lockMode) return;   // locked: no app, and "NDeck" is there
-  tft.fillRect(APPS_X, BAR_ICON_Y, BAR_ICON, BAR_ICON, barBg());
-  if (appsOn != 'D' && appsOn != 'P' && appsOn != 'B') return;
-  uint16_t c = appsOn == 'D' ? 0x3D9F : appsOn == 'P' ? 0x46A5 : 0xFD20;   // blue, green, amber
-  tft.fillRoundRect(APPS_X, BAR_ICON_Y, BAR_ICON, BAR_ICON, 4, c);         // the logo's radius
-  char t[2] = {appsOn, 0};
-  tft.setTextFont(2);
-  tft.setTextDatum(MC_DATUM);
-  tft.setTextColor(0x0841, c);                                             // the logo's ink
-  int cx = APPS_X + BAR_ICON / 2;
-  tft.drawString(t, cx, ICON_Y + 1);
-  tft.drawString(t, cx + 1, ICON_Y + 1);                                   // bold, like the M
-}
-
-// a 20 x 20 bar icon (IS_<name>: 4-bit alpha, two pixels a byte) at x, y
-void drawBarIcon(const uint8_t* a4, int x, int y, uint16_t fg, uint16_t bg) {
+// a tile with an IS_<name> glyph (12 x 12, 4-bit alpha, two pixels a byte) in the middle
+void drawBarIcon(const uint8_t* a4, int x, uint16_t col, bool on = true) {
+  uint16_t ink = barTile(x, col, on), bg = barTileFill(col, on);
+  int o = (BAR_ICON - ICON_BAR_SIZE) / 2;
   tft.startWrite();
   for (int r = 0; r < ICON_BAR_SIZE; r++) {
     for (int c = 0; c < ICON_BAR_SIZE; c++) {
       int i = r * ICON_BAR_SIZE + c;
       uint8_t b = pgm_read_byte(a4 + i / 2), a = (i & 1) ? (b & 0x0F) : (b >> 4);
-      lineBuf[c] = a ? mix(fg, bg, a * 17) : bg;
+      lineBuf[c] = a ? mix(ink, bg, a * 17) : bg;
     }
-    tft.pushImage(x, y + r, ICON_BAR_SIZE, 1, lineBuf);
+    tft.pushImage(x + o, BAR_ICON_Y + o + r, ICON_BAR_SIZE, 1, lineBuf);
   }
   tft.endWrite();
+}
+
+void drawBtIcon() {
+  if (deckHidden() || toastUntil || inSettings) return;       // bar is hidden / covered
+  bool on = ble.isConnected();                         // green tile = connected, red = not
+  int x = barBtX();
+  uint16_t ink = barTile(x, on ? OK_COL : BAD_COL, on);
+  int cx = x + BAR_ICON / 2 - 1, cy = ICON_Y, h = 6, a = 3;      // the rune: 12 px tall, like the logo's N
+  for (int d = 0; d <= 1; d++) {           // 2px thick
+    tft.drawLine(cx + d, cy - h, cx + d, cy + h, ink);
+    tft.drawLine(cx + d, cy - h, cx + a + d, cy - a, ink);
+    tft.drawLine(cx + a + d, cy - a, cx - a + d, cy + a, ink);
+    tft.drawLine(cx + d, cy + h, cx + a + d, cy + a, ink);
+    tft.drawLine(cx + a + d, cy + a, cx - a + d, cy - a, ink);
+  }
+}
+
+void drawWifiIcon() {
+  if (deckHidden() || toastUntil || inSettings) return;
+  bool ok = wifiLevel > 0;                             // green tile = connected, red = not
+  int x = barWifiX();
+  uint16_t col = ok ? OK_COL : BAD_COL, ink = barTile(x, col, ok), dim = mix(ink, barTileFill(col, ok), 80);
+  int base = BAR_ICON_Y + 16;                          // four bars in the middle 12 x 12: 3, 6, 9, 12 px
+  for (int i = 0; i < 4; i++) {
+    int bh = 3 + i * 3, bx = x + 4 + i * 3;
+    tft.fillRect(bx, base - bh, 2, bh, wifiLevel > i ? ink : dim);   // signal strength
+  }
+}
+
+// which apps use the deck (the manager says, with the lock check): D the web panel on the PC,
+// P the phone remote, B both. A tile right of the logo; nothing when none is open.
+void drawAppsIcon() {
+  if (deckHidden() || toastUntil || inSettings || lockMode) return;   // locked: no app, and "NDeck" is there
+  tft.fillRect(APPS_X, BAR_ICON_Y, BAR_ICON, BAR_ICON, barBg());
+  if (appsOn != 'D' && appsOn != 'P' && appsOn != 'B') return;
+  uint16_t c = appsOn == 'D' ? 0x3D9F : appsOn == 'P' ? 0x46A5 : 0xFD20;   // blue, green, amber
+  uint16_t ink = barTile(APPS_X, c);
+  char t[2] = {appsOn, 0};
+  tft.setTextFont(2);
+  tft.setTextDatum(MC_DATUM);
+  tft.setTextColor(ink, barTileFill(c));
+  int cx = APPS_X + BAR_ICON / 2;
+  tft.drawString(t, cx, ICON_Y + 1);
+  tft.drawString(t, cx + 1, ICON_Y + 1);                                   // bold, like the M
+}
+
+// the page dots, right of the tiles: the page on screen is the bright one
+void drawPageDots() {
+  int n = pages.size();
+  if (n <= 1) return;
+  int x0 = BAR_RIGHT - barDotsW() + 2;
+  for (int i = 0; i < n; i++)
+    tft.fillCircle(x0 + i * DOT_GAP, ICON_Y, 2, i == page ? barFg() : theme == TH_EINK ? 0xC618 : 0x4208);
 }
 
 // short message over the top bar (e.g. "Opening Discord on the PC")
@@ -1450,12 +1476,11 @@ void showUpdatedOnce() {
 void drawVersionBadge(int x, int y, uint16_t bg);
 void drawSettingsHeader(const char* title);
 String fitText(const String& s, int maxW);
-// deck bar layout (see "Status bar"): logo 26..46, apps tile 52..72, then the macro "M" tile while a
-// macro plays, 78..98 (its glow reaches 76..100 x 2..26); the page name in the space up to the moon
+// deck bar layout (see "Status bar"): logo 24..44, apps tile 48..68, then the macro "M" tile while a
+// macro plays, 72..92 (its glow reaches 70..94 x 2..26); the page name in the space up to the moon
 static const int BADGE_TILE_X = APPS_X + BAR_ICON + BAR_GAP, BADGE_X = BADGE_TILE_X - 2, BADGE_Y = 2,
                  BADGE_W = BAR_ICON + 5, BADGE_H = BAR_ICON + 5;
-static const int NAME_L = BADGE_TILE_X + BAR_ICON + BAR_GAP, NAME_R = SLEEP_X - BAR_GAP;   // 104..186
-static const int NAME_CX = (NAME_L + NAME_R) / 2, NAME_W = NAME_R - NAME_L;
+static const int NAME_L = BADGE_TILE_X + BAR_ICON + BAR_GAP;   // 96; it ends 4 px before the moon
 void drawBar() {
   if (inSettings) { toastUntil = 0; drawSettingsHeader("Settings"); return; }
   toastUntil = 0;
@@ -1472,24 +1497,21 @@ void drawBar() {
       tft.fillTriangle(SCR_W - 14, ICON_Y, SCR_W - 24, ICON_Y - 7, SCR_W - 24, ICON_Y + 7, barFg());
     }
     drawBarLogo(LOGO_X, BAR_ICON_Y);         // NDeck logo; right of it the apps tile, then the "M" while a macro plays
+    int nameW = barMoonX() - BAR_GAP - NAME_L, nameCx = NAME_L + nameW / 2;   // narrower with many pages
     if (theme == TH_HD) {
       Face bf = Face::flat(barBg());
-      hdText(HD_BAR, pages[page].name, NAME_CX, ICON_Y - 2, barFg(), bf, NAME_W);
+      hdText(HD_BAR, pages[page].name, nameCx, ICON_Y, barFg(), bf, nameW);
       tft.setTextFont(2);
       tft.setTextColor(barFg());
       tft.setTextDatum(MC_DATUM);
     } else {
-      if (tft.textWidth(pages[page].name) > NAME_W) tft.setTextFont(1);
-      tft.drawString(fitText(pages[page].name, NAME_W), NAME_CX, ICON_Y - 2);
+      if (tft.textWidth(pages[page].name) > nameW) tft.setTextFont(1);
+      tft.drawString(fitText(pages[page].name, nameW), nameCx, ICON_Y + 1);
     }
-    for (int i = 0; i < np; i++) {
-      int gap = np > 7 ? 8 : 10;             // up to 10 pages: the dots stay between the M and the moon
-      int px = NAME_CX - (np - 1) * gap / 2 + i * gap;
-      tft.fillCircle(px, BAR_H - 3, 2, i == page ? barFg() : theme == TH_EINK ? 0xC618 : 0x4208);
-    }
-    drawBarIcon(IS_settings, GEAR_X, BAR_ICON_Y, GEAR_COL, barBg());
+    drawPageDots();                          // right of the tiles, before the > arrow
+    drawBarIcon(IS_settings, barGearX(), GEAR_COL);
   }
-  drawBarIcon(IS_bedtime, SLEEP_X, BAR_ICON_Y, theme == TH_EINK ? TFT_BLACK : 0xBDFF, barBg());   // clock screen now
+  drawBarIcon(IS_bedtime, barMoonX(), 0xBDFF);   // clock screen now
   drawWifiIcon();
   drawBtIcon();
   drawAppsIcon();
@@ -4928,8 +4950,9 @@ int hitTest(int x, int y) {
   if (y < BAR_H) {
     // finger-sized zones around the 20 px icons: the moon from the page name's end, the gear
     // over the WiFi bars too (they can't be tapped)
-    if (x >= GEAR_X - BAR_GAP / 2 && x < WIFI_X + BAR_ICON / 2) return HIT_GEAR;
-    if (x >= SLEEP_X - BAR_GAP * 2 && x < GEAR_X - BAR_GAP / 2) return HIT_SLEEP;
+    int gx = barGearX(), mx = barMoonX();
+    if (x >= gx - BAR_GAP / 2 && x < barWifiX() + BAR_ICON / 2) return HIT_GEAR;
+    if (x >= mx - BAR_GAP * 2 && x < gx - BAR_GAP / 2) return HIT_SLEEP;
     if (x < NAV_W) return HIT_PREV;
     if (x > SCR_W - NAV_W) return HIT_NEXT;
     return HIT_NONE;

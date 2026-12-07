@@ -8,6 +8,10 @@ Recognized fields:
   device:"ndeck"     (substring match on the device's name)
   host:192.168          (substring match on the address that was used)
   source:web            (web, admin or api)
+  client:phone          (the app that called the deck: desktop = the web panel on the PC, phone = the
+                        phone remote, none = the admin / a script / the manager by itself)
+  action:press          (sync, press, page, brightness, macro, player, claude, idle, flash-test,
+                        reset-network, reset-config)
   step:/api/icons       (substring match on the path of any request made to the deck)
   id:91                 (exact log id)
   duration:>5000        (duration_ms, milliseconds)
@@ -167,6 +171,12 @@ def filter_logs(queryset, query_string: str):
             db_filters &= Q(host__icontains=raw_value)
         elif key == "source":
             db_filters &= Q(source__iexact=raw_value)
+        elif key == "client":
+            value = raw_value.lower()
+            value = {"d": "desktop", "pc": "desktop", "web": "desktop", "p": "phone", "none": ""}.get(value, value)
+            db_filters &= Q(client=value)
+        elif key == "action":
+            db_filters &= Q(action__iexact=raw_value)
         elif key == "step":
             db_filters &= Q(steps__icontains=raw_value)
         elif key == "since":
@@ -183,6 +193,7 @@ def filter_logs(queryset, query_string: str):
         db_filters &= (
             Q(error__icontains=term) | Q(warning__icontains=term) | Q(host__icontains=term)
             | Q(device__name__icontains=term) | Q(steps__icontains=term)
+            | Q(action__iexact=term) | Q(client__iexact=term)
         )
 
     qs = qs.filter(db_filters)
