@@ -4,6 +4,13 @@ All notable changes to NDeck. The project follows [Semantic Versioning](https://
 New entries are written by release-please from the commit messages merged into `main` (see [CONTRIBUTING.md](CONTRIBUTING.md)).
 The manager's version tracker shows this file.
 
+## [3.3.3](https://github.com/erichm1/ndeck/compare/v3.3.2...v3.3.3) (2026-12-07)
+
+
+### Documentation
+
+* flash with python -m platformio (Smart App Control blocks pio.exe) ([1d0f8fb](https://github.com/erichm1/ndeck/commit/1d0f8fb56bafb6cfb48a207d47abd6610107ed7e))
+
 ## [3.3.2](https://github.com/erichm1/ndeck/compare/v3.3.1...v3.3.2) (2026-12-07)
 
 
