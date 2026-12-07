@@ -3,7 +3,8 @@ Generates src/icons.h from the Material Icons font (Apache 2.0, Google).
 
 It scans src/buttons.h and src/main.cpp for every  I_<name>  used and renders that
 icon as a 28x28 4-bit anti-aliased alpha map. IL_<name> gives a large 56x56 version
-(used by the clock & weather screen). Icon names: https://fonts.google.com/icons
+(used by the clock & weather screen). IS_<name> gives a 20x20 version for the top bar:
+the glyph fills the box (the size of the NDeck logo there), with no font padding around it. Icon names: https://fonts.google.com/icons
 (use the snake_case name, e.g. I_volume_up, I_sports_esports).
 
     pip install pillow
@@ -22,6 +23,7 @@ BUTTONS = ROOT / "src" / "buttons.h"
 OUT = ROOT / "src" / "icons.h"
 SIZE = 28
 LARGE = 56
+BAR = 20                     # IS_: the top bar's icons, as big as the logo in it
 
 codepoints = {}
 for line in CODEPOINTS.read_text().splitlines():
@@ -32,7 +34,8 @@ sources = [BUTTONS, ROOT / "src" / "main.cpp"]
 texts = [f.read_text(encoding="utf-8") for f in sources]
 used = sorted({n for t in texts for n in re.findall(r"\bI_([a-z0-9_]+)\b", t)})
 used_large = sorted({n for t in texts for n in re.findall(r"\bIL_([a-z0-9_]+)\b", t)})
-missing = [n for n in used + used_large if n not in codepoints]
+used_bar = sorted({n for t in texts for n in re.findall(r"\bIS_([a-z0-9_]+)\b", t)})
+missing = [n for n in used + used_large + used_bar if n not in codepoints]
 if missing:
     sys.exit(f"Unknown icon name(s): {', '.join(missing)}")
 
@@ -43,12 +46,13 @@ out = [
     "#include <pgmspace.h>",
     f"#define ICON_SIZE {SIZE}",
     f"#define ICON_L_SIZE {LARGE}",
+    f"#define ICON_BAR_SIZE {BAR}",
     "",
 ]
 
 
-def render(prefix, name, size):
-    font = ImageFont.truetype(str(FONT), size)
+def render(prefix, name, size, em=None):
+    font = ImageFont.truetype(str(FONT), em or size)
     img = Image.new("L", (size, size), 0)
     ImageDraw.Draw(img).text((size / 2, size / 2), chr(codepoints[name]),
                              font=font, fill=255, anchor="mm")
@@ -62,6 +66,8 @@ for name in used:
     render("I_", name, SIZE)
 for name in used_large:
     render("IL_", name, LARGE)
+for name in used_bar:                # Material glyphs fill 20 of their 24 units: a 24 px font fills 20 px
+    render("IS_", name, BAR, em=BAR * 24 // 20)
 
 OUT.write_text("\n".join(out) + "\n")
-print(f"Wrote {len(used)} icons + {len(used_large)} large icons to {OUT.relative_to(ROOT)}")
+print(f"Wrote {len(used)} icons + {len(used_large)} large + {len(used_bar)} bar icons to {OUT.relative_to(ROOT)}")

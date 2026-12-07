@@ -286,7 +286,7 @@ What it does:
   is nothing to scroll; in landscape, now playing and brightness sit beside the keys.
 - **Now playing**: song, cover, previous / play-pause / next.
 - **Brightness** of the deck, and the lock and online status at the top.
-- **On the deck**: a letter tile right of the Bluetooth sign shows which app is in use: **D** (blue) the web panel on
+- **On the deck**: a letter tile right of the NDeck logo in the top bar shows which app is in use: **D** (blue) the web panel on
   the PC, **P** (green) the phone, **B** (amber) both. An app counts while it's open: the phone up to 30 s after you
   leave it, the web panel up to 75 s after you close its tab. It shows at once when an app opens, and goes away
   at the deck's next lock check (every 15 s).
@@ -388,7 +388,7 @@ The deck holds at most **10 pages**, because every page sits in one block of its
 4. **Play on the PC** tests it right away: the deck types it over Bluetooth into the window in front. A 3 or 5 second countdown gives you time to switch to that window.
 5. To put the macro on a key, go to **Keys**, click a key, choose **Macro** and pick it. Press **Sync to deck**.
 
-While a macro runs, its key shows as **on**: a light background tinted with the key's own colour, with a red ring around it (black on the e-ink theme). A red **M** pulses with a red glow in the top bar, just right of the NDeck logo. When the macro stops, the key gets its normal look back and the **M** disappears. A macro too short to see keeps its key lit for 0.4 s.
+While a macro runs, its key shows as **on**: a light background tinted with the key's own colour, with a red ring around it (black on the e-ink theme). A red **M** pulses with a red glow in the top bar, right of the NDeck logo and the app tile (D / P / B). When the macro stops, the key gets its normal look back and the **M** disappears. A macro too short to see keeps its key lit for 0.4 s.
 
 Notes:
 - The browser can't capture keys that Windows keeps for itself (for example Win+L or Ctrl+Alt+Del).
