@@ -4,6 +4,13 @@ All notable changes to NDeck. The project follows [Semantic Versioning](https://
 New entries are written by the Release workflow (`tools/release.py`) from the commit messages on `main` (see [CONTRIBUTING.md](CONTRIBUTING.md)).
 The manager's version tracker shows this file.
 
+## [5.1.0](https://github.com/erichm1/ndeck/compare/v5.0.0...v5.1.0) (2026-12-08)
+
+
+### Features
+
+* **vault:** unlock both ways, keypad on the deck, lock-screen look ([5ccea82](https://github.com/erichm1/ndeck/commit/5ccea82124c45d6d749e39c4887e347350c0c6cc))
+
 ## [5.0.0](https://github.com/erichm1/ndeck/compare/v4.0.0...v5.0.0) (2026-12-08)
 
 
