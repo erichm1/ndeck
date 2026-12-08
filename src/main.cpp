@@ -1597,13 +1597,19 @@ void drawCardValues() {
   drawProgress(cardX(1) + 7, CARD_Y + 102, CARD_W - 14, 7, usedPct,
                usedPct > 85 ? BAD_COL : 0x0596);
 
-  // Storage (flash)
-  int appPct = appTotal ? appUsed * 100 / appTotal : 0;
-  cardLine(2, 0, "flash " + fmtKB(ESP.getFlashChipSize()));
-  cardLine(2, 1, "app " + fmtKB(appUsed), TXT_DIM);
-  if (fsOk) cardLine(2, 2, "fs " + fmtKB(LittleFS.usedBytes()) + "/" + fmtKB(LittleFS.totalBytes()), TXT_DIM);
-  else      cardLine(2, 2, "fs error", BAD_COL);
-  drawProgress(cardX(2) + 7, CARD_Y + 102, CARD_W - 14, 7, appPct, 0x8A3F);
+  // Storage: the deck's own files (pages, icons, wallpapers) - used, free, and the bar
+  if (fsOk) {
+    uint32_t total = LittleFS.totalBytes(), used = LittleFS.usedBytes(), freeB = total > used ? total - used : 0;
+    int fsPct = total ? (int)((uint64_t)used * 100 / total) : 0;
+    cardLine(2, 0, "used " + fmtKB(used));
+    cardLine(2, 1, "free " + fmtKB(freeB), fsPct > 90 ? BAD_COL : OK_COL);
+    cardLine(2, 2, "of " + fmtKB(total) + "  " + String(fsPct) + "%", TXT_DIM);
+    drawProgress(cardX(2) + 7, CARD_Y + 102, CARD_W - 14, 7, fsPct, fsPct > 90 ? BAD_COL : 0x8A3F);
+  } else {
+    cardLine(2, 0, "storage error", BAD_COL);
+    cardLine(2, 1, "", TXT_DIM);
+    cardLine(2, 2, "", TXT_DIM);
+  }
 }
 
 // "v2.4" pill, right-aligned at x, centred on y
@@ -1766,6 +1772,9 @@ void drawAbout() {
   tft.drawString(wifiLevel > 0 ? WiFi.localIP().toString() : String("no WiFi"), SCR_W - 14, y + 36);
   tft.setTextDatum(ML_DATUM);
   tft.drawString("Bluetooth name: NDeck", 14, y + 54);
+  tft.setTextDatum(MR_DATUM);                          // the firmware's own space (the Storage card shows the files)
+  tft.drawString("app " + fmtKB(appUsed) + " of " + fmtKB(appTotal), SCR_W - 14, y + 54);
+  tft.setTextDatum(ML_DATUM);
 }
 
 void enterNet();
