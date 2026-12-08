@@ -121,14 +121,14 @@
           box-shadow: 0 25px 60px rgba(0,0,0,.65), inset 0 1px 0 rgba(255,255,255,.07); position: relative; }
   .deck::after { content: ""; position: absolute; left: 50%; bottom: 9px; width: 70px; height: 4px; margin-left: -35px;
                  border-radius: 2px; background: #2f2f33; }
-  .screen { background: #000; border-radius: 8px; padding: 6px; border: 2px solid #050505; }
-  .screen-bar { display: flex; align-items: center; gap: 8px; height: 24px; padding: 0 6px; font-size: 11px; color: #bbb; }
-  .screen-bar .pdots span { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: #444; margin-left: 4px; }
-  .screen-bar .pdots span.on { background: #fff; }
-  .screen-bar .bi-gear { color: #8c8c8c; }       /* the deck draws its gear grey on every theme */
-  .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
-  .key { aspect-ratio: 74 / 64; border-radius: 9px; display: flex; align-items: center; justify-content: center; cursor: pointer;
-         border: 1px dashed #2f2f33; color: #3d3d43; font-size: 20px; transition: transform .12s, box-shadow .12s; position: relative; }
+  /* the deck's 320 x 240 screen, to scale: 1 deck pixel = 100cqw / 320. Top bar 28 px (drawn like the
+     firmware: renderScreenBar), then 4 x 3 cells of 80 x 70 with a 74 x 64 key in each (3 px around it) */
+  .screen { background: #000; border-radius: 4px; border: 2px solid #050505; container-type: inline-size;
+            aspect-ratio: 320 / 240; overflow: hidden; }
+  .screen-bar { display: block; width: 100%; height: auto; }
+  .grid { display: grid; grid-template-columns: repeat(4, 1fr); grid-auto-rows: calc(100cqw * 70 / 320); }
+  .key { margin: calc(100cqw * 3 / 320); border-radius: calc(100cqw * 8 / 320); font-size: calc(100cqw * 18 / 320); display: flex; align-items: center; justify-content: center; cursor: pointer;
+         border: 1px dashed #2f2f33; color: #3d3d43; transition: transform .12s, box-shadow .12s; position: relative; }
   .key:hover { transform: translateY(-2px); color: var(--acc); border-color: var(--acc); }
   .key.filled { border: 0; }
   .key img { width: 100%; height: 100%; object-fit: contain; display: block; pointer-events: none; }
@@ -137,9 +137,6 @@
   .key .knum { position: absolute; top: 2px; left: 5px; font-size: 9px; color: #666; }
   .key.filled .knum { display: none; }
   /* E-ink theme: black on white, like a paper screen */
-  .screen.eink .screen-bar { color: #000; border-bottom: 1px solid #000; margin-bottom: 4px; }
-  .screen.eink .screen-bar .pdots span { background: #c0c0c0; }
-  .screen.eink .screen-bar .pdots span.on { background: #000; }
   .screen.eink .key:not(.filled) { border-color: #c0c0c0; color: #888; background: #fff; }
   /* firmware version badge (top bar) */
   .fw-badge { font-size: 11px; font-weight: 700; letter-spacing: .04em; border-radius: 20px; padding: 3px 9px; white-space: nowrap;
@@ -628,7 +625,7 @@
         <div class="stage">
           <div class="deck">
             <div class="screen" id="screen">
-              <div class="screen-bar"><i class="bi bi-gear"></i><span id="scrPage" class="flex-grow-1 text-center fw-semibold"></span><span class="pdots" id="scrDots"></span></div>
+              <svg class="screen-bar" id="scrBar" viewBox="0 0 320 28" aria-hidden="true"></svg>
               <div class="grid" id="grid"></div>
             </div>
           </div>
@@ -1612,8 +1609,62 @@ function renderPages() {
   $$('#pageList .page-item').forEach(b => b.onclick = () => { page = pages.find(p => p.id == b.dataset.id); selPos = null; renderPages(); renderGrid(); showEditor(); });
   $('#pageName').value = page ? page.name : '';
   $('#pageTools').classList.toggle('d-none', !page);
-  $('#scrPage').textContent = page ? page.name : '';
-  $('#scrDots').innerHTML = pages.map(p => `<span class="${page && p.id == page.id ? 'on' : ''}"></span>`).join('');
+  renderScreenBar();
+}
+// ---------- the deck's top bar, as the firmware draws it (src/main.cpp, "Status bar") ----------
+// 320 x 28 deck pixels: [<] logo, D/P/B tile | moon, gear, WiFi, Bluetooth tiles, page dots [>].
+// Tiles are 20 x 20 at y 4, radius 4, 4 apart; glyphs are the same Material icons, 12 px.
+let deckLive = {rssi: null, ble: null, apps: ''};      // from the deck's status and the lock poll
+const MI = {                                           // Material Icons (Apache 2.0), 24-unit paths
+  bedtime: 'M12.34 2.02C6.59 1.82 2 6.42 2 12c0 5.52 4.48 10 10 10 3.71 0 6.93-2.02 8.66-5.02-7.51-.25-12.09-8.43-8.32-14.96z',
+  settings: 'M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58c.18-.14.23-.41.12-.61l-1.92-3.32c-.12-.22-.37-.29-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54c-.04-.24-.24-.41-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58c-.18.14-.23.41-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z',
+  wifiDot: 'M9 17l3 3 3-3c-1.65-1.66-4.34-1.66-6 0z',
+  wifiMid: 'M5 13l2 2c2.76-2.76 7.24-2.76 10 0l2-2C15.14 9.14 8.87 9.14 5 13z',
+  wifiOut: 'M1 9l2 2c4.97-4.97 13.03-4.97 18 0l2-2C16.93 2.93 7.08 2.93 1 9z',
+  wifiOff: 'M22.99 9C19.15 5.16 13.8 3.76 8.84 4.78l2.52 2.52c3.47-.17 6.99 1.05 9.63 3.7l2-2zm-4 4c-1.29-1.29-2.84-2.2-4.49-2.73l3.53 3.53.96-.8zM2 3.05L5.07 6.1C3.6 6.82 2.22 7.78 1 9l1.99 2c1.24-1.24 2.67-2.16 4.2-2.77l2.24 2.24C7.81 10.89 6.27 11.73 5 13v.01L6.99 15c1.36-1.36 3.14-2.04 4.92-2.06L18.98 20l1.27-1.26L3.29 1.79 2 3.05zM9 17l3 3 3-3c-1.65-1.66-4.34-1.66-6 0z',
+};
+const DECK_OK = '#29ff31', DECK_BAD = '#ff1818', DECK_INK = '#0b0b0c';   // OK_COL, BAD_COL, the logo's ink
+function renderScreenBar() {
+  const bar = $('#scrBar'); if (!bar || !device) return;
+  const th = +device.theme, eink = th === 4;
+  const bg = eink ? '#fff' : th === 5 ? '#161c26' : '#181c18', fg = eink ? '#000' : '#fff';
+  const n = pages.length, cur = pages.findIndex(p => page && p.id == page.id);
+  const dotsW = n > 1 ? (n - 1) * 6 + 5 : 0;
+  const bt = 292 - (dotsW ? dotsW + 4 : 0) - 20, wf = bt - 24, gr = wf - 24, mn = gr - 24;
+  const tile = (x, col, on = true) => {            // returns [svg, ink]
+    if (!eink) return [`<rect x="${x}" y="4" width="20" height="20" rx="4" fill="${col}"/>`, DECK_INK];
+    return on ? [`<rect x="${x}" y="4" width="20" height="20" rx="4" fill="#000"/>`, '#fff']
+              : [`<rect x="${x + .5}" y="4.5" width="19" height="19" rx="4" fill="#fff" stroke="#000"/>`, '#000'];
+  };
+  const glyph = (x, paths) => `<svg x="${x + 4}" y="8" width="12" height="12" viewBox="2 2 20 20">${paths}</svg>`;
+  const iconTile = (x, col, d, on = true) => { const [t, ink] = tile(x, col, on); return t + glyph(x, `<path d="${d}" fill="${ink}"/>`); };
+  let out = `<rect width="320" height="28" fill="${bg}"/>`;
+  if (eink) out += '<rect y="27" width="320" height="1" fill="#000"/>';
+  if (th === 5) out += '<rect y="27" width="320" height="1" fill="#28303e"/>';
+  if (n > 1) out += `<polygon points="10,14 20,7 20,21" fill="${fg}"/><polygon points="306,14 296,7 296,21" fill="${fg}"/>`;
+  // the NDeck logo (E-ink: black and white)
+  const [lb, li] = eink ? ['#000', '#fff'] : ['#44d62c', DECK_INK];
+  out += `<svg x="24" y="4" width="20" height="20" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="${lb}"/><g fill="${li}"><rect x="16" y="13" width="9" height="31"/><rect x="39" y="13" width="9" height="31"/><polygon points="16,13 25,13 48,44 39,44"/><circle cx="24" cy="52" r="2.5"/><circle cx="32" cy="52" r="2.5"/><circle cx="40" cy="52" r="2.5"/></g></svg>`;
+  // which apps use the deck: D web panel, P phone, B both
+  const a = deckLive.apps;
+  if (a === 'D' || a === 'P' || a === 'B') {
+    const [t, ink] = tile(48, {D: '#39b2ff', P: '#44d62c', B: '#ffa500'}[a]);
+    out += t + `<text x="58.5" y="14.5" text-anchor="middle" dominant-baseline="central" font-family="Arial, sans-serif" font-weight="700" font-size="13" fill="${ink}">${a}</text>`;
+  }
+  out += iconTile(mn, '#bdbeff', MI.bedtime) + iconTile(gr, '#8c8a8c', MI.settings);
+  // WiFi: the arcs as far as the signal reaches, the rest faded (rssi as the deck turns it into 1..4)
+  const r = deckLive.rssi, wifiOn = r !== 0, lvl = r == null ? 4 : r > -55 ? 4 : r > -65 ? 3 : r > -75 ? 2 : 1;
+  if (!wifiOn) out += iconTile(wf, DECK_BAD, MI.wifiOff, false);
+  else { const [t, ink] = tile(wf, DECK_OK);
+    const arc = (d, on) => `<path d="${d}" fill="${ink}" ${on ? '' : 'fill-opacity=".28"'}/>`;
+    out += t + glyph(wf, arc(MI.wifiDot, true) + arc(MI.wifiMid, lvl >= 2) + arc(MI.wifiOut, lvl >= 3)); }
+  // Bluetooth: the rune, green tile when a PC is connected
+  const btOn = deckLive.ble !== false, [btT, btInk] = tile(bt, btOn ? DECK_OK : DECK_BAD, btOn), cx = bt + 9.5;
+  out += btT + `<polyline points="${cx - 3},11 ${cx + 3},17 ${cx},20 ${cx},8 ${cx + 3},11 ${cx - 3},17" fill="none" stroke="${btInk}" stroke-width="1.7" stroke-linejoin="round"/>`;
+  // the page dots, right of the tiles
+  const x0 = 292 - dotsW + 2.5;
+  if (n > 1) out += pages.map((p, i) => `<circle cx="${x0 + i * 6}" cy="14.5" r="2.2" fill="${i === cur ? fg : eink ? '#c0c0c0' : '#424142'}"/>`).join('');
+  bar.innerHTML = out;
 }
 // ---------- add a page: game templates, another profile's page, paste, blank ----------
 const MAX_PAGES = 10, CLIP_KEY = 'ndeckPageClip';
@@ -2001,6 +2052,9 @@ function statCard(icon, title, lines, pct) {
 function setDot(el, on) { el.classList.toggle('on', !!on); el.classList.toggle('off', on === false); }
 function renderStatus(s, seen) {
   if (!s) return;
+  deckLive.rssi = s.wifi ? (s.wifi.connected ? s.wifi.rssi : 0) : null;
+  deckLive.ble = s.ble ? !!s.ble.connected : null;
+  renderScreenBar();
   const up = s.cpu.uptime_s, h = Math.floor(up/3600), m = Math.floor(up/60) % 60;
   const memPct = Math.round((s.memory.heap_total - s.memory.heap_free) * 100 / s.memory.heap_total);
   const fsPct = s.storage.fs_total ? Math.round(s.storage.fs_used * 100 / s.storage.fs_total) : 0;
@@ -2943,6 +2997,7 @@ async function lockPoll() {
   let st = null;
   try { st = await api('/api/lock/' + (device ? `?device=${device.id}` : '')); } catch (e) { return; }
   const state = !st.deck_online ? 'offline' : st.locked ? 'locked' : 'unlocked';
+  if (deckLive.apps !== (st.apps || '')) { deckLive.apps = st.apps || ''; renderScreenBar(); }
   $('#lockPill').className = 'lock-pill is-' + state;
   $('#lockBadge').className = 'sec-badge sec-sm is-' + (state === 'offline' ? 'offline' : st.locked ? 'locked' : 'unlocked');
   $('#lockTxt').textContent = state === 'offline' ? 'Deck offline' : st.locked ? 'Deck locked' : 'Deck unlocked';

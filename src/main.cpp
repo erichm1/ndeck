@@ -1229,7 +1229,7 @@ void drawButtonBody(int idx, bool pressed) {
 }
 
 // ---------------- Status bar ----------------
-//  [<] [logo][D/P/B][M]  Page name  [moon][gear][wifi][bt] [. o . .] [>]     moon = clock screen now
+//  [<] [logo][D/P/B][M]            [moon][gear][wifi][bt] [. o . .] [>]     moon = clock screen now
 // Every item is a 20 x 20 tile like the NDeck logo: rounded (radius 4), filled, with a dark glyph
 // in it the size of the logo's N. 4 px apart, and 4 px from the top and bottom of the 28 px bar.
 // The page dots sit right of the tiles, before the > arrow; the tiles move left to make room.
@@ -1482,10 +1482,10 @@ void drawVersionBadge(int x, int y, uint16_t bg);
 void drawSettingsHeader(const char* title);
 String fitText(const String& s, int maxW);
 // deck bar layout (see "Status bar"): logo 24..44, apps tile 48..68, then the macro "M" tile while a
-// macro plays, 72..92 (its glow reaches 70..94 x 2..26); the page name in the space up to the moon
+// macro plays, 72..92 (its glow reaches 70..94 x 2..26). No page name: the dots on the right say
+// which page is on screen.
 static const int BADGE_TILE_X = APPS_X + BAR_ICON + BAR_GAP, BADGE_X = BADGE_TILE_X - 2, BADGE_Y = 2,
                  BADGE_W = BAR_ICON + 5, BADGE_H = BAR_ICON + 5;
-static const int NAME_L = BADGE_TILE_X + BAR_ICON + BAR_GAP;   // 96; it ends 4 px before the moon
 void drawBar() {
   if (inSettings) { toastUntil = 0; drawSettingsHeader("Settings"); return; }
   toastUntil = 0;
@@ -1502,17 +1502,6 @@ void drawBar() {
       tft.fillTriangle(SCR_W - 14, ICON_Y, SCR_W - 24, ICON_Y - 7, SCR_W - 24, ICON_Y + 7, barFg());
     }
     drawBarLogo(LOGO_X, BAR_ICON_Y);         // NDeck logo; right of it the apps tile, then the "M" while a macro plays
-    int nameW = barMoonX() - BAR_GAP - NAME_L, nameCx = NAME_L + nameW / 2;   // narrower with many pages
-    if (theme == TH_HD) {
-      Face bf = Face::flat(barBg());
-      hdText(HD_BAR, pages[page].name, nameCx, ICON_Y, barFg(), bf, nameW);
-      tft.setTextFont(2);
-      tft.setTextColor(barFg());
-      tft.setTextDatum(MC_DATUM);
-    } else {
-      if (tft.textWidth(pages[page].name) > nameW) tft.setTextFont(1);
-      tft.drawString(fitText(pages[page].name, nameW), nameCx, ICON_Y + 1);
-    }
     drawPageDots();                          // right of the tiles, before the > arrow
     drawBarIcon(IS_settings, barGearX(), GEAR_COL);
   }

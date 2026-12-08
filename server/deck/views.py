@@ -687,8 +687,10 @@ def lock_state(request):
     s = lock.state()
     device = Device.objects.filter(pk=request.query_params.get("device")).first() or Device.objects.first()
     seen = lock.deck_seen_seconds(device) if device else None
+    from . import clients
     return Response({"locked": s["locked"], "user": s["user"], "deck_seen_s": seen,
-                     "deck_online": seen is not None and seen < 60, "code_active": bool(s["code"])})
+                     "deck_online": seen is not None and seen < 60, "code_active": bool(s["code"]),
+                     "apps": "" if s["locked"] else clients.active()})   # the D / P / B tile on the deck
 
 
 # ---------------- Wallpapers ----------------
