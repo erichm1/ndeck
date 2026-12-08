@@ -202,9 +202,14 @@ def _gradient(size, top, mid, bot):
     return col.resize((w, h))
 
 
+def _deck_theme(device):
+    """The theme the deck shows: Optimize allows E-ink only (board.deck_theme)."""
+    return THEME_EINK if getattr(device, "optimize", False) else device.theme
+
+
 def key_opacity(device, theme=None):
     """How solid the key faces are on the deck (%): see-through only over a keys wallpaper, never E-ink."""
-    theme = device.theme if theme is None else theme
+    theme = _deck_theme(device) if theme is None else theme
     if not device.wallpaper_keys_id or theme == THEME_EINK:
         return 100
     return max(20, min(100, device.key_opacity or 100))
@@ -221,7 +226,7 @@ def button_preview_png(button, theme=None, opacity=None) -> bytes:
     w, h = BTN_W * s, BTN_H * s
     device = button.page.device
     if theme is None:
-        theme = device.theme
+        theme = _deck_theme(device)
     if opacity is None:
         opacity = key_opacity(device, theme)
     glass = opacity < 100 and theme != THEME_EINK

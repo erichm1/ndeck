@@ -55,6 +55,7 @@ Both are released together under one version. See [Releases and versions](#relea
   [macros](#macros-record-and-play) ·
   [themes](#button-themes) ·
   [icons only](#icons-only-hide-the-text) ·
+  [optimize](#optimize-faster-syncs) ·
   [open programs](#open-programs-on-your-pc-vs-code-discord-steam) ·
   [clock & weather](#clock--weather-screen) ·
   [audio player](#audio-player-spotify-deezer-apple-music-any-player) ·
@@ -84,6 +85,7 @@ Both are released together under one version. See [Releases and versions](#relea
 | **Audio player** | Cover, song, artist and progress from any Windows player (Spotify, Deezer, Apple Music, browsers…), with media controls on the deck and in the web page. |
 | **Claude Code view** | Tokens today, this week and this month, 5-hour, daily and weekly gauges, your plan and the model in use, read locally from Claude Code's logs. |
 | **Version tracker** | A firmware badge that turns amber when the deck needs flashing, and every release's notes, read from [CHANGELOG.md](CHANGELOG.md). |
+| **Optimize** | Faster syncs: up to 4 chosen pages, a compact config, every new icon compressed in one upload, and no upload when the deck already has the config. E-ink only, with a pink neon **P** on the deck's bar. |
 | **Sync logs** | Every sync is logged, step by step, with a query search (`error:true since:24h`). |
 | **Help center & tour** | Tutorials with pictures, search, and a guided tour of the app. |
 | **Secrets stay private** | WiFi, setup password and keys live only in `.env`. A test fails if one of them ever appears in the code. |
@@ -427,6 +429,26 @@ All colours are worked out in the screen's own RGB565 format, so the preview mat
 
 ---
 
+## Optimize (faster syncs)
+
+Optimize makes syncs smaller and faster. It has a panel under **Pages** in the **Keys** tab, and a switch on the deck (**Settings → Optimize**).
+
+1. **Choose the pages first.** Add up to **4** pages to the Optimize list. Use ↑ ↓ to set their order on the deck and ✕ to remove one. Optimize can't be turned on while the list is empty. The list can't lose its last page while Optimize is on.
+2. **Turn Optimize on**, then press **Sync to deck**. On the deck, the switch saves the setting in the manager, and the manager syncs the deck at once.
+
+**With Optimize on:**
+- **Pages:** the deck gets only the chosen pages, in the list's order. The other pages stay in the manager, faded in the page list. Key presses and page changes from the web panel or the phone go to the right page on the deck. The phone shows only the deck's pages.
+- **Theme:** E-ink only, the cheapest to draw. The theme buttons are locked, and the deck's Theme row says so.
+- **Compact config:** every key field the deck already defaults is left out, and so are the empty keys at the end of a page.
+- **Icons:** all new icons go in **one** upload (`POST /api/icons/bundle` on the deck), packed with PackBits. Most of an icon is see-through, so it packs to about half its size or less. The deck unpacks icons as they arrive, so the files on its flash are the same as before. Firmware older than 3.8 gets the icons one by one, as before.
+- **Unchanged config:** the deck reports the hash of the config it holds. If nothing changed and no icon is new, the config is not sent again.
+- **The bar:** a pink neon **P** tile, left of the moon, shows that Optimize is on. It's an exclusive badge: its colours are fixed and stay the same on every theme.
+- **Logs:** the Logs tab shows what Optimize did: `json.optimize.icons_bundled`, `json.optimize.config_skipped`, `json.optimize.config_bytes`.
+
+The list is a small REST API: `GET /api/optimize-pages/?device=<id>`, `POST {"page": <id>}`, `PATCH {"order": n}` or `{"page": <id>}`, `DELETE`.
+
+---
+
 ## Open programs on your PC (VS Code, Discord, Steam…)
 
 1. Start the manager with `start_manager.bat`.
@@ -504,6 +526,7 @@ Tap the ⚙ gear in the deck's top bar. Settings is a list, like Android's:
 - **Brightness**: tap or drag the slider.
 - **Theme**: tap to switch to the next button theme. The dots show which one is on.
 - **Button labels**: the switch turns the text on the keys on or off.
+- **Optimize**: the switch turns [Optimize](#optimize-faster-syncs) on or off. The manager saves it and syncs the deck at once. It answers "choose the pages first" when the Optimize list is empty. Settings stay open with Optimize on or off.
 - **About NDeck**: firmware version, CPU, memory, storage and the deck's address.
 
 Tap **←** at the top to go back.
@@ -531,6 +554,7 @@ The manager's API lives at `/api/` (Django REST Framework). The Django admin is 
 | `/api/pages/` · `/api/buttons/` | Pages and keys. `GET /api/pages/<id>/export/` gives a page as JSON |
 | `/api/profiles/` · `/api/profiles/<id>/pages/` | Profiles and their pages |
 | `/api/macros/` | Recorded macros |
+| `/api/optimize-pages/` | The [Optimize](#optimize-faster-syncs) list: up to 4 pages, in deck order |
 | `/api/page-templates/` | Game and work templates |
 | `/api/sync-logs/` | Sync history, with the [query syntax](#sync-logs) |
 | `/api/programs/` | Programs, Store apps and Steam games found on this PC |

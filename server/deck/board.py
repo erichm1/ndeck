@@ -98,11 +98,20 @@ class BoardClient:
         return self._request("GET", "/api/services")
 
     # ---- remote control ----
+    def deck_page(self, page_index):
+        """The manager's page index as the deck numbers it (with Optimize the deck holds only some pages)."""
+        if not self.device.optimize:
+            return page_index
+        i = self.device.deck_index(page_index)
+        if i is None:
+            raise BoardError("that page is not on the deck: Optimize is on and the page is not in its list")
+        return i
+
     def press(self, page_index, button_index):
-        return self._request("POST", "/api/press", data={"page": page_index, "index": button_index})
+        return self._request("POST", "/api/press", data={"page": self.deck_page(page_index), "index": button_index})
 
     def show_page(self, page_index):
-        return self._request("POST", "/api/page", data={"index": page_index})
+        return self._request("POST", "/api/page", data={"index": self.deck_page(page_index)})
 
     def play_macro(self, ops, repeat=1):
         """Play [[op, value], ...] on the PC right away (over the deck's Bluetooth)."""
@@ -197,9 +206,15 @@ class BoardClient:
     def _sync(self, port):
         pc_url = self.device.pc_url or self.auto_pc_url(port)
         config, icons = build_payload(self.device, pc_url)
+        optimize = self.device.optimize
+        if optimize:
+            config = compact(config)
+            config["h"] = config_hash(config)         # the deck reports it back: unchanged -> not sent again
         # Icons are named after their content: only the ones the board lacks are sent.
+        deck_hash = None
         try:
-            have = set(self._request("GET", "/api/icons").get("icons", []))
+            listing = self._request("GET", "/api/icons")
+            have, deck_hash = set(listing.get("icons", [])), listing.get("cfg")
             incremental = True
         except BoardError as e:
             if "404" not in str(e) and "405" not in str(e):
@@ -207,8 +222,28 @@ class BoardClient:
             self._request("POST", "/api/icons/clear")              # older firmware: send everything
             have, incremental = set(), False
         new = {n: d for n, d in icons.items() if n not in have}
-        for name, data in new.items():
-            self._request("POST", "/api/icons", files={"file": (name, data, "application/octet-stream")})
+        sent_bytes = sum(len(b) for b in new.values())
+        bundled = False
+        if optimize and new:
+            bundle = icon_bundle(new)
+            try:              # one compressed upload instead of one request per icon (firmware 3.8+)
+                self._request("POST", "/api/icons/bundle", timeout=max(self.timeout, 30),
+                              files={"file": ("icons.nib", bundle, "application/octet-stream")})
+                bundled, sent_bytes = True, len(bundle)
+            except BoardError as e:
+                if "404" not in str(e) and "405" not in str(e):
+                    raise
+        if not bundled:
+            for name, data in new.items():
+                self._request("POST", "/api/icons", files={"file": (name, data, "application/octet-stream")})
+        result = {"pages": len(config["pages"]), "icons": len(icons), "icons_sent": len(new),
+                  "icon_bytes": sent_bytes, "pc_url": pc_url}
+        if optimize:
+            result["optimize"] = {"pages": [p["name"] for p in config["pages"]], "icons_bundled": bundled,
+                                  "icon_bytes_unpacked": sum(len(b) for b in new.values())}
+        if optimize and not new and deck_hash and deck_hash == config["h"]:
+            result["optimize"]["config_skipped"] = True              # the deck already has this config
+            return self._synced(result, config, incremental, have, icons, pc_url)
         body = json.dumps(config, separators=(",", ":")).encode()
         # The board rebuilds its icon pack before answering (a few seconds): longer timeout.
         upload = dict(timeout=max(self.timeout, 40))
@@ -233,13 +268,19 @@ class BoardClient:
                               files={"file": ("config.json", body, "application/json")})
             else:
                 raise
+        if optimize:
+            result["optimize"]["config_bytes"] = len(stream)
+        return self._synced(result, config, incremental, have, icons, pc_url)
+
+    def _synced(self, result, config, incremental, have, icons, pc_url):
         if incremental and have - set(icons):                       # old icons no page uses any more
             self._request("POST", "/api/icons/prune", data={"keep": ",".join(sorted(icons))})
         self.device.last_sync = timezone.now()
         self.device.save(update_fields=["last_sync"])
-        result = {"pages": len(config["pages"]), "icons": len(icons), "icons_sent": len(new),
-                  "icon_bytes": sum(len(b) for b in new.values()), "pc_url": pc_url,
-                  "wallpapers_downloading": self._wallpapers_pending(config)}
+        result["wallpapers_downloading"] = self._wallpapers_pending(config)
+        if self.device.optimize and not self.device.pages.filter(optimized__isnull=False).exists():
+            result["warning"] = (f"Optimize is on but its list is empty: the deck got the first "
+                                 f"{len(config['pages'])} pages. Choose the pages in the Keys tab.")
         if self.device.pages.filter(buttons__action="app").exists() and not reachable(pc_url):
             result["warning"] = (f"The deck can't reach this manager at {pc_url}, so program buttons won't work. "
                                  "Start it with start_manager.bat (it listens on the network) and allow "
@@ -309,11 +350,67 @@ def config_stream(config):
     return "\n".join(json.dumps(x, separators=(",", ":")) for x in lines).encode()
 
 
+# What the deck uses when a button leaves a field out (readPage in src/main.cpp)
+BUTTON_DEFAULTS = {"label": "", "sub": "", "text": "", "icon": "", "color": 0x52AA, "type": 0, "mods": 0,
+                   "key": 0, "id": 0, "hide": False, "rep": 1, "mode": 0}
+
+
+def compact(config):
+    """Optimize: the same config with every button field the deck would default to left out, and
+    the empty keys at the end of a page dropped (the deck clears every key before it reads a page)."""
+    pages = []
+    for p in config["pages"]:
+        buttons = [{k: v for k, v in b.items() if not (k in BUTTON_DEFAULTS and v == BUTTON_DEFAULTS[k]
+                                                      and type(v) is type(BUTTON_DEFAULTS[k]))}
+                   for b in p["buttons"]]
+        while buttons and not buttons[-1]:
+            buttons.pop()
+        pages.append({"name": p["name"], "buttons": buttons})
+    return {**config, "pages": pages}
+
+
+def config_hash(config):
+    """What the deck has to match to skip an upload: the config without the lock state (that one
+    changes all the time and reaches the deck by itself, lock.push)."""
+    same = {k: v for k, v in config.items() if k not in ("lock", "h")}
+    return hashlib.sha1(json.dumps(same, sort_keys=True, separators=(",", ":")).encode()).hexdigest()[:16]
+
+
+def packbits(data: bytes) -> bytes:
+    """PackBits: a header byte n, then n+1 bytes as they are (n < 128) or one byte repeated 257-n
+    times (n > 128). Icons are mostly see-through pixels, so they shrink a lot."""
+    out, i, n = bytearray(), 0, len(data)
+    while i < n:
+        run = 1
+        while i + run < n and run < 128 and data[i + run] == data[i]:
+            run += 1
+        if run >= 3:
+            out += bytes((257 - run, data[i]))
+            i += run
+            continue
+        start = i
+        while i < n and i - start < 128 and not (i + 2 < n and data[i] == data[i + 1] == data[i + 2]):
+            i += 1
+        out.append(i - start - 1)
+        out += data[start:i]
+    return bytes(out)
+
+
+def icon_bundle(icons):
+    """Optimize: every new icon in one upload (POST /api/icons/bundle): "NIB1", then per icon its
+    name length (1 byte), name, size (4 bytes, little-endian) and the PackBits data."""
+    out = bytearray(b"NIB1")
+    for name, data in icons.items():
+        n = name.encode()
+        out += bytes([len(n)]) + n + len(data).to_bytes(4, "little") + packbits(data)
+    return bytes(out)
+
+
 def build_payload(device, pc_url=""):
     """(config dict, {icon filename: bytes}) for a device."""
     pages = []
     icons = {}
-    for page in device.pages.prefetch_related("buttons"):
+    for page in device.deck_pages():
         buttons = [{"type": 0}] * 12
         for b in page.buttons.all():
             entry = b.to_board()
@@ -338,10 +435,21 @@ def build_payload(device, pc_url=""):
     if device.latitude is not None and device.longitude is not None:
         idle.update(lat=device.latitude, lon=device.longitude,
                     city=device.weather_city.split(",")[0][:20])
-    return {"version": 2, "pages": pages, "pc": pc_url, "idle": idle,
-            "icons_only": device.icons_only, "theme": device.theme, "key_opacity": device.key_opacity,
-            "wp": wallpaper_ids(device),
-            "lock": _lock_state()}, icons
+    config = {"version": 2, "pages": pages, "pc": pc_url, "idle": idle,
+              "icons_only": device.icons_only, "theme": deck_theme(device), "key_opacity": device.key_opacity,
+              "wp": wallpaper_ids(device),
+              "lock": _lock_state()}
+    if device.optimize:
+        config["opt"] = True             # the deck shows it in Settings > Optimize, and allows E-ink only
+    return config, icons
+
+
+THEME_EINK = 4
+
+
+def deck_theme(device):
+    """Optimize allows one theme only: E-ink (black and white, the cheapest to draw)."""
+    return THEME_EINK if device.optimize else device.theme
 
 
 def _lock_state():

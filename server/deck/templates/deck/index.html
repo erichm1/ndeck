@@ -617,6 +617,19 @@
           <div class="muted mt-1 text-truncate" id="clipNote"></div>
         </div>
       </div>
+      <div class="panel mt-3" id="optPanel">
+        <div class="panel-h"><i class="bi bi-lightning-charge"></i>Optimize
+          <div class="form-check form-switch ms-auto mb-0" title="Faster syncs: only the pages below go to the deck, compressed, in E-ink">
+            <input class="form-check-input" type="checkbox" role="switch" id="optOn" aria-label="Optimize on or off"></div></div>
+        <div class="panel-b">
+          <div class="small muted mb-2" id="optNote"></div>
+          <div class="list-group list-group-flush mb-2" id="optList"></div>
+          <div class="input-group input-group-sm">
+            <select id="optAdd" class="form-select" aria-label="Page to add"></select>
+            <button class="btn btn-ghost" id="optAddBtn" title="Add this page to the list"><i class="bi bi-plus-lg"></i></button>
+          </div>
+        </div>
+      </div>
     </div>
 
     <!-- deck -->
@@ -1478,7 +1491,7 @@ function fillDeviceForms() {
   setStockSlots((device.stocks || '').split(',').map(x => x.trim()).filter(Boolean));
   $('#iconsOnly').checked = device.icons_only;
   keyGlassUi();
-  $(`#th${device.theme}`).checked = true;
+  $(`#th${deckTheme()}`).checked = true; optThemeLock();
   applyThemeBg();
   $('#placeInfo').innerHTML = device.latitude != null
     ? `<i class="bi bi-geo-alt me-1"></i>${esc(device.weather_city)} (${device.latitude}, ${device.longitude})`
@@ -1520,13 +1533,13 @@ $('#btnImport').onclick = async () => {
 // ---------- look: theme, icons only, brightness ----------
 const THEME_BG = {3: '#d5d2d5', 4: '#fff', 5: '#080c10'};   // page colour on the deck (RGB565 0xD69A, white, 0x0862); others black
 function applyThemeBg() { $('#screen').style.background = device.wallpaper_keys
-    ? `#000 url(/api/wallpapers/${device.wallpaper_keys}/preview/?v=${wpStamp}) center / cover no-repeat` : (THEME_BG[device.theme] || '#000');
-  $('#screen').style.color = device.theme == 3 || device.theme == 4 ? '#333' : ''; $('#screen').classList.toggle('eink', device.theme == 4);
+    ? `#000 url(/api/wallpapers/${device.wallpaper_keys}/preview/?v=${wpStamp}) center / cover no-repeat` : (THEME_BG[deckTheme()] || '#000');
+  $('#screen').style.color = deckTheme() == 3 || deckTheme() == 4 ? '#333' : ''; $('#screen').classList.toggle('eink', deckTheme() == 4);
   // see-through keys: only over a keys wallpaper, never on E-ink (as on the deck)
   $('#wpOver')?.style.setProperty('--key-op', (device.key_opacity ?? 100) / 100);
   $('#wpOver')?.classList.toggle('glass', (device.key_opacity ?? 100) < 100);
   // keys wallpaper set or cleared, theme or opacity changed: the key previews look different
-  const sig = `${device.id}|${!!device.wallpaper_keys}|${device.theme}|${device.key_opacity}`;
+  const sig = `${device.id}|${!!device.wallpaper_keys}|${deckTheme()}|${device.key_opacity}`;
   if (sig !== keyLookSig) {
     const first = keyLookSig === null;
     keyLookSig = sig;
@@ -1541,7 +1554,7 @@ var keyLookSig = null;             // var: applyThemeBg may run before this line
 let keyOpPreview = null;                             // slider value being dragged (not saved yet)
 function keyGlassNote() {
   const on = (device.key_opacity ?? 100) < 100;
-  if (device.theme == 4) return '<i class="bi bi-info-circle me-1"></i>E-ink keys are always solid.';
+  if (deckTheme() == 4) return '<i class="bi bi-info-circle me-1"></i>E-ink keys are always solid.';
   if (on && !device.wallpaper_keys) return '<i class="bi bi-info-circle me-1"></i>Choose a wallpaper for the keys to see it through them.';
   return on ? 'Icons, text and a running macro key stay solid.' : 'Off: solid keys.';
 }
@@ -1597,18 +1610,19 @@ $('#bright').onchange = async e => {
 
 // ---------- pages ----------
 async function loadPages(selectId) {
-  pages = await api(`/api/pages/?device=${device.id}`);
+  [pages, optList] = await Promise.all([api(`/api/pages/?device=${device.id}`), api(`/api/optimize-pages/?device=${device.id}`)]);
   page = pages.find(p => p.id == selectId) || (page && pages.find(p => p.id == page.id)) || pages[0] || null;
   imgStamp = Date.now();
   renderPages(); renderGrid();
 }
 function renderPages() {
   $('#pageList').innerHTML = pages.map((p, i) => `<button type="button" class="list-group-item list-group-item-action page-item ${page && p.id == page.id ? 'active' : ''}" data-id="${p.id}">
-      <span class="pi-num">${i + 1}</span><span class="flex-grow-1 text-truncate">${esc(p.name)}</span><span class="muted">${p.buttons.length}</span></button>`).join('')
+      <span class="pi-num">${i + 1}</span><span class="flex-grow-1 text-truncate ${device.optimize && !onDeck(p) ? 'opacity-50' : ''}">${esc(p.name)}</span>${device.optimize && onDeck(p) ? '<i class="bi bi-lightning-charge-fill text-warning me-2" title="On the deck (Optimize)"></i>' : ''}<span class="muted">${p.buttons.length}</span></button>`).join('')
     || '<div class="muted p-3">No pages yet. Add one with + or import the built-in keys (Device tab).</div>';
   $$('#pageList .page-item').forEach(b => b.onclick = () => { page = pages.find(p => p.id == b.dataset.id); selPos = null; renderPages(); renderGrid(); showEditor(); });
   $('#pageName').value = page ? page.name : '';
   $('#pageTools').classList.toggle('d-none', !page);
+  renderOpt();
   renderScreenBar();
 }
 // ---------- the deck's top bar, as the firmware draws it (src/main.cpp, "Status bar") ----------
@@ -1626,9 +1640,9 @@ const MI = {                                           // Material Icons (Apache
 const DECK_OK = '#29ff31', DECK_BAD = '#ff1818', DECK_INK = '#0b0b0c';   // OK_COL, BAD_COL, the logo's ink
 function renderScreenBar() {
   const bar = $('#scrBar'); if (!bar || !device) return;
-  const th = +device.theme, eink = th === 4;
+  const th = deckTheme(), eink = th === 4;
   const bg = eink ? '#fff' : th === 5 ? '#161c26' : '#181c18', fg = eink ? '#000' : '#fff';
-  const n = pages.length, cur = pages.findIndex(p => page && p.id == page.id);
+  const dp = deckPages(), n = dp.length, cur = dp.findIndex(p => page && p.id == page.id);
   const dotsW = n > 1 ? (n - 1) * 6 + 5 : 0;
   const bt = 292 - (dotsW ? dotsW + 4 : 0) - 20, wf = bt - 24, gr = wf - 24, mn = gr - 24;
   const tile = (x, col, on = true) => {            // returns [svg, ink]
@@ -1652,6 +1666,11 @@ function renderScreenBar() {
     out += t + `<text x="58.5" y="14.5" text-anchor="middle" dominant-baseline="central" font-family="Arial, sans-serif" font-weight="700" font-size="13" fill="${ink}">${a}</text>`;
   }
   out += iconTile(mn, '#bdbeff', MI.bedtime) + iconTile(gr, '#8c8a8c', MI.settings);
+  // Optimize on: the pink neon P left of the moon (drawOptIcon). Fixed colours on every theme.
+  if (device.optimize) { const ox = mn - 24;
+    out += `<rect x="${ox - 2}" y="2" width="24" height="24" rx="6" fill="#5a0c4a"/><rect x="${ox - 1}" y="3" width="22" height="22" rx="5" fill="#a41c94"/>` +
+      `<rect x="${ox + .5}" y="4.5" width="19" height="19" rx="4" fill="#181418" stroke="#ff2bd6"/>` +
+      `<text x="${ox + 10.5}" y="14.5" text-anchor="middle" dominant-baseline="central" font-family="Arial, sans-serif" font-weight="700" font-size="13" fill="#ff8cf0" style="filter:drop-shadow(0 0 2px #ff2bd6)">P</text>`; }
   // WiFi: the arcs as far as the signal reaches, the rest faded (rssi as the deck turns it into 1..4)
   const r = deckLive.rssi, wifiOn = r !== 0, lvl = r == null ? 4 : r > -55 ? 4 : r > -65 ? 3 : r > -75 ? 2 : 1;
   if (!wifiOn) out += iconTile(wf, DECK_BAD, MI.wifiOff, false);
@@ -1663,9 +1682,61 @@ function renderScreenBar() {
   out += btT + `<polyline points="${cx - 3},11 ${cx + 3},17 ${cx},20 ${cx},8 ${cx + 3},11 ${cx - 3},17" fill="none" stroke="${btInk}" stroke-width="1.7" stroke-linejoin="round"/>`;
   // the page dots, right of the tiles
   const x0 = 292 - dotsW + 2.5;
-  if (n > 1) out += pages.map((p, i) => `<circle cx="${x0 + i * 6}" cy="14.5" r="2.2" fill="${i === cur ? fg : eink ? '#c0c0c0' : '#424142'}"/>`).join('');
+  if (n > 1) out += dp.map((p, i) => `<circle cx="${x0 + i * 6}" cy="14.5" r="2.2" fill="${i === cur ? fg : eink ? '#c0c0c0' : '#424142'}"/>`).join('');
   bar.innerHTML = out;
 }
+// ---------- Optimize: up to 4 chosen pages, compact and compressed syncs, E-ink only ----------
+// The list is a small CRUD API (/api/optimize-pages/): add, move, remove. Optimize can only be
+// turned on once the list holds a page; the deck has the same switch in its Settings.
+const OPT_MAX = 4;
+let optList = [];
+const deckTheme = () => device && device.optimize ? 4 : +(device ? device.theme : 0);
+function deckPages() {                              // the pages the deck has, in its order
+  if (!device || !device.optimize) return pages;
+  const chosen = optList.map(o => pages.find(p => p.id == o.page)).filter(Boolean).slice(0, OPT_MAX);
+  return chosen.length ? chosen : pages.slice(0, OPT_MAX);
+}
+const onDeck = p => deckPages().some(d => d.id == p.id);
+function optThemeLock() {
+  const on = !!(device && device.optimize);
+  $$('#themeGroup input').forEach(r => r.disabled = on);
+  $('#themeGroup').title = on ? 'Optimize is on: E-ink only' : '';
+}
+function renderOpt() {
+  if (!device) return;
+  const on = !!device.optimize, free = pages.filter(p => !optList.some(o => o.page == p.id));
+  $('#optOn').checked = on;
+  $('#optNote').textContent = on
+    ? `On: syncs send only these ${optList.length} of ${pages.length} pages, compressed, in E-ink.`
+    : `Choose up to ${OPT_MAX} pages, then turn Optimize on: syncs send only them, compressed, in E-ink.`;
+  $('#optList').innerHTML = optList.map((o, i) => `<div class="list-group-item d-flex align-items-center gap-1 px-1 py-1">
+      <span class="pi-num">${i + 1}</span><span class="flex-grow-1 text-truncate">${esc(o.name)}</span>
+      <button class="btn btn-sm btn-ghost" data-opt-move="${o.id}" data-to="${i - 1}" ${i === 0 ? 'disabled' : ''} title="Move up"><i class="bi bi-arrow-up"></i></button>
+      <button class="btn btn-sm btn-ghost" data-opt-move="${o.id}" data-to="${i + 1}" ${i === optList.length - 1 ? 'disabled' : ''} title="Move down"><i class="bi bi-arrow-down"></i></button>
+      <button class="btn btn-sm btn-ghost text-danger" data-opt-del="${o.id}" title="Remove from the list"><i class="bi bi-x-lg"></i></button></div>`).join('')
+    || '<div class="muted small px-1">No page chosen yet.</div>';
+  const full = optList.length >= OPT_MAX;
+  $('#optAdd').innerHTML = full ? `<option value="">The list is full (${OPT_MAX} pages)</option>`
+    : free.map(p => `<option value="${p.id}">${esc(p.name)}</option>`).join('') || '<option value="">Every page is in the list</option>';
+  $('#optAdd').disabled = $('#optAddBtn').disabled = full || !free.length;
+  $$('[data-opt-move]').forEach(b => b.onclick = () => optChange(`/api/optimize-pages/${b.dataset.optMove}/`, {method:'PATCH', json:{order: +b.dataset.to}}));
+  $$('[data-opt-del]').forEach(b => b.onclick = () => optChange(`/api/optimize-pages/${b.dataset.optDel}/`, {method:'DELETE'}));
+  optThemeLock();
+}
+async function optChange(path, opts) {
+  try { await api(path, opts); optList = await api(`/api/optimize-pages/?device=${device.id}`);
+        if (device.optimize) markDirty();
+        renderPages(); }
+  catch (err) { toast(err.message, true); }
+}
+$('#optAddBtn').onclick = () => $('#optAdd').value && optChange('/api/optimize-pages/', {method:'POST', json:{page: +$('#optAdd').value}});
+$('#optOn').onchange = async e => {
+  try { device = await api(`/api/devices/${device.id}/`, {method:'PATCH', json:{optimize: e.target.checked}});
+        $(`#th${deckTheme()}`).checked = true; applyThemeBg(); imgStamp = Date.now(); renderPages(); renderGrid(); markDirty();
+        toast(device.optimize ? 'Optimize on - press "Sync to deck" to send it' : 'Optimize off - press "Sync to deck" to send every page'); }
+  catch (err) { e.target.checked = !e.target.checked; toast(err.message, true); }
+};
+
 // ---------- add a page: game templates, another profile's page, paste, blank ----------
 const MAX_PAGES = 10, CLIP_KEY = 'ndeckPageClip';
 // the project was called CYD Deck: keep what this browser saved under the old names

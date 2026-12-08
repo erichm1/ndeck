@@ -5,7 +5,7 @@ from rest_framework import serializers
 from . import keymap
 from .icons import codepoints
 from .macros import DELAY_MODES, MAX_BOARD_OPS, MacroError, board_ops, clean_steps
-from .models import Button, Device, Macro, Page, Profile, SyncLog, Wallpaper
+from .models import Button, Device, Macro, OptimizedPage, Page, Profile, SyncLog, Wallpaper
 from .stocks import MAX_STOCKS, StockError, parse_symbols, quote
 from .weather import GeocodeError, geocode
 
@@ -131,6 +131,29 @@ class PageSerializer(serializers.ModelSerializer):
         fields = ["id", "device", "name", "order", "buttons"]
 
 
+class OptimizedPageSerializer(serializers.ModelSerializer):
+    """A page in the Optimize list (with Optimize on, only these go to the deck)."""
+    name = serializers.CharField(source="page.name", read_only=True)
+    device = serializers.IntegerField(source="page.device_id", read_only=True)
+    order = serializers.IntegerField(min_value=0, required=False)
+
+    class Meta:
+        model = OptimizedPage
+        fields = ["id", "page", "name", "device", "order"]
+        extra_kwargs = {"page": {"validators": []}}         # checked below, with a clearer message
+
+    def validate_page(self, page):
+        if self.instance is not None and page.device_id != self.instance.page.device_id:
+            raise serializers.ValidationError("pick a page of the same deck")
+        taken = OptimizedPage.objects.filter(page=page).exclude(pk=getattr(self.instance, "pk", None))
+        if taken.exists():
+            raise serializers.ValidationError(f"\"{page.name}\" is already in the list")
+        if self.instance is None and OptimizedPage.of(page.device).count() >= OptimizedPage.MAX:
+            raise serializers.ValidationError(
+                f"Optimize sends at most {OptimizedPage.MAX} pages: remove one from the list first")
+        return page
+
+
 class DeviceSerializer(serializers.ModelSerializer):
     page_count = serializers.IntegerField(source="pages.count", read_only=True)
     active_profile_name = serializers.CharField(source="active_profile.name", read_only=True, default=None)
@@ -140,7 +163,7 @@ class DeviceSerializer(serializers.ModelSerializer):
         fields = ["id", "name", "host", "api_key", "pc_url", "idle_minutes", "weather_city",
                   "latitude", "longitude", "fahrenheit", "icons_only", "theme", "stocks", "stock_range", "music_on_idle", "player_after_minutes", "claude_on_idle", "matrix_on_idle", "page_count",
                   "wallpaper_keys", "wallpaper_clock", "key_opacity", "firmware_auto_update",
-                  "active_profile", "active_profile_name", "last_status", "last_seen", "last_sync"]
+                  "active_profile", "active_profile_name", "optimize", "last_status", "last_seen", "last_sync"]
         read_only_fields = ["latitude", "longitude", "active_profile", "last_status", "last_seen", "last_sync"]
 
     def validate_stocks(self, value):
@@ -158,6 +181,12 @@ class DeviceSerializer(serializers.ModelSerializer):
         value = value.strip().rstrip("/")
         if value and not value.startswith("http://"):
             raise serializers.ValidationError("use http://<this PC's IP>:<port>, e.g. http://192.168.1.20:8000")
+        return value
+
+    def validate_optimize(self, value):
+        if value and not (self.instance and OptimizedPage.of(self.instance).exists()):
+            raise serializers.ValidationError(
+                f"choose the pages for Optimize first (up to {OptimizedPage.MAX}): it sends only those to the deck")
         return value
 
     def validate(self, attrs):

@@ -199,6 +199,8 @@ char appsOn = 0;                                          // the apps using the 
 void drawAppsIcon();
 LockInfo lockNew;                                         // the state a lock check (or a sync) brought
 uint32_t otaSlotSize();                                   // firmware update over WiFi (see otaTask)
+bool optimizeOn = false;                                   // the manager's Optimize ("opt"): few pages, E-ink only
+String cfgHash;                                            // Optimize: the manager's hash of the config ("h"), in GET /api/icons
 bool cfgLive = false;                                     // parseConfig is reading a config that a sync just sent
 extern String wpWant[2];
 extern volatile bool wpBusy;
@@ -230,7 +232,7 @@ static const char* THEME_NAMES[TH_COUNT] = {"Classic", "Neon", "Glossy", "Light"
 uint8_t theme = TH_CLASSIC;  // button theme (see drawButton)
 
 void resetSyncedSettings() {
-  pcUrl = ""; idleMinutes = 5; hasLocation = false; wCity = ""; wFahrenheit = false; iconsOnly = false; theme = 0; keyAlpha = 255;
+  pcUrl = ""; idleMinutes = 5; hasLocation = false; wCity = ""; wFahrenheit = false; iconsOnly = false; theme = 0; keyAlpha = 255; optimizeOn = false;
   weatherDue = true; stocksOn = false; stocksDue = true; musicOnIdle = true; autoPlayerMin = 4; claudeOn = false; matrixOn = false;
 }
 
@@ -566,6 +568,7 @@ void loadBuiltin() {
     }
   }
   customConfig = false;
+  cfgHash = "";
   resetSyncedSettings();
 }
 
@@ -633,6 +636,7 @@ bool parseConfigBody(fs::File& input, String& err) {
     for (JsonObject p : doc["pages"].as<JsonArray>()) readPage(p, pages[k++]);
   }
   customConfig = true;
+  cfgHash = (const char*)(doc["h"] | "");
 
   // a sync downloads weather / stocks again only if what they show changed (each download
   // holds ~10 KB of RAM for a few seconds, right when the board is busy with the sync)
@@ -666,6 +670,8 @@ bool parseConfigBody(fs::File& input, String& err) {
   }
   theme = doc["theme"] | 0;
   if (theme >= TH_COUNT) theme = 0;
+  optimizeOn = doc["opt"] | false;
+  if (optimizeOn) theme = TH_EINK;                     // Optimize: one theme only
   pcUrl = (const char*)(doc["pc"] | "");
   while (pcUrl.endsWith("/")) pcUrl.remove(pcUrl.length() - 1);
   JsonObject idle = doc["idle"];
@@ -1229,7 +1235,8 @@ void drawButtonBody(int idx, bool pressed) {
 }
 
 // ---------------- Status bar ----------------
-//  [<] [logo][D/P/B][M]            [moon][gear][wifi][bt] [. o . .] [>]     moon = clock screen now
+//  [<] [logo][D/P/B][M]         [P][moon][gear][wifi][bt] [. o . .] [>]     moon = clock screen now
+//  P (pink neon) = Optimize is on
 // Every item is a 20 x 20 tile like the NDeck logo: rounded (radius 4), filled, with a dark glyph
 // in it the size of the logo's N. 4 px apart, and 4 px from the top and bottom of the 28 px bar.
 // The page dots sit right of the tiles, before the > arrow; the tiles move left to make room.
@@ -1246,6 +1253,7 @@ int barBtX()   { return BAR_RIGHT - (barDotsW() ? barDotsW() + BAR_GAP : 0) - BA
 int barWifiX() { return barBtX() - BAR_GAP - BAR_ICON; }
 int barGearX() { return barWifiX() - BAR_GAP - BAR_ICON; }
 int barMoonX() { return barGearX() - BAR_GAP - BAR_ICON; }
+int barOptX()  { return barMoonX() - BAR_GAP - BAR_ICON; }
 
 int rssiToLevel(int rssi) {
   if (rssi > -55) return 4;
@@ -1329,6 +1337,31 @@ void drawAppsIcon() {
   int cx = APPS_X + BAR_ICON / 2;
   tft.drawString(t, cx, ICON_Y + 1);
   tft.drawString(t, cx + 1, ICON_Y + 1);                                   // bold, like the M
+}
+
+// Optimize is on: a pink neon "P" tile left of the moon. A dark core with a bold pink P and a
+// pink glow around it (two rings, 2 px: it stays inside the gap to the next tile). An exclusive
+// feature's badge: its colours are fixed, never the theme's (not even the glow, which doesn't
+// blend into the bar), so it looks the same on every theme, E-ink included. It doesn't pulse,
+// so it costs nothing after it is drawn.
+static const uint16_t OPT_NEON = 0xF95A, OPT_NEON_INK = 0xFC7E, OPT_CORE = 0x18A2;   // #ff2bd6, #ff8cf0
+static const uint16_t OPT_GLOW_IN = 0xA0F2, OPT_GLOW_OUT = 0x5869;                   // the pink, dimmed
+void drawOptIcon() {
+  if (deckHidden() || toastUntil || inSettings || lockMode || !optimizeOn) return;
+  int x = barOptX(), y = BAR_ICON_Y;
+  tft.startWrite();
+  tft.fillRect(x - 2, y - 2, BAR_ICON + 4, BAR_ICON + 4, barBg());
+  tft.fillRoundRect(x - 2, y - 2, BAR_ICON + 4, BAR_ICON + 4, BAR_R + 2, OPT_GLOW_OUT);   // the glow: fainter outside
+  tft.fillRoundRect(x - 1, y - 1, BAR_ICON + 2, BAR_ICON + 2, BAR_R + 1, OPT_GLOW_IN);
+  tft.fillRoundRect(x, y, BAR_ICON, BAR_ICON, BAR_R, OPT_CORE);
+  tft.drawRoundRect(x, y, BAR_ICON, BAR_ICON, BAR_R, OPT_NEON);   // the neon tube's edge
+  tft.setTextFont(2);
+  tft.setTextDatum(MC_DATUM);
+  tft.setTextColor(OPT_NEON_INK);
+  int cx = x + BAR_ICON / 2;
+  tft.drawString("P", cx, ICON_Y + 1);
+  tft.drawString("P", cx + 1, ICON_Y + 1);             // bold, like the M and the D / P / B
+  tft.endWrite();
 }
 
 // the page dots, right of the tiles: the page on screen is the bright one
@@ -1509,6 +1542,7 @@ void drawBar() {
   drawWifiIcon();
   drawBtIcon();
   drawAppsIcon();
+  drawOptIcon();
 }
 
 bool pageOnScreen = false;    // the deck page is showing: page changes need no full clear
@@ -1622,11 +1656,13 @@ void drawVersionBadge(int x, int y, uint16_t bg) {
 String fitText(const String& s, int maxW);
 int bondCount();
 void setBrightness(int pct);
-static const int ST_Y0 = 30, ST_H = 35;          // list rows
-enum { SR_NET, SR_BT, SR_BRI, SR_THEME, SR_LABELS, SR_ABOUT, SR_COUNT };
+static const int ST_Y0 = 30, ST_H = 30;          // list rows: 7 x 30 fill the screen under the header
+enum { SR_NET, SR_BT, SR_BRI, SR_THEME, SR_LABELS, SR_OPT, SR_ABOUT, SR_COUNT };
 static const int SL_X = 54, SL_W = 206;          // brightness slider track
 static const uint16_t ST_BG = TFT_BLACK, ST_PRESSED = 0x2124, ST_DIVIDER = 0x18E3;
 int settingsPressed = -1;                        // row drawn highlighted (finger on it)
+bool optWaiting = false;                         // the Optimize switch was tapped: the manager is answering
+bool optimizeOnPc(bool on);
 bool briDrag = false;                            // finger dragging the brightness slider
 
 // "<- Title" app bar, the logo on the right (Settings, Network, About)
@@ -1663,10 +1699,10 @@ void settingsRowText(int y, const String& title, const String& sub, uint16_t sub
   tft.setTextDatum(ML_DATUM);
   tft.setTextFont(2);
   tft.setTextColor(TFT_WHITE, bg);
-  tft.drawString(fitText(title, maxW), 50, y + 11);
+  tft.drawString(fitText(title, maxW), 50, y + ST_H / 2 - 5);
   tft.setTextFont(1);
   tft.setTextColor(subCol, bg);
-  tft.drawString(fitText(sub, maxW), 50, y + 26);
+  tft.drawString(fitText(sub, maxW), 50, y + ST_H / 2 + 9);
 }
 
 void drawSettingsRow(int i, bool pressed = false) {
@@ -1674,9 +1710,9 @@ void drawSettingsRow(int i, bool pressed = false) {
   uint16_t bg = pressed ? ST_PRESSED : ST_BG;
   tft.fillRect(0, y, SCR_W, ST_H, bg);
   if (i > 0 && !pressed) tft.drawFastHLine(50, y, SCR_W - 50, ST_DIVIDER);
-  static const uint8_t* const ICONS[SR_COUNT] = {I_wifi, I_bluetooth, I_light_mode, I_layers, I_text_fields, I_developer_board};
-  static const uint16_t TILES[SR_COUNT] = {0x1C9F, 0x5A9F, 0xFC60, 0xA25F, 0x05F3, 0x632C};
-  tft.fillRoundRect(9, cy - 15, 30, 30, 6, TILES[i]);   // coloured tile, white icon
+  static const uint8_t* const ICONS[SR_COUNT] = {I_wifi, I_bluetooth, I_light_mode, I_layers, I_text_fields, I_bolt, I_developer_board};
+  static const uint16_t TILES[SR_COUNT] = {0x1C9F, 0x5A9F, 0xFC60, 0xA25F, 0x05F3, 0x04DF, 0x632C};
+  tft.fillRoundRect(10, cy - 14, 28, 28, 6, TILES[i]);  // coloured tile, white icon
   drawIcon(ICONS[i], 10, cy - 14, TFT_WHITE, TILES[i]);
 
   switch (i) {
@@ -1712,7 +1748,8 @@ void drawSettingsRow(int i, bool pressed = false) {
       break;
     }
     case SR_THEME: {
-      settingsRowText(y, "Theme", String(THEME_NAMES[theme]) + "  -  tap for the next one", TXT_DIM, bg, 170);
+      settingsRowText(y, "Theme", String(THEME_NAMES[theme]) + (optimizeOn ? "  -  Optimize: E-ink only" : "  -  tap for the next one"),
+                      TXT_DIM, bg, 170);
       for (int k = 0; k < TH_COUNT; k++) {         // one dot per theme, the current one filled
         int dx = 312 - (TH_COUNT - 1 - k) * 12;
         if (k == theme) tft.fillCircle(dx, cy, 4, OK_COL);
@@ -1723,6 +1760,12 @@ void drawSettingsRow(int i, bool pressed = false) {
     case SR_LABELS:
       settingsRowText(y, "Button labels", iconsOnly ? "Icons only" : "Icons + text", TXT_DIM, bg);
       drawSwitch(276, cy, !iconsOnly, bg);
+      break;
+    case SR_OPT:
+      settingsRowText(y, "Optimize", optWaiting ? String("asking the manager...")
+                      : optimizeOn ? String(pages.size()) + (pages.size() == 1 ? " page" : " pages") + ", E-ink, compact sync"
+                      : String("Faster sync: up to 4 pages, E-ink"), TXT_DIM, bg);
+      drawSwitch(276, cy, optimizeOn, bg);
       break;
     case SR_ABOUT:
       settingsRowText(y, "About NDeck", "v" FW_VERSION "  -  " + String(ESP.getChipModel()) + "  -  CPU, memory, storage", TXT_DIM, bg);
@@ -1808,7 +1851,13 @@ void settingsTouch(int x, int y) {
       inSettings = false; aboutMode = true; drawAbout(); break;
     case SR_BRI:
       briDrag = true; setBrightnessAt(x, false); break;
+    case SR_OPT:
+      drawSettingsRow(i, true);
+      settingsPressed = i;
+      optimizeOnPc(!optimizeOn);
+      break;
     case SR_THEME:
+      if (optimizeOn) { showToast("Optimize is on: E-ink only", 0x2B0C); break; }
       theme = (theme + 1) % TH_COUNT;
       prefs.putUChar("theme", theme);
       drawSettingsRow(i, true);
@@ -2071,6 +2120,7 @@ volatile uint32_t netQuietUntil = 0;
 bool netQuiet() { return netQuietUntil && (int32_t)(millis() - netQuietUntil) < 0; }
 volatile bool launchBusy = false;
 volatile int  launchResult = 0;      // set by the task: HTTP status, or -1 = PC not reachable
+bool launchIsOpt = false;            // the task is the Optimize switch (Settings), not a program button
 
 void launchTask(void* arg) {
   String* url = (String*)arg;
@@ -2096,7 +2146,27 @@ bool launchOnPc(const RtButton& b) {
     launchBusy = false;
     return false;
   }
+  launchIsOpt = false;
   showToast("Opening " + b.label + "...", 0x2B0C);
+  return true;
+}
+
+// Settings > Optimize: the manager owns the setting (and the list of pages it sends). It saves the
+// switch and syncs the deck at once, so the new config (fewer pages, E-ink) turns the switch over.
+bool optimizeOnPc(bool on) {
+  if (pcUrl.isEmpty())  { showToast("Sync from the NDeck Manager first", BAD_COL); return false; }
+  if (wifiLevel <= 0)   { showToast("No WiFi - can't reach the PC", BAD_COL); return false; }
+  if (launchBusy) return false;
+  launchBusy = true;
+  launchIsOpt = true;
+  String* url = new String(pcUrl + "/api/board/optimize/?on=" + (on ? "1" : "0"));
+  if (xTaskCreate(launchTask, "optimize", 6144, url, 1, nullptr) != pdPASS) {
+    delete url;
+    launchBusy = false;
+    return false;
+  }
+  optWaiting = true;
+  if (inSettings) drawSettingsRow(SR_OPT, true);
   return true;
 }
 
@@ -2104,6 +2174,17 @@ void launchFeedback() {              // called from loop(): show how the launch 
   int r = launchResult;
   if (r == 0 || launchBusy) return;
   launchResult = 0;
+  if (launchIsOpt) {
+    launchIsOpt = false;
+    optWaiting = false;
+    if (inSettings) drawSettingsRow(SR_OPT);
+    if (r == 200)      showToast("Saved - the manager is syncing the deck", 0x2B0C);
+    else if (r == 409) showToast("Choose the pages in the manager first (Keys tab)", BAD_COL);
+    else if (r < 0)    showToast("PC not reachable - is NDeck Manager running?", BAD_COL);
+    else if (r == 401) showToast("PC refused: API keys differ", BAD_COL);
+    else               showToast("Optimize: the manager said " + String(r), BAD_COL);
+    return;
+  }
   if (r == 200)      return;          // the toast already says "Opening ..."
   if (r < 0)        showToast("PC not reachable - is NDeck Manager running?", BAD_COL);
   else if (r == 401) showToast("PC refused: API keys differ", BAD_COL);
@@ -3842,6 +3923,7 @@ void wifiTick() {
 //  POST /api/config/upload  multipart file config.json -> same, streamed (needs less RAM)
 //  DELETE /api/config     back to built-in buttons
 //  POST /api/icons        multipart file upload     -> /icons/<filename>
+//  POST /api/icons/bundle  multipart file: many icons, PackBits-packed (the manager's Optimize)
 //  POST /api/icons/clear  delete all icons
 //  POST /api/press        page, index               -> press a button remotely
 //  POST /api/page         index                     -> show a page
@@ -4211,10 +4293,103 @@ void handleIconsClear() {
   sendOk();
 }
 
-// GET /api/icons -> {"icons":["name", ...]}: what is stored, so a sync only sends new icons
+// POST /api/icons/bundle (multipart file, sent by the manager when Optimize is on): every new icon
+// in one upload instead of one request each. "NIB1", then per icon: name length (1 byte), name,
+// size (4 bytes, little-endian) and the icon packed with PackBits (header n: n+1 bytes as they are
+// if n < 128, the next byte 257-n times if n > 128). It is unpacked as it arrives, a few bytes at a
+// time, so the files on flash are the same as the ones POST /api/icons writes.
+enum IbState : uint8_t { IB_MAGIC, IB_NLEN, IB_NAME, IB_SIZE, IB_HDR, IB_LIT, IB_RUN };
+IbState ibSt = IB_MAGIC;
+bool ibOk = false, ibCut = false;
+uint8_t ibPos = 0, ibNLen = 0, ibBuf[128];
+uint16_t ibBn = 0;
+int ibN = 0, ibCount = 0;
+uint32_t ibLeft = 0;
+char ibName[26];
+fs::File ibFile;
+String ibErr;
+
+void ibFail(const char* why) {
+  if (!ibOk) return;
+  ibOk = false;
+  ibErr = why;
+  if (ibFile) { ibFile.close(); LittleFS.remove(String("/icons/") + ibName); }   // no half icon on flash
+}
+void ibPut(uint8_t c) {
+  ibBuf[ibBn++] = c;
+  bool last = --ibLeft == 0;
+  if (ibBn == sizeof(ibBuf) || last) {
+    if (ibFile.write(ibBuf, ibBn) != ibBn) { ibFail("could not store an icon (flash full?)"); return; }
+    ibBn = 0;
+  }
+  if (last) { ibFile.close(); ibCount++; ibSt = IB_NLEN; }
+}
+void ibFeed(uint8_t c) {
+  switch (ibSt) {
+    case IB_MAGIC:
+      if (c != (uint8_t)"NIB1"[ibPos]) { ibFail("not an icon bundle"); return; }
+      if (++ibPos == 4) ibSt = IB_NLEN;
+      break;
+    case IB_NLEN:
+      if (c == 0 || c > 24) { ibFail("bad icon name"); return; }
+      ibNLen = c; ibPos = 0; ibSt = IB_NAME;
+      break;
+    case IB_NAME:
+      if (!isalnum(c) && c != '.' && c != '_' && c != '-') { ibFail("bad icon name"); return; }
+      ibName[ibPos++] = c;
+      if (ibPos == ibNLen) { ibName[ibPos] = 0; ibPos = 0; ibLeft = 0; ibSt = IB_SIZE; }
+      break;
+    case IB_SIZE:
+      ibLeft |= (uint32_t)c << (8 * ibPos);
+      if (++ibPos < 4) break;
+      if (ibLeft == 0 || ibLeft > 65536) { ibFail("bad icon size"); return; }
+      ibFile = LittleFS.open(String("/icons/") + ibName, "w");
+      if (!ibFile) { ibFail("could not store an icon (flash full?)"); return; }
+      iconsChanged = true;
+      ibBn = 0; ibSt = IB_HDR;
+      break;
+    case IB_HDR:
+      if (c < 128) { ibN = c + 1; ibSt = IB_LIT; }
+      else if (c > 128) { ibN = 257 - c; ibSt = IB_RUN; }
+      break;
+    case IB_LIT:
+      ibPut(c);
+      if (ibSt == IB_LIT && --ibN == 0) ibSt = IB_HDR;
+      break;
+    case IB_RUN:
+      while (ibN > 0 && ibSt == IB_RUN && ibOk) { ibN--; ibPut(c); }
+      if (ibSt == IB_RUN) ibSt = IB_HDR;
+      break;
+  }
+}
+void handleIconBundle() {
+  HTTPUpload& up = server.upload();
+  if (up.status == UPLOAD_FILE_START) {
+    ibOk = true; ibCut = false; ibErr = ""; ibSt = IB_MAGIC; ibPos = 0; ibCount = 0; ibBn = 0;
+    if (!authOk() || !fsOk) { ibOk = false; ibErr = "unauthorized or no filesystem"; }
+  } else if (up.status == UPLOAD_FILE_WRITE) {
+    for (size_t i = 0; i < up.currentSize && ibOk; i++) ibFeed(up.buf[i]);
+  } else if (up.status == UPLOAD_FILE_END || up.status == UPLOAD_FILE_ABORTED) {
+    if (up.status == UPLOAD_FILE_ABORTED) { ibCut = ibOk; ibFail("the upload was cut off: send it again"); }
+    else if (ibSt != IB_NLEN) ibFail("the bundle ends half way through an icon");
+  }
+}
+void handleIconBundleDone() {
+  if (!authOk()) { server.send(401, "application/json", "{\"error\":\"missing or wrong X-Api-Key\"}"); return; }
+  if (!ibOk) { server.send(ibCut ? 503 : 400, "application/json", "{\"error\":\"" + ibErr + "\"}"); return; }
+  Serial.printf("Icon bundle: %d icons\n", ibCount);
+  JsonDocument d;
+  d["result"] = "ok";
+  d["icons"] = ibCount;
+  sendJson(200, d);
+}
+
+// GET /api/icons -> {"icons":["name", ...], "cfg":"<hash>"}: what is stored, so a sync only sends
+// new icons (and, with Optimize, no config the deck already has)
 void handleIconList() {
   if (!requireAuth()) return;
   JsonDocument d;
+  d["cfg"] = cfgHash;
   JsonArray a = d["icons"].to<JsonArray>();
   fs::File dir = LittleFS.open("/icons");
   if (dir && dir.isDirectory())
@@ -4918,6 +5093,7 @@ void setupServer() {
   server.on("/api/config", HTTP_DELETE, handleConfigDelete);
   server.on("/api/config/upload", HTTP_POST, handleConfigUploadDone, handleConfigUpload);
   server.on("/api/icons", HTTP_POST, handleIconUploadDone, handleIconUpload);
+  server.on("/api/icons/bundle", HTTP_POST, handleIconBundleDone, handleIconBundle);
   server.on("/api/icons/clear", HTTP_POST, handleIconsClear);
   server.on("/api/icons", HTTP_GET, handleIconList);
   server.on("/api/icons/prune", HTTP_POST, handleIconsPrune);
@@ -4956,7 +5132,7 @@ int hitTest(int x, int y) {
     // over the WiFi bars too (they can't be tapped)
     int gx = barGearX(), mx = barMoonX();
     if (x >= gx - BAR_GAP / 2 && x < barWifiX() + BAR_ICON / 2) return HIT_GEAR;
-    if (x >= mx - BAR_GAP * 2 && x < gx - BAR_GAP / 2) return HIT_SLEEP;
+    if (x >= mx - (optimizeOn ? BAR_GAP / 2 : BAR_GAP * 2) && x < gx - BAR_GAP / 2) return HIT_SLEEP;   // not over the P
     if (x < NAV_W) return HIT_PREV;
     if (x > SCR_W - NAV_W) return HIT_NEXT;
     return HIT_NONE;
@@ -5008,6 +5184,7 @@ void setup() {
   iconsOnly = prefs.getBool("iconsOnly", iconsOnly);   // last choice made on the board or by a sync
   theme = prefs.getUChar("theme", theme);
   if (theme >= TH_COUNT) theme = 0;
+  if (optimizeOn) theme = TH_EINK;
 
   const esp_partition_t* app = esp_ota_get_running_partition();
   appTotal = app ? app->size : 0;

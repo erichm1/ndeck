@@ -13,9 +13,9 @@ from .icons import button_preview_png, codepoints, material_preview_png
 from .importer import import_defaults
 from .macros import MODIFIER_KEYS, board_ops
 from .log_query import filter_logs
-from .models import Button, Device, Macro, Page, Profile, SyncLog, Wallpaper
+from .models import Button, Device, Macro, OptimizedPage, Page, Profile, SyncLog, Wallpaper
 from .serializers import (WallpaperSerializer, BrightnessSerializer, ButtonSerializer, DeviceSerializer,
-                          MacroSerializer, PageSerializer, PlayMacroSerializer, PressSerializer, ProfileSerializer,
+                          MacroSerializer, OptimizedPageSerializer, PageSerializer, PlayMacroSerializer, PressSerializer, ProfileSerializer,
                           SyncLogSerializer, WifiSerializer)
 
 
@@ -337,6 +337,49 @@ class PageViewSet(viewsets.ModelViewSet):
         return qs.filter(device_id=device) if device else qs
 
 
+class OptimizedPageViewSet(viewsets.ModelViewSet):
+    """The Optimize list: the pages (at most 4) that go to the deck while Optimize is on.
+    GET ?device=<id> lists them in deck order; POST {"page": id} adds one at the end (or at "order");
+    PATCH {"order": n} moves one, {"page": id} puts another page in its place; DELETE removes one."""
+    serializer_class = OptimizedPageSerializer
+
+    def get_queryset(self):
+        qs = OptimizedPage.objects.select_related("page")
+        device = self.request.query_params.get("device")
+        return qs.filter(page__device_id=device) if device else qs
+
+    def perform_create(self, serializer):
+        to = serializer.validated_data.pop("order", None)
+        item = serializer.save(order=OptimizedPage.MAX)
+        _renumber(item, to)
+
+    def perform_update(self, serializer):
+        to = serializer.validated_data.pop("order", None)
+        _renumber(serializer.save(), to)
+
+    def destroy(self, request, *args, **kwargs):
+        item = self.get_object()
+        device = item.page.device
+        if device.optimize and OptimizedPage.of(device).count() == 1:
+            return Response({"error": "Optimize is on: keep at least one page in its list, or turn Optimize off first"},
+                            status=400)
+        item.delete()
+        _renumber(OptimizedPage.of(device).first())
+        return Response(status=204)
+
+
+def _renumber(item, to=None):
+    """Orders 0, 1, 2... in the list of item's deck, with item moved to position to."""
+    if item is None:
+        return
+    rest = [o for o in OptimizedPage.of(item.page.device) if o.pk != item.pk]
+    at = len(rest) if to is None and item.order >= len(rest) else min(to if to is not None else item.order, len(rest))
+    rest.insert(at, item)
+    for i, o in enumerate(rest):
+        if o.order != i:
+            OptimizedPage.objects.filter(pk=o.pk).update(order=i)
+
+
 class ButtonViewSet(viewsets.ModelViewSet):
     serializer_class = ButtonSerializer
     parser_classes = [JSONParser, MultiPartParser, FormParser]
@@ -358,7 +401,7 @@ class ButtonViewSet(viewsets.ModelViewSet):
             except ValueError:
                 opacity = None
             device = button.page.device
-            if not device.wallpaper_keys_id or device.theme == 4:     # as on the deck: solid
+            if not device.wallpaper_keys_id or (device.optimize or device.theme == 4):     # as on the deck: solid
                 opacity = 100
         return HttpResponse(button_preview_png(button, opacity=opacity), content_type="image/png")
 
@@ -630,6 +673,37 @@ def board_lock(request):
         from . import firmware
         firmware.maybe_auto_update(device, request.GET["fw"], request.GET.get("ota") == "1")
     return Response(lock.board_state())
+
+
+@api_view(["POST"])
+def board_optimize(request):
+    """Settings > Optimize on the deck (X-Api-Key): ?on=1 or 0. Saved here, then the deck is synced at
+    once (only the Optimize pages, E-ink). 409 when Optimize has no page chosen yet."""
+    device = _board_device(request)
+    if device is None:
+        return Response({"error": "missing or wrong X-Api-Key"}, status=401)
+    on = str(request.query_params.get("on", request.data.get("on", ""))).lower() in ("1", "true", "on")
+    if on and not OptimizedPage.of(device).exists():
+        return Response({"error": "choose the pages for Optimize first (Keys tab)"}, status=409)
+    if device.optimize != on:
+        device.optimize = on
+        device.save(update_fields=["optimize"])
+    _sync_later(device, request.get_port())
+    return Response({"result": "ok", "optimize": on})
+
+
+def _sync_later(device, port):
+    """Sync in the background: the deck is still waiting for this answer."""
+    import threading
+    import time
+
+    def run():
+        time.sleep(0.5)
+        try:
+            BoardClient(Device.objects.get(pk=device.pk)).sync(port=int(port or 8000), source="api")
+        except Exception:                       # kept in the Logs tab by sync() itself
+            pass
+    threading.Thread(target=run, daemon=True).start()
 
 
 def board_firmware(request):

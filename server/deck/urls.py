@@ -6,6 +6,7 @@ from . import auth_views, remote, views
 router = DefaultRouter()
 router.register("devices", views.DeviceViewSet)
 router.register("pages", views.PageViewSet, basename="page")
+router.register("optimize-pages", views.OptimizedPageViewSet, basename="optimizedpage")
 router.register("buttons", views.ButtonViewSet, basename="button")
 router.register("profiles", views.ProfileViewSet)
 router.register("macros", views.MacroViewSet)
@@ -32,6 +33,7 @@ urlpatterns = [
     path("api/lock/", views.lock_state),
     path("api/board/lock/", views.board_lock),
     path("api/board/firmware/", views.board_firmware),
+    path("api/board/optimize/", views.board_optimize),
     path("api/board/wallpaper/<str:slot>/", views.board_wallpaper),
     path("api/wallpapers/clear/", views.wallpaper_clear),
     path("api/meta/", views.meta),

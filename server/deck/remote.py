@@ -39,7 +39,7 @@ def _key_version(b):
     """Changes when anything drawn on the key changes: the phone then loads the new picture."""
     d = b.page.device
     sig = "|".join(str(getattr(b, f.attname)) for f in b._meta.concrete_fields)
-    sig += f"|{d.theme}|{d.icons_only}|{d.key_opacity}|{d.wallpaper_keys_id}"
+    sig += f"|{d.theme}|{d.optimize}|{d.icons_only}|{d.key_opacity}|{d.wallpaper_keys_id}"
     return hashlib.md5(sig.encode()).hexdigest()[:10]
 
 
@@ -133,7 +133,10 @@ def state(request):
     s = lock.state()
     seen = lock.deck_seen_seconds(device)
     pages = []
+    on_deck = {p.id for p in device.deck_pages()}         # Optimize: only the pages the deck has
     for i, page in enumerate(device.pages.prefetch_related("buttons")):
+        if page.id not in on_deck:
+            continue
         keys = {}
         for b in page.buttons.all():
             if b.position < 12:
@@ -141,7 +144,8 @@ def state(request):
                                     "img": f"/api/remote/key/{b.id}.png?v={_key_version(b)}"}
         pages.append({"index": i, "name": page.name, "keys": [keys.get(p) for p in range(12)]})
     return Response({
-        "device": {"id": device.id, "name": device.name, "theme": device.theme,
+        "device": {"id": device.id, "name": device.name, "theme": 4 if device.optimize else device.theme,
+                   "optimize": device.optimize,
                    "firmware": (device.last_status or {}).get("firmware"),
                    "last_sync": device.last_sync},
         "lock": {"locked": s["locked"], "user": s["user"], "deck_online": seen is not None and seen < 60},

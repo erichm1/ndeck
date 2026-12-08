@@ -71,12 +71,35 @@ class Device(models.Model):
     firmware_auto_update = models.BooleanField(
         default=True, verbose_name="Update the firmware automatically",
         help_text="When this project has a newer firmware (FW_VERSION), build it and send it to the deck over WiFi.")
+    optimize = models.BooleanField(
+        default=False, verbose_name="Optimize",
+        help_text="Faster syncs: only the pages chosen for Optimize (at most 4) go to the deck, in a compact "
+                  "config, with the new icons compressed in one upload; a config the deck already has is not sent again.")
     last_status = models.JSONField(null=True, blank=True)
     last_seen = models.DateTimeField(null=True, blank=True)
     last_sync = models.DateTimeField(null=True, blank=True)
 
     def __str__(self):
         return self.name
+
+    def deck_pages(self):
+        """The pages the deck gets, in deck order: all of them, or with Optimize only the ones in
+        its list (the first OptimizedPage.MAX pages while the list is empty)."""
+        pages = self.pages.prefetch_related("buttons")
+        if not self.optimize:
+            return list(pages)
+        chosen = list(pages.filter(optimized__isnull=False).order_by("optimized__order", "optimized__id"))
+        return chosen[:OptimizedPage.MAX] or list(pages[:OptimizedPage.MAX])
+
+    def deck_index(self, index):
+        """The deck's index of the page at this index in the manager (None: not on the deck)."""
+        ids = list(self.pages.values_list("id", flat=True))
+        if not 0 <= index < len(ids):
+            return None
+        if not self.optimize:
+            return index
+        deck = [p.id for p in self.deck_pages()]
+        return deck.index(ids[index]) if ids[index] in deck else None
 
 
 class Page(models.Model):
@@ -116,6 +139,23 @@ class Page(models.Model):
                 fields["macro_id"] = None
             Button.objects.create(page=page, icon_image=_safe_icon(b.get("icon_image")), **_clean(fields))
         return page
+
+
+class OptimizedPage(models.Model):
+    """A page in the Optimize list: with Optimize on, only these pages go to the deck, in this order."""
+    MAX = 4
+    page = models.OneToOneField(Page, related_name="optimized", on_delete=models.CASCADE)
+    order = models.PositiveSmallIntegerField(default=0)
+
+    class Meta:
+        ordering = ["order", "id"]
+
+    def __str__(self):
+        return f"{self.page} (Optimize #{self.order + 1})"
+
+    @classmethod
+    def of(cls, device):
+        return cls.objects.filter(page__device=device).select_related("page")
 
 
 def _clean(fields):
