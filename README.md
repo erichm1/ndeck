@@ -12,6 +12,7 @@
 <p align="center"><img src="server/deck/static/deck/ndeck.svg" alt="NDeck" width="96"></p>
 
 # NDeck
+- a elegant deck.
 
 **A Stream Deck you build yourself: 12 touch keys per page on the ESP32 "Cheap Yellow Display" board.**
 
