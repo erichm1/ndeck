@@ -180,6 +180,10 @@ def prepare(dry_run):
             print(f"v{version} was released in {sha[:7]} but never tagged: it is published first")
         else:
             base = git("describe", "--tags", "--abbrev=0", "--match", "v*", check=False) or None
+    elif not release_exists(base):
+        # tagged (by hand: see publish) but never published: only its GitHub release is missing
+        state["pending"] = {"version": version, "sha": None, "notes": changelog_entry(version)}
+        print(f"{base} is tagged but has no GitHub release: it is published first")
     grouped, breaking, level, release_as = plan(commits_since(base), sections)
     if release_as and release_as != version:
         level = level or "as"
@@ -206,31 +210,50 @@ def gh_release(tag, notes):
                    cwd=ROOT, check=True)
 
 
+def release_exists(tag):
+    """Has the tag a GitHub release? (Asked with gh; without gh, as on a PC, it is taken as yes.)"""
+    try:
+        r = subprocess.run(["gh", "release", "view", tag, "--json", "tagName"], cwd=ROOT, capture_output=True, text=True)
+    except FileNotFoundError:
+        return True
+    return r.returncode == 0
+
+
 def publish():
     state = json.loads(STATE.read_text(encoding="utf-8"))
     name, email = BOT
     ident = ["-c", f"user.name={name}", "-c", f"user.email={email}"]
-    pushes = []
-    if state["pending"]:
-        p = state["pending"]
-        git(*ident, "tag", "-a", f"v{p['version']}", p["sha"], "-m", f"v{p['version']}")
-        pushes.append(f"refs/tags/v{p['version']}")
+    published = []
+    p = state["pending"]
+    if p and p["sha"]:
+        # Its own push, before the release: an old commit can have older workflow files than main, and
+        # GitHub never lets the workflow's token create a ref that "changes" a workflow file. Then it is
+        # tagged from a PC (the owner may), and the next run publishes its GitHub release.
+        tag = f"v{p['version']}"
+        git(*ident, "tag", "-a", tag, p["sha"], "-m", tag)
+        r = subprocess.run(["git", "push", "origin", f"refs/tags/{tag}"], cwd=ROOT, capture_output=True,
+                           text=True, encoding="utf-8")
+        if r.returncode:
+            lines = r.stderr.strip().splitlines() or ["no reason given"]
+            why = next((l for l in lines if "rejected" in l or "refusing" in l), lines[-1]).strip()
+            print(f"::warning title={tag} not tagged::GitHub refused the tag ({why}). "
+                  f"Tag it from your PC: git tag -a {tag} {p['sha'][:7]} -m {tag} && git push origin {tag} "
+                  f"- the next Release run publishes it.")
+            p = None
     if state["release"]:
         v = state["release"]["version"]
         git("add", "version.txt", ".release-please-manifest.json", "CHANGELOG.md", "README.md", "src/main.cpp")
         git(*ident, "commit", "-m", f"chore: release {v}")
         git(*ident, "tag", "-a", f"v{v}", "-m", f"v{v}")
-        pushes = ["HEAD:refs/heads/main", *pushes, f"refs/tags/v{v}"]
-    if not pushes:
-        print("Nothing to publish")
-        return
-    # one push: main and the tags land together, or nothing does (main moved on: its own run releases)
-    git("push", "--atomic", "origin", *pushes)
-    if state["pending"]:
-        gh_release(f"v{state['pending']['version']}", state["pending"]["notes"])
+        # one push: main and its tag land together, or neither does (main moved on: its own run releases)
+        git("push", "--atomic", "origin", "HEAD:refs/heads/main", f"refs/tags/v{v}")
+    if p:
+        gh_release(f"v{p['version']}", p["notes"])
+        published.append(f"v{p['version']}")
     if state["release"]:
         gh_release(f"v{state['release']['version']}", state["release"]["notes"])
-    print("Published:", ", ".join(p.rsplit("/", 1)[-1] for p in pushes if "/tags/" in p))
+        published.append(f"v{state['release']['version']}")
+    print("Published:", ", ".join(published) if published else "nothing")
 
 
 if __name__ == "__main__":
