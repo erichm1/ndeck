@@ -221,7 +221,8 @@ volatile bool trackBusy = false;   // a now-playing download is running (see Aud
 bool netMode = false;         // Network screen (Settings > WiFi / Bluetooth row)
 bool aboutMode = false;       // About NDeck screen (Settings > About)
 bool lockMode = false;        // the lock screen shows (nobody is logged in to the manager)
-bool deckHidden() { return idleMode || playerMode || netMode || aboutMode || claudeMode || lockMode; }   // the deck's top bar is not on screen
+bool flashScreenOn = false;   // "Updating firmware" / "Update complete" fills the screen (drawFlashScreen)
+bool deckHidden() { return idleMode || playerMode || netMode || aboutMode || claudeMode || lockMode || flashScreenOn; }   // the deck's top bar is not on screen
 bool   iconsOnly = false;    // hide the text of every button that has an icon
 uint8_t keyAlpha = 255;      // key faces over the keys wallpaper: 255 solid, less shows the wallpaper through
 enum : uint8_t { TH_CLASSIC, TH_NEON, TH_GLOSSY, TH_LIGHT, TH_EINK, TH_HD, TH_COUNT };
@@ -1269,15 +1270,19 @@ uint16_t barTile(int x, uint16_t col, bool on = true) {
 uint16_t barTileFill(uint16_t col, bool on = true) { return theme == TH_EINK ? (on ? TFT_BLACK : TFT_WHITE) : col; }
 
 // a tile with an IS_<name> glyph (12 x 12, 4-bit alpha, two pixels a byte) in the middle
-void drawBarIcon(const uint8_t* a4, int x, uint16_t col, bool on = true) {
-  uint16_t ink = barTile(x, col, on), bg = barTileFill(col, on);
+// under: a second glyph drawn faded below it (the WiFi fan, with the arcs not received)
+void drawBarIcon(const uint8_t* a4, int x, uint16_t col, bool on = true, const uint8_t* under = nullptr) {
+  uint16_t ink = barTile(x, col, on), bg = barTileFill(col, on), faded = mix(ink, bg, 70);
   int o = (BAR_ICON - ICON_BAR_SIZE) / 2;
   tft.startWrite();
   for (int r = 0; r < ICON_BAR_SIZE; r++) {
     for (int c = 0; c < ICON_BAR_SIZE; c++) {
       int i = r * ICON_BAR_SIZE + c;
       uint8_t b = pgm_read_byte(a4 + i / 2), a = (i & 1) ? (b & 0x0F) : (b >> 4);
-      lineBuf[c] = a ? mix(ink, bg, a * 17) : bg;
+      if (a || !under) { lineBuf[c] = a ? mix(ink, bg, a * 17) : bg; continue; }
+      uint8_t u = pgm_read_byte(under + i / 2);
+      u = (i & 1) ? (u & 0x0F) : (u >> 4);
+      lineBuf[c] = u ? mix(faded, bg, u * 17) : bg;
     }
     tft.pushImage(x + o, BAR_ICON_Y + o + r, ICON_BAR_SIZE, 1, lineBuf);
   }
@@ -1299,16 +1304,14 @@ void drawBtIcon() {
   }
 }
 
+// the WiFi symbol: the fan, its arcs solid as far as the signal reaches (the rest faded, like a
+// phone's); crossed out with no WiFi
 void drawWifiIcon() {
   if (deckHidden() || toastUntil || inSettings) return;
   bool ok = wifiLevel > 0;                             // green tile = connected, red = not
-  int x = barWifiX();
-  uint16_t col = ok ? OK_COL : BAD_COL, ink = barTile(x, col, ok), dim = mix(ink, barTileFill(col, ok), 80);
-  int base = BAR_ICON_Y + 16;                          // four bars in the middle 12 x 12: 3, 6, 9, 12 px
-  for (int i = 0; i < 4; i++) {
-    int bh = 3 + i * 3, bx = x + 4 + i * 3;
-    tft.fillRect(bx, base - bh, 2, bh, wifiLevel > i ? ink : dim);   // signal strength
-  }
+  if (!ok) { drawBarIcon(IS_wifi_off, barWifiX(), BAD_COL, false); return; }
+  const uint8_t* glyph = wifiLevel == 1 ? IS_wifi_1_bar : wifiLevel == 2 ? IS_wifi_2_bar : IS_wifi;
+  drawBarIcon(glyph, barWifiX(), OK_COL, true, IS_wifi);
 }
 
 // which apps use the deck (the manager says, with the lock check): D the web panel on the PC,
@@ -1406,6 +1409,7 @@ void drawFlashBar(int pct, uint16_t col, int phase = -1) {
 }
 
 void drawFlashScreen(const char* title, const String& sub, uint16_t col) {
+  flashScreenOn = true;                                 // no bar icon (WiFi, Bluetooth...) is drawn over it
   tft.fillScreen(TFT_BLACK);
   drawLogo((SCR_W - 80) / 2, 30, 80);
   tft.setTextDatum(MC_DATUM);
@@ -1456,6 +1460,7 @@ void flashTestTick() {
   flashTestPending = false;
   updatingScreen(5000);
   updatedScreen();
+  flashScreenOn = false;
   lastActivity = millis();
   setBacklight(fullBacklight());
   redraw();
@@ -4804,6 +4809,7 @@ bool otaTick() {
   }
   // failed: back to the keys (the running firmware is unchanged)
   otaShownPct = -1;
+  flashScreenOn = false;
   netQuietUntil = 0;
   pageOnScreen = false;
   drawPage();
@@ -4997,6 +5003,7 @@ void setup() {
   tft.setSwapBytes(true);       // for pushImage() of icon buffers
   dmaOk = tft.initDMA();        // icons are sent with DMA while the next rows are computed
   showUpdatedOnce();            // "Update complete" on the first boot of a new firmware
+  flashScreenOn = false;
   drawSplash();
   uint32_t splashAt = millis();
   touchSPI.begin(XPT_CLK, XPT_MISO, XPT_MOSI, XPT_CS);
