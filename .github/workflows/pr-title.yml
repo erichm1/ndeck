@@ -1,6 +1,7 @@
-# Pull requests are squash-merged, so the title becomes the commit message on the default branch and
-# release-please reads it to pick the next version and write the changelog. It must follow
-# Conventional Commits: <type>(<scope>)!: <summary>   e.g.  feat(firmware): Matrix screen saver
+# Work is committed straight to main; a pull request only comes from a branch made by hand. It is
+# squash-merged, so its title becomes the commit on main, which tools/release.py reads to pick the next
+# version and write the changelog. It must follow Conventional Commits:
+#   <type>(<scope>)!: <summary>   e.g.  feat(firmware): Matrix screen saver
 name: PR title
 
 on:

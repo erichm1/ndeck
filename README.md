@@ -112,7 +112,7 @@ own after a sync.
 | Manager frontend | One page: Django template, Bootstrap 5.3 (dark), vanilla JavaScript |
 | PC integrations | Windows media session (WinRT) for now playing, Start menu / Store / Steam scan for programs, Claude Code logs |
 | Data from the internet | Open-Meteo (weather, by the deck), Yahoo Finance (stocks, by the manager), NTP (time) |
-| CI / release | GitHub Actions, Conventional Commits, release-please, Dependabot |
+| CI / release | GitHub Actions, Conventional Commits, automatic releases on `main` (`tools/release.py`) |
 
 ---
 
@@ -554,7 +554,7 @@ ndeck/
 ├── platformio.ini          firmware build for the CYD
 ├── start_manager.bat       starts the manager on Windows
 ├── version.txt · release-please-config.json · .release-please-manifest.json
-├── .github/                CI, PR-title check, release-please, Dependabot, PR template
+├── .github/                CI, release, PR-title check, PR template
 ├── src/                    firmware
 │   ├── main.cpp            screens, touch, Bluetooth keyboard, WiFi, the deck's API (FW_VERSION)
 │   ├── buttons.h           built-in pages and the KEYS / MEDIA / TEXT… macros
@@ -590,12 +590,12 @@ JavaScript check and the firmware build, with throw-away keys instead of your `.
 
 - One version for the whole project, `MAJOR.MINOR.PATCH` ([semantic versioning](https://semver.org)), in
   `version.txt`, `FW_VERSION` and the firmware and manager versions at the top of this README.
-- Pull-request titles follow **[Conventional Commits](https://www.conventionalcommits.org/)**: `feat(firmware): …`,
-  `fix(manager): …`, `docs: …`. PRs are squash-merged, so the title becomes the commit.
-- **Releases are automatic.** After CI passes on `main`, release-please opens a `chore: release X.Y.Z` PR
-  (`fix` gives a patch, `feat` a minor, `!` or `BREAKING CHANGE` a major release). The Release workflow checks it,
-  merges it, tags `vX.Y.Z`, publishes the GitHub release and updates [CHANGELOG.md](CHANGELOG.md), which the
-  manager's version tracker shows. Nobody merges or tags by hand.
+- Work is committed straight to `main`. Commit messages follow **[Conventional Commits](https://www.conventionalcommits.org/)**:
+  `feat(firmware): …`, `fix(manager): …`, `docs: …`.
+- **Releases are automatic, on `main` only.** After CI passes, the Release workflow (`tools/release.py`) picks the
+  next version (`fix` gives a patch, `feat` a minor, `!` or `BREAKING CHANGE` a major release), updates
+  [CHANGELOG.md](CHANGELOG.md) and the version files, commits `chore: release X.Y.Z` on `main`, tags `vX.Y.Z` and
+  publishes the GitHub release. No release branch or pull request; nobody tags by hand.
 - No firmware file is attached to a release: each build carries its builder's own WiFi and API key, so everybody
   builds and flashes their own. To update, see [GUIDE.md](GUIDE.md).
 

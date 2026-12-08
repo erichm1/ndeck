@@ -1,7 +1,7 @@
 # Changelog
 
 All notable changes to NDeck. The project follows [Semantic Versioning](https://semver.org).
-New entries are written by release-please from the commit messages merged into `main` (see [CONTRIBUTING.md](CONTRIBUTING.md)).
+New entries are written by the Release workflow (`tools/release.py`) from the commit messages on `main` (see [CONTRIBUTING.md](CONTRIBUTING.md)).
 The manager's version tracker shows this file.
 
 ## [3.7.2](https://github.com/erichm1/ndeck/compare/v3.7.1...v3.7.2) (2026-12-08)
