@@ -4,6 +4,13 @@ All notable changes to NDeck. The project follows [Semantic Versioning](https://
 New entries are written by release-please from the commit messages merged into `main` (see [CONTRIBUTING.md](CONTRIBUTING.md)).
 The manager's version tracker shows this file.
 
+## [3.7.1](https://github.com/erichm1/ndeck/compare/v3.7.0...v3.7.1) (2026-12-08)
+
+
+### Bug Fixes
+
+* wifi icon ([4cc8a5c](https://github.com/erichm1/ndeck/commit/4cc8a5c719129eabc51e2ba956d3eb02ec83d101))
+
 ## [3.7.0](https://github.com/erichm1/ndeck/compare/v3.6.4...v3.7.0) (2026-12-08)
 
 
