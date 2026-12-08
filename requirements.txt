@@ -17,6 +17,9 @@ charset-normalizer==3.5.3
 idna==3.21
 urllib3==2.8.0
 typing_extensions==4.16.0
+cryptography==51.0.1          # the Vault's encryption (deck/vault.py)
+cffi==2.1.1
+pycparser==3.12
 
 # ---- What plays on this PC (Spotify, browsers...): Windows only, skipped elsewhere ----
 winrt-runtime==4.2.1; sys_platform == 'win32'

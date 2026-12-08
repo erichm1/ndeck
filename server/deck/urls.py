@@ -1,7 +1,7 @@
 from django.urls import include, path
 from rest_framework.routers import DefaultRouter
 
-from . import auth_views, remote, views
+from . import auth_views, remote, vault_views, views
 
 router = DefaultRouter()
 router.register("devices", views.DeviceViewSet)
@@ -31,6 +31,13 @@ urlpatterns = [
     path("recover/", auth_views.recover_view, name="recover"),
     path("reset/", auth_views.reset_view, name="reset"),
     path("api/lock/", views.lock_state),
+    # Vault (admins, this PC only, deck plugged in): see vault.py
+    path("api/vault/", vault_views.status),
+    path("api/vault/code/", vault_views.send_code),
+    path("api/vault/unlock/", vault_views.unlock),
+    path("api/vault/lock/", vault_views.lock_vault),
+    path("api/vault/entries/", vault_views.entries),
+    path("api/vault/entries/<int:pk>/", vault_views.entry),
     path("api/board/lock/", views.board_lock),
     path("api/board/firmware/", views.board_firmware),
     path("api/board/optimize/", views.board_optimize),

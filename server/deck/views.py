@@ -6,7 +6,7 @@ from rest_framework.decorators import action, api_view
 from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.response import Response
 
-from . import claude_usage, keymap, lock, nowplaying, page_templates, programs, services, stocks, wallpapers
+from . import claude_usage, keymap, lock, vault, nowplaying, page_templates, programs, services, stocks, wallpapers
 from .middleware import LOCAL
 from .board import BoardClient, BoardError, build_payload
 from .icons import button_preview_png, codepoints, material_preview_png
@@ -764,7 +764,8 @@ def lock_state(request):
     from . import clients
     return Response({"locked": s["locked"], "user": s["user"], "deck_seen_s": seen,
                      "deck_online": seen is not None and seen < 60, "code_active": bool(s["code"]),
-                     "apps": "" if s["locked"] else clients.active()})   # the D / P / B tile on the deck
+                     "apps": "" if s["locked"] else clients.active(),    # the D / P / B tile on the deck
+                     "vault": not s["locked"] and vault.active()})       # the green locker on the deck
 
 
 # ---------------- Wallpapers ----------------

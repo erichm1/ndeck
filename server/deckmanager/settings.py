@@ -152,6 +152,11 @@ DECK_BUTTONS_H = DECK_ROOT / 'src' / 'buttons.h'
 DECK_HTTP_TIMEOUT = 8                           # seconds, requests to the board
 DECK_API_KEY = dotenv.required('DECK_API_KEY')  # .env: the key flashed into the deck, used for new devices
 DECK_HOSTNAME = os.environ.get('DECK_HOSTNAME', 'ndeck')      # .env: the deck's name on the network
+DECK_ENV_FILE = BASE_DIR.parent / '.env'
+# Vault (admins): the key that encrypts it (made and written to .env on first use) and how long it
+# stays open without use, in minutes (see deck/vault.py)
+DECK_VAULT_KEY = os.environ.get('DECK_VAULT_KEY', '')
+DECK_VAULT_MINUTES = int(os.environ.get('DECK_VAULT_MINUTES', '15') or 15)
 
 
 # Email

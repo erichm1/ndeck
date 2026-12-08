@@ -194,7 +194,12 @@ bool   claudeOn = false;     // clock screen shows Claude Code usage on the PC (
 bool   claudeDue = true;
 volatile bool claudeBusy = false, claudeReady = false;   // a Claude usage download is running
 volatile bool lockBusy = false, lockReady = false;       // a lock check (GET /api/board/lock/) is running
-struct LockInfo { bool l = true; char u[17] = ""; char c[8] = ""; char cu[17] = ""; uint16_t ct = 0; char a = 0; };
+struct LockInfo { bool l = true; char u[17] = ""; char c[8] = ""; char cu[17] = ""; uint16_t ct = 0; char a = 0;
+                  bool v = false; char vc[8] = ""; uint16_t vt = 0; };   // v: a Vault is open; vc: its 2FA code to show
+bool vaultOn = false;                                     // the manager's Vault is open: green locker (bar, clock)
+char vaultCode[8] = "";                                   // the Vault's 2FA code to show ("" = none)
+uint32_t vaultCodeUntil = 0;
+bool vaultCodeMode = false;                               // the "Vault code" screen is showing
 char appsOn = 0;                                          // the apps using the deck: 'D' web panel, 'P' phone, 'B' both
 void drawAppsIcon();
 LockInfo lockNew;                                         // the state a lock check (or a sync) brought
@@ -224,7 +229,7 @@ bool netMode = false;         // Network screen (Settings > WiFi / Bluetooth row
 bool aboutMode = false;       // About NDeck screen (Settings > About)
 bool lockMode = false;        // the lock screen shows (nobody is logged in to the manager)
 bool flashScreenOn = false;   // "Updating firmware" / "Update complete" fills the screen (drawFlashScreen)
-bool deckHidden() { return idleMode || playerMode || netMode || aboutMode || claudeMode || lockMode || flashScreenOn; }   // the deck's top bar is not on screen
+bool deckHidden() { return idleMode || playerMode || netMode || aboutMode || claudeMode || lockMode || flashScreenOn || vaultCodeMode; }   // the deck's top bar is not on screen
 bool   iconsOnly = false;    // hide the text of every button that has an icon
 uint8_t keyAlpha = 255;      // key faces over the keys wallpaper: 255 solid, less shows the wallpaper through
 enum : uint8_t { TH_CLASSIC, TH_NEON, TH_GLOSSY, TH_LIGHT, TH_EINK, TH_HD, TH_COUNT };
@@ -665,6 +670,9 @@ bool parseConfigBody(fs::File& input, String& err) {
     strlcpy(in.cu, lk["cu"] | "", sizeof(in.cu));
     in.ct = lk["ct"] | 0;
     in.a = ((const char*)(lk["a"] | ""))[0];
+    in.v = (lk["v"] | 0) != 0;
+    strlcpy(in.vc, lk["vc"] | "", sizeof(in.vc));
+    in.vt = lk["vt"] | 0;
     lockNew = in;
     lockReady = true;                                  // applied by lockTick (it may redraw the screen)
   }
@@ -1339,6 +1347,9 @@ void drawAppsIcon() {
   tft.drawString(t, cx + 1, ICON_Y + 1);                                   // bold, like the M
 }
 
+// Exclusive badges in the bar, left of the moon: Optimize (pink "P"), then the Vault (green locker).
+int barVaultX() { return optimizeOn ? barOptX() - BAR_GAP - BAR_ICON : barOptX(); }
+
 // Optimize is on: a pink neon "P" tile left of the moon. A dark core with a bold pink P and a
 // pink glow around it (two rings, 2 px: it stays inside the gap to the next tile). An exclusive
 // feature's badge: its colours are fixed, never the theme's (not even the glow, which doesn't
@@ -1346,15 +1357,47 @@ void drawAppsIcon() {
 // so it costs nothing after it is drawn.
 static const uint16_t OPT_NEON = 0xF95A, OPT_NEON_INK = 0xFC7E, OPT_CORE = 0x18A2;   // #ff2bd6, #ff8cf0
 static const uint16_t OPT_GLOW_IN = 0xA0F2, OPT_GLOW_OUT = 0x5869;                   // the pink, dimmed
+// The Vault's green: #39ff6a tube, #a8ffbe glyph, the glow dimmed. Fixed on every theme, like the P.
+static const uint16_t VAULT_NEON = 0x3FED, VAULT_NEON_INK = 0xAFF7, VAULT_GLOW_IN = 0x1CE7, VAULT_GLOW_OUT = 0x0A43;
+
+// a neon badge tile at x, y: glow (2 px around it), dark core, bright edge. Never the theme's colours.
+void neonTile(int x, int y, uint16_t edge, uint16_t glowIn, uint16_t glowOut) {
+  tft.fillRoundRect(x - 2, y - 2, BAR_ICON + 4, BAR_ICON + 4, BAR_R + 2, glowOut);   // the glow: fainter outside
+  tft.fillRoundRect(x - 1, y - 1, BAR_ICON + 2, BAR_ICON + 2, BAR_R + 1, glowIn);
+  tft.fillRoundRect(x, y, BAR_ICON, BAR_ICON, BAR_R, OPT_CORE);
+  tft.drawRoundRect(x, y, BAR_ICON, BAR_ICON, BAR_R, edge);       // the neon tube's edge
+}
+
+// the Vault's locker: IS_lock (12 x 12) in its neon tile at x, y (the bar, or the clock screen)
+void drawVaultTile(int x, int y) {
+  tft.startWrite();
+  neonTile(x, y, VAULT_NEON, VAULT_GLOW_IN, VAULT_GLOW_OUT);
+  int o = (BAR_ICON - ICON_BAR_SIZE) / 2;
+  for (int r = 0; r < ICON_BAR_SIZE; r++) {
+    for (int c = 0; c < ICON_BAR_SIZE; c++) {
+      int i = r * ICON_BAR_SIZE + c;
+      uint8_t b = pgm_read_byte(IS_lock + i / 2), a = (i & 1) ? (b & 0x0F) : (b >> 4);
+      lineBuf[c] = a ? mix(VAULT_NEON_INK, OPT_CORE, a * 17) : OPT_CORE;
+    }
+    tft.pushImage(x + o, y + o + r, ICON_BAR_SIZE, 1, lineBuf);
+  }
+  tft.endWrite();
+}
+
+// a Vault is open in the web panel: the green locker in the bar (same rules as the P)
+void drawVaultIcon() {
+  if (deckHidden() || toastUntil || inSettings || lockMode || !vaultOn) return;
+  int x = barVaultX();
+  tft.fillRect(x - 2, BAR_ICON_Y - 2, BAR_ICON + 4, BAR_ICON + 4, barBg());
+  drawVaultTile(x, BAR_ICON_Y);
+}
+
 void drawOptIcon() {
   if (deckHidden() || toastUntil || inSettings || lockMode || !optimizeOn) return;
   int x = barOptX(), y = BAR_ICON_Y;
   tft.startWrite();
   tft.fillRect(x - 2, y - 2, BAR_ICON + 4, BAR_ICON + 4, barBg());
-  tft.fillRoundRect(x - 2, y - 2, BAR_ICON + 4, BAR_ICON + 4, BAR_R + 2, OPT_GLOW_OUT);   // the glow: fainter outside
-  tft.fillRoundRect(x - 1, y - 1, BAR_ICON + 2, BAR_ICON + 2, BAR_R + 1, OPT_GLOW_IN);
-  tft.fillRoundRect(x, y, BAR_ICON, BAR_ICON, BAR_R, OPT_CORE);
-  tft.drawRoundRect(x, y, BAR_ICON, BAR_ICON, BAR_R, OPT_NEON);   // the neon tube's edge
+  neonTile(x, y, OPT_NEON, OPT_GLOW_IN, OPT_GLOW_OUT);
   tft.setTextFont(2);
   tft.setTextDatum(MC_DATUM);
   tft.setTextColor(OPT_NEON_INK);
@@ -1543,6 +1586,7 @@ void drawBar() {
   drawBtIcon();
   drawAppsIcon();
   drawOptIcon();
+  drawVaultIcon();
 }
 
 bool pageOnScreen = false;    // the deck page is showing: page changes need no full clear
@@ -2782,6 +2826,13 @@ void drawIdleClock() {
     tft.setTextFont(2);
     clockText(wpOn(WP_CLOCK) ? TXT_DIM : 0x6B4D);
     tft.drawString(wCity, SCR_W - 10, 62);
+  }
+  if (vaultOn) {                            // a Vault is open: the green locker under the time
+    drawVaultTile(10, 68);
+    tft.setTextFont(2);
+    tft.setTextDatum(ML_DATUM);
+    clockText(VAULT_NEON);
+    tft.drawString("Vault open", 38, 78);
   }
   idleShownMinute = ok ? t.tm_hour * 60 + t.tm_min : -2;
 }
@@ -4624,7 +4675,7 @@ void drawLockScreen() {
 
 void enterLock() {
   lockMode = true;
-  idleMode = playerMode = claudeMode = netMode = aboutMode = inSettings = false;
+  idleMode = playerMode = claudeMode = netMode = aboutMode = inSettings = vaultCodeMode = false;
   matrixShowing = false;
   toastUntil = 0;
   dimmed = false;
@@ -4652,6 +4703,94 @@ void setLock(bool l, const char* why) {
   }
 }
 
+// ---------------- Vault (the manager's password vault, admins only) ----------------
+// Opening it in the web panel takes a code shown here: "Send a code to the deck" puts a random
+// 6-digit code in the lock state (vc, vt seconds). It fills the screen until it is typed in the
+// Vault tab, runs out, or a tap hides it. While a Vault is open (v=1) the green locker shows.
+static const int VC_DIGITS_Y = 72;
+uint32_t vaultShownSec = 0;
+void drawVaultCodeLeft() {
+  uint32_t left = vaultCode[0] && (int32_t)(vaultCodeUntil - millis()) > 0 ? (vaultCodeUntil - millis()) / 1000 : 0;
+  vaultShownSec = left;
+  char t[24];
+  snprintf(t, sizeof(t), "Expires in %u:%02u", (unsigned)(left / 60), (unsigned)(left % 60));
+  tft.setTextFont(2);
+  tft.setTextDatum(MC_DATUM);
+  tft.setTextPadding(160);
+  tft.setTextColor(left < 30 ? BAD_COL : TXT_DIM, TFT_BLACK);
+  tft.drawString(t, SCR_W / 2, 178);
+  tft.setTextPadding(0);
+}
+void drawVaultCode() {
+  pageOnScreen = false;
+  tft.fillScreen(TFT_BLACK);
+  tft.fillRect(0, 0, SCR_W, BAR_H, BAR_BG);
+  tft.drawFastHLine(0, BAR_H - 1, SCR_W, ST_DIVIDER);
+  drawVaultTile(8, BAR_ICON_Y);
+  tft.setTextFont(2);
+  tft.setTextDatum(ML_DATUM);
+  tft.setTextColor(TFT_WHITE, BAR_BG);
+  tft.drawString("NDeck Vault", 36, BAR_H / 2);
+  drawLogo(SCR_W - LOGO_S - 8, (BAR_H - LOGO_S) / 2, LOGO_S);
+  tft.setTextDatum(MC_DATUM);
+  tft.setTextColor(TXT_DIM, TFT_BLACK);
+  tft.drawString("Your Vault code", SCR_W / 2, 50);
+  tft.setTextFont(7);                                   // 48 px digits, in two groups of 3
+  tft.setTextColor(VAULT_NEON_INK, TFT_BLACK);
+  char a[4], b[4];
+  snprintf(a, sizeof(a), "%.3s", vaultCode);
+  snprintf(b, sizeof(b), "%.3s", vaultCode + 3);
+  tft.setTextDatum(TR_DATUM);
+  tft.drawString(a, SCR_W / 2 - 8, VC_DIGITS_Y);
+  tft.setTextDatum(TL_DATUM);
+  tft.drawString(b, SCR_W / 2 + 8, VC_DIGITS_Y);
+  tft.setTextFont(2);
+  tft.setTextDatum(MC_DATUM);
+  tft.setTextColor(TFT_WHITE, TFT_BLACK);
+  tft.drawString("Type it in the NDeck web panel, Vault tab", SCR_W / 2, 146);
+  drawVaultCodeLeft();
+  tft.setTextColor(0x6B4D, TFT_BLACK);
+  tft.drawString("Tap to hide it", SCR_W / 2, 222);
+}
+void enterVaultCode() {
+  if (lockMode || flashScreenOn) return;
+  idleMode = playerMode = claudeMode = netMode = aboutMode = inSettings = false;
+  matrixShowing = false;
+  toastUntil = 0;
+  dimmed = false;
+  setBacklight(fullBacklight());
+  lastActivity = millis();
+  vaultCodeMode = true;
+  drawVaultCode();
+}
+void leaveVaultCode() {
+  if (!vaultCodeMode) return;
+  vaultCodeMode = false;
+  lastActivity = millis();
+  pageOnScreen = false;
+  drawPage();
+}
+void vaultApply(bool on, const char* code, uint16_t ttl) {
+  bool newCode = code[0] && strcmp(code, vaultCode) != 0;
+  bool gone = !code[0] && vaultCode[0];
+  strlcpy(vaultCode, code, sizeof(vaultCode));
+  vaultCodeUntil = code[0] ? millis() + (uint32_t)ttl * 1000UL : 0;
+  if (on != vaultOn) {
+    vaultOn = on;
+    Serial.printf("vault: %s\n", on ? "open" : "closed");
+    if (idleMode && !matrixShowing) drawIdleClock();
+    else if (!deckHidden() && !inSettings) drawBar();
+  }
+  if (newCode) { Serial.println("vault: code to show"); enterVaultCode(); }
+  else if (gone) leaveVaultCode();                      // typed in (or replaced, or expired)
+}
+void vaultTick() {
+  if (!vaultCodeMode) return;
+  lastActivity = millis();                              // no clock screen or player over the code
+  if (!vaultCode[0] || (int32_t)(millis() - vaultCodeUntil) > 0) { vaultCode[0] = 0; leaveVaultCode(); return; }
+  if ((vaultCodeUntil - millis()) / 1000 != vaultShownSec) drawVaultCodeLeft();
+}
+
 void lockApply(const LockInfo& in) {
   lockOkAt = millis();
   lockHeard = true;
@@ -4668,6 +4807,7 @@ void lockApply(const LockInfo& in) {
   resetUntil = resetCode[0] ? millis() + (uint32_t)in.ct * 1000UL : 0;
   setLock(in.l, "the manager says nobody is logged in");
   if (codeChanged && lockMode && !unlockPhase) drawLockInfo();
+  vaultApply(in.l ? false : in.v, in.l ? "" : in.vc, in.vt);
 }
 
 void lockTask(void*) {
@@ -4682,6 +4822,9 @@ void lockTask(void*) {
       strlcpy(lockNew.cu, doc["cu"] | "", sizeof(lockNew.cu));
       lockNew.ct = doc["ct"] | 0;
       lockNew.a = ((const char*)(doc["a"] | ""))[0];
+      lockNew.v = (doc["v"] | 0) != 0;
+      strlcpy(lockNew.vc, doc["vc"] | "", sizeof(lockNew.vc));
+      lockNew.vt = doc["vt"] | 0;
       if (lockNew.l != locked) Serial.printf("lock: poll says l=%d u=%s\n", (int)lockNew.l, lockNew.u);
       lockReady = true;
     } else code = -2;
@@ -4743,6 +4886,7 @@ void lockTick() {
   if (!locked && lockHeard && lockFails >= LOCK_FAILS && millis() - lockOkAt > LOCK_SILENT_MS && pcUrl.length()) {
     lockUser = "";
     appsOn = 0;                                        // no manager, no apps
+    vaultApply(false, "", 0);                          // no manager, no Vault
     Serial.printf("lock: no answer from the manager for %lu ms (last http %d)\n", (unsigned long)(millis() - lockOkAt), lockHttp);
     setLock(true, "the NDeck Manager stopped answering");
   }
@@ -4755,7 +4899,8 @@ void lockTick() {
   if (xTaskCreate(lockTask, "lock", 5120, nullptr, 1, nullptr) != pdPASS) lockBusy = false;
 }
 
-// POST /api/lock  l=0|1 u=<user> c=<reset code> cu=<its user> ct=<seconds>  (the manager, on login/logout)
+// POST /api/lock  l=0|1 u=<user> c=<reset code> cu=<its user> ct=<seconds> a=D|P|B
+//                 v=0|1 (a Vault is open) vc=<Vault code> vt=<its seconds>  (the manager, on login/logout...)
 void handleLock() {
   if (!requireAuth()) return;
   LockInfo in;
@@ -4765,6 +4910,9 @@ void handleLock() {
   strlcpy(in.cu, server.arg("cu").c_str(), sizeof(in.cu));
   in.ct = server.arg("ct").toInt();
   in.a = server.arg("a")[0];
+  in.v = server.arg("v") == "1";
+  strlcpy(in.vc, server.arg("vc").c_str(), sizeof(in.vc));
+  in.vt = server.arg("vt").toInt();
   Serial.printf("lock: pushed by %s: l=%s u=%s\n", server.client().remoteIP().toString().c_str(), server.arg("l").c_str(), in.u);
   sendOk(in.l ? "locked" : "unlocked");
   lockApply(in);
@@ -5132,7 +5280,7 @@ int hitTest(int x, int y) {
     // over the WiFi bars too (they can't be tapped)
     int gx = barGearX(), mx = barMoonX();
     if (x >= gx - BAR_GAP / 2 && x < barWifiX() + BAR_ICON / 2) return HIT_GEAR;
-    if (x >= mx - (optimizeOn ? BAR_GAP / 2 : BAR_GAP * 2) && x < gx - BAR_GAP / 2) return HIT_SLEEP;   // not over the P
+    if (x >= mx - (optimizeOn || vaultOn ? BAR_GAP / 2 : BAR_GAP * 2) && x < gx - BAR_GAP / 2) return HIT_SLEEP;   // not over the badges
     if (x < NAV_W) return HIT_PREV;
     if (x > SCR_W - NAV_W) return HIT_NEXT;
     return HIT_NONE;
@@ -5244,6 +5392,7 @@ void loop() {
   launchFeedback();
   flashTestTick();
   netTick();
+  vaultTick();
   if (wpDirty) {                             // a wallpaper arrived or was removed
     wpDirty = false;
     if (idleMode && !matrixShowing) drawIdle();
@@ -5279,6 +5428,11 @@ void loop() {
     svcHit(SV_TOUCH);
     lastActivity = millis();
     wasTouched = true;
+    if (vaultCodeMode) {                     // the Vault code: a tap hides it (it still works until it expires)
+      leaveVaultCode();
+      pressedIdx = -99;
+      return;
+    }
     if (idleMode) {                          // a tap on the clock screen brings the deck back
       exitIdle();
       pressedIdx = -99;

@@ -554,3 +554,47 @@ class PasswordResetCode(models.Model):
     def active(cls):
         from django.utils import timezone
         return cls.objects.filter(used=False, expires_at__gt=timezone.now(), tries__lt=cls.MAX_TRIES).first()
+
+
+class VaultCode(models.Model):
+    """Vault 2FA: a 6-digit code shown on the deck, typed into the web panel's Vault tab, valid 5 minutes.
+    It opens the vault for the login session that asked for it (vault.py)."""
+    TTL_MINUTES = 5
+    MAX_TRIES = 5
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="vault_codes")
+    session_key = models.CharField(max_length=40)
+    code = models.CharField(max_length=6)
+    created_at = models.DateTimeField(auto_now_add=True)
+    expires_at = models.DateTimeField()
+    tries = models.PositiveSmallIntegerField(default=0)
+    used = models.BooleanField(default=False)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    @classmethod
+    def active(cls):
+        """The code the deck shows now (one at a time), or None."""
+        from django.utils import timezone
+        return cls.objects.filter(used=False, expires_at__gt=timezone.now(), tries__lt=cls.MAX_TRIES).first()
+
+
+class VaultEntry(models.Model):
+    """A Vault item (admins only). Everything typed into it is encrypted in data (vault.py, with
+    DECK_VAULT_KEY from .env): title, username, password, address, notes, folder and extra fields.
+    Only its kind, the favourite star and the dates are plain."""
+    KINDS = [("login", "Login"), ("card", "Payment card"), ("wifi", "WiFi"), ("server", "Server"),
+             ("note", "Secure note"), ("other", "Other")]
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="vault_entries")
+    kind = models.CharField(max_length=10, choices=KINDS, default="login")
+    favorite = models.BooleanField(default=False)
+    data = models.TextField(help_text="Encrypted (Fernet)")
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-favorite", "-updated_at"]
+        verbose_name_plural = "vault entries"
+
+    def __str__(self):
+        return f"Vault entry {self.pk} ({self.kind})"

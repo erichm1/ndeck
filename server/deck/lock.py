@@ -74,8 +74,13 @@ def board_state():
     """Short keys for the deck (little RAM)."""
     from . import clients
     s = state()
-    return {"l": int(s["locked"]), "u": s["user"][:16], "c": s["code"], "cu": s["code_user"][:16], "ct": s["code_ttl"],
-            "a": "" if s["locked"] else clients.active()}      # the apps in use: D, P, B (clients.py)
+    out = {"l": int(s["locked"]), "u": s["user"][:16], "c": s["code"], "cu": s["code_user"][:16], "ct": s["code_ttl"],
+           "a": "" if s["locked"] else clients.active()}      # the apps in use: D, P, B (clients.py)
+    if not s["locked"]:                       # the Vault (vault.py): open -> green locker; a 2FA code to show
+        from . import vault
+        code, ttl = vault.board_code()
+        out.update(v=int(vault.active()), vc=code, vt=ttl)
+    return out
 
 
 def note_deck_seen(device):

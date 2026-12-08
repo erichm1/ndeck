@@ -507,6 +507,25 @@
   .wp-busy { position: absolute; right: 10px; top: 10px; }
 .log-client.desktop { color: #7cc4ff; border-color: rgba(124,196,255,.35); }
 .log-client.phone { color: var(--acc); border-color: rgba(68,214,44,.35); }
+  /* ---- Vault (admins): the green neon locker, like the deck's ---- */
+  .vault-premium { font-size: 10px; padding: 2px 8px; border-radius: 20px; vertical-align: middle; letter-spacing: .08em;
+                   background: linear-gradient(90deg, #39ff6a, #1c9c3a); color: #04130a; font-weight: 800; }
+  .vault-gate { max-width: 470px; margin: 32px auto; text-align: center; }
+  .vault-badge { width: 76px; height: 76px; border-radius: 18px; display: inline-flex; align-items: center; justify-content: center;
+                 font-size: 34px; background: #181418; color: #a8ffbe; border: 2px solid #39ff6a;
+                 box-shadow: 0 0 0 3px rgba(57,255,106,.22), 0 0 24px rgba(57,255,106,.55); }
+  .vault-badge.is-off { color: #8b8b93; border-color: #3a3a40; box-shadow: none; }
+  .vault-code { font: 700 30px/1.2 ui-monospace, SFMono-Regular, Consolas, monospace; letter-spacing: .45em; text-align: center;
+                max-width: 270px; margin: 0 auto; padding-left: .45em; }
+  .vault-item { display: flex; align-items: center; gap: 10px; cursor: pointer; }
+  .vault-item.active { background: var(--acc-dim); }
+  .vault-item .vi-ic { width: 34px; height: 34px; border-radius: 9px; display: inline-flex; align-items: center; justify-content: center;
+                       background: #181418; color: #a8ffbe; border: 1px solid rgba(57,255,106,.35); flex: none; }
+  .vault-item .vi-main { min-width: 0; flex: 1; }
+  .vault-item .vi-sub { font-size: 12px; }
+  .vault-mono { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; }
+  .vault-meter { height: 4px; border-radius: 2px; background: #2a2a30; overflow: hidden; }
+  .vault-meter > div { height: 100%; transition: width .2s; }
 </style>
 </head>
 <body>
@@ -581,6 +600,7 @@
       <li class="nav-group" role="presentation" aria-hidden="true">System</li>
       <li class="nav-item" role="presentation"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabDevice" type="button" role="tab" title="Device  (Alt+8)" aria-keyshortcuts="Alt+8"><i class="bi bi-cpu"></i><span class="lbl">Device</span></button></li>
       <li class="nav-item" role="presentation"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabLogs" type="button" role="tab" title="Logs  (Alt+9)" aria-keyshortcuts="Alt+9"><i class="bi bi-journal-text"></i><span class="lbl">Logs</span></button></li>
+      {% if user.is_staff %}<li class="nav-item d-none" role="presentation" id="vaultNav"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabVault" type="button" role="tab" title="Vault: passwords, opened with a code from your deck (admins)"><i class="bi bi-shield-lock"></i><span class="lbl">Vault</span></button></li>{% endif %}
       <li class="nav-ink" id="navInk" aria-hidden="true"></li>
     </ul>
     <span class="stat-pill tb-seen d-none d-xl-inline" id="seen"></span>
@@ -1291,6 +1311,82 @@
 </div>
 </div>
 
+{% if user.is_staff %}
+<!-- ================= VAULT (admins: see deck/vault.py) ================= -->
+<div class="tab-content container-fluid px-3 pb-3 pt-0"><div class="tab-pane fade" id="tabVault">
+  <div class="d-flex align-items-center mb-3 gap-2 flex-wrap">
+    <div><h5 class="mb-0 text-uppercase" style="letter-spacing:.12em">Vault <span class="vault-premium">PREMIUM</span></h5>
+      <div class="muted">Logins, passwords, cards and notes, encrypted on this PC. It opens with a code shown on your deck.</div></div>
+    <div class="ms-auto d-flex align-items-center gap-2 d-none" id="vaultOpenBar">
+      <span class="muted small" id="vaultTimer"></span>
+      <button class="btn btn-ghost" id="vaultLockBtn" title="Close the Vault now"><i class="bi bi-lock me-1"></i>Lock</button>
+    </div>
+  </div>
+  <div class="panel vault-gate" id="vaultGate"><div class="panel-b py-4">
+    <div class="vault-badge mb-3" id="vaultGateBadge"><i class="bi bi-lock-fill"></i></div>
+    <h5 id="vaultGateTitle">The Vault is locked</h5>
+    <p class="muted" id="vaultGateText">Send a code to your deck, then type the 6 digits it shows.</p>
+    <button class="btn btn-acc" id="vaultSendBtn"><i class="bi bi-send me-1"></i>Send a code to the deck</button>
+    <form id="vaultCodeForm" class="d-none mt-3" autocomplete="off">
+      <input id="vaultCodeIn" class="form-control vault-code" inputmode="numeric" maxlength="7" placeholder="······" aria-label="The 6-digit code on the deck">
+      <div class="muted small mt-2" id="vaultCodeNote"></div>
+      <button class="btn btn-acc mt-2"><i class="bi bi-unlock me-1"></i>Open the Vault</button>
+    </form>
+  </div></div>
+  <div id="vaultMain" class="d-none"><div class="row g-3">
+    <div class="col-lg-7">
+      <div class="panel">
+        <div class="panel-h"><i class="bi bi-key"></i>Entries <span class="muted ms-1 text-transform-none" id="vaultCount"></span>
+          <button class="btn btn-sm btn-acc ms-auto" id="vaultNewBtn"><i class="bi bi-plus-lg me-1"></i>New entry</button></div>
+        <div class="panel-b border-bottom d-flex gap-2">
+          <input id="vaultSearch" class="form-control form-control-sm" placeholder="Search title, username, address, folder…" aria-label="Search the Vault">
+          <select id="vaultKindFilter" class="form-select form-select-sm" style="max-width:170px" aria-label="Kind"></select>
+        </div>
+        <div class="list-group list-group-flush" id="vaultList"></div>
+      </div>
+    </div>
+    <div class="col-lg-5">
+      <div class="panel sticky-col">
+        <div class="panel-h"><i class="bi bi-pencil-square"></i><span id="vaultEdTitle">Entry</span></div>
+        <div id="vaultEdEmpty" class="empty-state"><i class="bi bi-shield-lock"></i>Pick an entry, or add one with New entry.</div>
+        <form id="vaultForm" class="panel-b d-none" autocomplete="off">
+          <div class="row g-2 mb-2">
+            <div class="col-7"><label class="form-label">Kind</label><select name="kind" class="form-select form-select-sm"></select></div>
+            <div class="col-5 d-flex align-items-end"><div class="form-check mb-1">
+              <input class="form-check-input" type="checkbox" name="favorite" id="vaultFav"><label class="form-check-label" for="vaultFav"><i class="bi bi-star-fill text-warning me-1"></i>Favourite</label></div></div>
+          </div>
+          <label class="form-label">Title</label><input name="title" class="form-control form-control-sm mb-2" maxlength="100" required>
+          <label class="form-label">Username / login</label>
+          <div class="input-group input-group-sm mb-2"><input name="username" class="form-control" maxlength="200" autocomplete="off">
+            <button type="button" class="btn btn-ghost" data-vcopy="username" title="Copy"><i class="bi bi-clipboard"></i></button></div>
+          <label class="form-label">Password</label>
+          <div class="input-group input-group-sm"><input name="password" type="password" class="form-control vault-mono" maxlength="500" autocomplete="new-password">
+            <button type="button" class="btn btn-ghost" id="vaultShowPw" title="Show / hide"><i class="bi bi-eye"></i></button>
+            <button type="button" class="btn btn-ghost" id="vaultGenPw" title="Generate a strong password"><i class="bi bi-magic"></i></button>
+            <button type="button" class="btn btn-ghost" data-vcopy="password" title="Copy"><i class="bi bi-clipboard"></i></button></div>
+          <div class="vault-meter mt-1"><div id="vaultMeter"></div></div>
+          <div class="muted small mb-2" id="vaultMeterTxt"></div>
+          <label class="form-label">Address (URL)</label>
+          <div class="input-group input-group-sm mb-2"><input name="url" class="form-control" maxlength="500" placeholder="https://">
+            <button type="button" class="btn btn-ghost" id="vaultOpenUrl" title="Open"><i class="bi bi-box-arrow-up-right"></i></button></div>
+          <label class="form-label">Folder</label><input name="folder" class="form-control form-control-sm mb-2" maxlength="60" list="vaultFolders">
+          <datalist id="vaultFolders"></datalist>
+          <label class="form-label">Notes</label><textarea name="notes" class="form-control form-control-sm mb-2" rows="3" maxlength="5000"></textarea>
+          <label class="form-label d-flex align-items-center">More fields
+            <button type="button" class="btn btn-sm btn-ghost ms-auto" id="vaultAddField"><i class="bi bi-plus-lg me-1"></i>Add a field</button></label>
+          <div id="vaultFields" class="mb-3"></div>
+          <div class="d-flex gap-2">
+            <button class="btn btn-acc"><i class="bi bi-check2 me-1"></i>Save</button>
+            <button type="button" class="btn btn-ghost text-danger ms-auto" id="vaultDelBtn"><i class="bi bi-trash3 me-1"></i>Delete</button>
+          </div>
+          <div class="muted small mt-2" id="vaultStamp"></div>
+        </form>
+      </div>
+    </div>
+  </div></div>
+</div></div>
+{% endif %}
+
 <div class="modal fade ap-modal" id="addPageModal" tabindex="-1" aria-labelledby="apTitle" aria-hidden="true">
   <div class="modal-dialog modal-xl modal-dialog-scrollable">
     <div class="modal-content">
@@ -1419,7 +1515,7 @@ function toast(msg, err=false) {
 }
 async function api(path, opts={}) {
   const o = {...opts};
-  if (o.json !== undefined) { o.body = JSON.stringify(o.json); o.headers = {'Content-Type':'application/json'}; delete o.json; }
+  if (o.json !== undefined) { o.body = JSON.stringify(o.json); o.headers = {...(o.headers || {}), 'Content-Type':'application/json'}; delete o.json; }
   const r = await fetch(path, o);
   if (r.status === 401 && data401(r)) { location.href = '/login/?next=' + encodeURIComponent(location.pathname + location.hash); throw new Error('Logged out'); }
   const data = r.status === 204 ? null : await r.json().catch(() => null);
@@ -1628,8 +1724,9 @@ function renderPages() {
 // ---------- the deck's top bar, as the firmware draws it (src/main.cpp, "Status bar") ----------
 // 320 x 28 deck pixels: [<] logo, D/P/B tile | moon, gear, WiFi, Bluetooth tiles, page dots [>].
 // Tiles are 20 x 20 at y 4, radius 4, 4 apart; glyphs are the same Material icons, 12 px.
-let deckLive = {rssi: null, ble: null, apps: ''};      // from the deck's status and the lock poll
+let deckLive = {rssi: null, ble: null, apps: '', vault: false};      // from the deck's status and the lock poll
 const MI = {                                           // Material Icons (Apache 2.0), 24-unit paths
+  lock: 'M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zm-6 9c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zm3.1-9H8.9V6c0-1.71 1.39-3.1 3.1-3.1 1.71 0 3.1 1.39 3.1 3.1v2z',
   bedtime: 'M12.34 2.02C6.59 1.82 2 6.42 2 12c0 5.52 4.48 10 10 10 3.71 0 6.93-2.02 8.66-5.02-7.51-.25-12.09-8.43-8.32-14.96z',
   settings: 'M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58c.18-.14.23-.41.12-.61l-1.92-3.32c-.12-.22-.37-.29-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54c-.04-.24-.24-.41-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58c-.18.14-.23.41-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z',
   wifiDot: 'M9 17l3 3 3-3c-1.65-1.66-4.34-1.66-6 0z',
@@ -1671,6 +1768,11 @@ function renderScreenBar() {
     out += `<rect x="${ox - 2}" y="2" width="24" height="24" rx="6" fill="#5a0c4a"/><rect x="${ox - 1}" y="3" width="22" height="22" rx="5" fill="#a41c94"/>` +
       `<rect x="${ox + .5}" y="4.5" width="19" height="19" rx="4" fill="#181418" stroke="#ff2bd6"/>` +
       `<text x="${ox + 10.5}" y="14.5" text-anchor="middle" dominant-baseline="central" font-family="Arial, sans-serif" font-weight="700" font-size="13" fill="#ff8cf0" style="filter:drop-shadow(0 0 2px #ff2bd6)">P</text>`; }
+  // a Vault is open: the green neon locker, left of the P (drawVaultIcon). Fixed colours on every theme.
+  if (deckLive.vault) { const vx = mn - (device.optimize ? 48 : 24);
+    out += `<rect x="${vx - 2}" y="2" width="24" height="24" rx="6" fill="#0c4a1a"/><rect x="${vx - 1}" y="3" width="22" height="22" rx="5" fill="#1c9c3a"/>` +
+      `<rect x="${vx + .5}" y="4.5" width="19" height="19" rx="4" fill="#181418" stroke="#39ff6a"/>` +
+      `<svg x="${vx + 4}" y="8" width="12" height="12" viewBox="2 0 20 24"><path d="${MI.lock}" fill="#a8ffbe" style="filter:drop-shadow(0 0 1px #39ff6a)"/></svg>`; }
   // WiFi: the arcs as far as the signal reaches, the rest faded (rssi as the deck turns it into 1..4)
   const r = deckLive.rssi, wifiOn = r !== 0, lvl = r == null ? 4 : r > -55 ? 4 : r > -65 ? 3 : r > -75 ? 2 : 1;
   if (!wifiOn) out += iconTile(wf, DECK_BAD, MI.wifiOff, false);
@@ -3068,7 +3170,8 @@ async function lockPoll() {
   let st = null;
   try { st = await api('/api/lock/' + (device ? `?device=${device.id}` : '')); } catch (e) { return; }
   const state = !st.deck_online ? 'offline' : st.locked ? 'locked' : 'unlocked';
-  if (deckLive.apps !== (st.apps || '')) { deckLive.apps = st.apps || ''; renderScreenBar(); }
+  if (deckLive.apps !== (st.apps || '') || deckLive.vault !== !!st.vault) { deckLive.apps = st.apps || ''; deckLive.vault = !!st.vault; renderScreenBar(); }
+  vaultDeck(!!st.deck_online);
   $('#lockPill').className = 'lock-pill is-' + state;
   $('#lockBadge').className = 'sec-badge sec-sm is-' + (state === 'offline' ? 'offline' : st.locked ? 'locked' : 'unlocked');
   $('#lockTxt').textContent = state === 'offline' ? 'Deck offline' : st.locked ? 'Deck locked' : 'Deck unlocked';
@@ -3076,6 +3179,193 @@ async function lockPoll() {
     ? 'The deck has not called this manager for a minute: it is off, or not on this network'
     : st.locked ? 'Nobody is logged in: the deck is locked' : `Unlocked by ${st.user}. It locks when you log out.`;
 }
+// ---------- Vault (admins): passwords, opened with a code shown on the deck (deck/vault.py) ----------
+// The tab shows only while the deck is online. "Send a code" puts 6 random digits on the deck's
+// screen; typing them here opens the Vault for this login, until it sits unused for a while, is
+// locked, or the deck goes offline. Every call carries X-NDeck-Panel (another site can't send it).
+const VAULT_KINDS = {login: ['bi-person-badge', 'Login'], card: ['bi-credit-card', 'Payment card'], wifi: ['bi-wifi', 'WiFi'],
+                     server: ['bi-hdd-network', 'Server'], note: ['bi-sticky', 'Secure note'], other: ['bi-three-dots', 'Other']};
+let vaultSt = null, vaultEntries = [], vaultSel = null, vaultLeft = 0, vaultCodeLeft = 0, vaultOnline = null;
+const hasVault = () => !!$('#tabVault');
+const vapi = (path, opts = {}) => api('/api/vault/' + path, {...opts, headers: {...(opts.headers || {}), 'X-NDeck-Panel': '1'}});
+const vaultShown = () => hasVault() && $('#tabVault').classList.contains('active');
+function vaultDeck(online) {                         // from the lock poll: the tab exists while the deck is online
+  if (!hasVault()) return;
+  $('#vaultNav').classList.toggle('d-none', !online);
+  if (online !== vaultOnline) { vaultOnline = online; if (vaultShown() || !online) vaultRefresh(); }
+  if (!online && vaultShown()) showTab('#tabKeys');
+}
+async function vaultCall(path, opts) {               // a call; a locked / offline answer shows the gate again
+  try { const r = await vapi(path, opts); if (vaultSt && vaultSt.open) vaultLeft = vaultSt.minutes * 60; return r; }
+  catch (e) { if (/locked|Plug in/.test(e.message)) vaultRefresh(); throw e; }
+}
+async function vaultRefresh() {
+  if (!hasVault()) return;
+  try { vaultSt = await vapi(''); } catch (e) { return; }
+  const st = vaultSt, open = st.open;
+  $('#vaultGate').classList.toggle('d-none', open);
+  $('#vaultMain').classList.toggle('d-none', !open);
+  $('#vaultOpenBar').classList.toggle('d-none', !open);
+  if (open) { vaultLeft = st.open_s; if (!vaultEntries.length || vaultEntries.stale) await vaultLoad(); return; }
+  vaultEntries = []; vaultSel = null;
+  $('#vaultGateBadge').classList.toggle('is-off', !st.deck_online);
+  $('#vaultGateTitle').textContent = st.deck_online ? 'The Vault is locked' : 'Plug in your NDeck';
+  $('#vaultGateText').textContent = st.deck_online
+    ? 'Send a code to your deck, then type the 6 digits it shows. The Vault opens for this login only.'
+    : 'The Vault opens only while your deck is online: connect it to the WiFi and wait for its next check.';
+  $('#vaultSendBtn').disabled = !st.deck_online;
+  vaultCodeLeft = st.code_s;
+  $('#vaultCodeForm').classList.toggle('d-none', !st.code_s);
+  vaultCodeNote();
+}
+function vaultCodeNote() {
+  $('#vaultCodeNote').textContent = vaultCodeLeft > 0
+    ? `On your deck's screen now · expires in ${mmss(vaultCodeLeft)}${vaultSt && vaultSt.code_tries < 5 ? ` · ${vaultSt.code_tries} tries left` : ''}`
+    : 'The code expired: send a new one.';
+}
+setInterval(() => {                                   // the two countdowns
+  if (!hasVault()) return;
+  if (vaultSt && vaultSt.open) {
+    vaultLeft = Math.max(0, vaultLeft - 1);
+    $('#vaultTimer').textContent = `Locks in ${mmss(vaultLeft)} without use`;
+    if (!vaultLeft) vaultRefresh();
+  } else if (vaultCodeLeft > 0) { vaultCodeLeft--; vaultCodeNote(); }
+}, 1000);
+$('#vaultSendBtn')?.addEventListener('click', async () => {
+  try { const r = await vapi('code/', {method: 'POST'}); toast(r.result);
+        vaultCodeLeft = r.code_s; if (vaultSt) vaultSt.code_tries = 5;
+        $('#vaultCodeForm').classList.remove('d-none'); $('#vaultCodeIn').value = ''; $('#vaultCodeIn').focus(); vaultCodeNote(); }
+  catch (e) { toast(e.message, true); vaultRefresh(); }
+});
+$('#vaultCodeIn')?.addEventListener('input', e => {     // 123 456, and it opens by itself at 6 digits
+  const d = e.target.value.replace(/\D/g, '').slice(0, 6);
+  e.target.value = d.length > 3 ? d.slice(0, 3) + ' ' + d.slice(3) : d;
+  if (d.length === 6) $('#vaultCodeForm').requestSubmit();
+});
+$('#vaultCodeForm')?.addEventListener('submit', async e => {
+  e.preventDefault();
+  try { await vapi('unlock/', {method: 'POST', json: {code: $('#vaultCodeIn').value}});
+        toast('Vault open'); vaultEntries = []; await vaultRefresh(); lockPoll(); }
+  catch (err) { toast(err.message, true); $('#vaultCodeIn').value = ''; vaultRefresh(); }
+});
+$('#vaultLockBtn')?.addEventListener('click', async () => {
+  try { await vapi('lock/', {method: 'POST'}); } catch (e) {}
+  vaultEntries = []; vaultSel = null; toast('Vault locked'); await vaultRefresh(); lockPoll();
+});
+async function vaultLoad() {
+  vaultEntries = await vaultCall('entries/');
+  $('#vaultKindFilter').innerHTML = '<option value="">Every kind</option>' +
+    Object.entries(VAULT_KINDS).map(([k, [, n]]) => `<option value="${k}">${n}</option>`).join('');
+  $('#vaultForm').kind.innerHTML = Object.entries(VAULT_KINDS).map(([k, [, n]]) => `<option value="${k}">${n}</option>`).join('');
+  $('#vaultFolders').innerHTML = [...new Set(vaultEntries.map(e => e.folder).filter(Boolean))].map(f => `<option value="${esc(f)}">`).join('');
+  vaultRender();
+}
+function vaultRender() {
+  const q = $('#vaultSearch').value.trim().toLowerCase(), kind = $('#vaultKindFilter').value;
+  const shown = vaultEntries.filter(e => (!kind || e.kind === kind) &&
+    (!q || [e.title, e.username, e.url, e.folder, e.notes].some(v => (v || '').toLowerCase().includes(q))));
+  $('#vaultCount').textContent = vaultEntries.length ? `${shown.length} of ${vaultEntries.length}` : '';
+  $('#vaultList').innerHTML = shown.map(e => `<div class="list-group-item vault-item ${vaultSel && vaultSel.id === e.id ? 'active' : ''}" data-vid="${e.id}">
+      <span class="vi-ic"><i class="bi ${(VAULT_KINDS[e.kind] || VAULT_KINDS.other)[0]}"></i></span>
+      <div class="vi-main"><div class="text-truncate">${e.favorite ? '<i class="bi bi-star-fill text-warning me-1"></i>' : ''}<b>${esc(e.title)}</b></div>
+        <div class="vi-sub muted text-truncate">${esc(e.username || e.url || VAULT_KINDS[e.kind][1])}${e.folder ? ` · <i class="bi bi-folder2"></i> ${esc(e.folder)}` : ''}</div></div>
+      ${e.username ? `<button class="btn btn-sm btn-ghost" data-vq="username" title="Copy the username"><i class="bi bi-person"></i></button>` : ''}
+      ${e.has_password ? `<button class="btn btn-sm btn-ghost" data-vq="password" title="Copy the password"><i class="bi bi-key"></i></button>` : ''}
+    </div>`).join('') || `<div class="empty-state"><i class="bi bi-shield-lock"></i>${vaultEntries.length ? 'Nothing matches.' : 'The Vault is empty: add your first entry.'}</div>`;
+  $$('#vaultList .vault-item').forEach(row => row.onclick = async ev => {
+    const btn = ev.target.closest('[data-vq]'), id = +row.dataset.vid;
+    if (btn) { ev.stopPropagation(); return vaultCopy(id, btn.dataset.vq); }
+    vaultOpen(id);
+  });
+}
+$('#vaultSearch')?.addEventListener('input', vaultRender);
+$('#vaultKindFilter')?.addEventListener('change', vaultRender);
+async function vaultCopy(id, what) {                 // the password comes from the manager only now
+  try { const e = await vaultCall(`entries/${id}/`); await navigator.clipboard.writeText(e[what] || '');
+        toast(what === 'password' ? 'Password copied' : 'Username copied'); }
+  catch (err) { toast(err.message, true); }
+}
+async function vaultOpen(id) {
+  try { vaultFill(await vaultCall(`entries/${id}/`)); } catch (e) { toast(e.message, true); }
+}
+function vaultFill(e) {                              // e = a full entry, or null for a new one
+  vaultSel = e;
+  const f = $('#vaultForm');
+  $('#vaultEdEmpty').classList.add('d-none'); f.classList.remove('d-none');
+  $('#vaultEdTitle').textContent = e ? e.title : 'New entry';
+  f.kind.value = e ? e.kind : 'login'; f.favorite.checked = !!(e && e.favorite);
+  ['title', 'username', 'password', 'url', 'folder', 'notes'].forEach(k => f[k].value = e ? (e[k] || '') : '');
+  f.password.type = 'password';
+  $('#vaultFields').innerHTML = '';
+  (e ? e.fields : []).forEach(vaultFieldRow);
+  $('#vaultDelBtn').classList.toggle('d-none', !e);
+  $('#vaultStamp').textContent = e ? `Changed ${new Date(e.updated_at).toLocaleString()} · added ${new Date(e.created_at).toLocaleDateString()}` : '';
+  vaultMeter(); vaultRender();
+  if (!e) f.title.focus();
+}
+function vaultFieldRow(x = {label: '', value: '', hidden: false}) {
+  const row = document.createElement('div');
+  row.className = 'input-group input-group-sm mb-1 vault-field';
+  row.innerHTML = `<input class="form-control" style="max-width:38%" placeholder="Label" maxlength="60" data-k="label">
+    <input class="form-control" placeholder="Value" maxlength="1000" data-k="value" type="${x.hidden ? 'password' : 'text'}" autocomplete="off">
+    <button type="button" class="btn btn-ghost" data-k="hide" title="Hidden (like a password)"><i class="bi ${x.hidden ? 'bi-eye-slash' : 'bi-eye'}"></i></button>
+    <button type="button" class="btn btn-ghost text-danger" data-k="del" title="Remove"><i class="bi bi-x-lg"></i></button>`;
+  row.querySelector('[data-k=label]').value = x.label; row.querySelector('[data-k=value]').value = x.value;
+  row.dataset.hidden = x.hidden ? '1' : '';
+  row.querySelector('[data-k=hide]').onclick = () => { const h = !row.dataset.hidden; row.dataset.hidden = h ? '1' : '';
+    row.querySelector('[data-k=value]').type = h ? 'password' : 'text'; row.querySelector('[data-k=hide] i').className = 'bi ' + (h ? 'bi-eye-slash' : 'bi-eye'); };
+  row.querySelector('[data-k=del]').onclick = () => row.remove();
+  $('#vaultFields').appendChild(row);
+}
+$('#vaultAddField')?.addEventListener('click', () => vaultFieldRow());
+$('#vaultNewBtn')?.addEventListener('click', () => vaultFill(null));
+$('#vaultShowPw')?.addEventListener('click', () => { const p = $('#vaultForm').password; p.type = p.type === 'password' ? 'text' : 'password'; });
+$('#vaultOpenUrl')?.addEventListener('click', () => { const u = $('#vaultForm').url.value.trim();
+  if (/^https?:\/\//i.test(u)) window.open(u, '_blank', 'noopener'); else if (u) toast('Only http:// and https:// addresses open', true); });
+$$('[data-vcopy]').forEach(b => b.addEventListener('click', async () => {
+  try { await navigator.clipboard.writeText($('#vaultForm')[b.dataset.vcopy].value); toast('Copied'); } catch (e) { toast(e.message, true); }
+}));
+function vaultGenerate(n = 20) {                     // letters, digits and symbols, one of each at least
+  const sets = ['abcdefghijkmnopqrstuvwxyz', 'ABCDEFGHJKLMNPQRSTUVWXYZ', '23456789', '!@#$%^&*()-_=+[]{};:,.?'];
+  const all = sets.join(''), pick = s => s[crypto.getRandomValues(new Uint32Array(1))[0] % s.length];
+  const out = sets.map(pick);
+  while (out.length < n) out.push(pick(all));
+  for (let i = out.length - 1; i > 0; i--) { const j = crypto.getRandomValues(new Uint32Array(1))[0] % (i + 1); [out[i], out[j]] = [out[j], out[i]]; }
+  return out.join('');
+}
+$('#vaultGenPw')?.addEventListener('click', () => { const p = $('#vaultForm').password; p.value = vaultGenerate(); p.type = 'text'; vaultMeter(); });
+function vaultMeter() {                              // a rough strength: length and kinds of characters
+  const v = $('#vaultForm').password.value;
+  const pool = [/[a-z]/, /[A-Z]/, /\d/, /[^A-Za-z0-9]/].reduce((n, r, i) => n + (r.test(v) ? [26, 26, 10, 32][i] : 0), 0);
+  const bits = v ? Math.round(v.length * Math.log2(pool || 1)) : 0;
+  const [w, col, txt] = !v ? [0, '#555', ''] : bits < 40 ? [25, '#ff4d4d', 'Weak'] : bits < 65 ? [55, '#ffb020', 'Fair']
+    : bits < 90 ? [80, '#7bd43c', 'Strong'] : [100, '#39ff6a', 'Very strong'];
+  $('#vaultMeter').style.width = w + '%'; $('#vaultMeter').style.background = col;
+  $('#vaultMeterTxt').textContent = v ? `${txt} · about ${bits} bits` : '';
+}
+$('#vaultForm')?.password.addEventListener('input', vaultMeter);
+$('#vaultForm')?.addEventListener('submit', async ev => {
+  ev.preventDefault();
+  const f = ev.target, body = {kind: f.kind.value, favorite: f.favorite.checked};
+  ['title', 'username', 'password', 'url', 'folder', 'notes'].forEach(k => body[k] = f[k].value);
+  body.fields = [...$$('#vaultFields .vault-field')].map(r => ({label: r.querySelector('[data-k=label]').value,
+    value: r.querySelector('[data-k=value]').value, hidden: !!r.dataset.hidden}));
+  try {
+    const saved = vaultSel ? await vaultCall(`entries/${vaultSel.id}/`, {method: 'PUT', json: body})
+                           : await vaultCall('entries/', {method: 'POST', json: body});
+    toast(vaultSel ? 'Saved' : 'Added to the Vault');
+    await vaultLoad(); vaultFill(saved);
+  } catch (err) { toast(err.message, true); }
+});
+$('#vaultDelBtn')?.addEventListener('click', async () => {
+  if (!vaultSel || !confirm(`Delete "${vaultSel.title}" from the Vault? This can't be undone.`)) return;
+  try { await vaultCall(`entries/${vaultSel.id}/`, {method: 'DELETE'}); toast('Deleted');
+        vaultSel = null; $('#vaultForm').classList.add('d-none'); $('#vaultEdEmpty').classList.remove('d-none');
+        $('#vaultEdTitle').textContent = 'Entry'; await vaultLoad(); }
+  catch (err) { toast(err.message, true); }
+});
+document.querySelector('[data-bs-target="#tabVault"]')?.addEventListener('shown.bs.tab', vaultRefresh);
+
 // right after logging in: the red badge turns green and opens, then everything fades out in 3 s
 (function playUnlock() {
   const ov = $('#unlockOverlay');

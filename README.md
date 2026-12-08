@@ -56,6 +56,7 @@ Both are released together under one version. See [Releases and versions](#relea
   [themes](#button-themes) ·
   [icons only](#icons-only-hide-the-text) ·
   [optimize](#optimize-faster-syncs) ·
+  [vault](#vault-passwords-admins-only) ·
   [open programs](#open-programs-on-your-pc-vs-code-discord-steam) ·
   [clock & weather](#clock--weather-screen) ·
   [audio player](#audio-player-spotify-deezer-apple-music-any-player) ·
@@ -86,6 +87,7 @@ Both are released together under one version. See [Releases and versions](#relea
 | **Claude Code view** | Tokens today, this week and this month, 5-hour, daily and weekly gauges, your plan and the model in use, read locally from Claude Code's logs. |
 | **Version tracker** | A firmware badge that turns amber when the deck needs flashing, and every release's notes, read from [CHANGELOG.md](CHANGELOG.md). |
 | **Optimize** | Faster syncs: up to 4 chosen pages, a compact config, every new icon compressed in one upload, and no upload when the deck already has the config. E-ink only, with a pink neon **P** on the deck's bar. |
+| **Vault** *(premium, admins)* | A password vault in the web panel: logins, passwords, cards, WiFi, servers and notes, encrypted on your PC. It opens only with a code shown on the deck, and the deck shows a green neon locker while it is open. |
 | **Sync logs** | Every sync is logged, step by step, with a query search (`error:true since:24h`). |
 | **Help center & tour** | Tutorials with pictures, search, and a guided tour of the app. |
 | **Secrets stay private** | WiFi, setup password and keys live only in `.env`. A test fails if one of them ever appears in the code. |
@@ -207,6 +209,8 @@ Nothing private is written in the code. The WiFi details, the setup network's pa
 | `DECK_API_KEY` | firmware, manager | The key the manager sends to control the deck. Make it long and random |
 | `DJANGO_SECRET_KEY` | manager | Django's secret key. Long and random |
 | `DJANGO_DEBUG`, `DJANGO_ALLOWED_HOSTS` | manager | Debug mode, and the host names the manager answers to |
+| `DECK_VAULT_KEY` | manager | The key that encrypts the [Vault](#vault-passwords-admins-only). Leave it blank: the manager makes one on first use and writes it here. Back up `.env`: without this key the vault can't be read |
+| `DECK_VAULT_MINUTES` | manager | How long the Vault stays open without use (default 15) |
 
 To make a random value, run: `python -c "import secrets; print(secrets.token_urlsafe(32))"`.
 
@@ -449,6 +453,37 @@ The list is a small REST API: `GET /api/optimize-pages/?device=<id>`, `POST {"pa
 
 ---
 
+## Vault (passwords, admins only)
+
+The **Vault** tab keeps logins, passwords, payment cards, WiFi networks, servers and secure notes. It's a premium feature, limited to **admins** for now (users with *staff status*; the first account made is one). Other users don't see the tab.
+
+**Opening it:**
+1. **The deck must be plugged in.** The tab shows only while the deck is online, and the Vault closes as soon as the deck goes offline.
+2. **You are logged in** to the web panel, which also unlocks the deck.
+3. **2FA with the deck.** Click **Send a code to the deck**. A random 6-digit code fills the deck's screen, with a countdown. Type it in the Vault tab; it opens by itself at the 6th digit.
+   - The code works for 5 minutes, only for the login that asked for it, and for 5 tries.
+   - A tap on the deck hides the code; it still works until it expires.
+   - The code goes only to the deck, with its lock check. The web panel never receives it.
+
+The Vault then stays open for this login until it sits unused for `DECK_VAULT_MINUTES` (15 by default), until you click **Lock** or log out, or until the deck goes offline.
+
+**Entries** have a kind (login, payment card, WiFi, server, secure note, other), a title, username, password, address, folder, notes, any number of extra fields (each can be hidden like a password) and a favourite star.
+- Search them, filter them by kind, and copy a username or password in one click.
+- The password generator makes 20 random characters with letters, digits and symbols. A meter shows how strong a password is.
+- The list never carries passwords or hidden fields: they are fetched only when you open or copy an entry.
+- Each admin sees only their own entries.
+
+**On the deck:** while a Vault is open, a **green neon locker** shows in the top bar, left of the moon (left of the pink **P** when [Optimize](#optimize-faster-syncs) is on). It also shows on the clock screen, under the time, with "Vault open". Like the **P**, its colours are fixed and stay the same on every theme.
+
+**Security:**
+- Everything you type into an entry is encrypted with Fernet (AES-128 + HMAC-SHA256) using `DECK_VAULT_KEY` from `.env`. Only the kind, the star and the dates are stored as plain text. Without the key, the database is unreadable.
+- The Vault answers only on this PC (never from the network), only to the web panel's own page (another website can't call it), and nothing it sends is cached.
+- **Back up `.env`.** If the key is lost or changed, the entries can't be read.
+
+The API: `GET /api/vault/` (state), `POST /api/vault/code/`, `POST /api/vault/unlock/ {"code"}`, `POST /api/vault/lock/`, `GET|POST /api/vault/entries/`, `GET|PUT|PATCH|DELETE /api/vault/entries/<id>/`.
+
+---
+
 ## Open programs on your PC (VS Code, Discord, Steam…)
 
 1. Start the manager with `start_manager.bat`.
@@ -554,6 +589,7 @@ The manager's API lives at `/api/` (Django REST Framework). The Django admin is 
 | `/api/pages/` · `/api/buttons/` | Pages and keys. `GET /api/pages/<id>/export/` gives a page as JSON |
 | `/api/profiles/` · `/api/profiles/<id>/pages/` | Profiles and their pages |
 | `/api/macros/` | Recorded macros |
+| `/api/vault/…` | The [Vault](#vault-passwords-admins-only): state, the deck code, entries (admins, this PC, open Vault) |
 | `/api/optimize-pages/` | The [Optimize](#optimize-faster-syncs) list: up to 4 pages, in deck order |
 | `/api/page-templates/` | Game and work templates |
 | `/api/sync-logs/` | Sync history, with the [query syntax](#sync-logs) |

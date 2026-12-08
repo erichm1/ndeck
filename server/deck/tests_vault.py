@@ -1,0 +1,255 @@
+"""Vault: admins only, from the web panel only, while the deck is online, opened with the code the
+deck shows; entries encrypted at rest; the green locker state for the deck (lock.board_state)."""
+import tempfile
+from pathlib import Path
+from unittest import mock
+
+from cryptography.fernet import Fernet
+from django.contrib.auth import get_user_model
+from django.core.cache import cache
+from django.test import TestCase, override_settings
+from rest_framework.test import APIClient
+
+from . import lock, vault
+from .models import Device, VaultCode, VaultEntry
+
+KEY = Fernet.generate_key().decode()
+_key = override_settings(DECK_VAULT_KEY=KEY, DECK_VAULT_MINUTES=15)
+_no_push = mock.patch("deck.lock.push")
+H = {"HTTP_X_NDECK_PANEL": "1"}
+
+
+def setUpModule():
+    _key.enable()
+    _no_push.start()
+
+
+def tearDownModule():
+    _key.disable()
+    _no_push.stop()
+
+
+class VaultBase(TestCase):
+    def setUp(self):
+        cache.clear()
+        User = get_user_model()
+        self.admin = User.objects.create_user("boss", password="pw-12345678", is_staff=True)
+        self.user = User.objects.create_user("guest", password="pw-12345678")
+        self.dev = Device.objects.create(host="deck.test")
+        lock.note_deck_seen(self.dev)                 # the deck is online
+        self.c = APIClient()
+        self.c.force_login(self.admin)
+
+    def get(self, path, **kw):
+        return self.c.get("/api/vault/" + path, **H, **kw)
+
+    def post(self, path, data=None):
+        return self.c.post("/api/vault/" + path, data or {}, format="json", **H)
+
+    def deck_code(self):
+        return lock.board_state()["vc"]
+
+    def open_vault(self):
+        self.post("code/")
+        r = self.post("unlock/", {"code": self.deck_code()})
+        self.assertEqual(r.status_code, 200, r.content)
+
+
+class AccessTests(VaultBase):
+    def test_admins_only(self):
+        c = APIClient()
+        c.force_login(self.user)
+        r = c.get("/api/vault/", **H)
+        self.assertFalse(r.json()["admin"])
+        self.assertEqual(c.post("/api/vault/code/", {}, format="json", **H).status_code, 403)
+        self.assertEqual(c.get("/api/vault/entries/", **H).status_code, 403)
+
+    def test_only_the_web_panel(self):
+        self.assertEqual(self.c.get("/api/vault/").status_code, 403)      # no X-NDeck-Panel
+        self.assertEqual(self.c.post("/api/vault/code/").status_code, 403)
+
+    def test_never_from_the_network(self):
+        with override_settings(DECK_REQUIRE_LOGIN=True):
+            r = self.c.get("/api/vault/", REMOTE_ADDR="192.168.1.50", **H)
+        self.assertIn(r.status_code, (401, 403, 404))
+        self.assertNotIn("admin", r.content.decode())
+
+    def test_nothing_is_cached(self):
+        self.assertEqual(self.get("")["Cache-Control"], "no-store")
+
+    def test_needs_the_deck_online(self):
+        cache.clear()
+        st = self.get("").json()
+        self.assertEqual((st["admin"], st["deck_online"], st["open"]), (True, False, False))
+        r = self.post("code/")
+        self.assertEqual(r.status_code, 423)
+        self.assertIn("Plug in", r.json()["error"])
+
+    def test_entries_need_it_open(self):
+        r = self.get("entries/")
+        self.assertEqual(r.status_code, 423)
+        self.assertIn("locked", r.json()["error"])
+
+
+class CodeTests(VaultBase):
+    def test_the_code_goes_to_the_deck_only(self):
+        r = self.post("code/")
+        self.assertEqual(r.status_code, 200)
+        code = self.deck_code()
+        self.assertRegex(code, r"^\d{6}$")
+        self.assertGreater(lock.board_state()["vt"], 250)
+        self.assertNotIn(code, self.get("").content.decode())             # never to a browser
+        self.assertNotIn(code, self.c.get("/api/lock/").content.decode())
+        st = self.get("").json()
+        self.assertGreater(st["code_s"], 0)
+        self.assertEqual(st["code_tries"], 5)
+
+    def test_right_code_opens_it_and_the_deck_shows_the_locker(self):
+        self.assertEqual(lock.board_state()["v"], 0)
+        self.post("code/")
+        code = self.deck_code()
+        r = self.post("unlock/", {"code": code[:3] + " " + code[3:]})       # "123 456" as typed
+        self.assertEqual(r.status_code, 200)
+        st = self.get("").json()
+        self.assertTrue(st["open"])
+        self.assertGreater(st["open_s"], 800)
+        bs = lock.board_state()
+        self.assertEqual((bs["v"], bs["vc"]), (1, ""))                     # the code leaves the deck
+        self.assertTrue(self.c.get("/api/lock/").json()["vault"])
+
+    def test_wrong_codes(self):
+        self.post("code/")
+        code = self.deck_code()
+        wrong = "000000" if code != "000000" else "111111"
+        for left in (4, 3, 2, 1):
+            r = self.post("unlock/", {"code": wrong})
+            self.assertEqual((r.status_code, r.json()["code_tries"]), (400, left))
+        r = self.post("unlock/", {"code": wrong})
+        self.assertEqual(r.status_code, 403)
+        self.assertEqual(self.deck_code(), "")                             # gone from the deck
+        self.assertEqual(self.post("unlock/", {"code": code}).status_code, 409)
+
+    def test_a_new_code_replaces_the_old_one(self):
+        self.post("code/")
+        first = VaultCode.objects.get()
+        self.post("code/")
+        self.assertEqual(VaultCode.objects.filter(used=False).count(), 1)
+        if first.code != self.deck_code():
+            self.assertEqual(self.post("unlock/", {"code": first.code}).status_code, 400)
+
+    def test_another_login_cant_use_my_code(self):
+        self.post("code/")
+        code = self.deck_code()
+        other = APIClient()
+        other.force_login(self.admin)                    # same admin, another browser
+        self.assertEqual(other.post("/api/vault/unlock/", {"code": code}, format="json", **H).status_code, 409)
+
+    def test_expired_code(self):
+        self.post("code/")
+        VaultCode.objects.update(expires_at="2000-01-01T00:00Z")
+        self.assertEqual(self.deck_code(), "")
+        self.assertEqual(self.post("unlock/", {"code": "123456"}).status_code, 409)
+
+    def test_lock_and_logout_close_it(self):
+        self.open_vault()
+        self.assertEqual(self.post("lock/").status_code, 200)
+        self.assertFalse(self.get("").json()["open"])
+        self.assertFalse(vault.active())
+        self.open_vault()
+        self.assertTrue(vault.active())
+        self.c.logout()
+        self.assertFalse(vault.active())
+
+    def test_it_closes_when_the_deck_goes_offline(self):
+        self.open_vault()
+        cache.clear()
+        self.assertEqual(self.get("entries/").status_code, 423)
+        lock.note_deck_seen(self.dev)
+        self.assertFalse(self.get("").json()["open"])
+
+    def test_it_closes_after_the_minutes_without_use(self):
+        self.open_vault()
+        with mock.patch("deck.vault.time.time", return_value=vault.time.time() + 16 * 60):
+            self.assertEqual(self.get("entries/").status_code, 423)
+            self.assertFalse(vault.active())
+
+
+class EntryTests(VaultBase):
+    def setUp(self):
+        super().setUp()
+        self.open_vault()
+
+    def new(self, **kw):
+        data = {"kind": "login", "title": "Mail", "username": "me@example.com", "password": "s3cret-PW!",
+                "url": "https://mail.example.com", "folder": "Work", "notes": "2FA on",
+                "fields": [{"label": "PIN", "value": "4321", "hidden": True}, {"label": "Recovery", "value": "abc"}], **kw}
+        r = self.post("entries/", data)
+        self.assertEqual(r.status_code, 201, r.content)
+        return r.json()
+
+    def test_crud(self):
+        e = self.new()
+        self.assertEqual((e["password"], e["fields"][0]["value"]), ("s3cret-PW!", "4321"))
+        listed = self.get("entries/").json()
+        self.assertEqual(len(listed), 1)
+        self.assertNotIn("password", listed[0])
+        self.assertTrue(listed[0]["has_password"])
+        self.assertEqual(listed[0]["fields"][0]["value"], "")                # hidden field: not in the list
+        self.assertEqual(listed[0]["fields"][1]["value"], "abc")
+        full = self.get(f"entries/{e['id']}/").json()
+        self.assertEqual(full["password"], "s3cret-PW!")
+        r = self.c.patch(f"/api/vault/entries/{e['id']}/", {"password": "new-pw", "favorite": True}, format="json", **H)
+        self.assertEqual((r.json()["password"], r.json()["title"], r.json()["favorite"]), ("new-pw", "Mail", True))
+        r = self.c.put(f"/api/vault/entries/{e['id']}/", {"kind": "server", "title": "Box"}, format="json", **H)
+        self.assertEqual((r.json()["kind"], r.json()["title"], r.json()["password"]), ("server", "Box", ""))
+        self.assertEqual(self.c.delete(f"/api/vault/entries/{e['id']}/", **H).status_code, 204)
+        self.assertEqual(self.get("entries/").json(), [])
+
+    def test_encrypted_at_rest(self):
+        self.new()
+        raw = VaultEntry.objects.get().data
+        for plain in ("s3cret-PW!", "Mail", "me@example.com", "mail.example.com", "4321", "Work"):
+            self.assertNotIn(plain, raw)
+        self.assertEqual(vault.unseal(raw)["password"], "s3cret-PW!")
+
+    def test_checks(self):
+        self.assertEqual(self.post("entries/", {"title": "  "}).status_code, 400)
+        self.assertEqual(self.post("entries/", {"title": "x", "kind": "bank"}).status_code, 400)
+        self.assertEqual(self.post("entries/", {"title": "x", "fields": "nope"}).status_code, 400)
+        self.assertEqual(self.post("entries/", {"title": "x", "fields": [{}] * 21}).status_code, 400)
+        e = self.new(title="t" * 300, password=" spaced ")
+        self.assertEqual((len(e["title"]), e["password"]), (100, " spaced "))   # passwords keep their spaces
+
+    def test_each_admin_sees_only_their_own(self):
+        e = self.new()
+        other = get_user_model().objects.create_user("boss2", password="pw-12345678", is_staff=True)
+        c = APIClient()
+        c.force_login(other)
+        c.post("/api/vault/code/", {}, format="json", **H)
+        c.post("/api/vault/unlock/", {"code": self.deck_code()}, format="json", **H)
+        self.assertEqual(c.get("/api/vault/entries/", **H).json(), [])
+        self.assertEqual(c.get(f"/api/vault/entries/{e['id']}/", **H).status_code, 404)
+
+    def test_wrong_key(self):
+        self.new()
+        with override_settings(DECK_VAULT_KEY=Fernet.generate_key().decode()):
+            r = self.get("entries/")
+        self.assertEqual(r.status_code, 500)
+        self.assertIn("DECK_VAULT_KEY", r.json()["error"])
+
+
+class KeyTests(TestCase):
+    def test_first_use_writes_a_key_to_env(self):
+        with tempfile.TemporaryDirectory() as d:
+            env = Path(d) / ".env"
+            env.write_text("DJANGO_DEBUG=1", encoding="utf-8")
+            with override_settings(DECK_VAULT_KEY="", DECK_ENV_FILE=env), mock.patch.dict("os.environ", {}, clear=False):
+                import os
+                os.environ.pop("DECK_VAULT_KEY", None)
+                token = vault.seal({"password": "x"})
+                text = env.read_text(encoding="utf-8")
+                self.assertTrue(text.startswith("DJANGO_DEBUG=1\n"))
+                key = [l for l in text.splitlines() if l.startswith("DECK_VAULT_KEY=")][0].split("=", 1)[1]
+                self.assertEqual(Fernet(key.encode()).decrypt(token.encode()), b'{"password":"x"}')
+                vault.seal({})                            # the same key again: written once
+                self.assertEqual(env.read_text(encoding="utf-8").count("DECK_VAULT_KEY="), 1)
