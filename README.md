@@ -1,6 +1,6 @@
 [![CI](https://github.com/erichm1/ndeck/actions/workflows/ci.yml/badge.svg)](https://github.com/erichm1/ndeck/actions/workflows/ci.yml)
 [![Release](https://github.com/erichm1/ndeck/actions/workflows/release.yml/badge.svg)](https://github.com/erichm1/ndeck/actions/workflows/release.yml)
-[![Version](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2Ferichm1%2Fndeck%2Fmain%2F.release-please-manifest.json&query=%24%5B%22.%22%5D&label=version&prefix=v&color=blue)](https://github.com/erichm1/ndeck/releases)
+[![Version](https://img.shields.io/github/v/release/erichm1/ndeck?label=version&color=blue)](https://github.com/erichm1/ndeck/releases)
 [![Firmware](https://img.shields.io/static/v1?label=firmware&message=v3.6.3&color=2E7D32)](CHANGELOG.md) <!-- x-release-please-version -->
 [![Manager](https://img.shields.io/static/v1?label=manager&message=v3.6.3&color=1565C0)](CHANGELOG.md) <!-- x-release-please-version -->
 ![ESP32](https://img.shields.io/badge/board-ESP32--2432S028R-E7352C?logo=espressif&logoColor=white)
