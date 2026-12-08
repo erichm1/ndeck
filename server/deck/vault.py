@@ -166,14 +166,15 @@ def _left(code):
 
 
 def board_code():
-    """For the deck: (code to show, its seconds left, keypad seconds left, who asked). The code is
-    "" unless via "deck"; the keypad time is 0 unless via "pc" (the deck then opens its keypad)."""
+    """For the deck: (code to show, its seconds left, keypad seconds left, who asked, request number).
+    The code is "" unless via "deck"; the keypad time is 0 unless via "pc" (the deck opens its keypad).
+    The number tells the deck a new request from one it already showed (or the user hid)."""
     code = VaultCode.active()
     if not code:
-        return "", 0, 0, ""
+        return "", 0, 0, "", 0
     if code.via == "pc":
-        return "", 0, _left(code), code.user.get_username()
-    return code.code, _left(code), 0, code.user.get_username()
+        return "", 0, _left(code), code.user.get_username(), code.pk
+    return code.code, _left(code), 0, code.user.get_username(), code.pk
 
 
 # ---------------- encryption ----------------

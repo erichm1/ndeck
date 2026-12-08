@@ -318,3 +318,11 @@ class KeypadTests(VaultBase):
         self.assertEqual(bs["vk"], 0)
         self.assertRegex(bs["vc"], r"^\d{6}$")
         self.assertEqual(self.post("code/", {"via": "fax"}).status_code, 400)
+
+    def test_each_code_is_a_new_request_for_the_deck(self):
+        self.assertEqual(lock.board_state()["vn"], 0)
+        self.ask()
+        first = lock.board_state()["vn"]
+        self.ask()                                         # "New code": the deck shows its keypad again
+        self.assertNotEqual(lock.board_state()["vn"], first)
+        self.assertGreater(lock.board_state()["vn"], 0)

@@ -196,7 +196,8 @@ volatile bool claudeBusy = false, claudeReady = false;   // a Claude usage downl
 volatile bool lockBusy = false, lockReady = false;       // a lock check (GET /api/board/lock/) is running
 struct LockInfo { bool l = true; char u[17] = ""; char c[8] = ""; char cu[17] = ""; uint16_t ct = 0; char a = 0;
                   bool v = false; char vc[8] = ""; uint16_t vt = 0;      // v: a Vault is open; vc: its 2FA code to show
-                  uint16_t vk = 0; char vu[17] = ""; };                   // vk: open the keypad (s left); vu: who asked
+                  uint16_t vk = 0; char vu[17] = ""; uint32_t vn = 0; };  // vk: open the keypad (s left); vu: who asked;
+                                                                          // vn: the request's number
 bool vaultOn = false;                                     // the manager's Vault is open: green locker (bar, clock)
 char vaultCode[8] = "";                                   // the Vault's 2FA code to show ("" = none)
 uint32_t vaultCodeUntil = 0;
@@ -677,6 +678,7 @@ bool parseConfigBody(fs::File& input, String& err) {
     in.vt = lk["vt"] | 0;
     in.vk = lk["vk"] | 0;
     strlcpy(in.vu, lk["vu"] | "", sizeof(in.vu));
+    in.vn = lk["vn"] | 0;
     lockNew = in;
     lockReady = true;                                  // applied by lockTick (it may redraw the screen)
   }
@@ -4948,13 +4950,25 @@ void padRelease() {
   padPressed = -1;
 }
 
-void vaultApply(bool on, const char* code, uint16_t ttl, uint16_t pad, const char* who) {
-  bool newCode = code[0] && strcmp(code, vaultCode) != 0;
+// Each code is a request with its own number (vn). A request is shown once, as soon as the deck
+// can: not over the lock screen, the unlock animation or a firmware update (vaultTick tries again).
+// Hidden with a tap, it stays hidden; a new code (a new number) shows again.
+uint32_t vaultReq = 0, vaultReqShown = 0;
+void vaultMaybeShow() {
+  if (!vaultReq || vaultReq == vaultReqShown || lockMode || locked || unlockPhase || flashScreenOn) return;
+  if (vaultCode[0]) enterVaultCode();
+  else if (vaultPadWanted) enterVaultPad();
+  else return;
+  vaultReqShown = vaultReq;
+  Serial.printf("vault: request %u on screen\n", (unsigned)vaultReq);
+}
+void vaultApply(bool on, const char* code, uint16_t ttl, uint16_t pad, const char* who, uint32_t req) {
   bool gone = !code[0] && vaultCode[0];
   strlcpy(vaultCode, code, sizeof(vaultCode));
   strlcpy(vaultFor, who, sizeof(vaultFor));
   vaultCodeUntil = code[0] ? millis() + (uint32_t)ttl * 1000UL : 0;
-  bool padNew = pad && !vaultPadWanted, padGone = !pad && vaultPadWanted;
+  bool padGone = !pad && vaultPadWanted;
+  vaultReq = (code[0] || pad) ? req : 0;
   vaultPadWanted = pad > 0;
   vaultPadUntil = pad ? millis() + (uint32_t)pad * 1000UL : 0;
   if (on != vaultOn) {
@@ -4963,12 +4977,12 @@ void vaultApply(bool on, const char* code, uint16_t ttl, uint16_t pad, const cha
     if (idleMode && !matrixShowing) drawIdleClock();
     else if (!deckHidden() && !inSettings) drawBar();
   }
-  if (newCode) { Serial.println("vault: code to show"); enterVaultCode(); }
-  else if (gone) leaveVaultCode();                      // typed in (or replaced, or expired)
-  if (padNew) { Serial.println("vault: keypad"); enterVaultPad(); }
-  else if (padGone && vaultPadMode && !padDoneAt) leaveVaultScreen();   // the request ended on the PC
+  if (gone && !vaultPadWanted) leaveVaultCode();         // typed in (or expired)
+  if (padGone && vaultPadMode && !padDoneAt) leaveVaultScreen();   // the request ended on the PC
+  vaultMaybeShow();                                     // a new one: the code screen or the keypad
 }
 void vaultTick() {
+  vaultMaybeShow();                                     // one that came while the deck couldn't show it
   if (vaultCodeMode) {
     lastActivity = millis();                            // no clock screen or player over the code
     if (!vaultCode[0] || (int32_t)(millis() - vaultCodeUntil) > 0) { vaultCode[0] = 0; leaveVaultCode(); return; }
@@ -4998,7 +5012,7 @@ void lockApply(const LockInfo& in) {
   resetUntil = resetCode[0] ? millis() + (uint32_t)in.ct * 1000UL : 0;
   setLock(in.l, "the manager says nobody is logged in");
   if (codeChanged && lockMode && !unlockPhase) drawLockInfo();
-  vaultApply(in.l ? false : in.v, in.l ? "" : in.vc, in.vt, in.l ? 0 : in.vk, in.vu);
+  vaultApply(in.l ? false : in.v, in.l ? "" : in.vc, in.vt, in.l ? 0 : in.vk, in.vu, in.l ? 0 : in.vn);
 }
 
 void lockTask(void*) {
@@ -5018,6 +5032,7 @@ void lockTask(void*) {
       lockNew.vt = doc["vt"] | 0;
       lockNew.vk = doc["vk"] | 0;
       strlcpy(lockNew.vu, doc["vu"] | "", sizeof(lockNew.vu));
+      lockNew.vn = doc["vn"] | 0;
       if (lockNew.l != locked) Serial.printf("lock: poll says l=%d u=%s\n", (int)lockNew.l, lockNew.u);
       lockReady = true;
     } else code = -2;
@@ -5079,7 +5094,7 @@ void lockTick() {
   if (!locked && lockHeard && lockFails >= LOCK_FAILS && millis() - lockOkAt > LOCK_SILENT_MS && pcUrl.length()) {
     lockUser = "";
     appsOn = 0;                                        // no manager, no apps
-    vaultApply(false, "", 0, 0, "");                   // no manager, no Vault
+    vaultApply(false, "", 0, 0, "", 0);                // no manager, no Vault
     Serial.printf("lock: no answer from the manager for %lu ms (last http %d)\n", (unsigned long)(millis() - lockOkAt), lockHttp);
     setLock(true, "the NDeck Manager stopped answering");
   }
@@ -5093,7 +5108,7 @@ void lockTick() {
 }
 
 // POST /api/lock  l=0|1 u=<user> c=<reset code> cu=<its user> ct=<seconds> a=D|P|B
-//                 v=0|1 (a Vault is open) vc=<Vault code> vt=<its seconds> vk=<keypad seconds> vu=<who>
+//                 v=0|1 (a Vault is open) vc=<Vault code> vt=<its seconds> vk=<keypad seconds> vu=<who> vn=<request>
 //                 (the manager, on login/logout, Vault codes...)
 void handleLock() {
   if (!requireAuth()) return;
@@ -5109,6 +5124,7 @@ void handleLock() {
   in.vt = server.arg("vt").toInt();
   in.vk = server.arg("vk").toInt();
   strlcpy(in.vu, server.arg("vu").c_str(), sizeof(in.vu));
+  in.vn = server.arg("vn").toInt();
   Serial.printf("lock: pushed by %s: l=%s u=%s\n", server.client().remoteIP().toString().c_str(), server.arg("l").c_str(), in.u);
   sendOk(in.l ? "locked" : "unlocked");
   lockApply(in);
