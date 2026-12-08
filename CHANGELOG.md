@@ -4,6 +4,19 @@ All notable changes to NDeck. The project follows [Semantic Versioning](https://
 New entries are written by the Release workflow (`tools/release.py`) from the commit messages on `main` (see [CONTRIBUTING.md](CONTRIBUTING.md)).
 The manager's version tracker shows this file.
 
+## [4.0.0](https://github.com/erichm1/ndeck/compare/v3.7.2...v4.0.0) (2026-12-08)
+
+
+### ⚠ BREAKING CHANGES
+
+* **optimize:** new optimize mode - exclusive ndeck - 001 ([6dc9206](https://github.com/erichm1/ndeck/commit/6dc9206bdfb169ee10e9a6f0b496876d13d03cbf))
+
+
+### Features
+
+* version and readme.md BREAKING CHANGE: version change and deck sync ([48c1093](https://github.com/erichm1/ndeck/commit/48c10934cf8d1f779bf870ef825b68295a73fb22))
+* **optimize:** new optimize mode - exclusive ndeck - 001 ([6dc9206](https://github.com/erichm1/ndeck/commit/6dc9206bdfb169ee10e9a6f0b496876d13d03cbf))
+
 ## [3.7.2](https://github.com/erichm1/ndeck/compare/v3.7.1...v3.7.2) (2026-12-08)
 
 
