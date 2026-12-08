@@ -4,6 +4,13 @@ All notable changes to NDeck. The project follows [Semantic Versioning](https://
 New entries are written by the Release workflow (`tools/release.py`) from the commit messages on `main` (see [CONTRIBUTING.md](CONTRIBUTING.md)).
 The manager's version tracker shows this file.
 
+## [5.1.1](https://github.com/erichm1/ndeck/compare/v5.1.0...v5.1.1) (2026-12-08)
+
+
+### Bug Fixes
+
+* vault open on ndeck ([4474a9e](https://github.com/erichm1/ndeck/commit/4474a9e22638551ffdbc66ffa52da520163032c3))
+
 ## [5.1.0](https://github.com/erichm1/ndeck/compare/v5.0.0...v5.1.0) (2026-12-08)
 
 
