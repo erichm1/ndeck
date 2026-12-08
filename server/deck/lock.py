@@ -78,8 +78,8 @@ def board_state():
            "a": "" if s["locked"] else clients.active()}      # the apps in use: D, P, B (clients.py)
     if not s["locked"]:                       # the Vault (vault.py): open -> green locker; a 2FA code to show
         from . import vault
-        code, ttl = vault.board_code()
-        out.update(v=int(vault.active()), vc=code, vt=ttl)
+        code, ttl, pad, who = vault.board_code()
+        out.update(v=int(vault.active()), vc=code, vt=ttl, vk=pad, vu=who[:16])   # vk: open the keypad
     return out
 
 

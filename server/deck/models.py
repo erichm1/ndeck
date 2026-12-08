@@ -557,12 +557,15 @@ class PasswordResetCode(models.Model):
 
 
 class VaultCode(models.Model):
-    """Vault 2FA: a 6-digit code shown on the deck, typed into the web panel's Vault tab, valid 5 minutes.
-    It opens the vault for the login session that asked for it (vault.py)."""
+    """Vault 2FA, both ways: a 6-digit code shown on the deck and typed into the web panel's Vault tab,
+    or shown in the Vault tab and typed on the deck's keypad. Valid 5 minutes, 5 tries. It opens the
+    vault for the login session that asked for it (vault.py)."""
     TTL_MINUTES = 5
     MAX_TRIES = 5
+    VIA = [("deck", "Shown on the deck, typed on the PC"), ("pc", "Shown on the PC, typed on the deck's keypad")]
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="vault_codes")
     session_key = models.CharField(max_length=40)
+    via = models.CharField(max_length=4, choices=VIA, default="deck")
     code = models.CharField(max_length=6)
     created_at = models.DateTimeField(auto_now_add=True)
     expires_at = models.DateTimeField()

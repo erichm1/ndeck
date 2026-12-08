@@ -515,6 +515,14 @@
                  font-size: 34px; background: #181418; color: #a8ffbe; border: 2px solid #39ff6a;
                  box-shadow: 0 0 0 3px rgba(57,255,106,.22), 0 0 24px rgba(57,255,106,.55); }
   .vault-badge.is-off { color: #8b8b93; border-color: #3a3a40; box-shadow: none; }
+  .vault-ways { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; text-align: left; }
+  .vault-way { border: 1px solid #2c2c33; background: #141418; border-radius: 12px; padding: 12px; color: inherit; }
+  .vault-way:hover:not(:disabled) { border-color: #39ff6a; box-shadow: 0 0 12px rgba(57,255,106,.25); }
+  .vault-way i { font-size: 22px; color: #a8ffbe; }
+  .vault-way b { display: block; margin-top: 4px; }
+  .vault-way small { color: var(--bs-secondary-color); }
+  .vault-pc-code { font: 700 40px/1.1 ui-monospace, SFMono-Regular, Consolas, monospace; letter-spacing: .12em; color: #ffe94a;
+                   background: #141418; border: 1px solid #2c2c33; border-radius: 12px; padding: 10px; }
   .vault-code { font: 700 30px/1.2 ui-monospace, SFMono-Regular, Consolas, monospace; letter-spacing: .45em; text-align: center;
                 max-width: 270px; margin: 0 auto; padding-left: .45em; }
   .vault-item { display: flex; align-items: center; gap: 10px; cursor: pointer; }
@@ -1325,8 +1333,18 @@
   <div class="panel vault-gate" id="vaultGate"><div class="panel-b py-4">
     <div class="vault-badge mb-3" id="vaultGateBadge"><i class="bi bi-lock-fill"></i></div>
     <h5 id="vaultGateTitle">The Vault is locked</h5>
-    <p class="muted" id="vaultGateText">Send a code to your deck, then type the 6 digits it shows.</p>
-    <button class="btn btn-acc" id="vaultSendBtn"><i class="bi bi-send me-1"></i>Send a code to the deck</button>
+    <p class="muted" id="vaultGateText">Open it with a code, either way:</p>
+    <div class="vault-ways">
+      <button type="button" class="vault-way" data-vway="deck"><i class="bi bi-display"></i><b>Code on the deck</b>
+        <small>The deck shows 6 digits: type them here</small></button>
+      <button type="button" class="vault-way" data-vway="pc"><i class="bi bi-grid-3x3-gap"></i><b>Code on this PC</b>
+        <small>Type the 6 digits on the deck's keypad</small></button>
+    </div>
+    <div id="vaultPcWay" class="d-none mt-3">
+      <div class="vault-pc-code" id="vaultPcCode">--- ---</div>
+      <div class="muted small mt-2" id="vaultPcNote"></div>
+      <button type="button" class="btn btn-sm btn-ghost mt-1" data-vway="pc"><i class="bi bi-arrow-repeat me-1"></i>New code (opens the keypad again)</button>
+    </div>
     <form id="vaultCodeForm" class="d-none mt-3" autocomplete="off">
       <input id="vaultCodeIn" class="form-control vault-code" inputmode="numeric" maxlength="7" placeholder="······" aria-label="The 6-digit code on the deck">
       <div class="muted small mt-2" id="vaultCodeNote"></div>
@@ -1764,12 +1782,13 @@ function renderScreenBar() {
   }
   out += iconTile(mn, '#bdbeff', MI.bedtime) + iconTile(gr, '#8c8a8c', MI.settings);
   // Optimize on: the pink neon P left of the moon (drawOptIcon). Fixed colours on every theme.
-  if (device.optimize) { const ox = mn - 24;
+  // the neon badges glow 2 px around their tile: 2 px further out, so the gap you see stays 4 px
+  if (device.optimize) { const ox = mn - 26;
     out += `<rect x="${ox - 2}" y="2" width="24" height="24" rx="6" fill="#5a0c4a"/><rect x="${ox - 1}" y="3" width="22" height="22" rx="5" fill="#a41c94"/>` +
       `<rect x="${ox + .5}" y="4.5" width="19" height="19" rx="4" fill="#181418" stroke="#ff2bd6"/>` +
       `<text x="${ox + 10.5}" y="14.5" text-anchor="middle" dominant-baseline="central" font-family="Arial, sans-serif" font-weight="700" font-size="13" fill="#ff8cf0" style="filter:drop-shadow(0 0 2px #ff2bd6)">P</text>`; }
   // a Vault is open: the green neon locker, left of the P (drawVaultIcon). Fixed colours on every theme.
-  if (deckLive.vault) { const vx = mn - (device.optimize ? 48 : 24);
+  if (deckLive.vault) { const vx = mn - (device.optimize ? 54 : 26);
     out += `<rect x="${vx - 2}" y="2" width="24" height="24" rx="6" fill="#0c4a1a"/><rect x="${vx - 1}" y="3" width="22" height="22" rx="5" fill="#1c9c3a"/>` +
       `<rect x="${vx + .5}" y="4.5" width="19" height="19" rx="4" fill="#181418" stroke="#39ff6a"/>` +
       `<svg x="${vx + 4}" y="8" width="12" height="12" viewBox="2 0 20 24"><path d="${MI.lock}" fill="#a8ffbe" style="filter:drop-shadow(0 0 1px #39ff6a)"/></svg>`; }
@@ -3213,15 +3232,24 @@ async function vaultRefresh() {
   $('#vaultGateText').textContent = st.deck_online
     ? 'Send a code to your deck, then type the 6 digits it shows. The Vault opens for this login only.'
     : 'The Vault opens only while your deck is online: connect it to the WiFi and wait for its next check.';
-  $('#vaultSendBtn').disabled = !st.deck_online;
+  $$('[data-vway]').forEach(b => b.disabled = !st.deck_online);
   vaultCodeLeft = st.code_s;
-  $('#vaultCodeForm').classList.toggle('d-none', !st.code_s);
+  vaultWay(st.code_s ? st.code_via : '', st.pc_code);
+}
+function vaultWay(via, pcCode = '') {               // which way is waiting: the form, or the code for the keypad
+  $('#vaultCodeForm').classList.toggle('d-none', via !== 'deck');
+  $('#vaultPcWay').classList.toggle('d-none', via !== 'pc');
+  $$('.vault-way').forEach(b => b.classList.toggle('d-none', !!via && vaultCodeLeft > 0));
+  if (via === 'pc') $('#vaultPcCode').textContent = pcCode.slice(0, 3) + ' ' + pcCode.slice(3);
   vaultCodeNote();
 }
 function vaultCodeNote() {
+  const tries = vaultSt && vaultSt.code_tries < 5 ? ` · ${vaultSt.code_tries} tries left` : '';
   $('#vaultCodeNote').textContent = vaultCodeLeft > 0
-    ? `On your deck's screen now · expires in ${mmss(vaultCodeLeft)}${vaultSt && vaultSt.code_tries < 5 ? ` · ${vaultSt.code_tries} tries left` : ''}`
-    : 'The code expired: send a new one.';
+    ? `On your deck's screen now · expires in ${mmss(vaultCodeLeft)}${tries}` : 'The code expired: ask for a new one.';
+  $('#vaultPcNote').textContent = vaultCodeLeft > 0
+    ? `Type it on your deck: its keypad opened by itself · expires in ${mmss(vaultCodeLeft)}${tries}` : 'The code expired: ask for a new one.';
+  if (vaultCodeLeft <= 0) $$('.vault-way').forEach(b => b.classList.remove('d-none'));
 }
 setInterval(() => {                                   // the two countdowns
   if (!hasVault()) return;
@@ -3229,14 +3257,21 @@ setInterval(() => {                                   // the two countdowns
     vaultLeft = Math.max(0, vaultLeft - 1);
     $('#vaultTimer').textContent = `Locks in ${mmss(vaultLeft)} without use`;
     if (!vaultLeft) vaultRefresh();
-  } else if (vaultCodeLeft > 0) { vaultCodeLeft--; vaultCodeNote(); }
+  } else if (vaultCodeLeft > 0) {
+    vaultCodeLeft--; vaultCodeNote();
+    // the code is typed on the deck: watch for the Vault to open (every 2 s)
+    if (vaultSt && vaultSt.code_via === 'pc' && vaultCodeLeft % 2 === 0 && vaultShown())
+      vaultRefresh().then(() => { if (vaultSt && vaultSt.open) { toast('Vault open - unlocked on the deck'); lockPoll(); } });
+  }
 }, 1000);
-$('#vaultSendBtn')?.addEventListener('click', async () => {
-  try { const r = await vapi('code/', {method: 'POST'}); toast(r.result);
-        vaultCodeLeft = r.code_s; if (vaultSt) vaultSt.code_tries = 5;
-        $('#vaultCodeForm').classList.remove('d-none'); $('#vaultCodeIn').value = ''; $('#vaultCodeIn').focus(); vaultCodeNote(); }
+$$('[data-vway]').forEach(b => b.addEventListener('click', async () => {
+  const via = b.dataset.vway;
+  try { const r = await vapi('code/', {method: 'POST', json: {via}}); toast(r.result);
+        vaultCodeLeft = r.code_s; if (vaultSt) { vaultSt.code_tries = 5; vaultSt.code_via = via; }
+        vaultWay(via, r.code || '');
+        if (via === 'deck') { $('#vaultCodeIn').value = ''; $('#vaultCodeIn').focus(); } }
   catch (e) { toast(e.message, true); vaultRefresh(); }
-});
+}));
 $('#vaultCodeIn')?.addEventListener('input', e => {     // 123 456, and it opens by itself at 6 digits
   const d = e.target.value.replace(/\D/g, '').slice(0, 6);
   e.target.value = d.length > 3 ? d.slice(0, 3) + ' ' + d.slice(3) : d;

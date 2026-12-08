@@ -195,11 +195,13 @@ bool   claudeDue = true;
 volatile bool claudeBusy = false, claudeReady = false;   // a Claude usage download is running
 volatile bool lockBusy = false, lockReady = false;       // a lock check (GET /api/board/lock/) is running
 struct LockInfo { bool l = true; char u[17] = ""; char c[8] = ""; char cu[17] = ""; uint16_t ct = 0; char a = 0;
-                  bool v = false; char vc[8] = ""; uint16_t vt = 0; };   // v: a Vault is open; vc: its 2FA code to show
+                  bool v = false; char vc[8] = ""; uint16_t vt = 0;      // v: a Vault is open; vc: its 2FA code to show
+                  uint16_t vk = 0; char vu[17] = ""; };                   // vk: open the keypad (s left); vu: who asked
 bool vaultOn = false;                                     // the manager's Vault is open: green locker (bar, clock)
 char vaultCode[8] = "";                                   // the Vault's 2FA code to show ("" = none)
 uint32_t vaultCodeUntil = 0;
 bool vaultCodeMode = false;                               // the "Vault code" screen is showing
+bool vaultPadMode = false;                                // the Vault keypad is showing (a code shown on the PC)
 char appsOn = 0;                                          // the apps using the deck: 'D' web panel, 'P' phone, 'B' both
 void drawAppsIcon();
 LockInfo lockNew;                                         // the state a lock check (or a sync) brought
@@ -229,7 +231,7 @@ bool netMode = false;         // Network screen (Settings > WiFi / Bluetooth row
 bool aboutMode = false;       // About NDeck screen (Settings > About)
 bool lockMode = false;        // the lock screen shows (nobody is logged in to the manager)
 bool flashScreenOn = false;   // "Updating firmware" / "Update complete" fills the screen (drawFlashScreen)
-bool deckHidden() { return idleMode || playerMode || netMode || aboutMode || claudeMode || lockMode || flashScreenOn || vaultCodeMode; }   // the deck's top bar is not on screen
+bool deckHidden() { return idleMode || playerMode || netMode || aboutMode || claudeMode || lockMode || flashScreenOn || vaultCodeMode || vaultPadMode; }   // the deck's top bar is not on screen
 bool   iconsOnly = false;    // hide the text of every button that has an icon
 uint8_t keyAlpha = 255;      // key faces over the keys wallpaper: 255 solid, less shows the wallpaper through
 enum : uint8_t { TH_CLASSIC, TH_NEON, TH_GLOSSY, TH_LIGHT, TH_EINK, TH_HD, TH_COUNT };
@@ -673,6 +675,8 @@ bool parseConfigBody(fs::File& input, String& err) {
     in.v = (lk["v"] | 0) != 0;
     strlcpy(in.vc, lk["vc"] | "", sizeof(in.vc));
     in.vt = lk["vt"] | 0;
+    in.vk = lk["vk"] | 0;
+    strlcpy(in.vu, lk["vu"] | "", sizeof(in.vu));
     lockNew = in;
     lockReady = true;                                  // applied by lockTick (it may redraw the screen)
   }
@@ -1261,7 +1265,10 @@ int barBtX()   { return BAR_RIGHT - (barDotsW() ? barDotsW() + BAR_GAP : 0) - BA
 int barWifiX() { return barBtX() - BAR_GAP - BAR_ICON; }
 int barGearX() { return barWifiX() - BAR_GAP - BAR_ICON; }
 int barMoonX() { return barGearX() - BAR_GAP - BAR_ICON; }
-int barOptX()  { return barMoonX() - BAR_GAP - BAR_ICON; }
+// the neon badges glow 2 px around their tile: they sit 2 px further out, so the gap you see
+// (glow to glow, glow to the moon) is the same 4 px as between the other tiles
+static const int NEON_GLOW = 2;
+int barOptX()  { return barMoonX() - BAR_GAP - NEON_GLOW - BAR_ICON; }
 
 int rssiToLevel(int rssi) {
   if (rssi > -55) return 4;
@@ -1348,7 +1355,7 @@ void drawAppsIcon() {
 }
 
 // Exclusive badges in the bar, left of the moon: Optimize (pink "P"), then the Vault (green locker).
-int barVaultX() { return optimizeOn ? barOptX() - BAR_GAP - BAR_ICON : barOptX(); }
+int barVaultX() { return optimizeOn ? barOptX() - NEON_GLOW - BAR_GAP - NEON_GLOW - BAR_ICON : barOptX(); }
 
 // Optimize is on: a pink neon "P" tile left of the moon. A dark core with a bold pink P and a
 // pink glow around it (two rings, 2 px: it stays inside the gap to the next tile). An exclusive
@@ -2164,7 +2171,9 @@ volatile uint32_t netQuietUntil = 0;
 bool netQuiet() { return netQuietUntil && (int32_t)(millis() - netQuietUntil) < 0; }
 volatile bool launchBusy = false;
 volatile int  launchResult = 0;      // set by the task: HTTP status, or -1 = PC not reachable
-bool launchIsOpt = false;            // the task is the Optimize switch (Settings), not a program button
+enum : uint8_t { LK_APP, LK_OPT, LK_VAULT };
+void vaultPadResult(int r);
+uint8_t launchKind = LK_APP;         // what the task is: a program button, the Optimize switch, the Vault keypad
 
 void launchTask(void* arg) {
   String* url = (String*)arg;
@@ -2190,7 +2199,7 @@ bool launchOnPc(const RtButton& b) {
     launchBusy = false;
     return false;
   }
-  launchIsOpt = false;
+  launchKind = LK_APP;
   showToast("Opening " + b.label + "...", 0x2B0C);
   return true;
 }
@@ -2202,7 +2211,7 @@ bool optimizeOnPc(bool on) {
   if (wifiLevel <= 0)   { showToast("No WiFi - can't reach the PC", BAD_COL); return false; }
   if (launchBusy) return false;
   launchBusy = true;
-  launchIsOpt = true;
+  launchKind = LK_OPT;
   String* url = new String(pcUrl + "/api/board/optimize/?on=" + (on ? "1" : "0"));
   if (xTaskCreate(launchTask, "optimize", 6144, url, 1, nullptr) != pdPASS) {
     delete url;
@@ -2218,8 +2227,9 @@ void launchFeedback() {              // called from loop(): show how the launch 
   int r = launchResult;
   if (r == 0 || launchBusy) return;
   launchResult = 0;
-  if (launchIsOpt) {
-    launchIsOpt = false;
+  if (launchKind == LK_VAULT) { launchKind = LK_APP; vaultPadResult(r); return; }
+  if (launchKind == LK_OPT) {
+    launchKind = LK_APP;
     optWaiting = false;
     if (inSettings) drawSettingsRow(SR_OPT);
     if (r == 200)      showToast("Saved - the manager is syncing the deck", 0x2B0C);
@@ -4675,7 +4685,7 @@ void drawLockScreen() {
 
 void enterLock() {
   lockMode = true;
-  idleMode = playerMode = claudeMode = netMode = aboutMode = inSettings = vaultCodeMode = false;
+  idleMode = playerMode = claudeMode = netMode = aboutMode = inSettings = vaultCodeMode = vaultPadMode = false;
   matrixShowing = false;
   toastUntil = 0;
   dimmed = false;
@@ -4704,77 +4714,249 @@ void setLock(bool l, const char* why) {
 }
 
 // ---------------- Vault (the manager's password vault, admins only) ----------------
-// Opening it in the web panel takes a code shown here: "Send a code to the deck" puts a random
-// 6-digit code in the lock state (vc, vt seconds). It fills the screen until it is typed in the
-// Vault tab, runs out, or a tap hides it. While a Vault is open (v=1) the green locker shows.
-static const int VC_DIGITS_Y = 72;
+// Two ways to open it, both with a random 6-digit code (5 minutes, 5 tries):
+//  - by the PC: "Show a code on the deck" in the Vault tab. The lock state brings it (vc, vt s):
+//    the code screen shows it, like the lock screen's reset code, to type in the Vault tab.
+//  - by the deck: "Type a code on the deck". The lock state asks for the keypad (vk s): it opens
+//    by itself, the code is on the PC, and the deck sends what is typed to POST /api/board/vault/.
+// A tap on the app bar hides either screen. While a Vault is open (v=1) the green locker shows.
+// Both use the lock screen's look: the shield (green: the Vault), its box and the code card.
 uint32_t vaultShownSec = 0;
+char vaultFor[17] = "";                                   // who asked (vu)
+uint32_t vaultPadUntil = 0;                               // the keypad request ends
+bool vaultPadWanted = false;                              // the manager asks for the keypad (vk > 0)
+char padDigits[7] = "";
+uint8_t padLen = 0;
+String padMsg;                                            // under the slots: the result, or the time left
+uint16_t padMsgCol = 0;
+uint32_t padDoneAt = 0;                                   // opened: the keypad closes a moment later
+int8_t padPressed = -1;
+
+void vaultScreenTop(const char* title, const String& line) {     // app bar, shield, box: like the lock screen
+  pageOnScreen = false;
+  tft.fillScreen(LK_BG);
+  drawSettingsHeader("Vault");
+  drawShield(SCR_W / 2, LK_BADGE_Y, LK_GREEN, false);
+  uint16_t fill = mix(LK_GREEN, LK_BG, 50);
+  tft.fillRoundRect(14, LK_BOX_Y, SCR_W - 28, LK_BOX_H, 10, fill);
+  tft.drawRoundRect(14, LK_BOX_Y, SCR_W - 28, LK_BOX_H, 10, LK_GREEN);
+  tft.drawRoundRect(15, LK_BOX_Y + 1, SCR_W - 30, LK_BOX_H - 2, 9, LK_GREEN);
+  tft.setTextDatum(MC_DATUM);
+  tft.setTextFont(4);
+  tft.setTextColor(TFT_WHITE, fill);
+  tft.drawString(title, SCR_W / 2, LK_BOX_Y + 20);
+  tft.setTextFont(2);
+  tft.setTextColor(0xC7F8, fill);
+  tft.drawString(fitText(line, SCR_W - 44), SCR_W / 2, LK_BOX_Y + 43);
+}
+
+// the code card (the lock screen's reset code card): "Vault code for boss - 4:59", then 123 456
 void drawVaultCodeLeft() {
   uint32_t left = vaultCode[0] && (int32_t)(vaultCodeUntil - millis()) > 0 ? (vaultCodeUntil - millis()) / 1000 : 0;
   vaultShownSec = left;
-  char t[24];
-  snprintf(t, sizeof(t), "Expires in %u:%02u", (unsigned)(left / 60), (unsigned)(left % 60));
+  char t[48];
+  snprintf(t, sizeof(t), "Vault code%s%s  -  %u:%02u", vaultFor[0] ? " for " : "", vaultFor, (unsigned)(left / 60), (unsigned)(left % 60));
   tft.setTextFont(2);
   tft.setTextDatum(MC_DATUM);
-  tft.setTextPadding(160);
-  tft.setTextColor(left < 30 ? BAD_COL : TXT_DIM, TFT_BLACK);
-  tft.drawString(t, SCR_W / 2, 178);
+  tft.setTextPadding(SCR_W - 104);
+  tft.setTextColor(left < 30 ? LK_RED : LK_DIM, CARD_BG);
+  tft.drawString(fitText(t, SCR_W - 104), SCR_W / 2, LK_INFO_Y + 16);
   tft.setTextPadding(0);
 }
 void drawVaultCode() {
-  pageOnScreen = false;
-  tft.fillScreen(TFT_BLACK);
-  tft.fillRect(0, 0, SCR_W, BAR_H, BAR_BG);
-  tft.drawFastHLine(0, BAR_H - 1, SCR_W, ST_DIVIDER);
-  drawVaultTile(8, BAR_ICON_Y);
-  tft.setTextFont(2);
-  tft.setTextDatum(ML_DATUM);
-  tft.setTextColor(TFT_WHITE, BAR_BG);
-  tft.drawString("NDeck Vault", 36, BAR_H / 2);
-  drawLogo(SCR_W - LOGO_S - 8, (BAR_H - LOGO_S) / 2, LOGO_S);
-  tft.setTextDatum(MC_DATUM);
-  tft.setTextColor(TXT_DIM, TFT_BLACK);
-  tft.drawString("Your Vault code", SCR_W / 2, 50);
-  tft.setTextFont(7);                                   // 48 px digits, in two groups of 3
-  tft.setTextColor(VAULT_NEON_INK, TFT_BLACK);
-  char a[4], b[4];
-  snprintf(a, sizeof(a), "%.3s", vaultCode);
-  snprintf(b, sizeof(b), "%.3s", vaultCode + 3);
-  tft.setTextDatum(TR_DATUM);
-  tft.drawString(a, SCR_W / 2 - 8, VC_DIGITS_Y);
-  tft.setTextDatum(TL_DATUM);
-  tft.drawString(b, SCR_W / 2 + 8, VC_DIGITS_Y);
-  tft.setTextFont(2);
-  tft.setTextDatum(MC_DATUM);
-  tft.setTextColor(TFT_WHITE, TFT_BLACK);
-  tft.drawString("Type it in the NDeck web panel, Vault tab", SCR_W / 2, 146);
+  vaultScreenTop("NDeck Vault", "Type this code in the Vault tab on your PC");
+  tft.fillRoundRect(46, LK_INFO_Y + 4, SCR_W - 92, 56, 10, CARD_BG);
   drawVaultCodeLeft();
-  tft.setTextColor(0x6B4D, TFT_BLACK);
-  tft.drawString("Tap to hide it", SCR_W / 2, 222);
+  char shown[8];
+  snprintf(shown, sizeof(shown), "%.3s %.3s", vaultCode, vaultCode + 3);
+  tft.setTextFont(4);
+  tft.setTextColor(0xFFE0, CARD_BG);
+  tft.drawString(shown, SCR_W / 2, LK_INFO_Y + 41);
 }
-void enterVaultCode() {
-  if (lockMode || flashScreenOn) return;
+
+// The keypad: the shield and the slots on the left, 3 x 4 keys on the right (the lock screen's colours).
+static const int KP_X = 164, KP_Y = BAR_H + 4, KP_W = 50, KP_H = 48, KP_G = 3;
+static const char KP_KEYS[] = "123456789<0>";              // < delete, > OK
+static const int PAD_CX = 80, PAD_SLOT_Y = 160;
+void drawPadKey(int i, bool pressed = false) {
+  int x = KP_X + (i % 3) * (KP_W + KP_G), y = KP_Y + (i / 3) * (KP_H + KP_G);
+  char k = KP_KEYS[i];
+  uint16_t fill = k == '>' ? (padLen == 6 ? LK_GREEN : mix(LK_GREEN, CARD_BG, 90)) : CARD_BG;
+  if (pressed) fill = mix(TFT_WHITE, fill, 70);
+  tft.fillRoundRect(x, y, KP_W, KP_H, 8, fill);
+  int cx = x + KP_W / 2, cy = y + KP_H / 2;
+  tft.setTextDatum(MC_DATUM);
+  if (k == '<') {                                         // delete: a key with an x
+    uint16_t c = padLen ? TFT_WHITE : LK_DIM;
+    tft.fillTriangle(cx - 13, cy, cx - 5, cy - 8, cx - 5, cy + 8, c);
+    tft.fillRect(cx - 5, cy - 8, 18, 17, c);
+    for (int d = 0; d < 2; d++) {
+      tft.drawLine(cx - 1 + d, cy - 4, cx + 7 + d, cy + 4, fill);
+      tft.drawLine(cx + 7 + d, cy - 4, cx - 1 + d, cy + 4, fill);
+    }
+  } else if (k == '>') {
+    tft.setTextFont(4);
+    tft.setTextColor(TFT_WHITE, fill);
+    tft.drawString("OK", cx, cy + 1);
+  } else {
+    char t[2] = {k, 0};
+    tft.setTextFont(4);
+    tft.setTextColor(TFT_WHITE, fill);
+    tft.drawString(t, cx, cy + 1);
+  }
+}
+void drawPadSlots() {
+  int w = 20, g = 3, x0 = PAD_CX - (6 * w + 5 * g) / 2;
+  tft.setTextFont(4);
+  tft.setTextDatum(MC_DATUM);
+  for (int i = 0; i < 6; i++) {
+    int x = x0 + i * (w + g);
+    bool next = i == padLen;
+    tft.fillRoundRect(x, PAD_SLOT_Y, w, 28, 5, CARD_BG);
+    if (next) tft.drawRoundRect(x, PAD_SLOT_Y, w, 28, 5, LK_GREEN);
+    if (i < padLen) {
+      char t[2] = {padDigits[i], 0};
+      tft.setTextColor(0xFFE0, CARD_BG);                  // the code card's yellow
+      tft.drawString(t, x + w / 2, PAD_SLOT_Y + 15);
+    }
+  }
+}
+void drawPadMsg() {
+  if (!padMsg.length() || !padMsgCol) {                   // nothing to say: the time left
+    uint32_t left = (int32_t)(vaultPadUntil - millis()) > 0 ? (vaultPadUntil - millis()) / 1000 : 0;
+    vaultShownSec = left;
+    char t[24];
+    if (vaultPadWanted) snprintf(t, sizeof(t), "%u:%02u left", (unsigned)(left / 60), (unsigned)(left % 60));
+    else strcpy(t, "Start on your PC");
+    padMsg = t;
+    padMsgCol = 0;
+  }
+  tft.setTextFont(2);
+  tft.setTextDatum(MC_DATUM);
+  tft.setTextPadding(156);
+  tft.setTextColor(padMsgCol ? padMsgCol : LK_DIM, LK_BG);
+  tft.drawString(fitText(padMsg, 156), PAD_CX, 212);
+  tft.setTextPadding(0);
+  if (!padMsgCol) padMsg = "";
+}
+void padSay(const String& msg, uint16_t col) { padMsg = msg; padMsgCol = col; drawPadMsg(); }
+void drawVaultPad() {
+  pageOnScreen = false;
+  tft.fillScreen(LK_BG);
+  drawSettingsHeader("Vault");
+  drawShield(PAD_CX, BAR_H + 6, LK_GREEN, false);
+  tft.setTextDatum(MC_DATUM);
+  tft.setTextFont(2);
+  tft.setTextColor(TFT_WHITE, LK_BG);
+  tft.drawString("Unlock the Vault", PAD_CX, 112);
+  tft.setTextColor(0xC7F8, LK_BG);
+  tft.drawString("Type the code shown", PAD_CX, 130);
+  tft.drawString("on your PC", PAD_CX, 146);
+  drawPadSlots();
+  drawPadMsg();
+  for (int i = 0; i < 12; i++) drawPadKey(i);
+}
+
+void vaultScreenOn() {                                    // what any Vault screen does first
   idleMode = playerMode = claudeMode = netMode = aboutMode = inSettings = false;
   matrixShowing = false;
   toastUntil = 0;
   dimmed = false;
   setBacklight(fullBacklight());
   lastActivity = millis();
+}
+void enterVaultCode() {
+  if (lockMode || flashScreenOn) return;
+  vaultScreenOn();
+  vaultPadMode = false;
   vaultCodeMode = true;
   drawVaultCode();
 }
-void leaveVaultCode() {
-  if (!vaultCodeMode) return;
+void enterVaultPad() {
+  if (lockMode || flashScreenOn) return;
+  vaultScreenOn();
   vaultCodeMode = false;
+  vaultPadMode = true;
+  padLen = 0;
+  padDigits[0] = 0;
+  padMsg = "";
+  padMsgCol = 0;
+  padDoneAt = 0;
+  padPressed = -1;
+  drawVaultPad();
+}
+void leaveVaultScreen() {
+  if (!vaultCodeMode && !vaultPadMode) return;
+  vaultCodeMode = vaultPadMode = false;
   lastActivity = millis();
   pageOnScreen = false;
   drawPage();
 }
-void vaultApply(bool on, const char* code, uint16_t ttl) {
+void leaveVaultCode() { if (vaultCodeMode) leaveVaultScreen(); }
+
+void padSend() {                                          // the 6 digits go to the manager (launchTask)
+  if (launchBusy) return;
+  if (pcUrl.isEmpty() || wifiLevel <= 0) { padSay("Can't reach the PC", LK_RED); return; }
+  launchBusy = true;
+  launchKind = LK_VAULT;
+  String* url = new String(pcUrl + "/api/board/vault/?code=" + padDigits);
+  if (xTaskCreate(launchTask, "vault", 6144, url, 1, nullptr) != pdPASS) {
+    delete url;
+    launchBusy = false;
+    launchKind = LK_APP;
+    padSay("Busy - try again", LK_RED);
+    return;
+  }
+  padSay("Checking...", 0xC7F8);
+}
+void vaultPadResult(int r) {                              // the manager's answer (launchFeedback)
+  if (!vaultPadMode) return;
+  if (r == 200) { padSay("Vault open", LK_GREEN); padDoneAt = millis(); drawShield(PAD_CX, BAR_H + 6, LK_GREEN, true); return; }
+  padLen = 0;
+  padDigits[0] = 0;
+  drawPadSlots();
+  drawPadKey(9);
+  drawPadKey(11);
+  if (r == 400)      padSay("Wrong code - try again", LK_RED);
+  else if (r == 403) padSay("Too many tries: start again", LK_RED);
+  else if (r == 409) padSay("No code waiting: start on PC", LK_RED);
+  else if (r == 401) padSay("PC refused: API keys differ", LK_RED);
+  else if (r < 0)    padSay("PC not reachable", LK_RED);
+  else               padSay("The PC said " + String(r), LK_RED);
+}
+void padTouch(int x, int y) {
+  if (y < BAR_H) { if (x < 140) leaveVaultScreen(); return; }   // the app bar's arrow: hide it
+  if (padDoneAt || x < KP_X || y < KP_Y) return;
+  int c = (x - KP_X) / (KP_W + KP_G), r = (y - KP_Y) / (KP_H + KP_G);
+  if (c > 2 || r > 3) return;
+  int i = r * 3 + c;
+  char k = KP_KEYS[i];
+  padPressed = i;
+  drawPadKey(i, true);
+  if (launchBusy && launchKind == LK_VAULT) return;        // waiting for the answer
+  if (padMsgCol) { padMsg = ""; padMsgCol = 0; drawPadMsg(); }
+  if (k == '<') { if (padLen) padDigits[--padLen] = 0; }
+  else if (k == '>') { if (padLen == 6) padSend(); return; }
+  else if (padLen < 6) { padDigits[padLen++] = k; padDigits[padLen] = 0; }
+  drawPadSlots();
+  drawPadKey(9);
+  drawPadKey(11);
+  if (padLen == 6) padSend();                              // the 6th digit sends it
+}
+void padRelease() {
+  if (padPressed >= 0 && vaultPadMode) drawPadKey(padPressed);
+  padPressed = -1;
+}
+
+void vaultApply(bool on, const char* code, uint16_t ttl, uint16_t pad, const char* who) {
   bool newCode = code[0] && strcmp(code, vaultCode) != 0;
   bool gone = !code[0] && vaultCode[0];
   strlcpy(vaultCode, code, sizeof(vaultCode));
+  strlcpy(vaultFor, who, sizeof(vaultFor));
   vaultCodeUntil = code[0] ? millis() + (uint32_t)ttl * 1000UL : 0;
+  bool padNew = pad && !vaultPadWanted, padGone = !pad && vaultPadWanted;
+  vaultPadWanted = pad > 0;
+  vaultPadUntil = pad ? millis() + (uint32_t)pad * 1000UL : 0;
   if (on != vaultOn) {
     vaultOn = on;
     Serial.printf("vault: %s\n", on ? "open" : "closed");
@@ -4783,12 +4965,21 @@ void vaultApply(bool on, const char* code, uint16_t ttl) {
   }
   if (newCode) { Serial.println("vault: code to show"); enterVaultCode(); }
   else if (gone) leaveVaultCode();                      // typed in (or replaced, or expired)
+  if (padNew) { Serial.println("vault: keypad"); enterVaultPad(); }
+  else if (padGone && vaultPadMode && !padDoneAt) leaveVaultScreen();   // the request ended on the PC
 }
 void vaultTick() {
-  if (!vaultCodeMode) return;
-  lastActivity = millis();                              // no clock screen or player over the code
-  if (!vaultCode[0] || (int32_t)(millis() - vaultCodeUntil) > 0) { vaultCode[0] = 0; leaveVaultCode(); return; }
-  if ((vaultCodeUntil - millis()) / 1000 != vaultShownSec) drawVaultCodeLeft();
+  if (vaultCodeMode) {
+    lastActivity = millis();                            // no clock screen or player over the code
+    if (!vaultCode[0] || (int32_t)(millis() - vaultCodeUntil) > 0) { vaultCode[0] = 0; leaveVaultCode(); return; }
+    if ((vaultCodeUntil - millis()) / 1000 != vaultShownSec) drawVaultCodeLeft();
+  } else if (vaultPadMode) {
+    lastActivity = millis();
+    if (padDoneAt) { if (millis() - padDoneAt > 1500) leaveVaultScreen(); return; }
+    if (vaultPadWanted && (int32_t)(millis() - vaultPadUntil) > 0) { vaultPadWanted = false; padSay("The code expired", LK_RED); }
+    uint32_t left = (int32_t)(vaultPadUntil - millis()) > 0 ? (vaultPadUntil - millis()) / 1000 : 0;
+    if (!padMsgCol && vaultPadWanted && left != vaultShownSec) drawPadMsg();
+  }
 }
 
 void lockApply(const LockInfo& in) {
@@ -4807,7 +4998,7 @@ void lockApply(const LockInfo& in) {
   resetUntil = resetCode[0] ? millis() + (uint32_t)in.ct * 1000UL : 0;
   setLock(in.l, "the manager says nobody is logged in");
   if (codeChanged && lockMode && !unlockPhase) drawLockInfo();
-  vaultApply(in.l ? false : in.v, in.l ? "" : in.vc, in.vt);
+  vaultApply(in.l ? false : in.v, in.l ? "" : in.vc, in.vt, in.l ? 0 : in.vk, in.vu);
 }
 
 void lockTask(void*) {
@@ -4825,6 +5016,8 @@ void lockTask(void*) {
       lockNew.v = (doc["v"] | 0) != 0;
       strlcpy(lockNew.vc, doc["vc"] | "", sizeof(lockNew.vc));
       lockNew.vt = doc["vt"] | 0;
+      lockNew.vk = doc["vk"] | 0;
+      strlcpy(lockNew.vu, doc["vu"] | "", sizeof(lockNew.vu));
       if (lockNew.l != locked) Serial.printf("lock: poll says l=%d u=%s\n", (int)lockNew.l, lockNew.u);
       lockReady = true;
     } else code = -2;
@@ -4886,7 +5079,7 @@ void lockTick() {
   if (!locked && lockHeard && lockFails >= LOCK_FAILS && millis() - lockOkAt > LOCK_SILENT_MS && pcUrl.length()) {
     lockUser = "";
     appsOn = 0;                                        // no manager, no apps
-    vaultApply(false, "", 0);                          // no manager, no Vault
+    vaultApply(false, "", 0, 0, "");                   // no manager, no Vault
     Serial.printf("lock: no answer from the manager for %lu ms (last http %d)\n", (unsigned long)(millis() - lockOkAt), lockHttp);
     setLock(true, "the NDeck Manager stopped answering");
   }
@@ -4900,7 +5093,8 @@ void lockTick() {
 }
 
 // POST /api/lock  l=0|1 u=<user> c=<reset code> cu=<its user> ct=<seconds> a=D|P|B
-//                 v=0|1 (a Vault is open) vc=<Vault code> vt=<its seconds>  (the manager, on login/logout...)
+//                 v=0|1 (a Vault is open) vc=<Vault code> vt=<its seconds> vk=<keypad seconds> vu=<who>
+//                 (the manager, on login/logout, Vault codes...)
 void handleLock() {
   if (!requireAuth()) return;
   LockInfo in;
@@ -4913,6 +5107,8 @@ void handleLock() {
   in.v = server.arg("v") == "1";
   strlcpy(in.vc, server.arg("vc").c_str(), sizeof(in.vc));
   in.vt = server.arg("vt").toInt();
+  in.vk = server.arg("vk").toInt();
+  strlcpy(in.vu, server.arg("vu").c_str(), sizeof(in.vu));
   Serial.printf("lock: pushed by %s: l=%s u=%s\n", server.client().remoteIP().toString().c_str(), server.arg("l").c_str(), in.u);
   sendOk(in.l ? "locked" : "unlocked");
   lockApply(in);
@@ -5433,6 +5629,11 @@ void loop() {
       pressedIdx = -99;
       return;
     }
+    if (vaultPadMode) {                      // the Vault keypad
+      pressedIdx = -99;
+      padTouch(x, y);
+      return;
+    }
     if (idleMode) {                          // a tap on the clock screen brings the deck back
       exitIdle();
       pressedIdx = -99;
@@ -5517,6 +5718,8 @@ void loop() {
       drawButton(pressedIdx, false);
     } else if (inSettings) {
       settingsRelease();                     // store the brightness, un-highlight the row
+    } else if (vaultPadMode) {
+      padRelease();                          // un-highlight the keypad key
     }
     pressedIdx = -1;
   }

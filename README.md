@@ -460,10 +460,10 @@ The **Vault** tab keeps logins, passwords, payment cards, WiFi networks, servers
 **Opening it:**
 1. **The deck must be plugged in.** The tab shows only while the deck is online, and the Vault closes as soon as the deck goes offline.
 2. **You are logged in** to the web panel, which also unlocks the deck.
-3. **2FA with the deck.** Click **Send a code to the deck**. A random 6-digit code fills the deck's screen, with a countdown. Type it in the Vault tab; it opens by itself at the 6th digit.
-   - The code works for 5 minutes, only for the login that asked for it, and for 5 tries.
-   - A tap on the deck hides the code; it still works until it expires.
-   - The code goes only to the deck, with its lock check. The web panel never receives it.
+3. **2FA with the deck, either way.** A random 6-digit code, valid for 5 minutes and 5 tries, opens the Vault for the login that asked:
+   - **Code on the deck:** the deck shows the code in the lock screen's style (green shield, "NDeck Vault", the code card with a countdown). Type it in the Vault tab; it opens at the 6th digit. This code goes only to the deck, with its lock check: the web panel never receives it.
+   - **Code on this PC:** the Vault tab shows the code, and the deck opens a **numeric keypad** by itself. Type the 6 digits on the deck; it sends them to the manager at the 6th digit (or **OK**). The tab notices within 2 seconds and opens. **New code** in the tab opens the keypad again.
+   - The arrow in the deck screen's app bar hides it (a tap anywhere hides the code screen). The code still works until it expires.
 
 The Vault then stays open for this login until it sits unused for `DECK_VAULT_MINUTES` (15 by default), until you click **Lock** or log out, or until the deck goes offline.
 
@@ -473,14 +473,14 @@ The Vault then stays open for this login until it sits unused for `DECK_VAULT_MI
 - The list never carries passwords or hidden fields: they are fetched only when you open or copy an entry.
 - Each admin sees only their own entries.
 
-**On the deck:** while a Vault is open, a **green neon locker** shows in the top bar, left of the moon (left of the pink **P** when [Optimize](#optimize-faster-syncs) is on). It also shows on the clock screen, under the time, with "Vault open". Like the **P**, its colours are fixed and stay the same on every theme.
+**On the deck:** while a Vault is open, a **green neon locker** shows in the top bar, left of the moon (left of the pink **P** when [Optimize](#optimize-faster-syncs) is on). The neon badges sit 2 px further out than the other tiles, so their glow keeps the same 4 px gap. It also shows on the clock screen, under the time, with "Vault open". Like the **P**, its colours are fixed and stay the same on every theme.
 
 **Security:**
 - Everything you type into an entry is encrypted with Fernet (AES-128 + HMAC-SHA256) using `DECK_VAULT_KEY` from `.env`. Only the kind, the star and the dates are stored as plain text. Without the key, the database is unreadable.
 - The Vault answers only on this PC (never from the network), only to the web panel's own page (another website can't call it), and nothing it sends is cached.
 - **Back up `.env`.** If the key is lost or changed, the entries can't be read.
 
-The API: `GET /api/vault/` (state), `POST /api/vault/code/`, `POST /api/vault/unlock/ {"code"}`, `POST /api/vault/lock/`, `GET|POST /api/vault/entries/`, `GET|PUT|PATCH|DELETE /api/vault/entries/<id>/`.
+The API: `GET /api/vault/` (state), `POST /api/vault/code/ {"via": "deck" | "pc"}`, `POST /api/vault/unlock/ {"code"}`, `POST /api/board/vault/?code=` (the deck's keypad, with its API key), `POST /api/vault/lock/`, `GET|POST /api/vault/entries/`, `GET|PUT|PATCH|DELETE /api/vault/entries/<id>/`.
 
 ---
 

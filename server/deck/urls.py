@@ -38,6 +38,7 @@ urlpatterns = [
     path("api/vault/lock/", vault_views.lock_vault),
     path("api/vault/entries/", vault_views.entries),
     path("api/vault/entries/<int:pk>/", vault_views.entry),
+    path("api/board/vault/", vault_views.board_vault),       # the deck's keypad (X-Api-Key)
     path("api/board/lock/", views.board_lock),
     path("api/board/firmware/", views.board_firmware),
     path("api/board/optimize/", views.board_optimize),

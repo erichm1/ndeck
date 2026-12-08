@@ -2,10 +2,13 @@
 
 Opening it takes two steps, and the deck must be plugged in (online):
 1. The admin is logged in to the web panel (that also unlocks the deck).
-2. "Send a code to the deck": a random 6-digit code shows on the deck's screen (it rides along with
-   the deck's lock check, lock.board_state, so it never reaches a browser). Typing it into the
-   Vault tab opens the vault for that login session. It closes after VAULT_MINUTES without use,
-   on "Lock", on logout, and as soon as the deck is offline.
+2. A random 6-digit code, one of two ways:
+   - via "deck": the code shows on the deck's screen (it rides along with the deck's lock check,
+     lock.board_state, so it never reaches a browser) and is typed into the Vault tab;
+   - via "pc": the code shows in the Vault tab, the deck opens its numeric keypad by itself, and
+     what is typed there comes back with POST /api/board/vault/ (the deck's API key).
+   Either way it opens the vault for the login session that asked. It closes after VAULT_MINUTES
+   without use, on "Lock", on logout, and as soon as the deck is offline.
 
 While a vault is open the deck shows a green locker tile in its top bar and on the clock screen.
 
@@ -91,11 +94,14 @@ def active():
 
 
 # ---------------- the 2FA code on the deck ----------------
-def new_code(user, session_key):
-    """A new code for this session (older ones stop working), shown on the deck at once."""
+def new_code(user, session_key, via="deck"):
+    """A new code for this session (older ones stop working). via "deck": shown on the deck at once;
+    via "pc": shown in the web panel, and the deck opens its keypad."""
     from . import lock
+    if via not in dict(VaultCode.VIA):
+        raise VaultError("via: deck or pc")
     VaultCode.objects.filter(used=False).update(used=True)
-    code = VaultCode.objects.create(user=user, session_key=session_key,
+    code = VaultCode.objects.create(user=user, session_key=session_key, via=via,
                                     code=f"{secrets.randbelow(1_000_000):06d}",
                                     expires_at=timezone.now() + timedelta(minutes=VaultCode.TTL_MINUTES))
     lock.push()
@@ -105,10 +111,33 @@ def new_code(user, session_key):
 def check_code(user, session_key, typed):
     """True if typed is this session's live code. Each wrong try counts: after 5 the code is gone."""
     from . import lock
-    code = VaultCode.objects.filter(user=user, session_key=session_key, used=False, expires_at__gt=timezone.now(),
-                                    tries__lt=VaultCode.MAX_TRIES).first()
+    code = VaultCode.objects.filter(user=user, session_key=session_key, via="deck", used=False,
+                                    expires_at__gt=timezone.now(), tries__lt=VaultCode.MAX_TRIES).first()
     if not code:
         raise VaultError("No code is waiting: send a new one to the deck", 409)
+    return _try(code, typed)
+
+
+def check_pad_code(typed):
+    """The deck's keypad: the code shown in the web panel (via "pc"). Right: that login's vault opens.
+    Returns the user's name; raises VaultError when it is wrong (400), too many tries (403), or none (409)."""
+    code = VaultCode.objects.filter(via="pc", used=False, expires_at__gt=timezone.now(),
+                                    tries__lt=VaultCode.MAX_TRIES).first()
+    if not code:
+        raise VaultError("No code is waiting: start in the Vault tab on your PC", 409)
+    if not _try(code, typed):
+        raise VaultError("Wrong code", 400)
+    store = import_module(settings.SESSION_ENGINE).SessionStore(session_key=code.session_key)
+    if not store.exists(code.session_key):
+        raise VaultError("That login has ended: start again on your PC", 409)
+    open_for(store)
+    store.save()
+    return code.user.get_username()
+
+
+def _try(code, typed):
+    """True if typed is the code (then it is used). A wrong try counts; the 5th takes the code away."""
+    from . import lock
     typed = "".join(ch for ch in str(typed or "") if ch.isdigit())
     if secrets.compare_digest(code.code, typed):
         code.used = True
@@ -117,25 +146,34 @@ def check_code(user, session_key, typed):
     code.tries += 1
     code.save(update_fields=["tries"])
     if code.tries >= VaultCode.MAX_TRIES:
-        lock.push()                          # the code leaves the deck's screen
-        raise VaultError("Wrong code 5 times: send a new one to the deck", 403)
+        lock.push()                          # the code leaves the deck (its screen, or its keypad)
+        raise VaultError("Wrong code 5 times: ask for a new code", 403)
     return False
 
 
 def pending(session_key):
-    """(seconds left, tries left) of this session's code, or None."""
+    """This session's waiting code: {"s": seconds left, "tries": tries left, "via": ..., "code": shown in
+    the web panel only when via "pc"}, or None."""
     code = VaultCode.active()
     if not code or code.session_key != session_key:
         return None
-    return max(0, int((code.expires_at - timezone.now()).total_seconds())), VaultCode.MAX_TRIES - code.tries
+    return {"s": _left(code), "tries": VaultCode.MAX_TRIES - code.tries, "via": code.via,
+            "code": code.code if code.via == "pc" else ""}
+
+
+def _left(code):
+    return max(0, int((code.expires_at - timezone.now()).total_seconds()))
 
 
 def board_code():
-    """For the deck: the code to show and its seconds left ("" when none)."""
+    """For the deck: (code to show, its seconds left, keypad seconds left, who asked). The code is
+    "" unless via "deck"; the keypad time is 0 unless via "pc" (the deck then opens its keypad)."""
     code = VaultCode.active()
     if not code:
-        return "", 0
-    return code.code, max(0, int((code.expires_at - timezone.now()).total_seconds()))
+        return "", 0, 0, ""
+    if code.via == "pc":
+        return "", 0, _left(code), code.user.get_username()
+    return code.code, _left(code), 0, code.user.get_username()
 
 
 # ---------------- encryption ----------------

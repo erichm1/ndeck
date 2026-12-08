@@ -253,3 +253,68 @@ class KeyTests(TestCase):
                 self.assertEqual(Fernet(key.encode()).decrypt(token.encode()), b'{"password":"x"}')
                 vault.seal({})                            # the same key again: written once
                 self.assertEqual(env.read_text(encoding="utf-8").count("DECK_VAULT_KEY="), 1)
+
+
+class KeypadTests(VaultBase):
+    """The other way: the code shows in the web panel and is typed on the deck's keypad."""
+
+    def deck_types(self, code, key=None):
+        return self.c.post(f"/api/board/vault/?code={code}", HTTP_X_API_KEY=key or self.dev.api_key,
+                           REMOTE_ADDR="192.168.1.50")
+
+    def ask(self):
+        r = self.post("code/", {"via": "pc"})
+        self.assertEqual(r.status_code, 200, r.content)
+        return r.json()["code"]
+
+    def test_the_code_shows_here_and_the_deck_opens_its_keypad(self):
+        code = self.ask()
+        self.assertRegex(code, r"^\d{6}$")
+        bs = lock.board_state()
+        self.assertEqual(bs["vc"], "")                                     # nothing to show on the deck
+        self.assertGreater(bs["vk"], 250)                                  # the keypad opens
+        self.assertEqual(bs["vu"], "boss")
+        st = self.get("").json()
+        self.assertEqual((st["code_via"], st["pc_code"]), ("pc", code))
+        self.assertEqual(self.post("unlock/", {"code": code}).status_code, 409)   # not typed here
+
+    def test_typed_on_the_deck_opens_this_login(self):
+        code = self.ask()
+        r = self.deck_types(code)
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual(r.json()["user"], "boss")
+        st = self.get("").json()
+        self.assertTrue(st["open"])
+        bs = lock.board_state()
+        self.assertEqual((bs["v"], bs["vk"]), (1, 0))                      # keypad closes, locker shows
+        self.assertEqual(self.get("entries/").status_code, 200)
+
+    def test_wrong_and_missing_codes(self):
+        self.assertEqual(self.deck_types("123456").status_code, 409)        # nothing asked yet
+        code = self.ask()
+        wrong = "000000" if code != "000000" else "111111"
+        self.assertEqual(self.deck_types(wrong).status_code, 400)
+        self.assertEqual(self.get("").json()["code_tries"], 4)
+        for _ in range(3):
+            self.deck_types(wrong)
+        self.assertEqual(self.deck_types(wrong).status_code, 403)          # 5th: the code is gone
+        self.assertEqual(lock.board_state()["vk"], 0)
+        self.assertEqual(self.deck_types(code).status_code, 409)
+
+    def test_needs_the_decks_key(self):
+        code = self.ask()
+        self.assertEqual(self.deck_types(code, key="wrong").status_code, 401)
+        self.assertFalse(self.get("").json()["open"])
+
+    def test_a_login_that_ended(self):
+        code = self.ask()
+        self.c.logout()
+        self.assertEqual(self.deck_types(code).status_code, 409)
+
+    def test_only_one_way_at_a_time(self):
+        self.ask()
+        self.post("code/", {"via": "deck"})
+        bs = lock.board_state()
+        self.assertEqual(bs["vk"], 0)
+        self.assertRegex(bs["vc"], r"^\d{6}$")
+        self.assertEqual(self.post("code/", {"via": "fax"}).status_code, 400)

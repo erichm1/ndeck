@@ -2,8 +2,10 @@
 and only while the deck is plugged in. Entries need the vault opened with the code shown on the deck.
 
 GET    /api/vault/                 state: admin, deck online, open (and for how long), a code waiting
-POST   /api/vault/code/            send a new 6-digit code to the deck
-POST   /api/vault/unlock/          {"code": "123456"}: opens the vault for this login
+POST   /api/vault/code/            {"via": "deck"}: a code on the deck's screen, typed here
+                                   {"via": "pc"}: a code here (in the answer), typed on the deck's keypad
+POST   /api/vault/unlock/          {"code": "123456"}: opens the vault for this login (via "deck")
+POST   /api/board/vault/           code=123456 (the deck, X-Api-Key): typed on its keypad (via "pc")
 POST   /api/vault/lock/            closes it
 GET    /api/vault/entries/         every entry (no passwords)          POST: a new one
 GET    /api/vault/entries/<id>/    one entry, with its password         PUT / PATCH: change it, DELETE
@@ -74,11 +76,13 @@ def status(request):
     if admin and not online and vault.close(session):
         lock.push()
     is_open = admin and online and vault.is_open(session)
-    waiting = vault.pending(session.session_key) if admin and online and session.session_key else None
+    waiting = vault.pending(session.session_key) if admin and online and session.session_key and not is_open else None
     return Response({"admin": admin, "deck_online": online, "open": is_open,
                      "open_s": max(0, int(vault.open_until(session) - time.time())) if is_open else 0,
                      "minutes": vault.minutes(),
-                     "code_s": waiting[0] if waiting else 0, "code_tries": waiting[1] if waiting else 0,
+                     "code_s": waiting["s"] if waiting else 0, "code_tries": waiting["tries"] if waiting else 0,
+                     "code_via": waiting["via"] if waiting else "",
+                     "pc_code": waiting["code"] if waiting else "",      # via "pc": the code to type on the deck
                      "entries": VaultEntry.objects.filter(owner=user).count() if is_open else None})
 
 
@@ -90,9 +94,16 @@ def send_code(request):
     user, session = g
     if not session.session_key:
         session.save()
-    vault.new_code(user, session.session_key)
-    log.info("vault: code sent to the deck for %s", user.get_username())
-    return Response({"result": "A code is on your deck's screen", "code_s": VaultCode.TTL_MINUTES * 60})
+    via = str(request.data.get("via") or "deck")
+    try:
+        code = vault.new_code(user, session.session_key, via)
+    except vault.VaultError as e:
+        return _fail(e)
+    log.info("vault: a code (via %s) for %s", via, user.get_username())
+    if via == "pc":
+        return Response({"result": "Type this code on your deck's keypad", "via": via, "code": code.code,
+                         "code_s": VaultCode.TTL_MINUTES * 60})
+    return Response({"result": "A code is on your deck's screen", "via": via, "code_s": VaultCode.TTL_MINUTES * 60})
 
 
 @vault_api(["POST"])
@@ -108,7 +119,7 @@ def unlock(request):
     if not ok:
         left = vault.pending(session.session_key)
         return Response({"error": "Wrong code: look at the deck and try again",
-                         "code_tries": left[1] if left else 0}, status=400)
+                         "code_tries": left["tries"] if left else 0}, status=400)
     vault.open_for(session)
     lock.push()                               # the code leaves the deck, the green locker shows
     log.info("vault: opened by %s", user.get_username())
@@ -163,3 +174,20 @@ def entry(request, pk):
         return Response(vault.as_dict(e, full=True))
     except vault.VaultError as err:
         return _fail(err)
+
+
+@api_view(["POST"])
+def board_vault(request):
+    """The deck's keypad sends the code typed on it (X-Api-Key): the code shown in the Vault tab opens it."""
+    from .views import _board_device
+    if _board_device(request) is None:
+        return Response({"error": "missing or wrong X-Api-Key"}, status=401)
+    if not vault.deck_online():
+        return Response({"error": "the deck is not online"}, status=423)
+    try:
+        who = vault.check_pad_code(request.query_params.get("code") or request.data.get("code"))
+    except vault.VaultError as e:
+        return _fail(e)
+    lock.push()                               # the keypad closes, the green locker shows
+    log.info("vault: opened from the deck's keypad for %s", who)
+    return Response({"result": "Vault open", "user": who})
