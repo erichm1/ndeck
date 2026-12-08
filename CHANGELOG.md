@@ -4,6 +4,18 @@ All notable changes to NDeck. The project follows [Semantic Versioning](https://
 New entries are written by release-please from the commit messages merged into `main` (see [CONTRIBUTING.md](CONTRIBUTING.md)).
 The manager's version tracker shows this file.
 
+## [3.6.4](https://github.com/erichm1/ndeck/compare/v3.6.3...v3.6.4) (2026-12-08)
+
+
+### Bug Fixes
+
+* README.md and ghub actions ([cb89751](https://github.com/erichm1/ndeck/commit/cb89751ec41e91eb1ca8c1e835166de239c166bd))
+
+
+### Documentation
+
+* restore the version badge ([8f89a78](https://github.com/erichm1/ndeck/commit/8f89a781c9fe76e8328fd4cac5d500bdb78bd2c8))
+
 ## [3.6.3](https://github.com/erichm1/ndeck/compare/v3.6.2...v3.6.3) (2026-12-08)
 
 

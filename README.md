@@ -1,8 +1,8 @@
 [![CI](https://github.com/erichm1/ndeck/actions/workflows/ci.yml/badge.svg)](https://github.com/erichm1/ndeck/actions/workflows/ci.yml)
 [![Release](https://github.com/erichm1/ndeck/actions/workflows/release.yml/badge.svg)](https://github.com/erichm1/ndeck/actions/workflows/release.yml)
 [![Version](https://img.shields.io/github/v/release/erichm1/ndeck?label=version&color=blue)](https://github.com/erichm1/ndeck/releases)
-[![Firmware](https://img.shields.io/static/v1?label=firmware&message=v3.6.3&color=2E7D32)](CHANGELOG.md) <!-- x-release-please-version -->
-[![Manager](https://img.shields.io/static/v1?label=manager&message=v3.6.3&color=1565C0)](CHANGELOG.md) <!-- x-release-please-version -->
+[![Firmware](https://img.shields.io/static/v1?label=firmware&message=v3.6.4&color=2E7D32)](CHANGELOG.md) <!-- x-release-please-version -->
+[![Manager](https://img.shields.io/static/v1?label=manager&message=v3.6.4&color=1565C0)](CHANGELOG.md) <!-- x-release-please-version -->
 ![ESP32](https://img.shields.io/badge/board-ESP32--2432S028R-E7352C?logo=espressif&logoColor=white)
 ![PlatformIO](https://img.shields.io/badge/PlatformIO-6.2-F5822A?logo=platformio&logoColor=white)
 ![Python](https://img.shields.io/badge/python-3.12%2B-3776AB?logo=python&logoColor=white)
@@ -26,8 +26,8 @@ deck's clock screen with weather, stocks, music and your Claude Code usage.
 
 | Part | Version | Where it shows |
 | --- | --- | --- |
-| **Firmware** (`src/`) | **3.6.3** <!-- x-release-please-version --> | `FW_VERSION` in `src/main.cpp`, the deck's start and ⚙ screens, `http://ndeck.local/api/info` |
-| **NDeck Manager** (`server/`) | **3.6.3** <!-- x-release-please-version --> | `version.txt`, the firmware badge and version tracker in the web page |
+| **Firmware** (`src/`) | **3.6.4** <!-- x-release-please-version --> | `FW_VERSION` in `src/main.cpp`, the deck's start and ⚙ screens, `http://ndeck.local/api/info` |
+| **NDeck Manager** (`server/`) | **3.6.4** <!-- x-release-please-version --> | `version.txt`, the firmware badge and version tracker in the web page |
 
 Both are released together under one version. See [Releases and versions](#releases-and-versions).
 
