@@ -1294,6 +1294,28 @@ uint16_t barTile(int x, uint16_t col, bool on = true) {
 }
 uint16_t barTileFill(uint16_t col, bool on = true) { return theme == TH_EINK ? (on ? TFT_BLACK : TFT_WHITE) : col; }
 
+// The bar's letters (D / P / B, the pink P, the macro's M): bold 8 x 10 bitmaps, centred to the
+// pixel in the 20 px tile (6 px each side, 5 px above and below), like the 12 px glyphs. A font's
+// letters sit where its baseline puts them, and drawing one twice for bold shifted it 1 px right.
+// One byte a row, the left pixel in the top bit. The web panel's preview draws the same bitmaps.
+static const int BL_W = 8, BL_H = 10;
+static const uint8_t BL_D[BL_H] = {0xFC, 0xFE, 0xC7, 0xC3, 0xC3, 0xC3, 0xC3, 0xC7, 0xFE, 0xFC};
+static const uint8_t BL_P[BL_H] = {0xFC, 0xFE, 0xC7, 0xC3, 0xC7, 0xFE, 0xFC, 0xC0, 0xC0, 0xC0};
+static const uint8_t BL_B[BL_H] = {0xFC, 0xFE, 0xC6, 0xC6, 0xFC, 0xFE, 0xC3, 0xC3, 0xFF, 0xFE};
+static const uint8_t BL_M[BL_H] = {0xC3, 0xE7, 0xFF, 0xDB, 0xDB, 0xC3, 0xC3, 0xC3, 0xC3, 0xC3};
+void drawBarLetter(char ch, int x, int y, uint16_t ink) {      // x, y: the tile's top-left
+  const uint8_t* g = ch == 'D' ? BL_D : ch == 'P' ? BL_P : ch == 'B' ? BL_B : BL_M;
+  int ox = x + (BAR_ICON - BL_W) / 2, oy = y + (BAR_ICON - BL_H) / 2;
+  for (int r = 0; r < BL_H; r++)
+    for (int c = 0; c < BL_W; c++) {
+      if (!(g[r] & (0x80 >> c))) continue;
+      int run = 1;                                        // a run of pixels: one line
+      while (c + run < BL_W && (g[r] & (0x80 >> (c + run)))) run++;
+      tft.drawFastHLine(ox + c, oy + r, run, ink);
+      c += run - 1;
+    }
+}
+
 // a tile with an IS_<name> glyph (12 x 12, 4-bit alpha, two pixels a byte) in the middle
 // under: a second glyph drawn faded below it (the WiFi fan, with the arcs not received)
 void drawBarIcon(const uint8_t* a4, int x, uint16_t col, bool on = true, const uint8_t* under = nullptr) {
@@ -1346,14 +1368,7 @@ void drawAppsIcon() {
   tft.fillRect(APPS_X, BAR_ICON_Y, BAR_ICON, BAR_ICON, barBg());
   if (appsOn != 'D' && appsOn != 'P' && appsOn != 'B') return;
   uint16_t c = appsOn == 'D' ? 0x3D9F : appsOn == 'P' ? 0x46A5 : 0xFD20;   // blue, green, amber
-  uint16_t ink = barTile(APPS_X, c);
-  char t[2] = {appsOn, 0};
-  tft.setTextFont(2);
-  tft.setTextDatum(MC_DATUM);
-  tft.setTextColor(ink, barTileFill(c));
-  int cx = APPS_X + BAR_ICON / 2;
-  tft.drawString(t, cx, ICON_Y + 1);
-  tft.drawString(t, cx + 1, ICON_Y + 1);                                   // bold, like the M
+  drawBarLetter(appsOn, APPS_X, BAR_ICON_Y, barTile(APPS_X, c));
 }
 
 // Exclusive badges in the bar, left of the moon: Optimize (pink "P"), then the Vault (green locker).
@@ -1407,12 +1422,7 @@ void drawOptIcon() {
   tft.startWrite();
   tft.fillRect(x - 2, y - 2, BAR_ICON + 4, BAR_ICON + 4, barBg());
   neonTile(x, y, OPT_NEON, OPT_GLOW_IN, OPT_GLOW_OUT);
-  tft.setTextFont(2);
-  tft.setTextDatum(MC_DATUM);
-  tft.setTextColor(OPT_NEON_INK);
-  int cx = x + BAR_ICON / 2;
-  tft.drawString("P", cx, ICON_Y + 1);
-  tft.drawString("P", cx + 1, ICON_Y + 1);             // bold, like the M and the D / P / B
+  drawBarLetter('P', x, y, OPT_NEON_INK);
   tft.endWrite();
 }
 
@@ -1454,12 +1464,10 @@ void drawLogo(int x, int y, int s, uint16_t bg = LOGO_GREEN, uint16_t ink = LOGO
   for (int i = 0; i < 3; i++) tft.fillCircle(x + u(24 + 8 * i), y + u(52), max(1, u(2.5f)), ink);   // page dots
 }
 
-// Small logo for the top bars (20 px, vertically centred in a 28 px bar). E-ink: black and white.
+// Small logo for the top bars (20 px, vertically centred in a 28 px bar). Always the brand's own
+// green and ink, on every theme (E-ink too): like the neon badges, it never takes the theme's colours.
 static const int LOGO_S = 20;
-void drawBarLogo(int x, int y = 4) {
-  if (theme == TH_EINK) drawLogo(x, y, LOGO_S, TFT_BLACK, TFT_WHITE);
-  else drawLogo(x, y, LOGO_S);
-}
+void drawBarLogo(int x, int y = 4) { drawLogo(x, y, LOGO_S); }
 
 // boot: logo, name and version while the pages, icons and Bluetooth load
 void drawSplash() {
@@ -2373,7 +2381,7 @@ void macroBadgeTick() {
   float s = 0.5f - 0.5f * cosf(2 * PI * (millis() % 1200) / 1200.0f);   // 0..1..0, 1.2 s
   uint16_t bg = barBg();
   // the M tile has the logo's size, top and corners (20 x 20 at y 4, radius 4)
-  int x = BADGE_TILE_X, y = BAR_ICON_Y, s20 = LOGO_S, cx = x + s20 / 2, cy = y + s20 / 2;
+  int x = BADGE_TILE_X, y = BAR_ICON_Y, s20 = LOGO_S;
   tft.startWrite();
   tft.fillRect(BADGE_X, BADGE_Y, BADGE_W, BADGE_H, bg);
   for (int r = 2; r >= 1; r--) {                       // glow: two rings around the tile, brighter inside
@@ -2383,11 +2391,7 @@ void macroBadgeTick() {
   uint16_t core = theme == TH_EINK ? TFT_WHITE : 0x18A2;
   tft.fillRoundRect(x, y, s20, s20, 4, core);
   uint16_t ink = mix(0xFAEB, MACRO_ON_COL, (uint8_t)(255 * s));   // brighter at the peak
-  tft.setTextFont(2);
-  tft.setTextDatum(MC_DATUM);
-  tft.setTextColor(ink);
-  tft.drawString("M", cx, cy + 1);
-  tft.drawString("M", cx + 1, cy + 1);                 // bold
+  drawBarLetter('M', x, y, ink);
   tft.endWrite();
 }
 

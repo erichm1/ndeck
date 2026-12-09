@@ -50,6 +50,7 @@ Both are released together under one version. See [Releases and versions](#relea
 - [Customise in code](#customise-in-code)
 - Feature reference:
   [help & firmware badge](#help-center-guided-tour-and-firmware-badge) ·
+  [languages](#languages-web-panel) ·
   [what the deck runs](#what-the-deck-runs-device-tab) ·
   [game & work pages](#game-pages-and-copying-pages-between-profiles) ·
   [macros](#macros-record-and-play) ·
@@ -343,6 +344,22 @@ To add a page, append another `{ "Name", { ...12 buttons... } }` block. Use `EMP
   - Each release shows its **Features**, **Bug Fixes**, **Performance** and **Breaking changes**, with the part each change touches (`firmware`, `manager`, `ui`…) and links to its commit and pull request. It also has a badge for the kind of release: *major*, *minor* or *patch*. The buttons on top filter by part.
   - The tracker reads [CHANGELOG.md](CHANGELOG.md), which each release writes. Versions are `MAJOR.MINOR.PATCH` ([semantic versioning](https://semver.org)); a deck with older firmware that reports `3.3` counts as `3.3.0`. See [CONTRIBUTING.md](CONTRIBUTING.md#releases-and-versions).
 - **Help pictures:** the pictures are in `server/deck/static/deck/help/`. To take them again after a UI change, start the manager and run `node tools/help_screenshots.js` (needs Node 22+ and Chrome). The script only opens tabs, and it hides the API key and the WiFi name.
+
+---
+
+## Languages (web panel)
+
+The web panel comes in English, Portuguese, Spanish, French, German, Italian, Japanese and Chinese. Pick one with the flag in the top bar, left of **Help**. The choice is kept per browser. The deck's own screens stay in English.
+
+Every tab, dialog, help page, the tour, the login pages and the remote are translated, and dates and times follow the chosen language. What you type stays as you wrote it: key labels (also those of the page templates), page and profile names, stock names and music titles.
+
+- **How it works:** the panel is written in English. `server/deck/static/deck/i18n.js` translates the page in the browser, including what the JavaScript draws later, from a phrase file for the chosen language (`static/deck/i18n/<code>.js`). It works the same way as in the partners project.
+- **Adding text:** add a row to `server/deck/i18n/sources/*.txt` with English first, then the seven translations:
+  ```text
+  Pages || Páginas || Páginas || Pages || Seiten || Pagine || ページ || 页面
+  ```
+  Values go in as tokens: `Page {1} of {2}: {3}` matches `Page 3 of 7: Media`. Keep a sentence in one text node, or it is translated in pieces.
+- Then run `python deck/i18n/build.py` and `python manage.py test deck.tests_i18n` from `server/`. The tests fail if a generated file is out of date or a phrase is no longer on the page. Set `NODE` to run the engine tests if `node` isn't on your PATH.
 
 ---
 

@@ -1,0 +1,44 @@
+# Top bar, the sections and the account menu (templates/deck/index.html).
+# en || pt-BR || es || fr || de || it || ja || zh
+Build || Criar || Crear || Créer || Erstellen || Crea || 作成 || 构建
+Screens || Telas || Pantallas || Écrans || Bildschirme || Schermate || 画面 || 屏幕
+System || Sistema || Sistema || Système || System || Sistema || システム || 系统
+Sections || Seções || Secciones || Sections || Bereiche || Sezioni || セクション || 分区
+Profiles || Perfis || Perfiles || Profils || Profile || Profili || プロファイル || 配置文件
+Profile || Perfil || Perfil || Profil || Profil || Profilo || プロファイル || 配置文件
+Keys || Teclas || Teclas || Touches || Tasten || Tasti || キー || 按键
+Macros || Macros || Macros || Macros || Makros || Macro || マクロ || 宏
+Music || Música || Música || Musique || Musik || Musica || 音楽 || 音乐
+Clock screen || Tela do relógio || Pantalla de reloj || Écran horloge || Uhr-Bildschirm || Schermata orologio || 時計画面 || 时钟屏幕
+Wallpapers || Papéis de parede || Fondos de pantalla || Fonds d'écran || Hintergrundbilder || Sfondi || 壁紙 || 壁纸
+Device || Dispositivo || Dispositivo || Appareil || Gerät || Dispositivo || デバイス || 设备
+Logs || Logs || Registros || Journaux || Protokolle || Log || ログ || 日志
+Vault || Cofre || Bóveda || Coffre || Tresor || Cassaforte || 保管庫 || 保险库
+{1} (Alt+{2}) || {1} (Alt+{2}) || {1} (Alt+{2}) || {1} (Alt+{2}) || {1} (Alt+{2}) || {1} (Alt+{2}) || {1} (Alt+{2}) || {1} (Alt+{2})
+Vault: passwords, opened with a code from your deck (admins) || Cofre: senhas, aberto com um código do seu deck (administradores) || Bóveda: contraseñas, se abre con un código de tu deck (administradores) || Coffre : mots de passe, ouvert avec un code de votre deck (administrateurs) || Tresor: Passwörter, geöffnet mit einem Code von deinem Deck (Admins) || Cassaforte: password, si apre con un codice dal tuo deck (amministratori) || 保管庫: パスワード。デッキのコードで開きます (管理者) || 保险库：密码，用设备上的代码打开（管理员）
+Sync to deck || Sincronizar com o deck || Sincronizar con el deck || Synchroniser avec le deck || Mit dem Deck synchronisieren || Sincronizza con il deck || デッキに同期 || 同步到设备
+Send pages, icons and settings to the deck over WiFi || Enviar páginas, ícones e configurações ao deck pelo WiFi || Enviar páginas, iconos y ajustes al deck por WiFi || Envoyer les pages, icônes et réglages au deck par WiFi || Seiten, Symbole und Einstellungen per WLAN ans Deck senden || Invia pagine, icone e impostazioni al deck via WiFi || ページ、アイコン、設定を WiFi でデッキに送信 || 通过 WiFi 将页面、图标和设置发送到设备
+You have changes that are not on the deck yet || Você tem alterações que ainda não estão no deck || Tienes cambios que aún no están en el deck || Vous avez des modifications pas encore sur le deck || Du hast Änderungen, die noch nicht auf dem Deck sind || Hai modifiche non ancora sul deck || まだデッキにない変更があります || 有尚未同步到设备的更改
+Help center and guided tour (?) || Central de ajuda e tour guiado (?) || Centro de ayuda y recorrido guiado (?) || Centre d'aide et visite guidée (?) || Hilfe-Center und geführte Tour (?) || Centro assistenza e tour guidato (?) || ヘルプセンターとガイドツアー (?) || 帮助中心和引导教程 (?)
+Help || Ajuda || Ayuda || Aide || Hilfe || Aiuto || ヘルプ || 帮助
+Your account || Sua conta || Tu cuenta || Votre compte || Dein Konto || Il tuo account || アカウント || 你的账户
+Logged in as || Conectado como || Sesión iniciada como || Connecté en tant que || Angemeldet als || Accesso effettuato come || ログイン中: || 当前登录：
+The deck locks when you log out. || O deck é bloqueado quando você sai. || El deck se bloquea al cerrar sesión. || Le deck se verrouille quand vous vous déconnectez. || Das Deck sperrt sich, wenn du dich abmeldest. || Il deck si blocca quando esci. || ログアウトするとデッキがロックされます。 || 退出登录时设备会锁定。
+Admin || Administração || Administración || Administration || Verwaltung || Amministrazione || 管理 || 管理
+Log out and lock the deck || Sair e bloquear o deck || Cerrar sesión y bloquear el deck || Se déconnecter et verrouiller le deck || Abmelden und Deck sperren || Esci e blocca il deck || ログアウトしてデッキをロック || 退出登录并锁定设备
+The deck right now || O deck agora || El deck ahora || Le deck en ce moment || Das Deck gerade || Il deck adesso || 現在のデッキ || 设备当前状态
+NDeck lock: the deck works while you are logged in || Bloqueio do NDeck: o deck funciona enquanto você está conectado || Bloqueo de NDeck: el deck funciona mientras tengas la sesión iniciada || Verrou NDeck : le deck fonctionne tant que vous êtes connecté || NDeck-Sperre: Das Deck funktioniert, solange du angemeldet bist || Blocco NDeck: il deck funziona finché hai effettuato l'accesso || NDeck ロック: ログイン中だけデッキが動作します || NDeck 锁：登录期间设备才可使用
+Deck offline || Deck offline || Deck sin conexión || Deck hors ligne || Deck offline || Deck offline || デッキ オフライン || 设备离线
+Deck locked || Deck bloqueado || Deck bloqueado || Deck verrouillé || Deck gesperrt || Deck bloccato || デッキ ロック中 || 设备已锁定
+Deck unlocked || Deck desbloqueado || Deck desbloqueado || Deck déverrouillé || Deck entsperrt || Deck sbloccato || デッキ ロック解除 || 设备已解锁
+NDeck locked || NDeck bloqueado || NDeck bloqueado || NDeck verrouillé || NDeck gesperrt || NDeck bloccato || NDeck ロック中 || NDeck 已锁定
+NDeck unlocked || NDeck desbloqueado || NDeck desbloqueado || NDeck déverrouillé || NDeck entsperrt || NDeck sbloccato || NDeck ロック解除 || NDeck 已解锁
+Checking your login… || Verificando seu login… || Comprobando tu sesión… || Vérification de votre connexion… || Anmeldung wird geprüft… || Verifica dell'accesso… || ログインを確認中… || 正在检查登录…
+seen {1} || visto às {1} || visto a las {1} || vu à {1} || gesehen um {1} || visto alle {1} || 最終確認 {1} || 最后在线 {1}
+deck offline || deck offline || deck sin conexión || deck hors ligne || Deck offline || deck offline || デッキ オフライン || 设备离线
+Open the player || Abrir o player || Abrir el reproductor || Ouvrir le lecteur || Player öffnen || Apri il lettore || プレーヤーを開く || 打开播放器
+Previous || Anterior || Anterior || Précédent || Zurück || Precedente || 前へ || 上一首
+Play / pause || Tocar / pausar || Reproducir / pausar || Lecture / pause || Wiedergabe / Pause || Riproduci / pausa || 再生 / 一時停止 || 播放 / 暂停
+Next || Próxima || Siguiente || Suivant || Weiter || Successivo || 次へ || 下一首
+Select language || Selecionar idioma || Seleccionar idioma || Choisir la langue || Sprache wählen || Seleziona lingua || 言語を選択 || 选择语言
+Language of the web panel || Idioma do painel web || Idioma del panel web || Langue du panneau web || Sprache des Web-Panels || Lingua del pannello web || Web パネルの言語 || 网页面板的语言

@@ -142,6 +142,8 @@
                      color: var(--md-inverse-primary); font-weight: 500; }
   @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
 </style>
+<link rel="stylesheet" href="/static/deck/i18n.css">
+<script src="/static/deck/i18n.js"></script>
 </head>
 <body>
 <!-- Material Symbols (Apache 2.0), inline: works without internet -->
@@ -169,6 +171,7 @@
       <div class="sub body-small" id="sub"><span class="status-dot" id="online"></span><span id="subText">Connecting…</span></div>
     </div>
     <span class="chip label-large locked" id="lock" role="status"><svg class="i"><use href="#i-lock"/></svg><span id="lockText">Locked</span></span>
+    <div data-lang-host></div>
     <button class="icon-btn toggle sl" id="follow" aria-pressed="true" title="Follow on the deck: changing the page here changes it on the deck">
       <span class="bg"></span><svg class="i"><use href="#i-sync"/></svg></button>
     <form method="post" action="/logout/" style="margin:0">

@@ -9,6 +9,8 @@
       integrity="sha384-9ndCyUaIbzAi2FUVXJi0CjmCapSmO7SnpJef0486qhLnuZ2cdeRhO02iuK6FUUVM" crossorigin="anonymous">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css">
 <link rel="stylesheet" href="/static/deck/security.css">
+<link rel="stylesheet" href="/static/deck/i18n.css">
+<script src="/static/deck/i18n.js"></script>
 <style>
   :root, [data-bs-theme=dark] {
     --acc: #44d62c; --acc-dim: rgba(68,214,44,.15); --acc-glow: rgba(68,214,44,.45);
@@ -575,6 +577,7 @@
         <span class="lock-pill is-offline" id="lockPill" title="NDeck lock: the deck works while you are logged in">
           {% include "deck/auth/badge.html" with state="offline" size="sm" badge_id="lockBadge" %}<span id="lockTxt">Deck…</span></span>
       </div>
+      <div data-lang-host></div>
       <button class="btn btn-sm btn-ghost tb-icon help-btn" id="btnHelp" type="button" title="Help center and guided tour (?)" aria-label="Help"><i class="bi bi-question-circle"></i></button>
       <div class="dropdown">
         <button class="btn btn-sm btn-ghost d-inline-flex align-items-center gap-2 px-1 pe-2" data-bs-toggle="dropdown" type="button" title="Your account">
@@ -1578,6 +1581,8 @@ const KEY_LABELS = {CTRL:'Ctrl', RCTRL:'Right Ctrl', SHIFT:'Shift', RSHIFT:'Righ
   RWIN:'Right Win', SPACE:'Space', ENTER:'Enter', ESC:'Esc', TAB:'Tab', BACKSPACE:'Backspace', DELETE:'Del', PAGEUP:'PgUp',
   PAGEDOWN:'PgDn', UP:'↑', DOWN:'↓', LEFT:'←', RIGHT:'→', CAPSLOCK:'Caps Lock', PRTSC:'Print Screen'};
 const keyLabel = k => KEY_LABELS[k] || (k.length === 1 ? k.toUpperCase() : k);
+// dates and times in the language chosen in the panel (the browser's own if the picker is missing)
+const uiLocale = () => (window.ndeckI18n ? ndeckI18n.locale() : undefined);
 const mediaLabel = m => m.replaceAll('_', ' ').toLowerCase().replace(/^\w/, c => c.toUpperCase());
 
 // ---------- devices ----------
@@ -1752,6 +1757,21 @@ const MI = {                                           // Material Icons (Apache
   wifiOut: 'M1 9l2 2c4.97-4.97 13.03-4.97 18 0l2-2C16.93 2.93 7.08 2.93 1 9z',
   wifiOff: 'M22.99 9C19.15 5.16 13.8 3.76 8.84 4.78l2.52 2.52c3.47-.17 6.99 1.05 9.63 3.7l2-2zm-4 4c-1.29-1.29-2.84-2.2-4.49-2.73l3.53 3.53.96-.8zM2 3.05L5.07 6.1C3.6 6.82 2.22 7.78 1 9l1.99 2c1.24-1.24 2.67-2.16 4.2-2.77l2.24 2.24C7.81 10.89 6.27 11.73 5 13v.01L6.99 15c1.36-1.36 3.14-2.04 4.92-2.06L18.98 20l1.27-1.26L3.29 1.79 2 3.05zM9 17l3 3 3-3c-1.65-1.66-4.34-1.66-6 0z',
 };
+// the bar's letters, the same 8 x 10 bitmaps as the firmware (BL_D, BL_P, BL_B, BL_M in drawBarLetter):
+// centred to the pixel in the 20 px tile, 6 px each side and 5 px above and below
+const BAR_LETTERS = {D: [0xFC, 0xFE, 0xC7, 0xC3, 0xC3, 0xC3, 0xC3, 0xC7, 0xFE, 0xFC], P: [0xFC, 0xFE, 0xC7, 0xC3, 0xC7, 0xFE, 0xFC, 0xC0, 0xC0, 0xC0],
+                     B: [0xFC, 0xFE, 0xC6, 0xC6, 0xFC, 0xFE, 0xC3, 0xC3, 0xFF, 0xFE], M: [0xC3, 0xE7, 0xFF, 0xDB, 0xDB, 0xC3, 0xC3, 0xC3, 0xC3, 0xC3]};
+function barLetter(x, ch, ink, style = '') {
+  let d = '';
+  BAR_LETTERS[ch].forEach((row, r) => {
+    for (let c = 0; c < 8; c++) {
+      if (!(row & (0x80 >> c))) continue;
+      let run = 1; while (c + run < 8 && (row & (0x80 >> (c + run)))) run++;
+      d += `M${x + 6 + c} ${4 + 5 + r}h${run}v1h-${run}z`; c += run - 1;
+    }
+  });
+  return `<path d="${d}" fill="${ink}" shape-rendering="crispEdges"${style ? ` style="${style}"` : ''}/>`;
+}
 const DECK_OK = '#29ff31', DECK_BAD = '#ff1818', DECK_INK = '#0b0b0c';   // OK_COL, BAD_COL, the logo's ink
 function renderScreenBar() {
   const bar = $('#scrBar'); if (!bar || !device) return;
@@ -1767,43 +1787,50 @@ function renderScreenBar() {
   };
   const glyph = (x, paths) => `<svg x="${x + 4}" y="8" width="12" height="12" viewBox="2 2 20 20">${paths}</svg>`;
   const iconTile = (x, col, d, on = true) => { const [t, ink] = tile(x, col, on); return t + glyph(x, `<path d="${d}" fill="${ink}"/>`); };
+  // each icon in a group with its tooltip; the transparent rect makes the whole tile hoverable
+  const tip = (text, x, w, inner) => `<g><title>${esc(text)}</title><rect x="${x}" y="2" width="${w}" height="24" fill="transparent"/>${inner}</g>`;
   let out = `<rect width="320" height="28" fill="${bg}"/>`;
   if (eink) out += '<rect y="27" width="320" height="1" fill="#000"/>';
   if (th === 5) out += '<rect y="27" width="320" height="1" fill="#28303e"/>';
-  if (n > 1) out += `<polygon points="10,14 20,7 20,21" fill="${fg}"/><polygon points="306,14 296,7 296,21" fill="${fg}"/>`;
-  // the NDeck logo (E-ink: black and white)
-  const [lb, li] = eink ? ['#000', '#fff'] : ['#44d62c', DECK_INK];
-  out += `<svg x="24" y="4" width="20" height="20" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="${lb}"/><g fill="${li}"><rect x="16" y="13" width="9" height="31"/><rect x="39" y="13" width="9" height="31"/><polygon points="16,13 25,13 48,44 39,44"/><circle cx="24" cy="52" r="2.5"/><circle cx="32" cy="52" r="2.5"/><circle cx="40" cy="52" r="2.5"/></g></svg>`;
+  if (n > 1) out += tip('Previous page', 6, 18, `<polygon points="10,14 20,7 20,21" fill="${fg}"/>`) +
+                    tip('Next page', 292, 18, `<polygon points="306,14 296,7 296,21" fill="${fg}"/>`);
+  // the NDeck logo: always its own green and ink, on every theme (drawBarLogo)
+  const [lb, li] = ['#44d62c', DECK_INK];
+  out += tip('NDeck', 24, 20, `<svg x="24" y="4" width="20" height="20" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="${lb}"/><g fill="${li}"><rect x="16" y="13" width="9" height="31"/><rect x="39" y="13" width="9" height="31"/><polygon points="16,13 25,13 48,44 39,44"/><circle cx="24" cy="52" r="2.5"/><circle cx="32" cy="52" r="2.5"/><circle cx="40" cy="52" r="2.5"/></g></svg>`);
   // which apps use the deck: D web panel, P phone, B both
   const a = deckLive.apps;
   if (a === 'D' || a === 'P' || a === 'B') {
     const [t, ink] = tile(48, {D: '#39b2ff', P: '#44d62c', B: '#ffa500'}[a]);
-    out += t + `<text x="58.5" y="14.5" text-anchor="middle" dominant-baseline="central" font-family="Arial, sans-serif" font-weight="700" font-size="13" fill="${ink}">${a}</text>`;
+    out += tip({D: 'In use by the web panel', P: 'In use by the phone app', B: 'In use by the web panel and the phone app'}[a], 48, 20,
+      t + barLetter(48, a, ink));
   }
-  out += iconTile(mn, '#bdbeff', MI.bedtime) + iconTile(gr, '#8c8a8c', MI.settings);
+  out += tip('Clock screen: tap the moon to show it', mn, 20, iconTile(mn, '#bdbeff', MI.bedtime)) +
+         tip("Settings: the deck's own menu", gr, 20, iconTile(gr, '#8c8a8c', MI.settings));
   // Optimize on: the pink neon P left of the moon (drawOptIcon). Fixed colours on every theme.
   // the neon badges glow 2 px around their tile: 2 px further out, so the gap you see stays 4 px
   if (device.optimize) { const ox = mn - 26;
-    out += `<rect x="${ox - 2}" y="2" width="24" height="24" rx="6" fill="#5a0c4a"/><rect x="${ox - 1}" y="3" width="22" height="22" rx="5" fill="#a41c94"/>` +
+    out += tip('Optimize on: up to 4 pages, compressed syncs, E-ink', ox - 2, 24, `<rect x="${ox - 2}" y="2" width="24" height="24" rx="6" fill="#5a0c4a"/><rect x="${ox - 1}" y="3" width="22" height="22" rx="5" fill="#a41c94"/>` +
       `<rect x="${ox + .5}" y="4.5" width="19" height="19" rx="4" fill="#181418" stroke="#ff2bd6"/>` +
-      `<text x="${ox + 10.5}" y="14.5" text-anchor="middle" dominant-baseline="central" font-family="Arial, sans-serif" font-weight="700" font-size="13" fill="#ff8cf0" style="filter:drop-shadow(0 0 2px #ff2bd6)">P</text>`; }
+      barLetter(ox, 'P', '#ff8cf0', 'filter:drop-shadow(0 0 2px #ff2bd6)')); }
   // a Vault is open: the green neon locker, left of the P (drawVaultIcon). Fixed colours on every theme.
   if (deckLive.vault) { const vx = mn - (device.optimize ? 54 : 26);
-    out += `<rect x="${vx - 2}" y="2" width="24" height="24" rx="6" fill="#0c4a1a"/><rect x="${vx - 1}" y="3" width="22" height="22" rx="5" fill="#1c9c3a"/>` +
+    out += tip('Vault open', vx - 2, 24, `<rect x="${vx - 2}" y="2" width="24" height="24" rx="6" fill="#0c4a1a"/><rect x="${vx - 1}" y="3" width="22" height="22" rx="5" fill="#1c9c3a"/>` +
       `<rect x="${vx + .5}" y="4.5" width="19" height="19" rx="4" fill="#181418" stroke="#39ff6a"/>` +
-      `<svg x="${vx + 4}" y="8" width="12" height="12" viewBox="2 0 20 24"><path d="${MI.lock}" fill="#a8ffbe" style="filter:drop-shadow(0 0 1px #39ff6a)"/></svg>`; }
+      `<svg x="${vx + 4}" y="8" width="12" height="12" viewBox="2 0 20 24"><path d="${MI.lock}" fill="#a8ffbe" style="filter:drop-shadow(0 0 1px #39ff6a)"/></svg>`); }
   // WiFi: the arcs as far as the signal reaches, the rest faded (rssi as the deck turns it into 1..4)
   const r = deckLive.rssi, wifiOn = r !== 0, lvl = r == null ? 4 : r > -55 ? 4 : r > -65 ? 3 : r > -75 ? 2 : 1;
-  if (!wifiOn) out += iconTile(wf, DECK_BAD, MI.wifiOff, false);
+  if (!wifiOn) out += tip('WiFi: not connected', wf, 20, iconTile(wf, DECK_BAD, MI.wifiOff, false));
   else { const [t, ink] = tile(wf, DECK_OK);
     const arc = (d, on) => `<path d="${d}" fill="${ink}" ${on ? '' : 'fill-opacity=".28"'}/>`;
-    out += t + glyph(wf, arc(MI.wifiDot, true) + arc(MI.wifiMid, lvl >= 2) + arc(MI.wifiOut, lvl >= 3)); }
+    out += tip(r == null ? 'WiFi: connected' : `WiFi: signal ${lvl} of 4 (${r} dBm)`, wf, 20,
+      t + glyph(wf, arc(MI.wifiDot, true) + arc(MI.wifiMid, lvl >= 2) + arc(MI.wifiOut, lvl >= 3))); }
   // Bluetooth: the rune, green tile when a PC is connected
   const btOn = deckLive.ble !== false, [btT, btInk] = tile(bt, btOn ? DECK_OK : DECK_BAD, btOn), cx = bt + 9.5;
-  out += btT + `<polyline points="${cx - 3},11 ${cx + 3},17 ${cx},20 ${cx},8 ${cx + 3},11 ${cx - 3},17" fill="none" stroke="${btInk}" stroke-width="1.7" stroke-linejoin="round"/>`;
+  out += tip(btOn ? 'Bluetooth: a PC is connected' : 'Bluetooth: no PC connected', bt, 20, btT + `<polyline points="${cx - 3},11 ${cx + 3},17 ${cx},20 ${cx},8 ${cx + 3},11 ${cx - 3},17" fill="none" stroke="${btInk}" stroke-width="1.7" stroke-linejoin="round"/>`);
   // the page dots, right of the tiles
   const x0 = 292 - dotsW + 2.5;
-  if (n > 1) out += dp.map((p, i) => `<circle cx="${x0 + i * 6}" cy="14.5" r="2.2" fill="${i === cur ? fg : eink ? '#c0c0c0' : '#424142'}"/>`).join('');
+  if (n > 1) out += dp.map((p, i) => tip(`Page ${i + 1} of ${n}: ${p.name}`, x0 + i * 6 - 3, 6,
+    `<circle cx="${x0 + i * 6}" cy="14.5" r="2.2" fill="${i === cur ? fg : eink ? '#c0c0c0' : '#424142'}"/>`)).join('');
   bar.innerHTML = out;
 }
 // ---------- Optimize: up to 4 chosen pages, compact and compressed syncs, E-ink only ----------
@@ -2263,7 +2290,7 @@ function renderStatus(s, seen) {
   renderFwBadge(s.firmware);
   $('#bright').value = s.deck.brightness; $('#brightVal').textContent = s.deck.brightness + '%';
   setDot($('#hdrWifi'), w.connected); setDot($('#hdrBt'), s.bluetooth.connected);
-  if (seen) { const t = 'seen ' + new Date(seen).toLocaleTimeString(); $('#seen').textContent = t; $('#seen2').textContent = t; }
+  if (seen) { const t = 'seen ' + new Date(seen).toLocaleTimeString(uiLocale()); $('#seen').textContent = t; $('#seen2').textContent = t; }
 }
 // firmware badge: green = the deck runs the firmware in src/main.cpp, amber = an older one (flash it)
 // "3.3" (older decks) is the same version as "3.3.0"
@@ -2364,7 +2391,7 @@ async function refreshStatus(quiet) {
 $('#btnStatus').onclick = () => refreshStatus();
 
 // ---- version tracker (web page only): what the deck runs, what each version added, when it was seen ----
-function vtDate(d) { return d ? new Date(d).toLocaleString([], {dateStyle: 'medium', timeStyle: 'short'}) : ''; }
+function vtDate(d) { return d ? new Date(d).toLocaleString(uiLocale(), {dateStyle: 'medium', timeStyle: 'short'}) : ''; }
 async function openVersions() {
   if (!device) return;
   $('#vtDevice').textContent = device.name || '';
@@ -2501,7 +2528,7 @@ function clBars(daily) {
   const used = data.filter(d => d.tokens), avg = used.length ? used.reduce((a, d) => a + d.tokens, 0) / used.length : 0;
   const total = data.reduce((a, d) => a + d.tokens, 0), slot = pw / n, gap = Math.min(4, Math.max(2, slot * 0.18));
   const bw = Math.min(40, Math.max(2, slot - gap)), yOf = v => T + ph - ph * v / top, base = T + ph;
-  const day = (d, o) => new Date(d.date + 'T12:00').toLocaleDateString([], o);
+  const day = (d, o) => new Date(d.date + 'T12:00').toLocaleDateString(uiLocale(), o);
   let s = `<svg width="${W}" height="${H}" role="img" aria-label="Tokens per day, last ${n} days: total ${fmtTok(total)}, busiest ${fmtTok(peak)}">`;
   for (let k = 0; k <= 4; k++) {                                // scale: 0, 1/4 ... top
     const v = top * k / 4, y = yOf(v);
@@ -2559,13 +2586,13 @@ async function loadClaudeView() {
   $('#clMissing').classList.toggle('d-none', !!s.ok);
   const cm = s.current_model || {}, sub = s.subscription || {};
   const mb = $('#clModel'); mb.className = 'cl-badge ' + (cm.family || ''); mb.textContent = cm.name || s.model || 'no model yet';
-  const until = sub.paid_until ? new Date(sub.paid_until + 'T12:00').toLocaleDateString([], {day: 'numeric', month: 'short', year: 'numeric'}) : '';
+  const until = sub.paid_until ? new Date(sub.paid_until + 'T12:00').toLocaleDateString(uiLocale(), {day: 'numeric', month: 'short', year: 'numeric'}) : '';
   $('#clPlan').innerHTML = sub.plan ? `<span class="dot" style="background:${sub.active ? '#44d62c' : '#ffb224'}"></span><b>${esc(sub.plan)}</b>`
       + `<span class="muted">· ${until ? 'paid until ' + esc(until) : esc(sub.status)}</span>`
     : '<span class="dot" style="background:#9a9aa3"></span>No plan found';
   $('#clPlan').title = sub.plan ? `Claude ${sub.plan} · ${sub.status} · ${sub.billing || ''}${sub.since ? ' since ' + sub.since : ''} · extra usage ${sub.extra_usage ? 'on' : 'off'}`
     + (until ? ' · paid until = next monthly renewal (estimated from the start date)' : '') : '';
-  $('#clUpdated').textContent = `updated ${new Date().toLocaleTimeString()}${s.last ? ' · last reply ' + s.last : ''} · refreshes every 30 s`;
+  $('#clUpdated').textContent = `updated ${new Date().toLocaleTimeString(uiLocale())}${s.last ? ' · last reply ' + s.last : ''} · refreshes every 30 s`;
   $('#clTiles').innerHTML = CL_PERIODS.map(([k, label, prev]) => {
     const p = s.periods[k];
     return `<div class="cl-tile"><small>${label}</small><div class="v">${fmtTok(p.tokens)}</div>
@@ -2715,7 +2742,7 @@ function renderProfileCards() {
         ${p.weather_city ? `<span class="tag"><i class="bi bi-geo-alt me-1"></i>${esc(p.weather_city.split(',')[0])}</span>` : ''}
         ${p.stocks ? `<span class="tag"><i class="bi bi-graph-up me-1"></i>${esc(p.stocks)}</span>` : ''}
         ${p.music_on_idle ? `<span class="tag"><i class="bi bi-music-note-beamed me-1"></i>player after ${p.player_after_minutes || '—'} min</span>` : ''}
-        <div class="muted mt-2">Saved ${new Date(p.updated).toLocaleString()}</div>
+        <div class="muted mt-2">Saved ${new Date(p.updated).toLocaleString(uiLocale())}</div>
       </div>
       <div class="pf d-flex flex-wrap gap-2">
         ${on ? `<button type="button" class="btn btn-sm btn-acc" data-go="#tabKeys"><i class="bi bi-pencil me-1"></i>Edit keys</button>
@@ -3039,7 +3066,7 @@ async function loadLogs(pageNo) {
       <tbody>${d.results.map(l => `
         <tr class="log-row" data-id="${l.id}">
           <td><i class="bi bi-chevron-right chev"></i></td>
-          <td class="mono small text-nowrap">${new Date(l.created_at).toLocaleString()}</td>
+          <td class="mono small text-nowrap">${new Date(l.created_at).toLocaleString(uiLocale())}</td>
           <td>${logChip(l)}</td>
           <td class="text-nowrap">${logAction(l)}</td>
           <td class="text-nowrap">${logClient(l)}</td>
@@ -3334,7 +3361,7 @@ function vaultFill(e) {                              // e = a full entry, or nul
   $('#vaultFields').innerHTML = '';
   (e ? e.fields : []).forEach(vaultFieldRow);
   $('#vaultDelBtn').classList.toggle('d-none', !e);
-  $('#vaultStamp').textContent = e ? `Changed ${new Date(e.updated_at).toLocaleString()} · added ${new Date(e.created_at).toLocaleDateString()}` : '';
+  $('#vaultStamp').textContent = e ? `Changed ${new Date(e.updated_at).toLocaleString(uiLocale())} · added ${new Date(e.created_at).toLocaleDateString(uiLocale())}` : '';
   vaultMeter(); vaultRender();
   if (!e) f.title.focus();
 }
@@ -3612,7 +3639,7 @@ function renderServices() {
       <td class="text-nowrap">${s.reported ? agoText(s.ago_ms) + svcResult(s) : '—'}</td></tr>`).join('');
   $('#svcNote').textContent = d.live ? `deck up ${Math.floor(d.uptime_ms / 3600000)} h ${Math.floor(d.uptime_ms / 60000) % 60} min · counts since the last restart`
     : (d.error ? 'Deck not answering: ' + d.error : '');
-  $('#svcSeen').textContent = d.live ? 'seen ' + new Date().toLocaleTimeString() : 'offline';
+  $('#svcSeen').textContent = d.live ? 'seen ' + new Date().toLocaleTimeString(uiLocale()) : 'offline';
 }
 async function loadServices(quiet) {
   if (!device) return;

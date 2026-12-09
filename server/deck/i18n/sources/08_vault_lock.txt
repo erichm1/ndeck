@@ -1,0 +1,57 @@
+# The deck's lock state (top bar) and the rest of the Vault tab.
+# en || pt-BR || es || fr || de || it || ja || zh
+The deck has not called this manager for a minute: it is off, or not on this network || O deck não chama este gerenciador há um minuto: está desligado ou fora desta rede || El deck lleva un minuto sin llamar a este gestor: está apagado o no está en esta red || Le deck n'a pas contacté ce gestionnaire depuis une minute : il est éteint ou hors de ce réseau || Das Deck hat diesen Manager seit einer Minute nicht kontaktiert: Es ist aus oder nicht in diesem Netzwerk || Il deck non contatta questo manager da un minuto: è spento o non è su questa rete || デッキから 1 分間このマネージャーへの接続がありません: 電源が切れているか、このネットワークにいません || 设备已一分钟未联系此管理器：它已关闭或不在此网络中
+Nobody is logged in: the deck is locked || Ninguém está conectado: o deck está bloqueado || No hay nadie con la sesión iniciada: el deck está bloqueado || Personne n'est connecté : le deck est verrouillé || Niemand ist angemeldet: Das Deck ist gesperrt || Nessuno ha effettuato l'accesso: il deck è bloccato || 誰もログインしていません: デッキはロック中です || 无人登录：设备已锁定
+Unlocked by {1}. It locks when you log out. || Desbloqueado por {1}. Ele bloqueia quando você sai. || Desbloqueado por {1}. Se bloquea al cerrar sesión. || Déverrouillé par {1}. Il se verrouille quand vous vous déconnectez. || Entsperrt von {1}. Es sperrt sich, wenn du dich abmeldest. || Sbloccato da {1}. Si blocca quando esci. || {1} がロック解除しました。ログアウトするとロックされます。 || 由 {1} 解锁。退出登录时会锁定。
+Welcome, {1}. Your deck is ready. || Bem-vindo, {1}. Seu deck está pronto. || Hola, {1}. Tu deck está listo. || Bienvenue, {1}. Votre deck est prêt. || Willkommen, {1}. Dein Deck ist bereit. || Benvenuto, {1}. Il tuo deck è pronto. || ようこそ、{1} さん。デッキの準備ができました。 || 欢迎，{1}。你的设备已就绪。
+Your deck is ready. || Seu deck está pronto. || Tu deck está listo. || Votre deck est prêt. || Dein Deck ist bereit. || Il tuo deck è pronto. || デッキの準備ができました。 || 你的设备已就绪。
+Logged out || Desconectado || Sesión cerrada || Déconnecté || Abgemeldet || Disconnesso || ログアウトしました || 已退出登录
+# Vault
+Entry || Item || Entrada || Entrée || Eintrag || Voce || 項目 || 条目
+Pick an entry, or add one with New entry. || Escolha um item ou adicione um com Novo item. || Elige una entrada o añade una con Nueva entrada. || Choisissez une entrée ou ajoutez-en une avec Nouvelle entrée. || Wähle einen Eintrag oder füge einen mit Neuer Eintrag hinzu. || Scegli una voce o aggiungine una con Nuova voce. || 項目を選ぶか、「新しい項目」で追加してください。 || 选择一个条目，或用“新建条目”添加。
+Favourite || Favorito || Favorito || Favori || Favorit || Preferito || お気に入り || 收藏
+Title || Título || Título || Titre || Titel || Titolo || タイトル || 标题
+Username / login || Usuário / login || Usuario / inicio de sesión || Identifiant / login || Benutzername / Login || Nome utente / login || ユーザー名 / ログイン || 用户名 / 登录名
+Show / hide || Mostrar / ocultar || Mostrar / ocultar || Afficher / masquer || Zeigen / verbergen || Mostra / nascondi || 表示 / 非表示 || 显示 / 隐藏
+Generate a strong password || Gerar uma senha forte || Generar una contraseña segura || Générer un mot de passe fort || Starkes Passwort erzeugen || Genera una password sicura || 強力なパスワードを生成 || 生成强密码
+Address (URL) || Endereço (URL) || Dirección (URL) || Adresse (URL) || Adresse (URL) || Indirizzo (URL) || アドレス (URL) || 地址（URL）
+Open || Abrir || Abrir || Ouvrir || Öffnen || Apri || 開く || 打开
+Folder || Pasta || Carpeta || Dossier || Ordner || Cartella || フォルダー || 文件夹
+Notes || Notas || Notas || Notes || Notizen || Note || メモ || 备注
+More fields || Mais campos || Más campos || Plus de champs || Weitere Felder || Altri campi || その他のフィールド || 更多字段
+Add a field || Adicionar um campo || Añadir un campo || Ajouter un champ || Feld hinzufügen || Aggiungi un campo || フィールドを追加 || 添加字段
+Delete || Excluir || Eliminar || Supprimer || Löschen || Elimina || 削除 || 删除
+Close || Fechar || Cerrar || Fermer || Schließen || Chiudi || 閉じる || 关闭
+Login || Login || Inicio de sesión || Identifiant || Login || Login || ログイン || 登录信息
+Payment card || Cartão de pagamento || Tarjeta de pago || Carte de paiement || Zahlungskarte || Carta di pagamento || 支払いカード || 支付卡
+Server || Servidor || Servidor || Serveur || Server || Server || サーバー || 服务器
+Secure note || Nota segura || Nota segura || Note sécurisée || Sichere Notiz || Nota sicura || セキュアメモ || 安全笔记
+Other || Outro || Otro || Autre || Sonstiges || Altro || その他 || 其他
+Plug in your NDeck || Conecte seu NDeck || Conecta tu NDeck || Branchez votre NDeck || Schließe dein NDeck an || Collega il tuo NDeck || NDeck を接続してください || 请连接你的 NDeck
+On your deck's screen now · expires in {1} || Na tela do seu deck agora · expira em {1} || En la pantalla de tu deck ahora · caduca en {1} || Sur l'écran de votre deck · expire dans {1} || Jetzt auf dem Bildschirm deines Decks · läuft ab in {1} || Ora sullo schermo del tuo deck · scade tra {1} || デッキの画面に表示中 · 残り {1} || 已显示在设备屏幕上 · {1} 后过期
+On your deck's screen now · expires in {1} · {2} tries left || Na tela do seu deck agora · expira em {1} · restam {2} tentativas || En la pantalla de tu deck ahora · caduca en {1} · quedan {2} intentos || Sur l'écran de votre deck · expire dans {1} · {2} essais restants || Jetzt auf dem Bildschirm deines Decks · läuft ab in {1} · noch {2} Versuche || Ora sullo schermo del tuo deck · scade tra {1} · {2} tentativi rimasti || デッキの画面に表示中 · 残り {1} · あと {2} 回 || 已显示在设备屏幕上 · {1} 后过期 · 剩余 {2} 次
+Type it on your deck: its keypad opened by itself · expires in {1} || Digite no seu deck: o teclado abriu sozinho · expira em {1} || Escríbelo en tu deck: su teclado se abrió solo · caduca en {1} || Tapez-le sur votre deck : son pavé s'est ouvert tout seul · expire dans {1} || Gib ihn auf deinem Deck ein: Das Tastenfeld hat sich von selbst geöffnet · läuft ab in {1} || Digitalo sul tuo deck: il tastierino si è aperto da solo · scade tra {1} || デッキで入力してください: キーパッドが自動で開きました · 残り {1} || 在设备上输入：数字键盘已自动打开 · {1} 后过期
+Type it on your deck: its keypad opened by itself · expires in {1} · {2} tries left || Digite no seu deck: o teclado abriu sozinho · expira em {1} · restam {2} tentativas || Escríbelo en tu deck: su teclado se abrió solo · caduca en {1} · quedan {2} intentos || Tapez-le sur votre deck : son pavé s'est ouvert tout seul · expire dans {1} · {2} essais restants || Gib ihn auf deinem Deck ein: Das Tastenfeld hat sich von selbst geöffnet · läuft ab in {1} · noch {2} Versuche || Digitalo sul tuo deck: il tastierino si è aperto da solo · scade tra {1} · {2} tentativi rimasti || デッキで入力してください: キーパッドが自動で開きました · 残り {1} · あと {2} 回 || 在设备上输入：数字键盘已自动打开 · {1} 后过期 · 剩余 {2} 次
+The code expired: ask for a new one. || O código expirou: peça um novo. || El código caducó: pide uno nuevo. || Le code a expiré : demandez-en un nouveau. || Der Code ist abgelaufen: Fordere einen neuen an. || Il codice è scaduto: chiedine uno nuovo. || コードの期限が切れました。新しいコードを要求してください。 || 代码已过期：请重新获取。
+Locks in {1} without use || Tranca em {1} sem uso || Se bloquea en {1} sin uso || Se verrouille dans {1} sans utilisation || Sperrt sich in {1} ohne Nutzung || Si blocca tra {1} senza utilizzo || 未使用のまま {1} でロック || {1} 内无操作将锁定
+Vault locked || Cofre trancado || Bóveda bloqueada || Coffre verrouillé || Tresor gesperrt || Cassaforte bloccata || 保管庫をロックしました || 保险库已锁定
+Every kind || Todos os tipos || Todos los tipos || Tous les types || Alle Arten || Tutti i tipi || すべての種類 || 所有类型
+Copy the username || Copiar o usuário || Copiar el usuario || Copier l'identifiant || Benutzernamen kopieren || Copia il nome utente || ユーザー名をコピー || 复制用户名
+Copy the password || Copiar a senha || Copiar la contraseña || Copier le mot de passe || Passwort kopieren || Copia la password || パスワードをコピー || 复制密码
+Nothing matches. || Nada corresponde. || No hay coincidencias. || Aucun résultat. || Nichts passt. || Nessun risultato. || 一致するものはありません。 || 没有匹配项。
+The Vault is empty: add your first entry. || O Cofre está vazio: adicione o primeiro item. || La Bóveda está vacía: añade tu primera entrada. || Le Coffre est vide : ajoutez votre première entrée. || Der Tresor ist leer: Füge deinen ersten Eintrag hinzu. || La Cassaforte è vuota: aggiungi la prima voce. || 保管庫は空です。最初の項目を追加してください。 || 保险库是空的：添加你的第一个条目。
+Password copied || Senha copiada || Contraseña copiada || Mot de passe copié || Passwort kopiert || Password copiata || パスワードをコピーしました || 密码已复制
+Username copied || Usuário copiado || Usuario copiado || Identifiant copié || Benutzername kopiert || Nome utente copiato || ユーザー名をコピーしました || 用户名已复制
+Value || Valor || Valor || Valeur || Wert || Valore || 値 || 值
+Hidden (like a password) || Oculto (como uma senha) || Oculto (como una contraseña) || Masqué (comme un mot de passe) || Verborgen (wie ein Passwort) || Nascosto (come una password) || 非表示 (パスワードのように) || 隐藏（像密码一样）
+Only http:// and https:// addresses open || Só endereços http:// e https:// abrem || Solo se abren direcciones http:// y https:// || Seules les adresses http:// et https:// s'ouvrent || Nur http://- und https://-Adressen werden geöffnet || Si aprono solo indirizzi http:// e https:// || 開けるのは http:// と https:// のアドレスだけです || 只能打开 http:// 和 https:// 地址
+Copied || Copiado || Copiado || Copié || Kopiert || Copiato || コピーしました || 已复制
+Weak || Fraca || Débil || Faible || Schwach || Debole || 弱い || 弱
+Fair || Razoável || Aceptable || Moyen || Mittel || Discreta || 普通 || 一般
+Strong || Forte || Fuerte || Fort || Stark || Forte || 強い || 强
+Very strong || Muito forte || Muy fuerte || Très fort || Sehr stark || Molto forte || 非常に強い || 非常强
+{1} · about {2} bits || {1} · cerca de {2} bits || {1} · unos {2} bits || {1} · environ {2} bits || {1} · etwa {2} Bit || {1} · circa {2} bit || {1} · 約 {2} ビット || {1} · 约 {2} 位
+Saved || Salvo || Guardado || Enregistré || Gespeichert || Salvato || 保存しました || 已保存
+Added to the Vault || Adicionado ao Cofre || Añadido a la Bóveda || Ajouté au Coffre || Zum Tresor hinzugefügt || Aggiunto alla Cassaforte || 保管庫に追加しました || 已添加到保险库
+Delete "{1}" from the Vault? This can't be undone. || Excluir "{1}" do Cofre? Isso não pode ser desfeito. || ¿Eliminar "{1}" de la Bóveda? No se puede deshacer. || Supprimer « {1} » du Coffre ? C'est irréversible. || „{1}“ aus dem Tresor löschen? Das lässt sich nicht rückgängig machen. || Eliminare "{1}" dalla Cassaforte? Non si può annullare. || 「{1}」を保管庫から削除しますか？元に戻せません。 || 要从保险库删除“{1}”吗？此操作无法撤销。
+Deleted || Excluído || Eliminado || Supprimé || Gelöscht || Eliminato || 削除しました || 已删除
