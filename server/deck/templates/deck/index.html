@@ -521,6 +521,7 @@
   .wp-busy { position: absolute; right: 10px; top: 10px; }
 .log-client.desktop { color: #7cc4ff; border-color: rgba(124,196,255,.35); }
 .log-client.phone { color: var(--acc); border-color: rgba(68,214,44,.35); }
+.log-client.api { color: #ff8a3d; border-color: rgba(255,138,61,.4); }
   /* ---- Vault (admins): the green neon locker, like the deck's ---- */
   .vault-premium { font-size: 10px; padding: 2px 8px; border-radius: 20px; vertical-align: middle; letter-spacing: .08em;
                    background: linear-gradient(90deg, #39ff6a, #1c9c3a); color: #04130a; font-weight: 800; }
@@ -3056,8 +3057,9 @@ function logChip(l) {
 const LOG_CLIENT = {desktop: ['bi-display', 'Web panel', 'D'], phone: ['bi-phone', 'Phone', 'P']};
 function logClient(l) {
   const c = LOG_CLIENT[l.client];
-  return c ? `<span class="tag log-client ${esc(l.client)}" title="Called from the ${c[1].toLowerCase()}"><i class="bi ${c[0]} me-1"></i>${c[1]}</span>`
-           : `<span class="muted small" title="The admin, a script or the manager by itself">${esc(l.source)}</span>`;
+  if (c) return `<span class="tag log-client ${esc(l.client)}" title="Called from the ${c[1].toLowerCase()}"><i class="bi ${c[0]} me-1"></i>${c[1]}</span>`;
+  if (l.source === 'api') return `<span class="tag log-client api" title="Called through the manager's API: a script, or the manager by itself"><i class="bi bi-cpu me-1"></i>API</span>`;
+  return `<span class="muted small" title="The admin, a script or the manager by itself">${esc(l.source)}</span>`;
 }
 function logAction(l) {
   const d = l.details || {};
