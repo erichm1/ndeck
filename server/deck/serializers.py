@@ -161,7 +161,7 @@ class DeviceSerializer(serializers.ModelSerializer):
     class Meta:
         model = Device
         fields = ["id", "name", "host", "api_key", "pc_url", "idle_minutes", "weather_city",
-                  "latitude", "longitude", "fahrenheit", "icons_only", "theme", "stocks", "stock_range", "music_on_idle", "player_after_minutes", "claude_on_idle", "matrix_on_idle", "page_count",
+                  "latitude", "longitude", "fahrenheit", "icons_only", "theme", "stocks", "stock_range", "music_on_idle", "player_after_minutes", "claude_on_idle", "matrix_seconds", "page_count",
                   "wallpaper_keys", "wallpaper_clock", "key_opacity", "firmware_auto_update",
                   "active_profile", "active_profile_name", "optimize", "last_status", "last_seen", "last_sync"]
         read_only_fields = ["latitude", "longitude", "active_profile", "last_status", "last_seen", "last_sync"]
@@ -228,10 +228,10 @@ class ProfileSerializer(serializers.ModelSerializer):
         fields = ["id", "name", "description", "theme", "theme_name", "icons_only", "idle_minutes", "fahrenheit",
                   "weather_city", "stocks", "stock_range", "stock_range_name", "button_count", "page_count",
                   "page_names", "active_on", "music_on_idle", "player_after_minutes", "claude_on_idle",
-                  "matrix_on_idle", "updated"]
+                  "matrix_seconds", "updated"]
         read_only_fields = ["theme", "icons_only", "idle_minutes", "fahrenheit", "weather_city", "stocks",
                             "stock_range", "music_on_idle", "player_after_minutes", "claude_on_idle",
-                            "matrix_on_idle", "updated"]
+                            "matrix_seconds", "updated"]
 
 
 class PressSerializer(serializers.Serializer):

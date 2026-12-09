@@ -336,3 +336,66 @@ class KeypadTests(VaultBase):
         self.ask()                                         # "New code": the deck shows its keypad again
         self.assertNotEqual(lock.board_state()["vn"], first)
         self.assertGreater(lock.board_state()["vn"], 0)
+
+
+class LaunchTests(VaultBase):
+    """Launch (autologin.py): open the entry's site and type the login there; the manager types only
+    into a browser page that is not the web panel."""
+
+    def setUp(self):
+        super().setUp()
+        self.open_vault()
+        r = self.post("entries/", {"title": "Mail", "username": "boss@example.com", "password": "s3cr€t!",
+                                   "url": "mail.example.com"})
+        self.id = r.json()["id"]
+
+    def test_launch_types_the_login_into_the_browser(self):
+        from . import autologin
+        typed, pressed = [], []
+        shown = iter([("chrome.exe", "NDeck Manager - Google Chrome")] * 3 + [("chrome.exe", "Mail - Sign in")] * 200)
+        with mock.patch.object(autologin, "supported", return_value=True), \
+             mock.patch.object(autologin, "webbrowser") as wb, \
+             mock.patch.object(autologin, "_foreground", side_effect=lambda: next(shown)), \
+             mock.patch.object(autologin, "_type_text", side_effect=typed.append), \
+             mock.patch.object(autologin, "_press", side_effect=pressed.append), \
+             mock.patch.object(autologin.time, "sleep"), \
+             mock.patch.object(autologin, "MIN_DELAY", 0), mock.patch.object(autologin, "SETTLE", 0), \
+             mock.patch.object(autologin.threading, "Thread", side_effect=lambda target, args, daemon: mock.Mock(start=lambda: target(*args))):
+            r = self.post(f"entries/{self.id}/launch/", {"delay": 0})
+        self.assertEqual(r.status_code, 202, r.content)
+        wb.open.assert_called_once_with("https://mail.example.com", new=2)
+        self.assertEqual(typed, ["boss@example.com", "s3cr€t!"])
+        self.assertEqual(pressed, [autologin.VK_TAB, autologin.VK_RETURN])
+        st = self.get(f"launch/{r.json()['job']}/").json()
+        self.assertEqual(st["state"], "done")
+        self.assertNotIn("s3cr", str(st))
+
+    def test_never_types_into_the_panel_or_another_program(self):
+        from . import autologin
+        for front in (("chrome.exe", "NDeck Manager - Google Chrome"), ("discord.exe", "Discord"), ("", "")):
+            with mock.patch.object(autologin, "_foreground", return_value=front), \
+                 mock.patch.object(autologin, "EXTRA_WAIT", 0), mock.patch.object(autologin.time, "sleep"):
+                self.assertFalse(autologin._wait_for_page(autologin.time.monotonic(), 0), front)
+
+    def test_only_web_addresses(self):
+        from . import autologin
+        self.assertEqual(autologin.clean_url("example.com/login"), "https://example.com/login")
+        for bad in ("", "javascript:alert(1)", "file:///C:/Windows/System32/calc.exe", "C:\\x.exe", "ftp://x.com"):
+            with self.assertRaises(autologin.LaunchError, msg=bad):
+                autologin.clean_url(bad)
+
+    def test_needs_an_open_vault_and_the_panel(self):
+        self.post("lock/")
+        self.assertEqual(self.post(f"entries/{self.id}/launch/").status_code, 423)
+        self.open_vault()
+        r = self.c.post(f"/api/vault/entries/{self.id}/launch/", {}, format="json")      # no panel header
+        self.assertEqual(r.status_code, 403)
+        self.assertEqual(self.post("entries/99999/launch/").status_code, 404)
+
+    def test_an_entry_without_an_address(self):
+        from . import autologin
+        r = self.post("entries/", {"title": "Note", "username": "x", "password": "y"})
+        with mock.patch.object(autologin, "supported", return_value=True):
+            r = self.post(f"entries/{r.json()['id']}/launch/")
+        self.assertEqual(r.status_code, 400)
+        self.assertIn("no address", r.json()["error"])

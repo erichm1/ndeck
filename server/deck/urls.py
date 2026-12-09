@@ -1,7 +1,7 @@
 from django.urls import include, path
 from rest_framework.routers import DefaultRouter
 
-from . import auth_views, remote, vault_views, views
+from . import auth_views, remote, user_profile, vault_views, views
 
 router = DefaultRouter()
 router.register("devices", views.DeviceViewSet)
@@ -31,6 +31,9 @@ urlpatterns = [
     path("recover/", auth_views.recover_view, name="recover"),
     path("reset/", auth_views.reset_view, name="reset"),
     path("api/lock/", views.lock_state),
+    path("api/me/", user_profile.me),                           # Profile & settings (user_profile.py)
+    path("api/me/password/", user_profile.change_password),
+    path("api/me/sign-out-others/", user_profile.sign_out_others),
     path("api/password/", views.password),          # random password, shown here and on the deck (passgen.py)
     # Vault (admins, this PC only, deck plugged in): see vault.py
     path("api/vault/", vault_views.status),
@@ -39,12 +42,17 @@ urlpatterns = [
     path("api/vault/lock/", vault_views.lock_vault),
     path("api/vault/entries/", vault_views.entries),
     path("api/vault/entries/<int:pk>/", vault_views.entry),
+    path("api/vault/entries/<int:pk>/launch/", vault_views.launch),       # open the site and type the login
+    path("api/vault/launch/<str:job>/", vault_views.launch_state),
     path("api/board/vault/", vault_views.board_vault),       # the deck's keypad (X-Api-Key)
     path("api/board/lock/", views.board_lock),
     path("api/board/firmware/", views.board_firmware),
     path("api/board/optimize/", views.board_optimize),
     path("api/board/wallpaper/<str:slot>/", views.board_wallpaper),
     path("api/wallpapers/clear/", views.wallpaper_clear),
+    path("api/wallpaper-presets/", views.wallpaper_presets),                       # ready-made pictures
+    path("api/wallpaper-presets/<slug:preset_id>.png", views.wallpaper_preset_png),
+    path("api/wallpaper-presets/<slug:preset_id>/add/", views.wallpaper_preset_add),
     path("api/meta/", views.meta),
     path("api/icons/", views.icon_search),
     path("api/icons/<str:name>.png", views.icon_png),

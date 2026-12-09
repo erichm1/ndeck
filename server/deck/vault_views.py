@@ -9,6 +9,9 @@ POST   /api/board/vault/           code=123456 (the deck, X-Api-Key): typed on i
 POST   /api/vault/lock/            closes it
 GET    /api/vault/entries/         every entry (no passwords)          POST: a new one
 GET    /api/vault/entries/<id>/    one entry, with its password         PUT / PATCH: change it, DELETE
+POST   /api/vault/entries/<id>/launch/   {"submit": true, "delay": 4}: open its address and type the
+                                   login there (autologin.py)  -> {"job": id}
+GET    /api/vault/launch/<job>/    how that went: opening, waiting, typing, done or failed
 """
 import functools
 import logging
@@ -86,7 +89,7 @@ def status(request):
     waiting = vault.pending(session.session_key) if admin and online and session.session_key and not is_open else None
     return Response({"admin": admin, "deck_online": online, "open": is_open,
                      "open_s": max(0, int(vault.open_until(session) - time.time())) if is_open else 0,
-                     "minutes": vault.minutes(),
+                     "minutes": vault.minutes(session),
                      "code_s": waiting["s"] if waiting else 0, "code_tries": waiting["tries"] if waiting else 0,
                      "code_via": waiting["via"] if waiting else "",
                      "pc_code": waiting["code"] if waiting else "",      # via "pc": the code to type on the deck
@@ -130,7 +133,7 @@ def unlock(request):
     vault.open_for(session)
     _push(session)                            # the code leaves the deck, the green locker shows
     log.info("vault: opened by %s", user.get_username())
-    return Response({"result": "Vault open", "open": True, "open_s": vault.minutes() * 60})
+    return Response({"result": "Vault open", "open": True, "open_s": vault.minutes(session) * 60})
 
 
 @vault_api(["POST"])
@@ -181,6 +184,48 @@ def entry(request, pk):
         return Response(vault.as_dict(e, full=True))
     except vault.VaultError as err:
         return _fail(err)
+
+
+@vault_api(["POST"])
+def launch(request, pk):
+    """Open the entry's website in the default browser and type its username and password there."""
+    from . import autologin
+    g = _guard(request)
+    if isinstance(g, Response):
+        return g
+    user, _ = g
+    e = VaultEntry.objects.filter(owner=user, pk=pk).first()
+    if e is None:
+        return Response({"error": "No such entry"}, status=404)
+    try:
+        values = vault.unseal(e.data)
+        job = autologin.start(values.get("url", ""), values.get("username", ""), values.get("password", ""),
+                              submit=bool(request.data.get("submit", True)),
+                              delay=_int(request.data.get("delay"), autologin.DEFAULT_DELAY))
+    except autologin.LaunchError as err:
+        return Response({"error": str(err)}, status=400)
+    except vault.VaultError as err:
+        return _fail(err)
+    log.info("vault: launch of entry %s by %s", e.pk, user)
+    return Response({"job": job}, status=202)
+
+
+@vault_api(["GET"])
+def launch_state(request, job):
+    from . import autologin
+    g = _guard(request, need_open=False)
+    if isinstance(g, Response):
+        return g
+    st = autologin.state(job)
+    return Response(st or {"state": "unknown", "message": "no such launch (they are kept 5 minutes)"},
+                    status=200 if st else 404)
+
+
+def _int(v, default):
+    try:
+        return int(v)
+    except (TypeError, ValueError):
+        return default
 
 
 @api_view(["POST"])

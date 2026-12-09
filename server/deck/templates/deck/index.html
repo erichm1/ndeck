@@ -500,6 +500,11 @@
   .wp-add { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 210px;
             border: 1px dashed #3a3a40; border-radius: 12px; color: #9a9aa2; cursor: pointer; background: transparent; }
   .wp-add:hover { border-color: var(--acc); color: var(--acc); }
+  .wp-preset-h { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: #9a9aa3; margin: 14px 0 10px; }
+  .wp-preset-h:first-child { margin-top: 0; }
+  .wp-preset-grid { grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); }
+  .wp-preset { padding: 0; text-align: left; color: inherit; width: 100%; }
+  .wp-preset .bi-plus-lg { color: var(--acc); }
   .wp-add.drag { border-color: var(--acc); background: var(--acc-dim); }
   .wp-stage { position: relative; width: 100%; max-width: 640px; aspect-ratio: 4 / 3; border-radius: 14px; overflow: hidden;
               background: #000; border: 8px solid #1b1b1f; box-shadow: 0 10px 30px rgba(0,0,0,.5); }
@@ -546,6 +551,13 @@
                        background: #181418; color: #a8ffbe; border: 1px solid rgba(57,255,106,.35); flex: none; }
   .vault-item .vi-main { min-width: 0; flex: 1; }
   .vault-item .vi-sub { font-size: 12px; }
+  .vault-launch { color: var(--acc); }
+  .me-tabs .nav-link { color: #cfcfd4; border-radius: 9px; padding: 6px 12px; }
+  .me-tabs .nav-link.active { background: var(--acc-dim); color: var(--acc); }
+  .me-h { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: #9a9aa3; }
+  .me-color { width: 28px; height: 28px; border-radius: 50%; border: 2px solid transparent; padding: 0; }
+  .me-color.sel { border-color: #fff; box-shadow: 0 0 0 2px var(--acc); }
+  .vault-launch:hover { color: #000; background: var(--acc); border-color: var(--acc); }
   .vault-mono { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; }
   .vault-meter { height: 4px; border-radius: 2px; background: #2a2a30; overflow: hidden; }
   .vault-meter > div { height: 100%; transition: width .2s; }
@@ -598,6 +610,7 @@
           <span class="tb-avatar">{{ user.get_username|slice:":1" }}</span><span id="whoami" class="d-none d-md-inline">{{ user.get_username }}</span><i class="bi bi-chevron-down small"></i></button>
         <div class="dropdown-menu dropdown-menu-end">
           <span class="dropdown-item-text small muted">Logged in as <b>{{ user.get_username }}</b><br>The deck locks when you log out.</span>
+          <a class="dropdown-item" href="#" id="btnMe"><i class="bi bi-person-gear me-2"></i>Profile &amp; settings</a>
           {% if user.is_staff %}<a class="dropdown-item" href="/admin/" target="_blank"><i class="bi bi-gear me-2"></i>Admin</a>{% endif %}
           <div class="dropdown-divider"></div>
           <form method="post" action="/logout/" class="px-2">{% csrf_token %}
@@ -974,9 +987,11 @@
           <div class="form-check form-switch mb-2"><input class="form-check-input" type="checkbox" role="switch" name="claude_on_idle" id="claudeIdle">
             <label class="form-check-label" for="claudeIdle">Show Claude Code usage on the <b>clock screen</b>
               <div class="muted">tokens in the current 5-hour block, when it resets, and today's totals, in turn with the forecast, stocks and music</div></label></div>
-          <div class="form-check form-switch mb-2"><input class="form-check-input" type="checkbox" role="switch" name="matrix_on_idle" id="matrixIdle">
-            <label class="form-check-label" for="matrixIdle"><b>Matrix</b> screen saver over the clock screen
-              <div class="muted">green falling characters take the whole screen for 20 s after the last card (after Claude Code), then the clock comes back; a tap brings the deck back</div></label></div>
+          <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+            <label class="form-label mb-0" for="matrixIdle"><b>Matrix</b> screen saver over the clock screen</label>
+            <select class="form-select form-select-sm w-auto" name="matrix_seconds" id="matrixIdle">
+              <option value="0">Disabled</option><option value="30">30 s</option><option value="60">1 min</option><option value="180">3 min</option></select>
+            <div class="muted w-100">green falling characters take the whole screen for this long after the last card (after Claude Code), then the clock comes back; a tap brings the deck back</div></div>
           <div id="claudePreview" class="muted">Loading…</div>
           <button type="button" class="btn btn-ghost btn-sm mt-2" data-go-tab="#tabClaude"><i class="bi bi-asterisk me-1 cl-spark"></i>Full Claude view</button>
           <div class="muted mt-2 small"><i class="bi bi-shield-lock me-1"></i>This manager reads Claude Code's logs on this PC (~/.claude/projects). Only the totals go to the deck, on your network; nothing is sent anywhere else.</div>
@@ -1404,7 +1419,8 @@
           <div class="muted small mb-2" id="vaultMeterTxt"></div>
           <label class="form-label">Address (URL)</label>
           <div class="input-group input-group-sm mb-2"><input name="url" class="form-control" maxlength="500" placeholder="https://">
-            <button type="button" class="btn btn-ghost" id="vaultOpenUrl" title="Open"><i class="bi bi-box-arrow-up-right"></i></button></div>
+            <button type="button" class="btn btn-ghost" id="vaultOpenUrl" title="Open"><i class="bi bi-box-arrow-up-right"></i></button>
+            <button type="button" class="btn btn-ghost vault-launch" id="vaultLaunchBtn" title="Launch: open the site and log in with this username and password"><i class="bi bi-rocket-takeoff me-1"></i>Launch</button></div>
           <label class="form-label">Folder</label><input name="folder" class="form-control form-control-sm mb-2" maxlength="60" list="vaultFolders">
           <datalist id="vaultFolders"></datalist>
           <label class="form-label">Notes</label><textarea name="notes" class="form-control form-control-sm mb-2" rows="3" maxlength="5000"></textarea>
@@ -1433,6 +1449,7 @@
       <div class="modal-body">
         <ul class="nav nav-pills ap-tabs mb-3" role="tablist">
           <li class="nav-item"><button class="nav-link active" data-ap="games" type="button"><i class="bi bi-controller me-1"></i>Game templates</button></li>
+          <li class="nav-item"><button class="nav-link" data-ap="stream" type="button"><i class="bi bi-broadcast me-1"></i>Streaming &amp; media</button></li>
           <li class="nav-item"><button class="nav-link" data-ap="work" type="button"><i class="bi bi-briefcase me-1"></i>Work templates</button></li>
           <li class="nav-item"><button class="nav-link" data-ap="profile" type="button"><i class="bi bi-person-badge me-1"></i>From a profile</button></li>
           <li class="nav-item"><button class="nav-link" data-ap="paste" type="button"><i class="bi bi-clipboard me-1"></i>Paste</button></li>
@@ -1441,6 +1458,10 @@
         <div data-ap-pane="games">
           <p class="muted small mb-2">Each game's default keys. Pick one, then change any key in the editor (your bindings may differ).</p>
           <div class="tpl-grid" id="tplGrid"><div class="muted">Loading…</div></div>
+        </div>
+        <div data-ap-pane="stream" class="d-none">
+          <p class="muted small mb-2">Players, streaming and calls. Browser players answer while their tab has the focus. The OBS page sends F13-F24: bind each key in OBS (Settings &gt; Hotkeys), then touch it on the deck.</p>
+          <div class="tpl-grid" id="tplStream"><div class="muted">Loading…</div></div>
         </div>
         <div data-ap-pane="work" class="d-none">
           <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
@@ -1493,6 +1514,112 @@
       <div class="modal-footer">
         <span class="muted small me-auto">Updates go over WiFi. Only the first one, which adds the second firmware slot, is by USB: <span class="mono">env\Scripts\python tools\flash.py</span>.</span>
         <button type="button" class="btn btn-ghost" data-bs-dismiss="modal">Close</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ================= Profile & settings (user_profile.py) ================= -->
+<div class="modal fade" id="meModal" tabindex="-1" aria-labelledby="meTitle" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title d-flex align-items-center gap-2" id="meTitle"><span class="tb-avatar" id="meAvatar">{{ user.get_username|slice:":1" }}</span>Profile &amp; settings
+          <span class="muted fs-6" data-no-t>{{ user.get_username }}</span></h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <ul class="nav nav-pills me-tabs mb-3" role="tablist">
+          <li class="nav-item"><button class="nav-link active" data-bs-toggle="pill" data-bs-target="#meAccount" type="button"><i class="bi bi-person me-1"></i>Account</button></li>
+          <li class="nav-item"><button class="nav-link" data-bs-toggle="pill" data-bs-target="#mePrefs" type="button"><i class="bi bi-sliders me-1"></i>Preferences</button></li>
+          <li class="nav-item"><button class="nav-link" data-bs-toggle="pill" data-bs-target="#meSecurity" type="button"><i class="bi bi-shield-lock me-1"></i>Security</button></li>
+          <li class="nav-item"><button class="nav-link" data-bs-toggle="pill" data-bs-target="#meNotify" type="button"><i class="bi bi-bell me-1"></i>Notifications</button></li>
+        </ul>
+        <form id="meForm" class="tab-content" autocomplete="off">
+          <div class="tab-pane fade show active" id="meAccount">
+            <div class="row g-3">
+              <div class="col-md-6"><label class="form-label">Username</label><input class="form-control" id="meUser" disabled data-no-t></div>
+              <div class="col-md-6"><label class="form-label">Email <span class="text-transform-none">(for "forgot password")</span></label>
+                <input class="form-control" name="email" type="email" maxlength="254" placeholder="you@example.com"></div>
+              <div class="col-12"><label class="form-label">Avatar colour</label>
+                <div class="d-flex flex-wrap align-items-center gap-2" id="meColors"></div></div>
+              <div class="col-12 muted small" id="meSince"></div>
+            </div>
+            <hr class="my-3">
+            <h6 class="me-h"><i class="bi bi-key me-1"></i>Change password</h6>
+            <div class="row g-2">
+              <div class="col-md-4"><input class="form-control" type="password" id="mePwOld" placeholder="Current password" autocomplete="current-password"></div>
+              <div class="col-md-4"><input class="form-control" type="password" id="mePwNew" placeholder="New password" autocomplete="new-password"></div>
+              <div class="col-md-4"><input class="form-control" type="password" id="mePwNew2" placeholder="New password again" autocomplete="new-password"></div>
+            </div>
+            <button type="button" class="btn btn-ghost btn-sm mt-2" id="mePwBtn"><i class="bi bi-check2 me-1"></i>Change password</button>
+          </div>
+          <div class="tab-pane fade" id="mePrefs">
+            <div class="row g-3">
+              <div class="col-md-6"><label class="form-label">Language of the web panel</label>
+                <select class="form-select" name="language" id="meLang"></select>
+                <div class="muted small mt-1">The same on every browser you log in from.</div></div>
+              <div class="col-md-6"><label class="form-label">Start in</label>
+                <select class="form-select" name="start_tab">
+                  <option value="profiles">Profiles</option><option value="keys">Keys</option><option value="macros">Macros</option>
+                  <option value="music">Music</option><option value="clock">Clock screen</option><option value="claude">Claude</option>
+                  <option value="wallpapers">Wallpapers</option><option value="device">Device</option><option value="logs">Logs</option></select></div>
+              <div class="col-md-6"><label class="form-label">Time format</label>
+                <select class="form-select" name="time_format">
+                  <option value="">As the language does</option><option value="24h">24-hour (14:30)</option><option value="12h">12-hour (2:30 PM)</option></select></div>
+              <div class="col-md-6"><label class="form-label d-flex" for="mePwLen">Password generator<span class="ms-auto text-transform-none"><b id="mePwLenVal">14</b> characters</span></label>
+                <input type="range" class="form-range" name="pw_length" id="mePwLen" min="8" max="14" step="1"></div>
+            </div>
+          </div>
+          <div class="tab-pane fade" id="meSecurity">
+            <div class="row g-3">
+              <div class="col-md-6"><label class="form-label">Vault locks after</label>
+                <select class="form-select" name="vault_minutes" id="meVaultMin"></select>
+                <div class="muted small mt-1">Minutes without using it. It also locks when the deck goes offline.</div></div>
+              <div class="col-md-6"><label class="form-label d-flex" for="meLaunchDelay">Vault Launch waits<span class="ms-auto text-transform-none"><b id="meLaunchVal">4</b> s</span></label>
+                <input type="range" class="form-range" name="vault_launch_delay" id="meLaunchDelay" min="2" max="15" step="1">
+                <div class="form-check form-switch mt-1"><input class="form-check-input" type="checkbox" role="switch" name="vault_launch_submit" id="meLaunchEnter">
+                  <label class="form-check-label small" for="meLaunchEnter">Press Enter after the password (log in at once)</label></div></div>
+            </div>
+            <hr class="my-3">
+            <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+              <h6 class="me-h mb-0"><i class="bi bi-laptop me-1"></i>Sessions</h6>
+              <span class="muted small" id="meSessions"></span>
+              <button type="button" class="btn btn-ghost btn-sm text-danger ms-auto" id="meSignOut"><i class="bi bi-box-arrow-right me-1"></i>Sign out other sessions</button>
+            </div>
+            <h6 class="me-h mt-3"><i class="bi bi-clock-history me-1"></i>Recent logins</h6>
+            <div class="table-responsive"><table class="table table-sm logs-table mb-0"><tbody id="meLogins"></tbody></table></div>
+          </div>
+          <div class="tab-pane fade" id="meNotify">
+            <p class="muted small">Errors always show. Choose which other messages pop up in the corner.</p>
+            <div class="form-check form-switch mb-2"><input class="form-check-input" type="checkbox" role="switch" name="notify_sync" id="meNSync">
+              <label class="form-check-label" for="meNSync"><b>Sync done</b><div class="muted small">pages and icons sent to the deck</div></label></div>
+            <div class="form-check form-switch mb-2"><input class="form-check-input" type="checkbox" role="switch" name="notify_deck" id="meNDeck">
+              <label class="form-check-label" for="meNDeck"><b>Deck offline or back</b><div class="muted small">when the deck stops answering, and when it is back</div></label></div>
+            <div class="form-check form-switch mb-2"><input class="form-check-input" type="checkbox" role="switch" name="notify_firmware" id="meNFw">
+              <label class="form-check-label" for="meNFw"><b>Firmware updates</b><div class="muted small">an update finished on the deck</div></label></div>
+          </div>
+        </form>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-ghost" data-bs-dismiss="modal">Close</button>
+        <button type="button" class="btn btn-acc" id="meSave"><i class="bi bi-check2 me-1"></i>Save</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ================= ready-made wallpapers (wallpaper_presets.py) ================= -->
+<div class="modal fade" id="wpPresetModal" tabindex="-1" aria-labelledby="wpPresetTitle" aria-hidden="true">
+  <div class="modal-dialog modal-xl modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="wpPresetTitle"><i class="bi bi-palette me-2" style="color:var(--acc)"></i>Wallpaper presets</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <p class="small muted">Pick one to add it to your wallpapers. Then format it and choose where the deck shows it, like a picture you upload.</p>
+        <div id="wpPresetBody"><div class="muted">Loading…</div></div>
       </div>
     </div>
   </div>
@@ -1625,6 +1752,10 @@ const KEY_LABELS = {CTRL:'Ctrl', RCTRL:'Right Ctrl', SHIFT:'Shift', RSHIFT:'Righ
 const keyLabel = k => KEY_LABELS[k] || (k.length === 1 ? k.toUpperCase() : k);
 // dates and times in the language chosen in the panel (the browser's own if the picker is missing)
 const uiLocale = () => (window.ndeckI18n ? ndeckI18n.locale() : undefined);
+// 24-hour or 12-hour times (Profile & settings); {} = as the language does
+const uiTimeOpts = () => { const f = window.ndeckProfile && ndeckProfile.time_format; return f ? {hour12: f === '12h'} : {}; };
+// the messages a login turned off (Profile & settings > Notifications); errors always show
+const notify = kind => !window.ndeckProfile || ndeckProfile['notify_' + kind] !== false;
 const mediaLabel = m => m.replaceAll('_', ' ').toLowerCase().replace(/^\w/, c => c.toUpperCase());
 
 // ---------- devices ----------
@@ -1645,7 +1776,7 @@ function fillDeviceForms() {
   ['weather_city','idle_minutes','stock_range'].forEach(k => c[k].value = device[k] ?? '');
   c.fahrenheit.checked = device.fahrenheit;
   c.claude_on_idle.checked = !!device.claude_on_idle;
-  c.matrix_on_idle.checked = !!device.matrix_on_idle;
+  c.matrix_seconds.value = String(device.matrix_seconds || 0);
   $('#clIdle').checked = !!device.claude_on_idle;
   $('#musicForm').music_on_idle.checked = device.music_on_idle;
   $('#musicForm').player_after_minutes.value = device.player_after_minutes ?? 4;
@@ -1669,7 +1800,7 @@ $('#clockForm').onsubmit = async e => {
   e.preventDefault(); const f = e.target, btn = f.querySelector('.btn-acc'); btn.disabled = true;
   try { await api(`/api/devices/${device.id}/`, {method:'PATCH', json:{weather_city:f.weather_city.value, idle_minutes:+f.idle_minutes.value || 0,
           fahrenheit:f.fahrenheit.checked, stocks:getStockSlots().join(', '), stock_range:f.stock_range.value,
-          claude_on_idle:f.claude_on_idle.checked, matrix_on_idle:f.matrix_on_idle.checked}});
+          claude_on_idle:f.claude_on_idle.checked, matrix_seconds:+f.matrix_seconds.value}});
         toast('Clock screen saved - press "Sync to deck" to send it'); markDirty(); await loadDevices(device.id); }
   catch (err) { toast(err.message, true); }
   btn.disabled = false;
@@ -1972,7 +2103,8 @@ async function loadTemplates() {
   $('#tplGrid').innerHTML = templates.filter(t => (t.kind || 'game') === 'game').map(tplCard).join('');
   $$('[data-os]').forEach(b => b.classList.toggle('active', b.dataset.os === workOs));
   $('#tplWork').innerHTML = templates.filter(t => t.kind === 'work' && t.os === workOs).map(tplCard).join('');
-  $$('#tplGrid .tpl-card, #tplWork .tpl-card').forEach(c => {
+  $('#tplStream').innerHTML = templates.filter(t => t.kind === 'stream').map(tplCard).join('');
+  $$('#tplGrid .tpl-card, #tplWork .tpl-card, #tplStream .tpl-card').forEach(c => {
     c.onclick = () => { $$('.tpl-card.sel').forEach(x => x.classList.remove('sel')); c.classList.add('sel');
                         apChoice = {source: 'template', template: c.dataset.id}; apReady(); };
     c.ondblclick = () => { c.onclick(); $('#apAdd').click(); };
@@ -2297,7 +2429,7 @@ $('#btnSync').onclick = async () => {
   try { const r = await api(`/api/devices/${device.id}/sync/?source=web`, {method:'POST'});
         markDirty(false);
         if (r.warning) toast(r.warning, true);
-        else toast(`Synced ${r.pages} pages, ${r.icons} icons` + (r.icons_sent ? ` (${r.icons_sent} new, ${fmtB(r.icon_bytes)})` : ' (icons unchanged)')
+        else if (notify('sync')) toast(`Synced ${r.pages} pages, ${r.icons} icons` + (r.icons_sent ? ` (${r.icons_sent} new, ${fmtB(r.icon_bytes)})` : ' (icons unchanged)')
                    + (r.wallpapers_downloading?.length ? `. The deck is downloading the ${r.wallpapers_downloading.join(' and ')} wallpaper (a few seconds)` : ''));
         refreshStatus(true); refreshProfiles(); }
   catch (e) { toast(e.message, true); }
@@ -2332,7 +2464,7 @@ function renderStatus(s, seen) {
   renderFwBadge(s.firmware);
   $('#bright').value = s.deck.brightness; $('#brightVal').textContent = s.deck.brightness + '%';
   setDot($('#hdrWifi'), w.connected); setDot($('#hdrBt'), s.bluetooth.connected);
-  if (seen) { const t = 'seen ' + new Date(seen).toLocaleTimeString(uiLocale()); $('#seen').textContent = t; $('#seen2').textContent = t; }
+  if (seen) { const t = 'seen ' + new Date(seen).toLocaleTimeString(uiLocale(), uiTimeOpts()); $('#seen').textContent = t; $('#seen2').textContent = t; }
 }
 // firmware badge: green = the deck runs the firmware in src/main.cpp, amber = an older one (flash it)
 // "3.3" (older decks) is the same version as "3.3.0"
@@ -2398,7 +2530,7 @@ async function otaPoll() {
   otaJob = otaInfo.job;
   const active = otaJob && OTA_ACTIVE.includes(otaJob.stage);
   if (otaWasActive && !active) {
-    if (otaJob.stage === 'done') { toast(`Firmware updated to v${otaJob.version}`); refreshStatus(true); }
+    if (otaJob.stage === 'done') { if (notify('firmware')) toast(`Firmware updated to v${otaJob.version}`); refreshStatus(true); }
     else toast('Firmware update failed: ' + otaJob.error, true);
   }
   otaWasActive = active;
@@ -2433,7 +2565,7 @@ async function refreshStatus(quiet) {
 $('#btnStatus').onclick = () => refreshStatus();
 
 // ---- version tracker (web page only): what the deck runs, what each version added, when it was seen ----
-function vtDate(d) { return d ? new Date(d).toLocaleString(uiLocale(), {dateStyle: 'medium', timeStyle: 'short'}) : ''; }
+function vtDate(d) { return d ? new Date(d).toLocaleString(uiLocale(), {...uiTimeOpts(), dateStyle: 'medium', timeStyle: 'short'}) : ''; }
 async function openVersions() {
   if (!device) return;
   $('#vtDevice').textContent = device.name || '';
@@ -2634,7 +2766,7 @@ async function loadClaudeView() {
     : '<span class="dot" style="background:#9a9aa3"></span>No plan found';
   $('#clPlan').title = sub.plan ? `Claude ${sub.plan} · ${sub.status} · ${sub.billing || ''}${sub.since ? ' since ' + sub.since : ''} · extra usage ${sub.extra_usage ? 'on' : 'off'}`
     + (until ? ' · paid until = next monthly renewal (estimated from the start date)' : '') : '';
-  $('#clUpdated').textContent = `updated ${new Date().toLocaleTimeString(uiLocale())}${s.last ? ' · last reply ' + s.last : ''} · refreshes every 30 s`;
+  $('#clUpdated').textContent = `updated ${new Date().toLocaleTimeString(uiLocale(), uiTimeOpts())}${s.last ? ' · last reply ' + s.last : ''} · refreshes every 30 s`;
   $('#clTiles').innerHTML = CL_PERIODS.map(([k, label, prev]) => {
     const p = s.periods[k];
     return `<div class="cl-tile"><small>${label}</small><div class="v">${fmtTok(p.tokens)}</div>
@@ -2784,7 +2916,7 @@ function renderProfileCards() {
         ${p.weather_city ? `<span class="tag"><i class="bi bi-geo-alt me-1"></i>${esc(p.weather_city.split(',')[0])}</span>` : ''}
         ${p.stocks ? `<span class="tag"><i class="bi bi-graph-up me-1"></i>${esc(p.stocks)}</span>` : ''}
         ${p.music_on_idle ? `<span class="tag"><i class="bi bi-music-note-beamed me-1"></i>player after ${p.player_after_minutes || '—'} min</span>` : ''}
-        <div class="muted mt-2">Saved ${new Date(p.updated).toLocaleString(uiLocale())}</div>
+        <div class="muted mt-2">Saved ${new Date(p.updated).toLocaleString(uiLocale(), uiTimeOpts())}</div>
       </div>
       <div class="pf d-flex flex-wrap gap-2">
         ${on ? `<button type="button" class="btn btn-sm btn-acc" data-go="#tabKeys"><i class="bi bi-pencil me-1"></i>Edit keys</button>
@@ -3109,7 +3241,7 @@ async function loadLogs(pageNo) {
       <tbody>${d.results.map(l => `
         <tr class="log-row" data-id="${l.id}">
           <td><i class="bi bi-chevron-right chev"></i></td>
-          <td class="mono small text-nowrap">${new Date(l.created_at).toLocaleString(uiLocale())}</td>
+          <td class="mono small text-nowrap">${new Date(l.created_at).toLocaleString(uiLocale(), uiTimeOpts())}</td>
           <td>${logChip(l)}</td>
           <td class="text-nowrap">${logAction(l)}</td>
           <td class="text-nowrap">${logClient(l)}</td>
@@ -3262,6 +3394,9 @@ async function lockPoll() {
   if (deckLive.apps !== (st.apps || '') || deckLive.vault !== !!st.vault) { deckLive.apps = st.apps || ''; deckLive.vault = !!st.vault; renderScreenBar(); }
   vaultDeck(!!st.deck_online);
   renderPhone(st.phone);
+  if (lockPoll.online != null && lockPoll.online !== !!st.deck_online && notify('deck'))
+    toast(st.deck_online ? 'The deck is back online' : 'The deck is offline: it stopped calling this manager', !st.deck_online);
+  lockPoll.online = !!st.deck_online;
   $('#lockPill').className = 'lock-pill is-' + state;
   $('#lockBadge').className = 'sec-badge sec-sm is-' + (state === 'offline' ? 'offline' : st.locked ? 'locked' : 'unlocked');
   $('#lockTxt').textContent = state === 'offline' ? 'Deck offline' : st.locked ? 'Deck locked' : 'Deck unlocked';
@@ -3280,6 +3415,96 @@ function renderPhone(ph) {
       <span class="dot ${ph.open ? 'on' : 'off'}"></span><i class="bi bi-phone me-1"></i>Phone remote: ${state}</span>`
     + (ph.url ? `<span class="ms-auto muted">Open on the phone: <a class="mono" href="${esc(ph.url)}" target="_blank" rel="noopener" data-no-t>${esc(ph.url)}</a></span>` : '');
 }
+
+// ---------- Profile & settings (deck/user_profile.py) ----------
+const ME_COLORS = ['#44d62c', '#3f6fd8', '#8e44ad', '#e67e22', '#e74c3c', '#16a085', '#f1c40f', '#ec407a', '#7f8c8d'];
+const meApi = (path = '', opts = {}) => api('/api/me/' + path, {...opts, headers: {...(opts.headers || {}), 'X-NDeck-Panel': '1'}});
+let me = null;
+function meApply() {                                 // what the settings change on the page itself
+  const s = me.settings;
+  window.ndeckProfile = s;
+  $$('.tb-avatar').forEach(a => { a.style.background = s.avatar_color; a.style.color = '#000'; });
+  if (!pwValue) { $('#pwLen').value = s.pw_length; $('#pwLenVal').textContent = s.pw_length; }
+  if (s.language && window.ndeckI18n && ndeckI18n.getLang() !== s.language) ndeckI18n.setLang(s.language);
+}
+async function meLoad() { me = await meApi(); meApply(); return me; }
+function meFill() {
+  const f = $('#meForm'), s = me.settings;
+  $('#meUser').value = me.username;
+  f.email.value = me.email || '';
+  $('#meSince').textContent = `Account since ${new Date(me.date_joined).toLocaleDateString(uiLocale())}` +
+    (me.is_staff ? ' · admin' : '');
+  $('#meColors').innerHTML = ME_COLORS.map(c => `<button type="button" class="me-color ${c === s.avatar_color ? 'sel' : ''}" data-color="${c}" style="background:${c}" aria-label="${c}"></button>`).join('')
+    + `<input type="color" class="form-control form-control-color" id="meColorPick" value="${s.avatar_color}" title="Another colour">`;
+  const langs = (window.ndeckI18n && ndeckI18n.languages) || [];
+  $('#meLang').innerHTML = `<option value="">This browser's choice</option>` +
+    langs.map(l => `<option value="${l.code}" data-no-t>${esc(l.native)}</option>`).join('');
+  f.language.value = s.language || '';
+  f.start_tab.value = s.start_tab; f.time_format.value = s.time_format || '';
+  f.pw_length.value = s.pw_length; $('#mePwLenVal').textContent = s.pw_length;
+  $('#meVaultMin').innerHTML = `<option value="0">The manager's default (${me.vault_default_minutes} min)</option>` +
+    [5, 10, 15, 30, 60, 120].map(m => `<option value="${m}">${m} min</option>`).join('');
+  f.vault_minutes.value = String(s.vault_minutes || 0);
+  f.vault_launch_delay.value = s.vault_launch_delay; $('#meLaunchVal').textContent = s.vault_launch_delay;
+  f.vault_launch_submit.checked = s.vault_launch_submit;
+  ['notify_sync', 'notify_deck', 'notify_firmware'].forEach(k => f[k].checked = s[k]);
+  $('#meSessions').textContent = me.other_sessions ? `${me.other_sessions} other session${me.other_sessions === 1 ? '' : 's'} signed in` : 'Only this one';
+  $('#meSignOut').disabled = !me.other_sessions;
+  $('#meLogins').innerHTML = me.logins.map(l => `<tr><td class="text-nowrap">${new Date(l.at).toLocaleString(uiLocale(), uiTimeOpts())}</td>
+      <td><i class="bi ${l.client === 'phone' ? 'bi-phone' : 'bi-display'} me-1"></i>${esc(l.agent)}</td><td class="mono muted">${esc(l.ip)}</td></tr>`).join('')
+    || '<tr><td class="muted">No logins recorded yet.</td></tr>';
+}
+$('#btnMe').onclick = async e => {
+  e.preventDefault();
+  try { await meLoad(); meFill(); bootstrap.Modal.getOrCreateInstance($('#meModal')).show(); } catch (err) { toast(err.message, true); }
+};
+$('#meForm').addEventListener('click', e => {
+  const c = e.target.closest('[data-color]');
+  if (!c) return;
+  $$('.me-color').forEach(x => x.classList.toggle('sel', x === c));
+  $('#meColorPick').value = c.dataset.color;
+});
+$('#meForm').addEventListener('input', e => {
+  if (e.target.id === 'mePwLen') $('#mePwLenVal').textContent = e.target.value;
+  if (e.target.id === 'meLaunchDelay') $('#meLaunchVal').textContent = e.target.value;
+  if (e.target.id === 'meColorPick') $$('.me-color').forEach(x => x.classList.remove('sel'));
+});
+$('#meSave').onclick = async () => {
+  const f = $('#meForm'), btn = $('#meSave');
+  const langBefore = me.settings.language;
+  btn.disabled = true;
+  try {
+    me = await meApi('', {method: 'PATCH', json: {email: f.email.value.trim(), settings: {
+      avatar_color: $('#meColorPick').value, language: f.language.value, start_tab: f.start_tab.value,
+      time_format: f.time_format.value, pw_length: +f.pw_length.value, vault_minutes: +f.vault_minutes.value,
+      vault_launch_delay: +f.vault_launch_delay.value, vault_launch_submit: f.vault_launch_submit.checked,
+      notify_sync: f.notify_sync.checked, notify_deck: f.notify_deck.checked, notify_firmware: f.notify_firmware.checked}}});
+    toast('Profile saved');
+    if (me.settings.language !== langBefore && !me.settings.language) return;     // back to this browser's choice
+    meApply();                                        // a new language reloads the page
+  } catch (err) { toast(err.message, true); }
+  finally { btn.disabled = false; }
+};
+$('#mePwBtn').onclick = async () => {
+  const a = $('#mePwOld').value, b = $('#mePwNew').value, c = $('#mePwNew2').value;
+  if (!a || !b) return toast('Type the current and the new password', true);
+  if (b !== c) return toast('The two new passwords are different', true);
+  try {
+    const r = await meApi('password/', {method: 'POST', json: {current: a, new: b}});
+    ['#mePwOld', '#mePwNew', '#mePwNew2'].forEach(s => $(s).value = '');
+    toast(r.result);
+  } catch (err) { toast(err.message, true); }
+};
+$('#meSignOut').onclick = async () => {
+  if (!confirm('Sign out every other browser and the phone? They must log in again.')) return;
+  try { const r = await meApi('sign-out-others/', {method: 'POST'}); toast(r.result); await meLoad(); meFill(); }
+  catch (err) { toast(err.message, true); }
+};
+window.addEventListener('ndeck:lang', e => {          // the flag picker: keep the profile in step (the page reloads)
+  if (!me) return;
+  fetch('/api/me/', {method: 'PATCH', keepalive: true, headers: {'Content-Type': 'application/json', 'X-NDeck-Panel': '1'},
+                     body: JSON.stringify({settings: {language: e.detail}})}).catch(() => {});
+});
 
 // ---------- Password generator (deck/passgen.py; nothing to do with the Vault) ----------
 // The manager makes the password and puts it on the deck's screen; it shows here for the same
@@ -3456,12 +3681,14 @@ function vaultRender() {
       <span class="vi-ic"><i class="bi ${(VAULT_KINDS[e.kind] || VAULT_KINDS.other)[0]}"></i></span>
       <div class="vi-main"><div class="text-truncate">${e.favorite ? '<i class="bi bi-star-fill text-warning me-1"></i>' : ''}<b>${esc(e.title)}</b></div>
         <div class="vi-sub muted text-truncate">${esc(e.username || e.url || VAULT_KINDS[e.kind][1])}${e.folder ? ` · <i class="bi bi-folder2"></i> ${esc(e.folder)}` : ''}</div></div>
+      ${e.url && (e.username || e.has_password) ? `<button class="btn btn-sm btn-ghost vault-launch" data-vlaunch title="Launch: open ${esc(e.url)} and log in"><i class="bi bi-rocket-takeoff"></i></button>` : ''}
       ${e.username ? `<button class="btn btn-sm btn-ghost" data-vq="username" title="Copy the username"><i class="bi bi-person"></i></button>` : ''}
       ${e.has_password ? `<button class="btn btn-sm btn-ghost" data-vq="password" title="Copy the password"><i class="bi bi-key"></i></button>` : ''}
     </div>`).join('') || `<div class="empty-state"><i class="bi bi-shield-lock"></i>${vaultEntries.length ? 'Nothing matches.' : 'The Vault is empty: add your first entry.'}</div>`;
   $$('#vaultList .vault-item').forEach(row => row.onclick = async ev => {
     const btn = ev.target.closest('[data-vq]'), id = +row.dataset.vid;
     if (btn) { ev.stopPropagation(); return vaultCopy(id, btn.dataset.vq); }
+    if (ev.target.closest('[data-vlaunch]')) { ev.stopPropagation(); return vaultLaunch(id, ev.target.closest('[data-vlaunch]')); }
     vaultOpen(id);
   });
 }
@@ -3472,6 +3699,31 @@ async function vaultCopy(id, what) {                 // the password comes from 
         toast(what === 'password' ? 'Password copied' : 'Username copied'); }
   catch (err) { toast(err.message, true); }
 }
+// Launch (autologin.py): the manager opens the address in the default browser and types the username,
+// Tab, the password and Enter there, once the page is in front. The password never comes to this page.
+async function vaultLaunch(id, btn) {
+  if (btn) btn.disabled = true;
+  try {
+    const delay = (window.ndeckProfile && ndeckProfile.vault_launch_delay) || 4;
+    const {job} = await vaultCall(`entries/${id}/launch/`, {method: 'POST', json: {submit: !(window.ndeckProfile && ndeckProfile.vault_launch_submit === false), delay}});
+    toast('Opening the site: leave the keyboard and mouse alone for a few seconds');
+    const until = Date.now() + 40000;
+    while (Date.now() < until) {
+      await new Promise(r => setTimeout(r, 700));
+      const st = await vapi(`launch/${job}/`).catch(() => null);
+      if (!st || st.state === 'done' || st.state === 'failed') {
+        if (st) toast(st.state === 'done' ? `Logged in: ${st.message}` : st.message, st.state !== 'done');
+        return;
+      }
+    }
+    toast('The launch is taking too long: check the browser', true);
+  } catch (e) { toast(e.message, true); }
+  finally { if (btn) btn.disabled = false; }
+}
+$('#vaultLaunchBtn')?.addEventListener('click', e => {
+  if (!vaultSel) return toast('Save the entry first, then launch it', true);
+  vaultLaunch(vaultSel.id, e.currentTarget);
+});
 async function vaultOpen(id) {
   try { vaultFill(await vaultCall(`entries/${id}/`)); } catch (e) { toast(e.message, true); }
 }
@@ -3486,7 +3738,7 @@ function vaultFill(e) {                              // e = a full entry, or nul
   $('#vaultFields').innerHTML = '';
   (e ? e.fields : []).forEach(vaultFieldRow);
   $('#vaultDelBtn').classList.toggle('d-none', !e);
-  $('#vaultStamp').textContent = e ? `Changed ${new Date(e.updated_at).toLocaleString(uiLocale())} · added ${new Date(e.created_at).toLocaleDateString(uiLocale())}` : '';
+  $('#vaultStamp').textContent = e ? `Changed ${new Date(e.updated_at).toLocaleString(uiLocale(), uiTimeOpts())} · added ${new Date(e.created_at).toLocaleDateString(uiLocale())}` : '';
   vaultMeter(); vaultRender();
   if (!e) f.title.focus();
 }
@@ -3595,7 +3847,9 @@ function renderWallpapers() {
   const tag = w => (device && device.wallpaper_keys === w.id ? '<span class="wp-tag">Keys</span>' : '')
                  + (device && device.wallpaper_clock === w.id ? '<span class="wp-tag">Clock</span>' : '');
   $('#wpGrid').innerHTML = `<button type="button" class="wp-add" id="wpAdd"><i class="bi bi-cloud-arrow-up fs-3"></i>
-      <b>Add a picture</b><span class="small">or drop it here</span></button>` +
+      <b>Add a picture</b><span class="small">or drop it here</span></button>
+    <button type="button" class="wp-add" id="wpPresets"><i class="bi bi-palette fs-3"></i>
+      <b>Presets</b><span class="small">nature, gradients and solid colours</span></button>` +
     wallpapers.map(w => `<div class="wp-card${wpCur && wpCur.id === w.id ? ' sel' : ''}" data-wp="${w.id}" tabindex="0">
       <img src="${w.preview_url}" alt="" loading="lazy"><div class="wp-meta"><span class="wp-name">${esc(w.name)}</span>${tag(w)}</div></div>`).join('');
   const k = device && wallpapers.find(w => w.id === device.wallpaper_keys), c = device && wallpapers.find(w => w.id === device.wallpaper_clock);
@@ -3679,6 +3933,7 @@ $('#wpFile').onchange = e => { wpUpload(e.target.files[0]); e.target.value = '';
 $('#tabWallpapers').addEventListener('click', async e => {
   const card = e.target.closest('[data-wp]'), use = e.target.closest('[data-wp-use]'), clr = e.target.closest('[data-wp-clear]');
   if (e.target.closest('#wpAdd')) return $('#wpFile').click();
+  if (e.target.closest('#wpPresets')) return wpPresetsOpen();
   if (card) return openWallpaper(wallpapers.find(w => w.id === +card.dataset.wp));
   if (!use && !clr) return;
   try {
@@ -3688,6 +3943,34 @@ $('#tabWallpapers').addEventListener('click', async e => {
     wpStamp = Date.now(); applyThemeBg(); renderWallpapers(); markDirty();
     toast(use ? 'Set. Press Sync to deck to send it' : 'Removed. Press Sync to deck');
   } catch (err) { toast(err.message, true); }
+});
+// ---- ready-made wallpapers (wallpaper_presets.py): a gallery; picking one adds it to the list above ----
+let wpPresetList = null;
+async function wpPresetsOpen() {
+  bootstrap.Modal.getOrCreateInstance($('#wpPresetModal')).show();
+  if (!wpPresetList) {
+    try { wpPresetList = await api('/api/wallpaper-presets/'); } catch (e) { return toast(e.message, true); }
+  }
+  const groups = [...new Set(wpPresetList.map(p => p.group))];
+  $('#wpPresetBody').innerHTML = groups.map(g => {
+    const items = wpPresetList.filter(p => p.group === g);
+    return `<h6 class="wp-preset-h">${esc(items[0].group_name)}</h6><div class="wp-grid wp-preset-grid">` + items.map(p =>
+      `<button type="button" class="wp-card wp-preset" data-preset="${esc(p.id)}" title="Add ${esc(p.name)} to your wallpapers">
+        <img src="${p.preview_url}" alt="" loading="lazy"><div class="wp-meta"><span class="wp-name">${esc(p.name)}</span>
+        <i class="bi bi-plus-lg"></i></div></button>`).join('') + '</div>';
+  }).join('');
+}
+$('#wpPresetBody').addEventListener('click', async e => {
+  const b = e.target.closest('[data-preset]');
+  if (!b || b.disabled) return;
+  b.disabled = true;
+  try {
+    const w = await api(`/api/wallpaper-presets/${encodeURIComponent(b.dataset.preset)}/add/`, {method: 'POST'});
+    bootstrap.Modal.getInstance($('#wpPresetModal')).hide();
+    toast(`Added ${w.name}: choose where the deck shows it`);
+    await loadWallpapers(w.id);
+  } catch (err) { toast(err.message, true); }
+  finally { b.disabled = false; }
 });
 $('#tabWallpapers').addEventListener('keydown', e => { const c = e.target.closest('[data-wp]'); if (c && e.key === 'Enter') c.click(); });
 ['dragenter', 'dragover'].forEach(t => $('#tabWallpapers').addEventListener(t, e => {
@@ -3764,7 +4047,7 @@ function renderServices() {
       <td class="text-nowrap">${s.reported ? agoText(s.ago_ms) + svcResult(s) : '—'}</td></tr>`).join('');
   $('#svcNote').textContent = d.live ? `deck up ${Math.floor(d.uptime_ms / 3600000)} h ${Math.floor(d.uptime_ms / 60000) % 60} min · counts since the last restart`
     : (d.error ? 'Deck not answering: ' + d.error : '');
-  $('#svcSeen').textContent = d.live ? 'seen ' + new Date().toLocaleTimeString(uiLocale()) : 'offline';
+  $('#svcSeen').textContent = d.live ? 'seen ' + new Date().toLocaleTimeString(uiLocale(), uiTimeOpts()) : 'offline';
 }
 async function loadServices(quiet) {
   if (!device) return;
@@ -3969,6 +4252,7 @@ document.addEventListener('keydown', e => {
 addEventListener('resize', () => { if (tour) tourGo(tour.i); });
 
 (async () => {
+  await meLoad().catch(() => {});                   // Profile & settings: language, start tab, time format...
   meta = await api('/api/meta/');
   [stockCatalog, macros] = await Promise.all([api('/api/stocks/catalog/').catch(() => []), api('/api/macros/').catch(() => [])]);
   renderActions();
@@ -3981,6 +4265,8 @@ addEventListener('resize', () => { if (tour) tourGo(tour.i); });
   const tab = {'#keys':'#tabKeys', '#claude':'#tabClaude', '#wallpapers':'#tabWallpapers', '#macros':'#tabMacros', '#music':'#tabMusic', '#profiles':'#tabProfiles', '#clock':'#tabClock', '#device':'#tabDevice', '#logs':'#tabLogs'}[location.hash.split('?')[0]];
   if (!hasProfile()) showTab('#tabProfiles');        // 1. choose a profile, 2. keys and settings
   else if (tab) showTab(tab);
+  else if (window.ndeckProfile && ndeckProfile.start_tab && ndeckProfile.start_tab !== 'keys')
+    showTab('#tab' + ndeckProfile.start_tab[0].toUpperCase() + ndeckProfile.start_tab.slice(1));
   const k = location.hash.match(/^#key-(\d+)$/);   // #key-3 opens key 4 of the first page
   if (k && page) { selPos = Math.min(11, +k[1]); renderGrid(); showEditor(); }
   refreshStatus(true);

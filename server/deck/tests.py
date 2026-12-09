@@ -4,6 +4,8 @@ import shutil
 import tempfile
 from unittest import mock
 
+from django.contrib.auth import get_user_model
+
 from django.conf import settings as conf
 from django.test import TestCase, override_settings
 from PIL import Image
@@ -726,6 +728,20 @@ class NowPlayingTests(TestCase):
         self.dev = Device.objects.create(api_key="k1")
         Page.objects.create(device=self.dev, name="Main")
 
+    def test_the_deck_hears_when_music_plays(self):
+        """The purple note in the deck's bar: "m" in the lock state, only while someone is logged in."""
+        from . import lock, nowplaying
+        get_user_model().objects.create_user("ana", "", "pw-123456789")
+        with mock.patch.object(lock, "logged_in_user", return_value=get_user_model().objects.get()):
+            with mock.patch.object(nowplaying, "now_playing", return_value=dict(self.TRACK)):
+                self.assertEqual(lock.board_state()["m"], 1)
+            with mock.patch.object(nowplaying, "now_playing", return_value={**self.TRACK, "playing": False}):
+                self.assertEqual(lock.board_state()["m"], 0)                     # paused
+            with mock.patch.object(nowplaying, "now_playing", side_effect=RuntimeError("no winrt")):
+                self.assertEqual(lock.board_state()["m"], 0)                     # no player API: no note
+        with mock.patch.object(nowplaying, "now_playing", return_value=dict(self.TRACK)):
+            self.assertNotIn("m", lock.board_state())                           # locked: nothing about the PC
+
     def test_board_summary_is_ascii_and_needs_the_key(self):
         from . import nowplaying
         with mock.patch.object(nowplaying, "now_playing", return_value=dict(self.TRACK)):
@@ -882,7 +898,11 @@ class PageTemplateTests(TestCase):
 
     def test_add_template_page(self):
         cat = self.c.get("/api/page-templates/").json()
-        self.assertEqual(len([x for x in cat if x["kind"] == "game"]), 12)
+        self.assertEqual(len([x for x in cat if x["kind"] == "game"]), 22)
+        stream = {x["name"] for x in cat if x["kind"] == "stream"}
+        self.assertEqual(len(stream), 10)
+        self.assertTrue({"YouTube", "Twitch", "OBS Studio", "Spotify", "Discord"} <= stream)
+        self.assertEqual(len({x["id"] for x in cat}), len(cat))              # ids are unique
         work = [x for x in cat if x["kind"] == "work"]
         self.assertEqual(sorted((x["os"], x["name"]) for x in work),
                          sorted((o, n) for o in ("linux", "windows") for n in ("Coding", "Desktop", "Meetings", "Office & web")))
@@ -1369,14 +1389,22 @@ class HdThemeTests(TestCase):
 
 
 class MatrixAndRestartTests(TestCase):
-    def test_matrix_switch_reaches_the_deck(self):
-        dev = Device.objects.create(matrix_on_idle=True)
+    def test_matrix_time_reaches_the_deck(self):
+        dev = Device.objects.create(matrix_seconds=60)
         Page.objects.create(device=dev, name="Apps")
         config, _ = build_payload(dev)
-        self.assertIs(config["idle"]["matrix"], True)
-        r = APIClient().patch(f"/api/devices/{dev.id}/", {"matrix_on_idle": False}, format="json")
+        self.assertEqual((config["idle"]["matrix"], config["idle"]["mx"]), (True, 60))   # older firmware: the switch
+        r = APIClient().patch(f"/api/devices/{dev.id}/", {"matrix_seconds": 0}, format="json")
         self.assertEqual(r.status_code, 200)
-        self.assertIs(r.json()["matrix_on_idle"], False)
+        self.assertEqual(r.json()["matrix_seconds"], 0)
+        config, _ = build_payload(Device.objects.get(pk=dev.pk))
+        self.assertEqual((config["idle"]["matrix"], config["idle"]["mx"]), (False, 0))
+
+    def test_only_the_offered_matrix_times(self):
+        dev = Device.objects.create()
+        for ok in (0, 30, 60, 180):
+            self.assertEqual(APIClient().patch(f"/api/devices/{dev.id}/", {"matrix_seconds": ok}, format="json").status_code, 200)
+        self.assertEqual(APIClient().patch(f"/api/devices/{dev.id}/", {"matrix_seconds": 45}, format="json").status_code, 400)
 
     def test_timeout_says_the_deck_restarted(self):
         import requests

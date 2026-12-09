@@ -411,3 +411,50 @@ class FlakyNetworkTests(TestCase):
         self.assertIsNone(lock.deck_seen_seconds(self.dev))
         Client(REMOTE_ADDR="192.168.1.13").get("/api/board/nowplaying/", HTTP_X_API_KEY="deck-key")
         self.assertEqual(lock.deck_seen_seconds(self.dev), 0)
+
+
+class WallpaperPresetTests(LoginTestCase):
+    """Ready-made wallpapers (wallpaper_presets.py): drawn here, added as ordinary wallpapers."""
+
+    def setUp(self):
+        super().setUp()
+        self.media = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.media, ignore_errors=True)
+        o = override_settings(MEDIA_ROOT=self.media)
+        o.enable()
+        self.addCleanup(o.disable)
+        User.objects.create_user("ana", "", PASSWORD)
+        self.c = APIClient()
+        self.c.login(username="ana", password=PASSWORD)
+        self.dev = Device.objects.create(host="deck.test")
+
+    def test_every_preset_is_a_deck_sized_picture(self):
+        cat = self.c.get("/api/wallpaper-presets/").json()
+        names = {p["name"] for p in cat}
+        for want in ("Dandelion", "Roses", "Sky", "Mountains", "Snow", "Bubbles", "Black"):
+            self.assertIn(want, names)
+        self.assertEqual({p["group"] for p in cat}, {"nature", "gradient", "solid"})
+        for p in cat:
+            r = self.c.get(p["preview_url"])
+            self.assertEqual((r.status_code, r["Content-Type"]), (200, "image/png"), p["id"])
+            self.assertEqual(Image.open(io.BytesIO(r.content)).size, (320, 240), p["id"])
+
+    def test_adding_one_makes_an_ordinary_wallpaper(self):
+        r = self.c.post("/api/wallpaper-presets/roses/add/")
+        self.assertEqual(r.status_code, 201, r.content)
+        wp = r.json()
+        self.assertEqual(wp["name"], "Roses")
+        self.assertEqual(self.c.get(f"/api/wallpapers/{wp['id']}/preview/").status_code, 200)
+        r = self.c.post(f"/api/wallpapers/{wp['id']}/use/", {"device": self.dev.id, "slot": "clock"}, format="json")
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual(self.c.delete(f"/api/wallpapers/{wp['id']}/").status_code, 204)
+
+    def test_unknown_preset(self):
+        self.assertEqual(self.c.post("/api/wallpaper-presets/nope/add/").status_code, 404)
+        self.assertEqual(self.c.get("/api/wallpaper-presets/nope.png").status_code, 404)
+        self.assertEqual(self.c.get("/api/wallpaper-presets/../x.png").status_code, 404)
+
+    def test_needs_login(self):
+        anon = APIClient()
+        self.assertEqual(anon.get("/api/wallpaper-presets/").status_code, 401)
+        self.assertEqual(anon.post("/api/wallpaper-presets/sky/add/").status_code, 401)

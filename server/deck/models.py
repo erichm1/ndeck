@@ -49,9 +49,11 @@ class Device(models.Model):
                                                   "the clock screen shows the song, artist and cover")
     claude_on_idle = models.BooleanField(default=False, verbose_name="Claude Code usage on the clock screen",
                                          help_text="Tokens used by Claude Code on this PC (current 5-hour block and today)")
-    matrix_on_idle = models.BooleanField(default=False, verbose_name="Matrix screen saver on the clock screen",
-                                         help_text="Green falling characters take the whole screen for 20 s after the "
-                                                   "last card (after Claude Code), then the clock comes back")
+    MATRIX_TIMES = [(0, "Disabled"), (30, "30 s"), (60, "1 min"), (180, "3 min")]
+    matrix_seconds = models.PositiveSmallIntegerField(
+        default=0, choices=MATRIX_TIMES, verbose_name="Matrix screen saver on the clock screen",
+        help_text="Green falling characters take the whole screen for this long after the last card "
+                  "(after Claude Code), then the clock comes back. 0 = off")
     player_after_minutes = models.PositiveSmallIntegerField(
         default=4, validators=[MaxValueValidator(240)], verbose_name="Show the player after (minutes)",
         help_text="While music plays and nobody touches the deck for this long, the audio player takes the "
@@ -346,7 +348,7 @@ LAYOUT_FIELDS = ["position", "label", "sublabel", "hide_label", "color", "icon_n
                  "ctrl", "shift", "alt", "gui", "key", "media", "text", "app_target", "app_args", "macro_id"]
 SETTING_FIELDS = ["theme", "icons_only", "idle_minutes", "fahrenheit",
                   "weather_city", "latitude", "longitude", "stocks", "stock_range", "music_on_idle",
-                  "player_after_minutes", "claude_on_idle", "matrix_on_idle"]
+                  "player_after_minutes", "claude_on_idle", "matrix_seconds"]
 
 
 class Profile(models.Model):
@@ -365,7 +367,8 @@ class Profile(models.Model):
     player_after_minutes = models.PositiveSmallIntegerField(default=4, validators=[MaxValueValidator(240)],
                                                             verbose_name="Show the player after (minutes)")
     claude_on_idle = models.BooleanField(default=False, verbose_name="Claude Code usage on the clock screen")
-    matrix_on_idle = models.BooleanField(default=False, verbose_name="Matrix screen saver on the clock screen")
+    matrix_seconds = models.PositiveSmallIntegerField(default=0, choices=Device.MATRIX_TIMES,
+                                                      verbose_name="Matrix screen saver on the clock screen")
     weather_city = models.CharField(max_length=80, blank=True)
     latitude = models.FloatField(null=True, blank=True)
     longitude = models.FloatField(null=True, blank=True)
@@ -601,3 +604,46 @@ class VaultEntry(models.Model):
 
     def __str__(self):
         return f"Vault entry {self.pk} ({self.kind})"
+
+
+class UserSettings(models.Model):
+    """A login's own settings, from the web panel's Profile & settings (user_profile.py)."""
+    TABS = [("profiles", "Profiles"), ("keys", "Keys"), ("macros", "Macros"), ("music", "Music"),
+            ("clock", "Clock screen"), ("claude", "Claude"), ("wallpapers", "Wallpapers"), ("device", "Device"),
+            ("logs", "Logs")]
+    TIME_FORMATS = [("", "As the language does"), ("24h", "24-hour"), ("12h", "12-hour (AM / PM)")]
+    user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="ndeck_settings")
+    avatar_color = models.CharField(max_length=7, default="#44d62c")
+    language = models.CharField(max_length=8, blank=True, help_text="'' = the language picked in this browser")
+    start_tab = models.CharField(max_length=12, choices=TABS, default="keys")
+    time_format = models.CharField(max_length=3, choices=TIME_FORMATS, blank=True, default="")
+    pw_length = models.PositiveSmallIntegerField(default=14, validators=[MinValueValidator(8), MaxValueValidator(14)],
+                                                 help_text="The password generator's starting length")
+    vault_minutes = models.PositiveSmallIntegerField(default=0, validators=[MaxValueValidator(120)],
+                                                     help_text="The Vault locks after this many idle minutes "
+                                                               "(0 = the manager's DECK_VAULT_MINUTES)")
+    vault_launch_delay = models.PositiveSmallIntegerField(default=4, validators=[MinValueValidator(2), MaxValueValidator(15)],
+                                                          help_text="Vault Launch: seconds the page gets to load")
+    vault_launch_submit = models.BooleanField(default=True, help_text="Vault Launch presses Enter after the password")
+    notify_sync = models.BooleanField(default=True, help_text="A toast when a sync is done")
+    notify_deck = models.BooleanField(default=True, help_text="A toast when the deck goes offline or comes back")
+    notify_firmware = models.BooleanField(default=True, help_text="A toast about firmware updates")
+
+    class Meta:
+        verbose_name_plural = "user settings"
+
+    def __str__(self):
+        return f"Settings of {self.user}"
+
+
+class LoginEvent(models.Model):
+    """A sign-in, for the Security list in Profile & settings (the last LoginEvent.KEEP per login)."""
+    KEEP = 20
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="ndeck_logins")
+    at = models.DateTimeField(auto_now_add=True)
+    ip = models.CharField(max_length=45, blank=True)
+    client = models.CharField(max_length=10, blank=True)      # "desktop" (this PC) or "phone"
+    agent = models.CharField(max_length=160, blank=True)
+
+    class Meta:
+        ordering = ["-at"]

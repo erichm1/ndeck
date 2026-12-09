@@ -828,6 +828,33 @@ class WallpaperViewSet(viewsets.ModelViewSet):
         return _set_wallpaper(request, wp)
 
 
+@api_view(["GET"])
+def wallpaper_presets(request):
+    """The ready-made wallpapers (wallpaper_presets.py): id, name, group and a preview."""
+    from . import wallpaper_presets
+    return Response(wallpaper_presets.catalog())
+
+
+def wallpaper_preset_png(request, preset_id):
+    from . import wallpaper_presets
+    if not wallpaper_presets.exists(preset_id):
+        return HttpResponse(status=404)
+    return HttpResponse(wallpaper_presets.png(preset_id), content_type="image/png",
+                        headers={"Cache-Control": "private, max-age=86400"})
+
+
+@api_view(["POST"])
+def wallpaper_preset_add(request, preset_id):
+    """Save a preset as an ordinary wallpaper: from then on it is formatted and used like an upload."""
+    from django.core.files.base import ContentFile
+    from . import wallpaper_presets
+    if not wallpaper_presets.exists(preset_id):
+        return Response({"error": "unknown preset"}, status=404)
+    wp = Wallpaper(name=wallpaper_presets.name(preset_id))
+    wp.image.save(f"preset-{preset_id}.png", ContentFile(wallpaper_presets.png(preset_id)), save=True)
+    return Response(WallpaperSerializer(wp).data, status=201)
+
+
 @api_view(["POST"])
 def wallpaper_clear(request):
     """{"device": id, "slot": "keys" | "clock" | "both"}: no wallpaper there."""

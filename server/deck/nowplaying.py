@@ -375,3 +375,45 @@ def control(command: str, value=None) -> bool:
         ok = _run(go())
         _cache["at"] = 0.0                        # read the new state on the next request
     return ok
+
+
+# ---- "music is playing" for the deck's bar (the purple note) ----
+# The deck asks the lock state only every 15 s, so a small thread here watches the players and
+# pushes the lock state the moment music starts or stops. It starts the first time the deck asks
+# (lock.board_state), so a migrate or a test run never starts it.
+WATCH_SECONDS = 2.0
+_watch = {"started": False, "playing": None}
+_watch_lock = threading.Lock()
+
+
+def is_playing() -> bool:
+    """True while a player Windows knows (Spotify, a browser tab, VLC...) is playing."""
+    try:
+        d = now_playing()
+    except Exception:                       # not Windows, no winrt, a player that broke: no note
+        return False
+    return bool(d and d.get("playing"))
+
+
+def watch(on_change):
+    """Call on_change() (in a background thread) each time is_playing() changes."""
+    import sys
+    with _watch_lock:
+        if _watch["started"] or "test" in sys.argv[1:2]:
+            return
+        _watch["started"] = True
+
+    def run():
+        from django.db import close_old_connections
+        while True:
+            p = is_playing()
+            if _watch["playing"] is not None and p != _watch["playing"]:
+                try:
+                    on_change()
+                except Exception:
+                    pass
+                close_old_connections()
+            _watch["playing"] = p
+            time.sleep(WATCH_SECONDS)
+
+    threading.Thread(target=run, daemon=True, name="nowplaying-watch").start()

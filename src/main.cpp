@@ -196,9 +196,11 @@ volatile bool claudeBusy = false, claudeReady = false;   // a Claude usage downl
 volatile bool lockBusy = false, lockReady = false;       // a lock check (GET /api/board/lock/) is running
 struct LockInfo { bool l = true; char u[17] = ""; char c[8] = ""; char cu[17] = ""; uint16_t ct = 0; char a = 0;
                   bool v = false; char vc[8] = ""; uint16_t vt = 0;      // v: a Vault is open; vc: its 2FA code to show
-                  uint16_t vk = 0; char vu[17] = ""; uint32_t vn = 0; };  // vk: open the keypad (s left); vu: who asked;
+                  uint16_t vk = 0; char vu[17] = ""; uint32_t vn = 0;
+                  bool m = false; };                    // m: music is playing on the PC (purple note)  // vk: open the keypad (s left); vu: who asked;
                                                                           // vn: the request's number
 bool vaultOn = false;                                     // the manager's Vault is open: green locker (bar, clock)
+bool musicOn = false;                                     // a player on the PC is playing: purple note (bar)
 char vaultCode[8] = "";                                   // the Vault's 2FA code to show ("" = none)
 uint32_t vaultCodeUntil = 0;
 bool vaultCodeMode = false;                               // the "Vault code" screen is showing
@@ -225,6 +227,7 @@ extern uint32_t lockLast;
 extern uint32_t lockOkAt;
 extern volatile int lockHttp;
 bool   matrixOn = false;     // clock screen: Matrix screen saver after the last card
+uint8_t matrixSlots = 2;     // ... for this many card turns of 10 s (the manager's 30 s, 1 min, 3 min)
 bool   matrixShowing = false;  // ...and it is on screen now
 bool   playerMode = false;   // the full-screen audio player is showing
 bool   claudeMode = false;   // the full-screen Claude Code usage view is showing
@@ -244,7 +247,7 @@ uint8_t theme = TH_CLASSIC;  // button theme (see drawButton)
 
 void resetSyncedSettings() {
   pcUrl = ""; idleMinutes = 5; hasLocation = false; wCity = ""; wFahrenheit = false; iconsOnly = false; theme = 0; keyAlpha = 255; optimizeOn = false;
-  weatherDue = true; stocksOn = false; stocksDue = true; musicOnIdle = true; autoPlayerMin = 4; claudeOn = false; matrixOn = false;
+  weatherDue = true; stocksOn = false; stocksDue = true; musicOnIdle = true; autoPlayerMin = 4; claudeOn = false; matrixOn = false; matrixSlots = 2;
 }
 
 // ---------------- Helpers ----------------
@@ -682,6 +685,7 @@ bool parseConfigBody(fs::File& input, String& err) {
     in.vk = lk["vk"] | 0;
     strlcpy(in.vu, lk["vu"] | "", sizeof(in.vu));
     in.vn = lk["vn"] | 0;
+    in.m = (lk["m"] | 0) != 0;
     lockNew = in;
     lockReady = true;                                  // applied by lockTick (it may redraw the screen)
   }
@@ -698,7 +702,9 @@ bool parseConfigBody(fs::File& input, String& err) {
     stocksOn = idle["stocks"] | false;
     musicOnIdle = idle["music"] | true;
     claudeOn = idle["claude"] | false;
-    matrixOn = idle["matrix"] | false;
+    int mx = idle["mx"] | -1;                          // seconds (0 off); an older manager sends only "matrix"
+    matrixOn = mx >= 0 ? mx > 0 : (idle["matrix"] | false);
+    matrixSlots = mx > 0 ? constrain((mx + 5) / 10, 1, 18) : 2;
     claudeDue = true;
     autoPlayerMin = constrain((int)(idle["player"] | 4), 0, 240);
     if (idle["tz"].is<int>()) tzOffset = idle["tz"].as<int>();
@@ -1376,6 +1382,7 @@ void drawAppsIcon() {
 
 // Exclusive badges in the bar, left of the moon: Optimize (pink "P"), then the Vault (green locker).
 int barVaultX() { return optimizeOn ? barOptX() - NEON_GLOW - BAR_GAP - NEON_GLOW - BAR_ICON : barOptX(); }
+int barMusicX() { return vaultOn ? barVaultX() - NEON_GLOW - BAR_GAP - NEON_GLOW - BAR_ICON : barVaultX(); }
 
 // Optimize is on: a pink neon "P" tile left of the moon. A dark core with a bold pink P and a
 // pink glow around it (two rings, 2 px: it stays inside the gap to the next tile). An exclusive
@@ -1386,6 +1393,8 @@ static const uint16_t OPT_NEON = 0xF95A, OPT_NEON_INK = 0xFC7E, OPT_CORE = 0x18A
 static const uint16_t OPT_GLOW_IN = 0xA0F2, OPT_GLOW_OUT = 0x5869;                   // the pink, dimmed
 // The Vault's green: #39ff6a tube, #a8ffbe glyph, the glow dimmed. Fixed on every theme, like the P.
 static const uint16_t VAULT_NEON = 0x3FED, VAULT_NEON_INK = 0xAFF7, VAULT_GLOW_IN = 0x1CE7, VAULT_GLOW_OUT = 0x0A43;
+// Music playing: purple, #b14dff tube, #dcb0ff glyph, the glow dimmed. Fixed on every theme too.
+static const uint16_t MUSIC_NEON = 0xB27F, MUSIC_NEON_INK = 0xDD9F, MUSIC_GLOW_IN = 0x6973, MUSIC_GLOW_OUT = 0x30A9;
 
 // a neon badge tile at x, y: glow (2 px around it), dark core, bright edge. Never the theme's colours.
 void neonTile(int x, int y, uint16_t edge, uint16_t glowIn, uint16_t glowOut) {
@@ -1395,20 +1404,35 @@ void neonTile(int x, int y, uint16_t edge, uint16_t glowIn, uint16_t glowOut) {
   tft.drawRoundRect(x, y, BAR_ICON, BAR_ICON, BAR_R, edge);       // the neon tube's edge
 }
 
-// the Vault's locker: IS_lock (12 x 12) in its neon tile at x, y (the bar, or the clock screen)
-void drawVaultTile(int x, int y) {
+// a neon badge with an IS_ glyph (12 x 12) in it at x, y
+void neonGlyphTile(int x, int y, const uint8_t* glyph, uint16_t edge, uint16_t ink, uint16_t glowIn, uint16_t glowOut) {
   tft.startWrite();
-  neonTile(x, y, VAULT_NEON, VAULT_GLOW_IN, VAULT_GLOW_OUT);
+  neonTile(x, y, edge, glowIn, glowOut);
   int o = (BAR_ICON - ICON_BAR_SIZE) / 2;
   for (int r = 0; r < ICON_BAR_SIZE; r++) {
     for (int c = 0; c < ICON_BAR_SIZE; c++) {
       int i = r * ICON_BAR_SIZE + c;
-      uint8_t b = pgm_read_byte(IS_lock + i / 2), a = (i & 1) ? (b & 0x0F) : (b >> 4);
-      lineBuf[c] = a ? mix(VAULT_NEON_INK, OPT_CORE, a * 17) : OPT_CORE;
+      uint8_t b = pgm_read_byte(glyph + i / 2), a = (i & 1) ? (b & 0x0F) : (b >> 4);
+      lineBuf[c] = a ? mix(ink, OPT_CORE, a * 17) : OPT_CORE;
     }
     tft.pushImage(x + o, y + o + r, ICON_BAR_SIZE, 1, lineBuf);
   }
   tft.endWrite();
+}
+
+// the Vault's locker: IS_lock in its green neon tile at x, y (the bar, or the clock screen)
+void drawVaultTile(int x, int y) {
+  neonGlyphTile(x, y, IS_lock, VAULT_NEON, VAULT_NEON_INK, VAULT_GLOW_IN, VAULT_GLOW_OUT);
+}
+
+// music is playing on the PC (any player Windows knows: Spotify, a browser tab, VLC...): a purple
+// note left of the other badges. Only when it fits: never over the apps tile or the macro's "M".
+void drawMusicIcon() {
+  if (deckHidden() || toastUntil || inSettings || lockMode || !musicOn) return;
+  int x = barMusicX();
+  if (x - NEON_GLOW < APPS_X + 2 * BAR_ICON + BAR_GAP + NEON_GLOW + BAR_GAP) return;   // no room: many pages
+  tft.fillRect(x - 2, BAR_ICON_Y - 2, BAR_ICON + 4, BAR_ICON + 4, barBg());
+  neonGlyphTile(x, BAR_ICON_Y, IS_music_note, MUSIC_NEON, MUSIC_NEON_INK, MUSIC_GLOW_IN, MUSIC_GLOW_OUT);
 }
 
 // a Vault is open in the web panel: the green locker in the bar (same rules as the P)
@@ -1607,6 +1631,7 @@ void drawBar() {
   drawAppsIcon();
   drawOptIcon();
   drawVaultIcon();
+  drawMusicIcon();
 }
 
 bool pageOnScreen = false;    // the deck page is showing: page changes need no full clear
@@ -3085,8 +3110,8 @@ static const uint32_t BOTTOM_SWAP_MS = 10000;
 enum { BV_MSG, BV_FORECAST, BV_STOCKS, BV_MUSIC, BV_CLAUDE };
 bool musicOnBottom() { return musicOnIdle && track.ok && track.playing; }
 // The cards take turns (every 10 s): music, forecast, stocks, Claude Code. With the Matrix screen
-// saver on, it takes the whole screen for 2 turns (20 s) after the last card, then the clock is back.
-static const int MATRIX_SLOTS = 2;
+// saver on, it takes the whole screen for matrixSlots turns (30 s, 1 or 3 min) after the last card,
+// then the clock is back.
 int bottomCards(int* v) {
   int n = 0;
   if (musicOnBottom()) v[n++] = BV_MUSIC;
@@ -3098,14 +3123,14 @@ int bottomCards(int* v) {
 bool matrixTime() {
   if (!matrixOn || !idleMode) return false;
   int v[4], n = max(1, bottomCards(v));          // no cards: the clock alone has one turn
-  return (millis() / BOTTOM_SWAP_MS) % (n + MATRIX_SLOTS) >= (uint32_t)n;
+  return (millis() / BOTTOM_SWAP_MS) % (n + matrixSlots) >= (uint32_t)n;
 }
 int bottomView() {
   int v[4], n = bottomCards(v);
   if (!n) return BV_MSG;
   uint32_t slot = millis() / BOTTOM_SWAP_MS;
   if (matrixOn) {                                // the Matrix turns keep the last card underneath
-    slot %= (n + MATRIX_SLOTS);
+    slot %= (n + matrixSlots);
     if (slot >= (uint32_t)n) slot = n - 1;
   }
   return v[slot % n];
@@ -5124,6 +5149,12 @@ void lockApply(const LockInfo& in) {
   setLock(in.l, "the manager says nobody is logged in");
   if (codeChanged && lockMode && !unlockPhase) drawLockInfo();
   vaultApply(in.l ? false : in.v, in.l ? "" : in.vc, in.vt, in.l ? 0 : in.vk, in.vu, in.l ? 0 : in.vn);
+  bool m = !in.l && in.m;
+  if (m != musicOn) {
+    musicOn = m;
+    Serial.printf("music: %s\n", m ? "playing" : "stopped");
+    if (!deckHidden() && !inSettings && !idleMode && !lockMode) drawBar();
+  }
 }
 
 void lockTask(void*) {
@@ -5144,6 +5175,7 @@ void lockTask(void*) {
       lockNew.vk = doc["vk"] | 0;
       strlcpy(lockNew.vu, doc["vu"] | "", sizeof(lockNew.vu));
       lockNew.vn = doc["vn"] | 0;
+      lockNew.m = (doc["m"] | 0) != 0;
       if (lockNew.l != locked) Serial.printf("lock: poll says l=%d u=%s\n", (int)lockNew.l, lockNew.u);
       lockReady = true;
     } else code = -2;
@@ -5236,6 +5268,7 @@ void handleLock() {
   in.vk = server.arg("vk").toInt();
   strlcpy(in.vu, server.arg("vu").c_str(), sizeof(in.vu));
   in.vn = server.arg("vn").toInt();
+  in.m = server.arg("m") == "1";
   Serial.printf("lock: pushed by %s: l=%s u=%s\n", server.client().remoteIP().toString().c_str(), server.arg("l").c_str(), in.u);
   sendOk(in.l ? "locked" : "unlocked");
   lockApply(in);
@@ -5604,7 +5637,7 @@ int hitTest(int x, int y) {
     // over the WiFi bars too (they can't be tapped)
     int gx = barGearX(), mx = barMoonX();
     if (x >= gx - BAR_GAP / 2 && x < barWifiX() + BAR_ICON / 2) return HIT_GEAR;
-    if (x >= mx - (optimizeOn || vaultOn ? BAR_GAP / 2 : BAR_GAP * 2) && x < gx - BAR_GAP / 2) return HIT_SLEEP;   // not over the badges
+    if (x >= mx - (optimizeOn || vaultOn || musicOn ? BAR_GAP / 2 : BAR_GAP * 2) && x < gx - BAR_GAP / 2) return HIT_SLEEP;   // not over the badges
     if (x < NAV_W) return HIT_PREV;
     if (x > SCR_W - NAV_W) return HIT_NEXT;
     return HIT_NONE;

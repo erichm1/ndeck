@@ -1,0 +1,116 @@
+# Profile & settings (user_profile.py, the account menu's dialog), Vault Launch (autologin.py), the wallpaper
+# presets (wallpaper_presets.py), the Matrix screen saver's time and the deck online/offline toasts.
+# en || pt-BR || es || fr || de || it || ja || zh
+
+# ---- Matrix screen saver (Device tab) ----
+Matrix screen saver on the clock screen || Protetor de tela Matrix na tela do relógio || Salvapantallas Matrix en la pantalla del reloj || Économiseur d'écran Matrix sur l'écran de l'horloge || Matrix-Bildschirmschoner auf dem Uhr-Bildschirm || Salvaschermo Matrix sulla schermata dell'orologio || 時計画面の Matrix スクリーンセーバー || 时钟屏幕上的 Matrix 屏保
+Green falling characters take the whole screen for this long after the last card || Caracteres verdes caindo ocupam a tela inteira por este tempo depois do último cartão || Caracteres verdes cayendo ocupan toda la pantalla durante este tiempo después de la última tarjeta || Des caractères verts qui tombent occupent tout l'écran pendant cette durée après la dernière carte || Fallende grüne Zeichen füllen nach der letzten Karte so lange den ganzen Bildschirm || Caratteri verdi che cadono occupano tutto lo schermo per questo tempo dopo l'ultima scheda || 最後のカードの後、落ちてくる緑の文字がこの時間だけ画面全体に表示されます || 最后一张卡片之后，绿色下落字符会占满整个屏幕这么长时间
+Disabled || Desativado || Desactivado || Désactivé || Deaktiviert || Disattivato || 無効 || 已禁用
+
+# ---- wallpaper presets (Screens tab) ----
+Presets || Predefinidos || Predefinidos || Préréglages || Vorlagen || Predefiniti || プリセット || 预设
+Wallpaper presets || Papéis de parede prontos || Fondos predefinidos || Fonds d'écran prédéfinis || Hintergrund-Vorlagen || Sfondi predefiniti || 壁紙プリセット || 预设壁纸
+nature, gradients and solid colours || natureza, degradês e cores sólidas || naturaleza, degradados y colores lisos || nature, dégradés et couleurs unies || Natur, Verläufe und Volltonfarben || natura, sfumature e tinte unite || 自然・グラデーション・単色 || 自然、渐变和纯色
+Pick one to add it to your wallpapers. Then format it and choose where the deck shows it, like a picture you upload. || Escolha um para adicioná-lo aos seus papéis de parede. Depois formate e escolha onde o deck o mostra, como uma imagem que você envia. || Elige uno para añadirlo a tus fondos. Luego dale formato y elige dónde lo muestra el deck, como una imagen que subes. || Choisissez-en un pour l'ajouter à vos fonds d'écran. Puis mettez-le en forme et choisissez où le deck l'affiche, comme une image que vous envoyez. || Wähle eine aus, um sie zu deinen Hintergründen hinzuzufügen. Dann formatiere sie und wähle, wo das Deck sie zeigt, wie ein hochgeladenes Bild. || Scegline uno per aggiungerlo ai tuoi sfondi. Poi formattalo e scegli dove il deck lo mostra, come un'immagine caricata. || 選ぶと壁紙に追加されます。その後、アップロードした画像と同じように整えて、デッキでの表示場所を選んでください。 || 选择一个即可添加到你的壁纸中。然后像上传的图片一样调整格式，并选择设备在哪里显示它。
+Nature || Natureza || Naturaleza || Nature || Natur || Natura || 自然 || 自然
+Gradients || Degradês || Degradados || Dégradés || Verläufe || Sfumature || グラデーション || 渐变
+Solid colours || Cores sólidas || Colores lisos || Couleurs unies || Volltonfarben || Tinte unite || 単色 || 纯色
+Dandelion || Dente-de-leão || Diente de león || Pissenlit || Pusteblume || Soffione || タンポポ || 蒲公英
+Roses || Rosas || Rosas || Roses || Rosen || Rose || バラ || 玫瑰
+Sky || Céu || Cielo || Ciel || Himmel || Cielo || 空 || 天空
+Mountains || Montanhas || Montañas || Montagnes || Berge || Montagne || 山 || 群山
+Snow || Neve || Nieve || Neige || Schnee || Neve || 雪 || 雪
+Bubbles || Bolhas || Burbujas || Bulles || Blasen || Bolle || 泡 || 气泡
+Aurora || Aurora || Aurora || Aurore || Polarlicht || Aurora || オーロラ || 极光
+Ocean || Oceano || Océano || Océan || Ozean || Oceano || 海 || 海洋
+Starry night || Noite estrelada || Noche estrellada || Nuit étoilée || Sternennacht || Notte stellata || 星空 || 星空
+Forest || Floresta || Bosque || Forêt || Wald || Foresta || 森 || 森林
+Sunset || Pôr do sol || Atardecer || Coucher de soleil || Sonnenuntergang || Tramonto || 夕焼け || 日落
+NDeck green || Verde NDeck || Verde NDeck || Vert NDeck || NDeck-Grün || Verde NDeck || NDeck グリーン || NDeck 绿
+Deep sea || Mar profundo || Mar profundo || Mer profonde || Tiefsee || Mare profondo || 深海 || 深海
+Sunrise || Nascer do sol || Amanecer || Lever de soleil || Sonnenaufgang || Alba || 朝焼け || 日出
+Violet || Violeta || Violeta || Violet || Violett || Viola || バイオレット || 紫罗兰
+Steel || Aço || Acero || Acier || Stahl || Acciaio || スチール || 钢灰
+Black || Preto || Negro || Noir || Schwarz || Nero || 黒 || 黑色
+Graphite || Grafite || Grafito || Graphite || Graphit || Grafite || グラファイト || 石墨
+Navy || Azul-marinho || Azul marino || Bleu marine || Marineblau || Blu navy || ネイビー || 藏青
+Forest green || Verde-floresta || Verde bosque || Vert forêt || Waldgrün || Verde foresta || フォレストグリーン || 森林绿
+Wine || Vinho || Vino || Bordeaux || Weinrot || Vinaccia || ワイン || 酒红
+Purple || Roxo || Morado || Pourpre || Lila || Porpora || パープル || 紫色
+Teal || Verde-azulado || Verde azulado || Bleu canard || Petrol || Verde acqua || ティール || 青绿
+Sand || Areia || Arena || Sable || Sand || Sabbia || サンド || 沙色
+White || Branco || Blanco || Blanc || Weiß || Bianco || 白 || 白色
+unknown preset || predefinido desconhecido || predefinido desconocido || préréglage inconnu || unbekannte Vorlage || predefinito sconosciuto || 不明なプリセット || 未知预设
+
+# ---- Vault Launch (autologin.py) ----
+Launch || Abrir e entrar || Abrir y entrar || Ouvrir et connecter || Öffnen und anmelden || Apri e accedi || 起動してログイン || 打开并登录
+Launch: open the site and log in with this username and password || Abrir e entrar: abre o site e faz login com este usuário e senha || Abrir y entrar: abre el sitio e inicia sesión con este usuario y contraseña || Ouvrir et connecter : ouvre le site et se connecte avec cet identifiant et ce mot de passe || Öffnen und anmelden: öffnet die Seite und meldet sich mit diesem Benutzernamen und Passwort an || Apri e accedi: apre il sito ed effettua l'accesso con questo nome utente e password || 起動してログイン: サイトを開き、このユーザー名とパスワードでログインします || 打开并登录：打开网站并用此用户名和密码登录
+Save the entry first, then launch it || Salve a entrada primeiro e depois abra || Guarda la entrada primero y luego ábrela || Enregistrez d'abord l'entrée, puis lancez-la || Speichere den Eintrag zuerst, dann starte ihn || Salva prima la voce, poi avviala || 先にエントリーを保存してから起動してください || 请先保存条目，然后再打开
+Opening the site: leave the keyboard and mouse alone for a few seconds || Abrindo o site: não mexa no teclado e no mouse por alguns segundos || Abriendo el sitio: no toques el teclado ni el ratón durante unos segundos || Ouverture du site : ne touchez ni au clavier ni à la souris pendant quelques secondes || Seite wird geöffnet: Tastatur und Maus ein paar Sekunden nicht berühren || Apertura del sito: non toccare tastiera e mouse per qualche secondo || サイトを開いています: 数秒間キーボードとマウスに触れないでください || 正在打开网站：几秒钟内请勿触碰键盘和鼠标
+The launch is taking too long: check the browser || A abertura está demorando demais: verifique o navegador || La apertura tarda demasiado: revisa el navegador || L'ouverture prend trop de temps : vérifiez le navigateur || Der Start dauert zu lange: prüfe den Browser || L'avvio richiede troppo tempo: controlla il browser || 起動に時間がかかっています: ブラウザーを確認してください || 打开时间过长：请检查浏览器
+Logged in: {1} || Login feito: {1} || Sesión iniciada: {1} || Connecté : {1} || Angemeldet: {1} || Accesso eseguito: {1} || ログインしました: {1} || 已登录：{1}
+typed the login || login digitado || inicio de sesión escrito || identifiants saisis || Anmeldedaten eingegeben || credenziali digitate || ログイン情報を入力しました || 已输入登录信息
+typed the login and pressed Enter || login digitado e Enter pressionado || inicio de sesión escrito y Enter pulsado || identifiants saisis et Entrée appuyée || Anmeldedaten eingegeben und Enter gedrückt || credenziali digitate e Invio premuto || ログイン情報を入力して Enter を押しました || 已输入登录信息并按下回车
+this entry has no address: add its website first || esta entrada não tem endereço: adicione o site primeiro || esta entrada no tiene dirección: añade primero su sitio web || cette entrée n'a pas d'adresse : ajoutez d'abord son site || dieser Eintrag hat keine Adresse: füge zuerst die Website hinzu || questa voce non ha un indirizzo: aggiungi prima il sito || このエントリーにはアドレスがありません: 先にサイトを追加してください || 此条目没有地址：请先添加网站
+only http:// and https:// addresses can be launched || só endereços http:// e https:// podem ser abertos || solo se pueden abrir direcciones http:// y https:// || seules les adresses http:// et https:// peuvent être ouvertes || nur http://- und https://-Adressen können geöffnet werden || si possono aprire solo indirizzi http:// e https:// || 起動できるのは http:// と https:// のアドレスだけです || 只能打开 http:// 和 https:// 地址
+Launch types the login with Windows' keyboard input: it works only on Windows || Abrir e entrar digita o login com a entrada de teclado do Windows: só funciona no Windows || Abrir y entrar escribe el inicio de sesión con la entrada de teclado de Windows: solo funciona en Windows || Ouvrir et connecter saisit les identifiants avec le clavier de Windows : cela ne marche que sous Windows || Öffnen und anmelden tippt die Anmeldedaten über die Windows-Tastatureingabe: funktioniert nur unter Windows || Apri e accedi digita le credenziali con l'input da tastiera di Windows: funziona solo su Windows || 起動してログインは Windows のキーボード入力で入力するため、Windows でのみ動作します || 打开并登录通过 Windows 键盘输入登录信息：仅适用于 Windows
+this entry has no username or password to type || esta entrada não tem usuário nem senha para digitar || esta entrada no tiene usuario ni contraseña que escribir || cette entrée n'a ni identifiant ni mot de passe à saisir || dieser Eintrag hat keinen Benutzernamen und kein Passwort zum Eintippen || questa voce non ha nome utente né password da digitare || このエントリーには入力するユーザー名もパスワードもありません || 此条目没有可输入的用户名或密码
+waiting for the page to open in the browser || aguardando a página abrir no navegador || esperando a que la página se abra en el navegador || en attente de l'ouverture de la page dans le navigateur || warte, bis sich die Seite im Browser öffnet || in attesa che la pagina si apra nel browser || ブラウザーでページが開くのを待っています || 正在等待页面在浏览器中打开
+no browser page came to the front: nothing was typed. Click the login page and try again || nenhuma página do navegador veio para a frente: nada foi digitado. Clique na página de login e tente de novo || ninguna página del navegador pasó al frente: no se escribió nada. Haz clic en la página de inicio de sesión y vuelve a intentarlo || aucune page de navigateur n'est passée au premier plan : rien n'a été saisi. Cliquez sur la page de connexion et réessayez || keine Browserseite kam nach vorn: nichts wurde getippt. Klicke auf die Anmeldeseite und versuche es erneut || nessuna pagina del browser è passata in primo piano: non è stato digitato nulla. Fai clic sulla pagina di accesso e riprova || ブラウザーのページが前面に出ませんでした: 何も入力していません。ログインページをクリックしてもう一度お試しください || 没有浏览器页面切换到前台：未输入任何内容。请点击登录页面后重试
+could not type the login: {1} || não foi possível digitar o login: {1} || no se pudo escribir el inicio de sesión: {1} || impossible de saisir les identifiants : {1} || Anmeldedaten konnten nicht getippt werden: {1} || impossibile digitare le credenziali: {1} || ログイン情報を入力できませんでした: {1} || 无法输入登录信息：{1}
+Windows refused the key presses (is an admin window in front?) || o Windows recusou as teclas (há uma janela de administrador na frente?) || Windows rechazó las pulsaciones (¿hay una ventana de administrador delante?) || Windows a refusé les frappes (une fenêtre administrateur est-elle au premier plan ?) || Windows hat die Tastendrücke abgelehnt (ist ein Admin-Fenster vorne?) || Windows ha rifiutato i tasti (c'è una finestra amministratore in primo piano?) || Windows がキー入力を拒否しました (管理者ウィンドウが前面にありませんか?) || Windows 拒绝了按键（前台是否有管理员窗口？）
+
+# ---- Profile & settings ----
+Account || Conta || Cuenta || Compte || Konto || Account || アカウント || 账户
+Preferences || Preferências || Preferencias || Préférences || Einstellungen || Preferenze || 設定 || 偏好设置
+Security || Segurança || Seguridad || Sécurité || Sicherheit || Sicurezza || セキュリティ || 安全
+Notifications || Notificações || Notificaciones || Notifications || Benachrichtigungen || Notifiche || 通知 || 通知
+Avatar colour || Cor do avatar || Color del avatar || Couleur de l'avatar || Avatarfarbe || Colore dell'avatar || アバターの色 || 头像颜色
+Another colour || Outra cor || Otro color || Autre couleur || Andere Farbe || Altro colore || 別の色 || 其他颜色
+Account since {1} || Conta desde {1} || Cuenta desde {1} || Compte depuis le {1} || Konto seit {1} || Account dal {1} || {1} からのアカウント || 账户创建于 {1}
+Account since {1} · admin || Conta desde {1} · administrador || Cuenta desde {1} · administrador || Compte depuis le {1} · administrateur || Konto seit {1} · Admin || Account dal {1} · amministratore || {1} からのアカウント · 管理者 || 账户创建于 {1} · 管理员
+Change password || Alterar senha || Cambiar contraseña || Changer le mot de passe || Passwort ändern || Cambia password || パスワードを変更 || 更改密码
+Current password || Senha atual || Contraseña actual || Mot de passe actuel || Aktuelles Passwort || Password attuale || 現在のパスワード || 当前密码
+New password again || Nova senha de novo || Nueva contraseña otra vez || Nouveau mot de passe à nouveau || Neues Passwort wiederholen || Ripeti la nuova password || 新しいパスワード (確認) || 再次输入新密码
+Type the current and the new password || Digite a senha atual e a nova || Escribe la contraseña actual y la nueva || Saisissez le mot de passe actuel et le nouveau || Gib das aktuelle und das neue Passwort ein || Digita la password attuale e quella nuova || 現在のパスワードと新しいパスワードを入力してください || 请输入当前密码和新密码
+The two new passwords are different || As duas novas senhas são diferentes || Las dos contraseñas nuevas no coinciden || Les deux nouveaux mots de passe sont différents || Die beiden neuen Passwörter sind verschieden || Le due nuove password sono diverse || 2 つの新しいパスワードが一致しません || 两次输入的新密码不一致
+The current password is wrong || A senha atual está errada || La contraseña actual es incorrecta || Le mot de passe actuel est incorrect || Das aktuelle Passwort ist falsch || La password attuale è sbagliata || 現在のパスワードが違います || 当前密码错误
+Password changed. Other browsers and the phone must log in again. || Senha alterada. Outros navegadores e o celular precisam entrar de novo. || Contraseña cambiada. Los demás navegadores y el móvil deben iniciar sesión de nuevo. || Mot de passe changé. Les autres navigateurs et le téléphone doivent se reconnecter. || Passwort geändert. Andere Browser und das Handy müssen sich neu anmelden. || Password cambiata. Gli altri browser e il telefono devono accedere di nuovo. || パスワードを変更しました。他のブラウザーとスマホは再ログインが必要です。 || 密码已更改。其他浏览器和手机需要重新登录。
+email: that doesn't look like an email address || e-mail: isso não parece um endereço de e-mail || correo: eso no parece una dirección de correo || e-mail : cela ne ressemble pas à une adresse e-mail || E-Mail: das sieht nicht nach einer E-Mail-Adresse aus || email: non sembra un indirizzo email || メール: メールアドレスの形式ではありません || 邮箱：这看起来不像邮箱地址
+The same on every browser you log in from. || O mesmo em todo navegador em que você entrar. || Lo mismo en cada navegador desde el que inicies sesión. || Identique dans chaque navigateur où vous vous connectez. || Gleich in jedem Browser, in dem du dich anmeldest. || Uguale in ogni browser da cui accedi. || ログインするすべてのブラウザーで共通です。 || 在你登录的每个浏览器上都相同。
+Start in || Começar em || Empezar en || Démarrer dans || Starten in || Inizia in || 開始タブ || 起始页
+Time format || Formato de hora || Formato de hora || Format de l'heure || Zeitformat || Formato dell'ora || 時刻の形式 || 时间格式
+As the language does || Como o idioma usa || Como usa el idioma || Comme la langue || Wie die Sprache || Come la lingua || 言語に合わせる || 跟随语言
+12-hour (2:30 PM) || 12 horas (2:30 PM) || 12 horas (2:30 PM) || 12 heures (2:30 PM) || 12 Stunden (2:30 PM) || 12 ore (2:30 PM) || 12 時間 (2:30 PM) || 12 小时制（2:30 PM）
+24-hour (14:30) || 24 horas (14:30) || 24 horas (14:30) || 24 heures (14:30) || 24 Stunden (14:30) || 24 ore (14:30) || 24 時間 (14:30) || 24 小时制（14:30）
+Vault locks after || O cofre tranca depois de || La bóveda se bloquea tras || Le coffre se verrouille après || Tresor sperrt nach || La cassaforte si blocca dopo || 保管庫のロックまで || 保险库锁定时间
+Minutes without using it. It also locks when the deck goes offline. || Minutos sem usar. Ele também tranca quando o deck fica offline. || Minutos sin usarla. También se bloquea cuando el deck se desconecta. || Minutes sans l'utiliser. Il se verrouille aussi quand le deck se déconnecte. || Minuten ohne Benutzung. Er sperrt auch, wenn das Deck offline geht. || Minuti senza usarla. Si blocca anche quando il deck va offline. || 使わない時間 (分)。デッキがオフラインになったときもロックされます。 || 未使用的分钟数。设备离线时也会锁定。
+Vault Launch waits || Abrir e entrar aguarda || Abrir y entrar espera || Ouvrir et connecter attend || Öffnen und anmelden wartet || Apri e accedi attende || 起動してログインの待ち時間 || 打开并登录的等待时间
+Press Enter after the password (log in at once) || Pressionar Enter depois da senha (entrar na hora) || Pulsar Enter tras la contraseña (entrar al momento) || Appuyer sur Entrée après le mot de passe (connexion immédiate) || Nach dem Passwort Enter drücken (sofort anmelden) || Premi Invio dopo la password (accesso immediato) || パスワードの後に Enter を押す (すぐにログイン) || 输入密码后按回车（立即登录）
+Sessions || Sessões || Sesiones || Sessions || Sitzungen || Sessioni || セッション || 会话
+Only this one || Só esta || Solo esta || Seulement celle-ci || Nur diese || Solo questa || このセッションのみ || 仅当前会话
+1 other session signed in || 1 outra sessão conectada || 1 otra sesión iniciada || 1 autre session connectée || 1 weitere Sitzung angemeldet || 1 altra sessione connessa || 他に 1 つのセッションがログイン中 || 另有 1 个会话已登录
+{1} other sessions signed in || {1} outras sessões conectadas || {1} otras sesiones iniciadas || {1} autres sessions connectées || {1} weitere Sitzungen angemeldet || {1} altre sessioni connesse || 他に {1} つのセッションがログイン中 || 另有 {1} 个会话已登录
+Sign out other sessions || Sair das outras sessões || Cerrar las otras sesiones || Déconnecter les autres sessions || Andere Sitzungen abmelden || Esci dalle altre sessioni || 他のセッションをログアウト || 退出其他会话
+Sign out every other browser and the phone? They must log in again. || Sair de todos os outros navegadores e do celular? Eles precisarão entrar de novo. || ¿Cerrar sesión en los demás navegadores y en el móvil? Tendrán que iniciar sesión de nuevo. || Déconnecter tous les autres navigateurs et le téléphone ? Ils devront se reconnecter. || Alle anderen Browser und das Handy abmelden? Sie müssen sich neu anmelden. || Uscire da tutti gli altri browser e dal telefono? Dovranno accedere di nuovo. || 他のすべてのブラウザーとスマホをログアウトしますか? 再ログインが必要になります。 || 要退出所有其他浏览器和手机吗？它们需要重新登录。
+Signed out 1 other session || 1 outra sessão encerrada || 1 otra sesión cerrada || 1 autre session déconnectée || 1 weitere Sitzung abgemeldet || 1 altra sessione chiusa || 他の 1 つのセッションをログアウトしました || 已退出另外 1 个会话
+Signed out {1} other sessions || {1} outras sessões encerradas || {1} otras sesiones cerradas || {1} autres sessions déconnectées || {1} weitere Sitzungen abgemeldet || {1} altre sessioni chiuse || 他の {1} つのセッションをログアウトしました || 已退出另外 {1} 个会话
+Recent logins || Logins recentes || Inicios de sesión recientes || Connexions récentes || Letzte Anmeldungen || Accessi recenti || 最近のログイン || 最近登录
+No logins recorded yet. || Nenhum login registrado ainda. || Aún no hay inicios de sesión registrados. || Aucune connexion enregistrée pour l'instant. || Noch keine Anmeldungen aufgezeichnet. || Nessun accesso registrato finora. || まだログインの記録はありません。 || 尚无登录记录。
+A browser || Um navegador || Un navegador || Un navigateur || Ein Browser || Un browser || ブラウザー || 浏览器
+Errors always show. Choose which other messages pop up in the corner. || Erros sempre aparecem. Escolha quais outras mensagens surgem no canto. || Los errores siempre se muestran. Elige qué otros mensajes aparecen en la esquina. || Les erreurs s'affichent toujours. Choisissez quels autres messages apparaissent dans le coin. || Fehler werden immer angezeigt. Wähle, welche anderen Meldungen in der Ecke erscheinen. || Gli errori compaiono sempre. Scegli quali altri messaggi appaiono nell'angolo. || エラーは常に表示されます。隅に表示する他のメッセージを選んでください。 || 错误总会显示。选择哪些其他消息在角落弹出。
+Sync done || Sincronização concluída || Sincronización terminada || Synchronisation terminée || Synchronisierung fertig || Sincronizzazione completata || 同期完了 || 同步完成
+pages and icons sent to the deck || páginas e ícones enviados ao deck || páginas e iconos enviados al deck || pages et icônes envoyées au deck || Seiten und Symbole ans Deck gesendet || pagine e icone inviate al deck || ページとアイコンをデッキに送信 || 页面和图标已发送到设备
+Deck offline or back || Deck offline ou de volta || Deck sin conexión o de vuelta || Deck hors ligne ou de retour || Deck offline oder zurück || Deck offline o di nuovo online || デッキのオフライン/復帰 || 设备离线或恢复
+when the deck stops answering, and when it is back || quando o deck para de responder e quando volta || cuando el deck deja de responder y cuando vuelve || quand le deck ne répond plus, et quand il revient || wenn das Deck nicht mehr antwortet und wenn es zurück ist || quando il deck smette di rispondere e quando torna || デッキが応答しなくなったときと復帰したとき || 设备停止响应以及恢复时
+Firmware updates || Atualizações de firmware || Actualizaciones de firmware || Mises à jour du firmware || Firmware-Updates || Aggiornamenti firmware || ファームウェア更新 || 固件更新
+an update finished on the deck || uma atualização terminou no deck || terminó una actualización en el deck || une mise à jour s'est terminée sur le deck || ein Update auf dem Deck ist fertig || un aggiornamento è terminato sul deck || デッキの更新が完了したとき || 设备上的更新已完成
+The deck is offline: it stopped calling this manager || O deck está offline: parou de chamar este gerenciador || El deck está sin conexión: dejó de llamar a este gestor || Le deck est hors ligne : il a cessé d'appeler ce gestionnaire || Das Deck ist offline: es meldet sich nicht mehr bei diesem Manager || Il deck è offline: ha smesso di contattare questo gestore || デッキはオフラインです: このマネージャーへの接続が止まりました || 设备已离线：它已停止连接此管理器
+The deck is back online || O deck voltou a ficar online || El deck vuelve a estar conectado || Le deck est de nouveau en ligne || Das Deck ist wieder online || Il deck è di nuovo online || デッキがオンラインに戻りました || 设备已恢复在线
+Profile saved || Perfil salvo || Perfil guardado || Profil enregistré || Profil gespeichert || Profilo salvato || プロフィールを保存しました || 个人资料已保存
+{1} s || {1} s || {1} s || {1} s || {1} s || {1} s || {1} 秒 || {1} 秒
+{1} min || {1} min || {1} min || {1} min || {1} Min. || {1} min || {1} 分 || {1} 分钟
+Profile & settings || Perfil e configurações || Perfil y ajustes || Profil et réglages || Profil und Einstellungen || Profilo e impostazioni || プロフィールと設定 || 个人资料与设置
+Streaming & media || Streaming e mídia || Streaming y multimedia || Streaming et médias || Streaming und Medien || Streaming e media || ストリーミングとメディア || 直播与媒体
+This browser's choice || A escolha deste navegador || Lo que elija este navegador || Le choix de ce navigateur || Wahl dieses Browsers || La scelta di questo browser || このブラウザーの設定 || 跟随此浏览器
+The manager's default ({1} min) || O padrão do gerenciador ({1} min) || El valor del gestor ({1} min) || La valeur du gestionnaire ({1} min) || Standard des Managers ({1} Min.) || Il predefinito del gestore ({1} min) || マネージャーの既定値 ({1} 分) || 管理器默认值（{1} 分钟）

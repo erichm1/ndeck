@@ -53,7 +53,14 @@ def deck_online():
 
 
 # ---------------- open / closed (per login session) ----------------
-def minutes():
+def minutes(session=None):
+    """Idle minutes before the vault locks: the login's own choice (Profile & settings), else DECK_VAULT_MINUTES."""
+    uid = session.get("_auth_user_id") if session is not None else None
+    if uid:
+        from .models import UserSettings
+        own = UserSettings.objects.filter(user_id=uid).values_list("vault_minutes", flat=True).first()
+        if own:
+            return int(own)
     return int(getattr(settings, "DECK_VAULT_MINUTES", 15))
 
 
@@ -66,7 +73,7 @@ def is_open(session):
 
 
 def open_for(session):
-    session[SESSION_KEY] = time.time() + minutes() * 60
+    session[SESSION_KEY] = time.time() + minutes(session) * 60
 
 
 def touch(session):

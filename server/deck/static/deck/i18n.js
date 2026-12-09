@@ -215,6 +215,7 @@
   function setLang(code) {
     code = entry(code).code;
     try { localStorage.setItem(K_LANG, code); } catch (e) {}
+    try { window.dispatchEvent(new CustomEvent('ndeck:lang', {detail: code})); } catch (e) {}   // e.g. saved to the profile
     location.reload();
   }
 
