@@ -55,6 +55,7 @@
   <h1>NDeck Remote</h1>
   <p class="lead">Log in to use your deck from this phone. The deck unlocks as soon as you're in.</p>
   {% if logged_out %}<div class="banner">You logged out. The deck is locked.</div>{% endif %}
+  {% if others_in %}<div class="banner">You logged out. Another account is still logged in, so the deck stays unlocked.</div>{% endif %}
   {% if error and "Too many" in error %}<div class="banner err">{{ error }}</div>{% endif %}
   <form method="post" novalidate>
     {% csrf_token %}

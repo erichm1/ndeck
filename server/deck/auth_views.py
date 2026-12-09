@@ -59,14 +59,22 @@ def login_view(request):
     if not User.objects.exists():
         return redirect("/register/")              # first start: make the first account
     return _page(request, "login_phone.html" if _lan(request) else "login.html", error=error, username=request.POST.get("username", ""),
-                 reset_done=request.GET.get("reset") == "1", logged_out=request.GET.get("out") == "1")
+                 reset_done=request.GET.get("reset") == "1", logged_out=request.GET.get("out") == "1", others_in=request.GET.get("out") == "2")
 
 
 @require_POST
 def logout_view(request):
+    """"Log out and lock the deck": every session of this login ends (other browsers, the phone), or a
+    forgotten tab would keep the deck unlocked. Another account's login is left alone."""
+    from django.contrib.sessions.models import Session
+    from .user_profile import _sessions_of
+    user = request.user
+    if user.is_authenticated:
+        Session.objects.filter(session_key__in=_sessions_of(user, but=request.session.session_key)).delete()
     auth.logout(request)
+    still = lock.logged_in_user()                      # someone else is logged in: the deck stays open for them
     lock.push()
-    return redirect("/login/?out=1" + ("&next=/m/" if _lan(request) else ""))
+    return redirect(f"/login/?out={2 if still else 1}" + ("&next=/m/" if _lan(request) else ""))
 
 
 LOGIN_TRIES = 8                 # wrong passwords from one address ...

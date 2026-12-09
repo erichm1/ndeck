@@ -75,6 +75,32 @@ class LoginRequiredTests(LoginTestCase):
         self.assertRedirects(r, "/", fetch_redirect_response=False)
         self.assertFalse(lock.state()["locked"])
 
+    def test_logout_locks_the_deck_even_with_another_tab_logged_in(self):
+        """The bug: a second browser (or the phone) of the same account kept the deck unlocked after logout."""
+        from django.test import Client
+        User.objects.create_user("ana", "", PASSWORD)
+        other_tab, phone = Client(), Client(REMOTE_ADDR="192.168.1.50")
+        for c in (self.client, other_tab, phone):
+            c.post("/login/", {"username": "ana", "password": PASSWORD})
+        self.assertFalse(lock.state()["locked"])
+        self.assertRedirects(self.client.post("/logout/"), "/login/?out=1", fetch_redirect_response=False)
+        self.assertTrue(lock.state()["locked"])
+        self.assertEqual(other_tab.get("/api/lock/").status_code, 401)        # signed out too
+        self.assertEqual(phone.get("/api/remote/").status_code, 401)
+        self.assertIn("The deck is locked", self.client.get("/login/?out=1").content.decode())
+
+    def test_logout_leaves_another_accounts_login_alone(self):
+        from django.test import Client
+        User.objects.create_user("ana", "", PASSWORD)
+        User.objects.create_user("bia", "", PASSWORD)
+        bia = Client()
+        bia.post("/login/", {"username": "bia", "password": PASSWORD})
+        self.client.post("/login/", {"username": "ana", "password": PASSWORD})
+        self.assertRedirects(self.client.post("/logout/"), "/login/?out=2", fetch_redirect_response=False)
+        self.assertEqual(lock.state()["user"], "bia")                          # still unlocked, for bia
+        self.assertEqual(bia.get("/api/lock/").status_code, 200)
+        self.assertIn("Another account is still logged in", self.client.get("/login/?out=2").content.decode())
+
     def test_wrong_password_and_weak_passwords(self):
         User.objects.create_user("ana", "", PASSWORD)
         r = self.client.post("/login/", {"username": "ana", "password": "nope"})

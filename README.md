@@ -262,6 +262,7 @@ This is a web app for editing pages and buttons, uploading your own icons, and s
 - Icons can be a Material icon name, or any picture you upload (for example a game sprite). Pillow converts it to 28×28 for the deck.
 - The REST API lives at `/api/` (see [REST API](#rest-api)). The Django admin is at `/admin/`.
 - Synced buttons are stored on the deck's flash and replace the built-in ones. Use **Board: use built-in** to go back.
+- **The deck locks while nobody is logged in.** Logging in (on the PC or the phone) unlocks it. **Log out and lock the deck** in the account menu signs out every browser and the phone of your account, so the deck locks even if you left another tab open. If another account is still logged in, the deck stays unlocked for it, and the login page says so.
 - The web page and its API need a login. Other devices on the network reach the endpoints the deck calls (`/api/launch/<id>/`, `/api/board/…`, with the deck's API key), and with a login the [phone remote and the web panel on the phone](#phone-remote-web-app). The Vault, Profile & settings, the admin and the register / forgot-password pages answer only on this PC.
 - **Fonts and dialogs:** the panel uses Roboto, served by the manager itself (`static/deck/fonts`, SIL Open Font License), so it looks the same without the internet. Questions such as "Delete this page?" open in the panel's own dialog, translated like the rest of the page, never the browser's.
 
