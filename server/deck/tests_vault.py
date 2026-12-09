@@ -117,6 +117,16 @@ class CodeTests(VaultBase):
         self.assertEqual((bs["v"], bs["vc"]), (1, ""))                     # the code leaves the deck
         self.assertTrue(self.c.get("/api/lock/").json()["vault"])
 
+    def test_the_deck_is_told_the_new_state_at_once(self):
+        """The push reads the saved sessions: the login's session must be saved before it, or the deck
+        hears the old state and shows the locker only at its next check (15 s or more)."""
+        seen = []
+        with mock.patch("deck.lock.push", side_effect=lambda *a, **k: seen.append(lock.board_state()["v"])):
+            self.post("code/")
+            self.post("unlock/", {"code": self.deck_code()})
+            self.post("lock/")
+        self.assertEqual(seen[-2:], [1, 0])                                 # open, then locked
+
     def test_wrong_codes(self):
         self.post("code/")
         code = self.deck_code()

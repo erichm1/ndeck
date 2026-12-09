@@ -47,6 +47,13 @@ def _who(request):
     return get_user(dj), dj.session
 
 
+def _push(session):
+    """Tell the deck now. Save the session first: Django saves it only after the response, and the
+    deck's state (vault.active) is read from the saved sessions, so it would hear the old state."""
+    session.save()
+    lock.push()
+
+
 def _guard(request, need_open=True):
     """(user, session) or a Response saying why not."""
     user, session = _who(request)
@@ -54,7 +61,7 @@ def _guard(request, need_open=True):
         return Response({"error": "The Vault is a premium feature: only admins can use it for now"}, status=403)
     if not vault.deck_online():
         if vault.close(session):
-            lock.push()
+            _push(session)
         return Response({"error": "Plug in your NDeck: the Vault opens only while the deck is online",
                          "deck_online": False}, status=423)
     if need_open and not vault.is_open(session):
@@ -74,7 +81,7 @@ def status(request):
     user, session = _who(request)
     admin, online = vault.is_admin(user), vault.deck_online()
     if admin and not online and vault.close(session):
-        lock.push()
+        _push(session)
     is_open = admin and online and vault.is_open(session)
     waiting = vault.pending(session.session_key) if admin and online and session.session_key and not is_open else None
     return Response({"admin": admin, "deck_online": online, "open": is_open,
@@ -121,7 +128,7 @@ def unlock(request):
         return Response({"error": "Wrong code: look at the deck and try again",
                          "code_tries": left["tries"] if left else 0}, status=400)
     vault.open_for(session)
-    lock.push()                               # the code leaves the deck, the green locker shows
+    _push(session)                            # the code leaves the deck, the green locker shows
     log.info("vault: opened by %s", user.get_username())
     return Response({"result": "Vault open", "open": True, "open_s": vault.minutes() * 60})
 
@@ -130,7 +137,7 @@ def unlock(request):
 def lock_vault(request):
     session = request._request.session
     if vault.close(session):
-        lock.push()
+        _push(session)
     return Response({"result": "Vault locked", "open": False})
 
 
