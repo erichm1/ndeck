@@ -4,6 +4,13 @@ All notable changes to NDeck. The project follows [Semantic Versioning](https://
 New entries are written by the Release workflow (`tools/release.py`) from the commit messages on `main` (see [CONTRIBUTING.md](CONTRIBUTING.md)).
 The manager's version tracker shows this file.
 
+## [5.6.0](https://github.com/erichm1/ndeck/compare/v5.5.0...v5.6.0) (2026-12-09)
+
+
+### Features
+
+* web panel on the phone, Roboto, panel dialogs, neon macro tile ([a927114](https://github.com/erichm1/ndeck/commit/a9271147a53ffbd003aef187482c4d91707a9163))
+
 ## [5.5.0](https://github.com/erichm1/ndeck/compare/v5.4.0...v5.5.0) (2026-12-09)
 
 
