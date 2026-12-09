@@ -1,5 +1,6 @@
-"""The manager listens on the network for the deck (it opens programs, checks the lock...) and for
-the phone remote (remote.py, /m/). Everything else, the web panel included, stays on this PC only."""
+"""The manager listens on the network for the deck (it opens programs, checks the lock...), for the
+phone remote (remote.py, /m/) and for the web panel on a phone (/, adapted to small screens). The Vault,
+the account settings, the admin and the register / password-reset pages stay on this PC only."""
 from django.http import JsonResponse
 
 LOCAL = {"127.0.0.1", "::1", "::ffff:127.0.0.1"}
@@ -7,6 +8,20 @@ DECK_ONLY = ("/api/launch/", "/api/board/")         # deck -> manager calls (API
 # the phone remote (all of it needs a login: LoginRequiredMiddleware); off with DECK_PHONE_REMOTE=0
 PHONE = ("/m/", "/api/remote/", "/api/nowplaying/", "/login/", "/logout/", "/static/")
 LAN_ALLOWED = DECK_ONLY + PHONE
+# the web panel on the phone (all of it needs a login too); off with DECK_PHONE_PANEL=0
+PANEL = ("/api/", "/media/", "/favicon.ico")
+PC_ONLY = ("/api/vault/", "/api/me/")                # the Vault and Profile & settings: never from the network
+
+
+def lan_allowed(path, phone, panel):
+    """May a device on the network (not this PC) open this path?"""
+    if path.startswith(DECK_ONLY):
+        return True
+    if not phone:
+        return False
+    if path.startswith(PHONE):
+        return True
+    return panel and not path.startswith(PC_ONLY) and (path == "/" or path.startswith(PANEL))
 
 
 class LocalOnlyMiddleware:
@@ -17,8 +32,8 @@ class LocalOnlyMiddleware:
         if request.META.get("REMOTE_ADDR") not in LOCAL:
             from django.conf import settings
             phone = getattr(settings, "DECK_PHONE_REMOTE", True) and getattr(settings, "DECK_REQUIRE_LOGIN", True)
-            allowed = LAN_ALLOWED if phone else DECK_ONLY       # never without a login
-            if not request.path.startswith(allowed):
+            panel = getattr(settings, "DECK_PHONE_PANEL", True)
+            if not lan_allowed(request.path, phone, panel):      # never without a login
                 return JsonResponse({"error": "the Deck Manager only accepts this from the PC it runs on"},
                                     status=403)
             # From the network, a change needs the page's CSRF token (the deck's calls use its API key).

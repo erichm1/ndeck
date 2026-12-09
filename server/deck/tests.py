@@ -248,7 +248,7 @@ class ProgramAndIdleTests(TestCase):
     def test_lan_requests_need_the_api_key_and_only_reach_launch(self):
         b = self.make_app()
         lan = {"REMOTE_ADDR": "192.168.1.50"}
-        self.assertEqual(self.c.get("/api/devices/", **lan).status_code, 403)
+        self.assertEqual(self.c.get("/api/devices/", **lan).status_code, 403)          # no login required: deck calls only
         self.assertEqual(self.c.get("/", **lan).status_code, 403)
         with mock.patch("deck.views.programs.launch") as launch:
             self.assertEqual(self.c.post(f"/api/launch/{b.pk}/", **lan).status_code, 401)

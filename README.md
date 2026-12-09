@@ -58,6 +58,9 @@ Both are released together under one version. See [Releases and versions](#relea
   [icons only](#icons-only-hide-the-text) ·
   [optimize](#optimize-faster-syncs) ·
   [vault](#vault-passwords-admins-only) ·
+  [vault launch](#vault-launch-open-a-site-and-log-in) ·
+  [profile & settings](#profile--settings) ·
+  [wallpaper presets](#wallpaper-presets) ·
   [password generator](#password-generator) ·
   [open programs](#open-programs-on-your-pc-vs-code-discord-steam) ·
   [clock & weather](#clock--weather-screen) ·
@@ -80,16 +83,19 @@ Both are released together under one version. See [Releases and versions](#relea
 | **Keys & pages** | 12 keys per page, up to 10 pages. Shortcuts, hold keys, F13–F24, media keys, typed text, macros, programs on the PC, the clock screen, the audio player and the Claude view. |
 | **Works everywhere** | A Bluetooth keyboard: no driver and no PC software needed for shortcuts, media keys, text and macros. |
 | **Profiles** | Each profile has its own pages, keys, theme, clock screen and music settings. Switch from the manager's top bar. |
-| **Page templates** | Ready pages for 11 games (Tibia, LoL, Dota 2, CS2, Valorant, Fortnite, Minecraft, GTA V, Apex, PUBG, WoW), gaming tools, and work pages for Windows and Linux: Coding, Meetings, Desktop, Office & web. |
+| **Page templates** | Ready pages for 21 games (Tibia, LoL, Dota 2, CS2, Valorant, Fortnite, Minecraft, GTA V, Apex, PUBG, WoW, Overwatch 2, Rocket League, Diablo IV, Path of Exile, Genshin Impact, TF2, Escape from Tarkov, Rust, Stardew Valley, Valheim), gaming tools, 10 streaming & media pages (YouTube, Twitch, OBS, Discord, Spotify, Netflix, VLC, Teams, Meet, Audacity) and work pages for Windows and Linux: Coding, Meetings, Desktop, Office & web. |
 | **Macros** | Record in the browser, edit the steps, play once, N times, as a toggle, while held or step by step. |
 | **6 themes** | Classic, Neon, Glossy, Light, E-ink and HD (anti-aliased keys, gradients, glow and Noto Sans). |
 | **Open programs** | Any Start-menu app, Store app, Steam game, file, folder or URL, with its own icon on the key. |
-| **Clock & weather** | Time, date, weather and a 4-day forecast from Open-Meteo, with no API key. Rotating cards for up to 3 stocks, the song playing and Claude Code usage, plus a Matrix screen saver. |
-| **Audio player** | Cover, song, artist and progress from any Windows player (Spotify, Deezer, Apple Music, browsers…), with media controls on the deck and in the web page. |
+| **Clock & weather** | Time, date, weather and a 4-day forecast from Open-Meteo, with no API key. Rotating cards for up to 3 stocks, the song playing and Claude Code usage, plus a Matrix screen saver (30 s, 1 or 3 min). |
+| **Audio player** | Cover, song, artist and progress from any Windows player (Spotify, Deezer, Apple Music, browsers…), with media controls on the deck and in the web page. A purple neon note in the deck's top bar while music plays. |
 | **Claude Code view** | Tokens today, this week and this month, 5-hour, daily and weekly gauges, your plan and the model in use, read locally from Claude Code's logs. |
 | **Version tracker** | A firmware badge that turns amber when the deck needs flashing, and every release's notes, read from [CHANGELOG.md](CHANGELOG.md). |
 | **Optimize** | Faster syncs: up to 4 chosen pages, a compact config, every new icon compressed in one upload, and no upload when the deck already has the config. E-ink only, with a pink neon **P** on the deck's bar. |
-| **Vault** *(premium, admins)* | A password vault in the web panel: logins, passwords, cards, WiFi, servers and notes, encrypted on your PC. It opens only with a code shown on the deck, and the deck shows a green neon locker while it is open. |
+| **Vault** *(premium, admins)* | A password vault in the web panel: logins, passwords, cards, WiFi, servers and notes, encrypted on your PC. It opens only with a code shown on the deck, and the deck shows a green neon locker while it is open. **Launch** opens a login's site and types its username and password for you. |
+| **Profile & settings** | Your account (email, avatar colour, password), panel preferences (language, start tab, time format), security (Vault idle time, Vault Launch, other sessions, recent logins) and which notifications pop up. |
+| **Wallpaper presets** | Ready pictures for the deck: dandelion, roses, sky, mountains, snow, bubbles, aurora, ocean, starry night, forest, sunset, gradients and solid colours. |
+| **Phone** | A phone remote (keys, now playing, brightness), and the whole web panel adapted to the phone. |
 | **Sync logs** | Every sync is logged, step by step, with a query search (`error:true since:24h`). |
 | **Help center & tour** | Tutorials with pictures, search, and a guided tour of the app. |
 | **Secrets stay private** | WiFi, setup password and keys live only in `.env`. A test fails if one of them ever appears in the code. |
@@ -212,7 +218,8 @@ Nothing private is written in the code. The WiFi details, the setup network's pa
 | `DJANGO_SECRET_KEY` | manager | Django's secret key. Long and random |
 | `DJANGO_DEBUG`, `DJANGO_ALLOWED_HOSTS` | manager | Debug mode, and the host names the manager answers to |
 | `DECK_VAULT_KEY` | manager | The key that encrypts the [Vault](#vault-passwords-admins-only). Leave it blank: the manager makes one on first use and writes it here. Back up `.env`: without this key the vault can't be read |
-| `DECK_VAULT_MINUTES` | manager | How long the Vault stays open without use (default 15) |
+| `DECK_VAULT_MINUTES` | manager | How long the Vault stays open without use (default 15). Each user can change it in [Profile & settings](#profile--settings) |
+| `DECK_PHONE_REMOTE`, `DECK_PHONE_PANEL` | manager | `0` turns off the [phone remote](#phone-remote-web-app), or only the web panel on the phone (both on by default) |
 
 To make a random value, run: `python -c "import secrets; print(secrets.token_urlsafe(32))"`.
 
@@ -255,7 +262,8 @@ This is a web app for editing pages and buttons, uploading your own icons, and s
 - Icons can be a Material icon name, or any picture you upload (for example a game sprite). Pillow converts it to 28×28 for the deck.
 - The REST API lives at `/api/` (see [REST API](#rest-api)). The Django admin is at `/admin/`.
 - Synced buttons are stored on the deck's flash and replace the built-in ones. Use **Board: use built-in** to go back.
-- The manager has no login. Only this PC can use the web page and the API. Other devices can reach only the endpoints the deck calls, `/api/launch/<id>/` and `/api/board/…`, and they need the deck's API key.
+- The web page and its API need a login. Other devices on the network reach the endpoints the deck calls (`/api/launch/<id>/`, `/api/board/…`, with the deck's API key), and with a login the [phone remote and the web panel on the phone](#phone-remote-web-app). The Vault, Profile & settings, the admin and the register / forgot-password pages answer only on this PC.
+- **Fonts and dialogs:** the panel uses Roboto, served by the manager itself (`static/deck/fonts`, SIL Open Font License), so it looks the same without the internet. Questions such as "Delete this page?" open in the panel's own dialog, translated like the rest of the page, never the browser's.
 
 **Easiest start:** double-click **`start_manager.bat`**. It opens http://127.0.0.1:8000 and listens on the network so the deck can open programs. The first time, Windows asks whether Python may use the network: allow **Private networks**. To start it with Windows, press Win+R, type `shell:startup`, and put a shortcut to `start_manager.bat` in that folder.
 
@@ -304,9 +312,19 @@ What it does:
 - **In the web panel**: the Device tab's **Status** shows **Phone remote: connected** (green) with the phone's
   address and when it last asked, or **not open** (red), and the address to open on the phone.
 
+**The whole web panel on the phone.** The grid button in the remote's top bar (or `http://192.168.1.4:8000/`)
+opens the full panel, laid out for a phone: profiles, keys and the key editor, macros, music, the clock screen,
+Claude, wallpapers, the device and the logs.
+- The sections sit in a bar at the bottom, under your thumb (swipe it sideways for more); **Sync to deck** floats
+  above it. The player stays across the top. Windows such as *Add a page* fill the screen.
+- **On the PC only:** the Vault, Profile & settings, the admin, and register / forgot password. The phone's page
+  doesn't show them, and the manager refuses them from the network even with a login.
+- Every change the page sends carries its CSRF token, so another website open on the phone can't send one.
+- *Phone remote* in the account menu goes back to the remote. `DECK_PHONE_PANEL=0` in `.env` keeps only the remote.
+
 Notes:
-- The phone talks to the manager, never to the deck, so the deck's API key stays on the PC. From the WiFi only the
-  remote answers (`/m/`, `/api/remote/`, now playing, login). The web panel, settings, sync and register / forgot
+- The phone talks to the manager, never to the deck, so the deck's API key stays on the PC. From the WiFi, with a
+  login, the remote and the web panel answer. The Vault, Profile & settings, the admin and register / forgot
   password stay on the PC. Every change needs the page's CSRF token, and 8 wrong passwords from one address wait
   10 minutes.
 - It's plain HTTP on your home WiFi: the password crosses the WiFi unencrypted when you log in (then only the
@@ -385,7 +403,8 @@ The deck reports the numbers at `GET /api/services` (firmware 2.5+). The names a
 ## Game pages, and copying pages between profiles
 
 In **Keys**, the **+** next to *Pages* opens **Add a page**. A page can come from:
-- **Game templates**: ready pages with each game's default keys for Tibia, League of Legends, Dota 2, Counter-Strike 2, Valorant, Fortnite, Minecraft, GTA V, Apex Legends, PUBG and World of Warcraft. There is also **Gaming tools**, which works in any game: Xbox Game Bar capture, Discord mute and deafen, the Steam overlay, volume and Task Manager. Colours show what a key does: red for attacks, green for heals, blue for mana or defence, and purple for ultimates. Tibia's F1–F10 keys follow the usual hotkey layout. Change a key in the editor if your own bindings differ. Keys like the scoreboard (Tab) are **hold** keys: they stay down while you touch them.
+- **Game templates**: ready pages with each game's default keys for Tibia, League of Legends, Dota 2, Counter-Strike 2, Valorant, Fortnite, Minecraft, GTA V, Apex Legends, PUBG, World of Warcraft, Overwatch 2, Rocket League, Diablo IV, Path of Exile, Genshin Impact, Team Fortress 2, Escape from Tarkov, Rust, Stardew Valley and Valheim. There is also **Gaming tools**, which works in any game: Xbox Game Bar capture, Discord mute and deafen, the Steam overlay, volume and Task Manager. Colours show what a key does: red for attacks, green for heals, blue for mana or defence, and purple for ultimates. Tibia's F1–F10 keys follow the usual hotkey layout. Change a key in the editor if your own bindings differ. Keys like the scoreboard (Tab) are **hold** keys: they stay down while you touch them.
+- **Streaming & media**: YouTube, Twitch, OBS Studio, Discord, Spotify, Netflix, VLC, Microsoft Teams, Google Meet and Audacity. They use each app's own shortcuts. OBS uses F13–F24, which no keyboard has, so they never clash: bind each one in OBS → *Settings* → *Hotkeys* by pressing the deck's key.
 - **Work templates**: four pages, for **Windows** or **Linux** (GNOME / Ubuntu). Choose the system at the top; the manager remembers it.
   - **Coding**: VS Code command palette, quick open, terminal, find in files, go to definition, rename, format, run / stop, Git and the sidebar.
   - **Meetings**: Zoom mute, camera, share, raise hand, chat, people, record, full screen and gallery, plus volume and leave. The keys are the same on both systems.
@@ -417,7 +436,7 @@ The deck holds at most **10 pages**, because every page sits in one block of its
 4. **Play on the PC** tests it right away: the deck types it over Bluetooth into the window in front. A 3 or 5 second countdown gives you time to switch to that window.
 5. To put the macro on a key, go to **Keys**, click a key, choose **Macro** and pick it. Press **Sync to deck**.
 
-While a macro runs, its key shows as **on**: a light background tinted with the key's own colour, with a red ring around it (black on the e-ink theme). A red **M** pulses with a red glow in the top bar, right of the NDeck logo and the app tile (D / P / B). When the macro stops, the key gets its normal look back and the **M** disappears. A macro too short to see keeps its key lit for 0.4 s.
+While a macro runs, its key shows as **on**: a light background tinted with the key's own colour, with a red ring around it (black on the e-ink theme). A solid red neon tile with a white **M** pulses in the top bar, right of the NDeck logo and the app tile (D / P / B): its red and its glow breathe every 1.2 s (black with a white M on the E-ink theme). When the macro stops, the key gets its normal look back and the **M** disappears. A macro too short to see keeps its key lit for 0.4 s.
 
 Notes:
 - The browser can't capture keys that Windows keeps for itself (for example Win+L or Ctrl+Alt+Del).
@@ -502,6 +521,55 @@ The Vault then stays open for this login until it sits unused for `DECK_VAULT_MI
 
 The API: `GET /api/vault/` (state), `POST /api/vault/code/ {"via": "deck" | "pc"}`, `POST /api/vault/unlock/ {"code"}`, `POST /api/board/vault/?code=` (the deck's keypad, with its API key), `POST /api/vault/lock/`, `GET|POST /api/vault/entries/`, `GET|PUT|PATCH|DELETE /api/vault/entries/<id>/`.
 
+### Vault Launch (open a site and log in)
+
+Like a password manager's quick access: **Launch** (the rocket next to an entry's address, or on its row) opens the
+site in your default browser on this PC, waits for the page, then types the **username**, **Tab**, the **password**
+and **Enter** for you.
+
+- Click nothing for a few seconds: the manager types into the window in front. It types only into a browser
+  (Chrome, Edge, Firefox, Brave, Opera, Vivaldi…) and never into the NDeck panel itself. If no browser page comes to
+  the front, it types nothing and says so.
+- The page must open with the cursor in the username box, as most login pages do. If a site asks for the username
+  and the password on two pages, Launch fills the first one only.
+- Only `http://` and `https://` addresses can be launched. Windows only (it uses Windows' keyboard input, so the
+  keyboard layout doesn't matter). It can't type into a window run as administrator.
+- How long it waits for the page (2 to 15 s, 4 by default) and whether it presses **Enter** are in
+  [Profile & settings](#profile--settings) → Security.
+
+API: `POST /api/vault/entries/<id>/launch/ {"submit", "delay"}` → `{"job"}`, then `GET /api/vault/launch/<job>/`.
+
+---
+
+## Profile & settings
+
+The account menu (your initial, top right) → **Profile & settings**. Your choices are kept on the manager, so they
+follow you to every browser you log in from (on this PC).
+
+- **Account:** username, email, avatar colour, and change password (the other browsers and the phone must log in
+  again; this one stays in).
+- **Preferences:** the panel's language, the tab it opens on, 24-hour or 12-hour time, and the password generator's
+  starting length.
+- **Security:** how long the Vault stays open without use (or the manager's default), Vault Launch's wait and
+  Enter, other signed-in sessions with **Sign out other sessions**, and the last 10 logins (when, where from, which
+  browser; the manager keeps 20).
+- **Notifications:** errors always show; choose whether "sync done", "the deck went offline / is back" and
+  "firmware updated" pop up.
+
+API (this PC, `X-NDeck-Panel: 1`): `GET|PATCH /api/me/`, `POST /api/me/password/ {"current", "new"}`,
+`POST /api/me/sign-out-others/`.
+
+---
+
+## Wallpaper presets
+
+In **Wallpapers**, the **Presets** tile opens ready pictures, drawn by the manager at the deck's size: dandelion,
+roses, sky, mountains, snow, bubbles, aurora, ocean, starry night, forest and sunset, five gradients and nine solid
+colours. Click one to add it to your wallpapers; then format it and choose where the deck shows it (keys, clock
+screen), like a picture you upload.
+
+API: `GET /api/wallpaper-presets/`, `GET /api/wallpaper-presets/<id>.png`, `POST /api/wallpaper-presets/<id>/add/`.
+
 ---
 
 ## Open programs on your PC (VS Code, Discord, Steam…)
@@ -534,7 +602,7 @@ The bottom row of the clock screen switches every 10 seconds between the 4-day f
 The deck can't use HTTPS, so the **NDeck Manager on your PC gets the prices** and passes them on. It refreshes them every 5 minutes. **Keep `start_manager.bat` running.** If the manager is not running, the card says *NDeck Manager not reachable*.
 
 ### Matrix screen saver
-Turn on **Matrix** in the **Clock screen** tab (Claude Code usage panel), press **Save**, then **Sync to deck**. On the clock screen, after the last card (Claude Code, if it is on), green characters rain down over the whole screen for 20 s, then the clock and cards come back. Each column has its own speed and trail, a white-green head that fades to dark green, and characters that flicker. A tap brings the deck back, as on the clock screen. Turn it off to keep the clock view all the time.
+Choose how long the **Matrix** screen saver runs in the **Clock screen** tab (Claude Code usage panel): **30 s**, **1 min**, **3 min** or **Disabled**. Press **Save**, then **Sync to deck**. On the clock screen, after the last card (Claude Code, if it is on), green characters rain down over the whole screen for that long, then the clock and cards come back. (A deck with firmware older than 5.5 runs it for 20 s.) Each column has its own speed and trail, a white-green head that fades to dark green, and characters that flicker. A tap brings the deck back, as on the clock screen. Turn it off to keep the clock view all the time.
 
 ### Claude Code usage
 Turn on **Claude Code usage** in the **Clock screen** tab, press **Save**, then **Sync to deck**. A card joins the bottom row of the clock screen, in turn with the forecast, stocks and music:
@@ -569,6 +637,8 @@ The deck shows what plays on your PC: the cover, song, artist, album and progres
 - **By itself:** when music plays and nobody has touched the deck for **4 minutes**, the player takes the screen, also over the clock screen. When nothing plays (stopped, paused, or the PC is off) and nobody has touched the player for 20 seconds, the clock & weather screen comes back. This also happens when you opened the player with a key. Change the delay in **Music → Open the player by itself**; `0` turns it off.
 - **Clock screen:** while music plays, the bottom row also shows the song, in turn with the forecast and stocks. Turn this off in the **Music** tab.
 - **Web page:** the **Music** tab is a full player. It has the cover, a progress bar you can click to jump in the song, shuffle, repeat, previous/play/next and the PC's volume. Keyboard: space to play/pause, ← → to go 10 s back/forward. A mini player in the top bar keeps the controls on every tab.
+
+- **Music badge:** while any of these players is playing, a **purple neon note** shows in the deck's top bar, left of the other badges (the pink **P**, the green locker), in the same style. Paused music doesn't count. The manager checks every 2 s and tells the deck at once, so the note comes and goes within about 2 s. With many pages there may be no room left in the bar: then the note is left out.
 
 The deck's fonts have no accents, so "Beyoncé" is shown as "Beyonce". Titles in non-Latin scripts (for example Japanese) show as "?".
 
@@ -627,7 +697,9 @@ The manager's API lives at `/api/` (Django REST Framework). The Django admin is 
 | `/api/profiles/` · `/api/profiles/<id>/pages/` | Profiles and their pages |
 | `/api/macros/` | Recorded macros |
 | `/api/password/` | `POST {"length": 8..14}`: a [random password](#password-generator) for the page and the deck (this PC, needs `X-NDeck-Panel: 1`) |
-| `/api/vault/…` | The [Vault](#vault-passwords-admins-only): state, the deck code, entries (admins, this PC, open Vault) |
+| `/api/vault/…` | The [Vault](#vault-passwords-admins-only): state, the deck code, entries, [Launch](#vault-launch-open-a-site-and-log-in) (admins, this PC, open Vault) |
+| `/api/me/…` | [Profile & settings](#profile--settings): account, preferences, password, other sessions (this PC) |
+| `/api/wallpaper-presets/…` | [Wallpaper presets](#wallpaper-presets): list, previews, add one to your wallpapers |
 | `/api/optimize-pages/` | The [Optimize](#optimize-faster-syncs) list: up to 4 pages, in deck order |
 | `/api/page-templates/` | Game and work templates |
 | `/api/sync-logs/` | Sync history, with the [query syntax](#sync-logs) |
@@ -637,8 +709,9 @@ The manager's API lives at `/api/` (Django REST Framework). The Django admin is 
 | `/api/board/…` · `/api/launch/<id>/` | Endpoints the deck calls. They need the deck's API key |
 | `/api/remote/…` · `/m/` | The phone remote: state, key pictures, press, page, brightness (login) |
 
-The web panel and its API need a login and answer only on this PC. From other devices on the network, only the
-endpoints the deck calls (with its API key) and the [phone remote](#phone-remote-web-app) (with a login) answer. The deck has its own small API at `http://ndeck.local/api/`
+The web panel and its API need a login. From other devices on the network, the endpoints the deck calls (with its
+API key) and, with a login, the [phone remote and the web panel](#phone-remote-web-app) answer; the Vault, `/api/me/`
+and the admin answer only on this PC. The deck has its own small API at `http://ndeck.local/api/`
 (`info`, `services`…). Every change sent to it (`POST`) needs the `X-Api-Key` header.
 
 ---

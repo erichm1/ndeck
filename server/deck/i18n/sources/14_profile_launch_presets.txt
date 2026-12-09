@@ -92,7 +92,6 @@ Only this one || Só esta || Solo esta || Seulement celle-ci || Nur diese || Sol
 1 other session signed in || 1 outra sessão conectada || 1 otra sesión iniciada || 1 autre session connectée || 1 weitere Sitzung angemeldet || 1 altra sessione connessa || 他に 1 つのセッションがログイン中 || 另有 1 个会话已登录
 {1} other sessions signed in || {1} outras sessões conectadas || {1} otras sesiones iniciadas || {1} autres sessions connectées || {1} weitere Sitzungen angemeldet || {1} altre sessioni connesse || 他に {1} つのセッションがログイン中 || 另有 {1} 个会话已登录
 Sign out other sessions || Sair das outras sessões || Cerrar las otras sesiones || Déconnecter les autres sessions || Andere Sitzungen abmelden || Esci dalle altre sessioni || 他のセッションをログアウト || 退出其他会话
-Sign out every other browser and the phone? They must log in again. || Sair de todos os outros navegadores e do celular? Eles precisarão entrar de novo. || ¿Cerrar sesión en los demás navegadores y en el móvil? Tendrán que iniciar sesión de nuevo. || Déconnecter tous les autres navigateurs et le téléphone ? Ils devront se reconnecter. || Alle anderen Browser und das Handy abmelden? Sie müssen sich neu anmelden. || Uscire da tutti gli altri browser e dal telefono? Dovranno accedere di nuovo. || 他のすべてのブラウザーとスマホをログアウトしますか? 再ログインが必要になります。 || 要退出所有其他浏览器和手机吗？它们需要重新登录。
 Signed out 1 other session || 1 outra sessão encerrada || 1 otra sesión cerrada || 1 autre session déconnectée || 1 weitere Sitzung abgemeldet || 1 altra sessione chiusa || 他の 1 つのセッションをログアウトしました || 已退出另外 1 个会话
 Signed out {1} other sessions || {1} outras sessões encerradas || {1} otras sesiones cerradas || {1} autres sessions déconnectées || {1} weitere Sitzungen abgemeldet || {1} altre sessioni chiuse || 他の {1} つのセッションをログアウトしました || 已退出另外 {1} 个会话
 Recent logins || Logins recentes || Inicios de sesión recientes || Connexions récentes || Letzte Anmeldungen || Accessi recenti || 最近のログイン || 最近登录
@@ -114,3 +113,17 @@ Profile & settings || Perfil e configurações || Perfil y ajustes || Profil et 
 Streaming & media || Streaming e mídia || Streaming y multimedia || Streaming et médias || Streaming und Medien || Streaming e media || ストリーミングとメディア || 直播与媒体
 This browser's choice || A escolha deste navegador || Lo que elija este navegador || Le choix de ce navigateur || Wahl dieses Browsers || La scelta di questo browser || このブラウザーの設定 || 跟随此浏览器
 The manager's default ({1} min) || O padrão do gerenciador ({1} min) || El valor del gestor ({1} min) || La valeur du gestionnaire ({1} min) || Standard des Managers ({1} Min.) || Il predefinito del gestore ({1} min) || マネージャーの既定値 ({1} 分) || 管理器默认值（{1} 分钟）
+Sign out every other browser and the phone? || Sair de todos os outros navegadores e do celular? || ¿Cerrar sesión en los demás navegadores y en el móvil? || Déconnecter tous les autres navigateurs et le téléphone ? || Alle anderen Browser und das Handy abmelden? || Uscire da tutti gli altri browser e dal telefono? || 他のすべてのブラウザーとスマホをログアウトしますか? || 要退出所有其他浏览器和手机吗？
+They must log in again. || Eles precisarão entrar de novo. || Tendrán que iniciar sesión de nuevo. || Ils devront se reconnecter. || Sie müssen sich neu anmelden. || Dovranno accedere di nuovo. || 再ログインが必要になります。 || 它们需要重新登录。
+
+# ---- the panel's own dialogs (ask / askText in index.html) ----
+OK || OK || Aceptar || OK || OK || OK || OK || 确定
+Continue || Continuar || Continuar || Continuer || Weiter || Continua || 続行 || 继续
+Reset || Redefinir || Restablecer || Réinitialiser || Zurücksetzen || Reimposta || リセット || 重置
+Load || Carregar || Cargar || Charger || Laden || Carica || 読み込む || 加载
+Sign out || Sair || Cerrar sesión || Se déconnecter || Abmelden || Esci || ログアウト || 退出
+
+# ---- the web panel on the phone (middleware.py) and the remote's link to it ----
+Phone remote || Controle pelo celular || Control desde el móvil || Télécommande mobile || Handy-Fernbedienung || Telecomando dal telefono || スマホリモコン || 手机遥控
+Full panel || Painel completo || Panel completo || Panneau complet || Vollständiges Panel || Pannello completo || フルパネル || 完整面板
+Full panel: profiles, keys, macros, screens, the deck's settings || Painel completo: perfis, teclas, macros, telas, as configurações do deck || Panel completo: perfiles, teclas, macros, pantallas, los ajustes del deck || Panneau complet : profils, touches, macros, écrans, les réglages du deck || Vollständiges Panel: Profile, Tasten, Makros, Bildschirme, die Einstellungen des Decks || Pannello completo: profili, tasti, macro, schermate, le impostazioni del deck || フルパネル: プロフィール、キー、マクロ、画面、デッキの設定 || 完整面板：配置文件、按键、宏、屏幕、设备设置

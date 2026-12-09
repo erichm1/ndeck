@@ -2,12 +2,15 @@
 <html lang="en" data-bs-theme="dark">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="csrf-token" content="{{ csrf_token }}">
+<meta name="theme-color" content="#0b0b0c">
 <title>NDeck Manager</title>
 <link rel="icon" type="image/svg+xml" href="/static/deck/ndeck.svg">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css"
       integrity="sha384-9ndCyUaIbzAi2FUVXJi0CjmCapSmO7SnpJef0486qhLnuZ2cdeRhO02iuK6FUUVM" crossorigin="anonymous">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css">
+<link rel="stylesheet" href="/static/deck/fonts/roboto.css">
 <link rel="stylesheet" href="/static/deck/security.css">
 <link rel="stylesheet" href="/static/deck/i18n.css">
 <script src="/static/deck/i18n.js"></script>
@@ -19,7 +22,8 @@
     --bs-secondary-color: #8b8b93; --bs-link-color: var(--acc); --bs-link-hover-color: #6be357;
     --bs-primary: var(--acc); --bs-primary-rgb: 68,214,44;
   }
-  body { font-family: "Segoe UI", system-ui, sans-serif; min-height: 100vh; }
+  :root { --bs-font-sans-serif: Roboto, system-ui, "Segoe UI", sans-serif; --bs-body-font-family: var(--bs-font-sans-serif); }
+  body { font-family: Roboto, system-ui, "Segoe UI", sans-serif; min-height: 100vh; }
   ::selection { background: var(--acc); color: #000; }
 
   /* ---- top bar ---- */
@@ -434,6 +438,15 @@
   #clipNote { font-size: 12px; }
   /* ---- help center ---- */
   .help-btn { white-space: nowrap; }
+  .ask-modal .modal-content { background: var(--bg1); border: 1px solid var(--line); }
+  .ask-modal .modal-footer { border-color: var(--line); padding: .6rem 1rem; }
+  .ask-modal .ask-icon { font-size: 26px; line-height: 1; color: var(--acc); padding-top: 2px; }
+  .ask-modal .ask-icon.danger { color: var(--bs-danger); }
+  .ask-modal #askBody p { margin: 0 0 .6rem; color: #cfcfd4; }
+  .ask-modal #askBody p:first-child { color: #f2f2f4; font-weight: 500; }
+  .ask-modal #askBody p:last-child, .ask-modal #askBody ul:last-child { margin-bottom: 0; }
+  .ask-modal #askBody ul { margin: 0 0 .6rem; padding-left: 1.1rem; color: #cfcfd4; }
+  .ask-modal #askBody li { margin-bottom: .25rem; }
   .help-modal .modal-content { background: var(--bg1); border: 1px solid var(--line); }
   .help-modal .modal-header { border-color: var(--line); }
   .help-nav { position: sticky; top: 0; }
@@ -561,9 +574,65 @@
   .vault-mono { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; }
   .vault-meter { height: 4px; border-radius: 2px; background: #2a2a30; overflow: hidden; }
   .vault-meter > div { height: 100%; transition: width .2s; }
+  /* ---- the panel on a phone (the manager serves it to a signed-in phone too: middleware.py) ----
+     Header: logo, deck, profile, account; the player across the width. Sections: a tab bar at the
+     bottom, under the thumb. Sync: a floating button above it. Windows: full screen. */
+  @media (max-width: 575.98px) {
+    html, body { overflow-x: hidden; }
+    .topbar { position: static; backdrop-filter: none; background: #0e0e10; box-shadow: none; }   /* a fixed child needs no filter */
+    .tb-top { gap: 8px; padding: calc(8px + env(safe-area-inset-top)) 12px 8px; }
+    .brand { font-size: 0; letter-spacing: 0; }
+    .brand-logo { margin-right: 0; }
+    .tb-ctx { flex: 1 1 0; gap: 6px; }
+    .tb-ctx #deviceSel { max-width: 34vw !important; min-width: 0; }
+    .prof-pill { padding: 3px 8px 3px 4px; gap: 6px; min-width: 0; }
+    .prof-pill small { display: none; }
+    .prof-pill b { max-width: 26vw; font-size: 13px; }
+    .prof-pill .ic { width: 26px; height: 26px; }
+    .tb-right { margin-left: 0; width: 100%; flex-wrap: wrap; gap: 8px; }
+    .tb-right .mini { order: 10; flex: 1 1 100%; max-width: none; padding: 6px 8px 8px 6px; }
+    .tb-right .mini img, .tb-right .mini .ph { width: 40px; height: 40px; }
+    .tb-right .mini .np-btn { width: 38px; height: 38px; }
+    .tb-status { padding: 2px; }
+    .tb-icon { width: 40px; height: 40px; }
+    .tb-right > .dropdown:last-of-type { margin-left: auto; }
+    .sync-wrap { position: fixed; right: 14px; bottom: calc(74px + env(safe-area-inset-bottom)); z-index: 1035; }
+    #btnSync { border-radius: 999px; padding: 13px 20px !important; box-shadow: 0 8px 24px rgba(0,0,0,.55), 0 0 0 1px rgba(0,0,0,.4); }
+    .tb-nav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 1030; padding: 0 0 env(safe-area-inset-bottom);
+              background: rgba(14,14,16,.97); border-top: 1px solid var(--line); box-shadow: 0 -6px 24px rgba(0,0,0,.45); }
+    .tb-nav::before, .tb-nav::after { background: none; }
+    .modnav { width: 100%; gap: 0; }
+    .modnav .nav-group { display: none; }
+    .modnav .nav-link { display: flex; flex-direction: column; align-items: center; gap: 3px; min-width: 68px;
+                        padding: 9px 8px 10px; font-size: 10.5px; font-weight: 600; letter-spacing: .02em; }
+    .modnav .nav-link .lbl { display: block; white-space: nowrap; }
+    .modnav .nav-link i { font-size: 20px; }
+    .modnav .nav-link::after { inset: 5px 6px; }
+    .modnav .nav-link.locked::before { top: 5px; right: 12px; }
+    .modnav .nav-ink { top: 0; bottom: auto; border-radius: 0 0 3px 3px; }
+    .tab-content { padding-left: 12px !important; padding-right: 12px !important;
+                   padding-bottom: calc(140px + env(safe-area-inset-bottom)) !important; }
+    #toasts { bottom: calc(64px + env(safe-area-inset-bottom)) !important; left: 0; right: 0; padding: 10px !important; }
+    #toasts .toast { width: 100%; }
+    .form-control, .form-select, textarea { font-size: 16px; }                 /* iOS zooms into smaller text */
+    .form-select-sm, .form-control-sm { font-size: 15px; }
+    .btn { min-height: 38px; }
+    .btn-sm { min-height: 34px; }
+    .table { font-size: 13px; }
+    .tab-pane table { display: block; overflow-x: auto; white-space: nowrap; }
+    .modal:not(.ask-modal) .modal-dialog { margin: 0; max-width: none; width: 100%; height: 100%; }
+    .modal:not(.ask-modal) .modal-content { height: 100%; border-radius: 0; border: 0; }
+    .modal:not(.ask-modal) .modal-dialog-scrollable .modal-content { max-height: 100%; }
+    .modal:not(.ask-modal) .modal-body { padding-bottom: calc(16px + env(safe-area-inset-bottom)); }
+    .ask-modal .modal-dialog { margin: 12px; }
+    .ask-modal .modal-footer .btn { flex: 1; }
+    .dropdown-menu { max-width: calc(100vw - 24px); }
+    #themeGroup { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+    #themeGroup > .btn { border-radius: 8px !important; margin-left: 0 !important; }
+  }
 </style>
 </head>
-<body>
+<body data-on-pc="{% if on_pc %}1{% endif %}">
 {% if just_unlocked %}
 <div class="unlock-overlay" id="unlockOverlay" aria-live="polite">
   {% include "deck/auth/badge.html" with state="locked" size="xl" badge_id="unlockBadge" %}
@@ -610,8 +679,9 @@
           <span class="tb-avatar">{{ user.get_username|slice:":1" }}</span><span id="whoami" class="d-none d-md-inline">{{ user.get_username }}</span><i class="bi bi-chevron-down small"></i></button>
         <div class="dropdown-menu dropdown-menu-end">
           <span class="dropdown-item-text small muted">Logged in as <b>{{ user.get_username }}</b><br>The deck locks when you log out.</span>
-          <a class="dropdown-item" href="#" id="btnMe"><i class="bi bi-person-gear me-2"></i>Profile &amp; settings</a>
-          {% if user.is_staff %}<a class="dropdown-item" href="/admin/" target="_blank"><i class="bi bi-gear me-2"></i>Admin</a>{% endif %}
+          {% if on_pc %}<a class="dropdown-item" href="#" id="btnMe"><i class="bi bi-person-gear me-2"></i>Profile &amp; settings</a>{% endif %}
+          {% if user.is_staff and on_pc %}<a class="dropdown-item" href="/admin/" target="_blank"><i class="bi bi-gear me-2"></i>Admin</a>{% endif %}
+          {% if not on_pc %}<a class="dropdown-item" href="/m/"><i class="bi bi-phone me-2"></i>Phone remote</a>{% endif %}
           <div class="dropdown-divider"></div>
           <form method="post" action="/logout/" class="px-2">{% csrf_token %}
             <button class="dropdown-item text-danger rounded"><i class="bi bi-lock me-2"></i>Log out and lock the deck</button></form>
@@ -638,7 +708,7 @@
       <li class="nav-group" role="presentation" aria-hidden="true">System</li>
       <li class="nav-item" role="presentation"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabDevice" type="button" role="tab" title="Device  (Alt+8)" aria-keyshortcuts="Alt+8"><i class="bi bi-cpu"></i><span class="lbl">Device</span></button></li>
       <li class="nav-item" role="presentation"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabLogs" type="button" role="tab" title="Logs  (Alt+9)" aria-keyshortcuts="Alt+9"><i class="bi bi-journal-text"></i><span class="lbl">Logs</span></button></li>
-      {% if user.is_staff %}<li class="nav-item d-none" role="presentation" id="vaultNav"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabVault" type="button" role="tab" title="Vault: passwords, opened with a code from your deck (admins)"><i class="bi bi-shield-lock"></i><span class="lbl">Vault</span></button></li>{% endif %}
+      {% if user.is_staff and on_pc %}<li class="nav-item d-none" role="presentation" id="vaultNav"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabVault" type="button" role="tab" title="Vault: passwords, opened with a code from your deck (admins)"><i class="bi bi-shield-lock"></i><span class="lbl">Vault</span></button></li>{% endif %}
       <li class="nav-ink" id="navInk" aria-hidden="true"></li>
     </ul>
     <span class="stat-pill tb-seen d-none d-xl-inline" id="seen"></span>
@@ -1225,7 +1295,7 @@
           <button class="btn btn-ghost text-danger" id="btnReset" title="The deck forgets the synced keys"><i class="bi bi-arrow-counterclockwise me-1"></i>Deck: use built-in keys</button>
           <button class="btn btn-ghost text-danger" id="btnNetReset" title="The deck forgets its WiFi and Bluetooth pairings and restarts in setup mode"><i class="bi bi-wifi-off me-1"></i>Reset network</button>
           <button class="btn btn-ghost" id="btnFlashTest" title="Plays the screens the deck shows while its firmware is updated over USB. Nothing is written."><i class="bi bi-cpu me-1"></i>Test update screens</button>
-          <a class="btn btn-ghost" href="/admin/" target="_blank"><i class="bi bi-shield-lock me-1"></i>Admin</a>
+          {% if on_pc %}<a class="btn btn-ghost" href="/admin/" target="_blank"><i class="bi bi-shield-lock me-1"></i>Admin</a>{% endif %}
         </div>
       </div>
     </div>
@@ -1352,8 +1422,8 @@
 </div>
 </div>
 
-{% if user.is_staff %}
-<!-- ================= VAULT (admins: see deck/vault.py) ================= -->
+{% if user.is_staff and on_pc %}
+<!-- ================= VAULT (admins, this PC only: see deck/vault.py) ================= -->
 <div class="tab-content container-fluid px-3 pb-3 pt-0"><div class="tab-pane fade" id="tabVault">
   <div class="d-flex align-items-center mb-3 gap-2 flex-wrap">
     <div><h5 class="mb-0 text-uppercase" style="letter-spacing:.12em">Vault <span class="vault-premium">PREMIUM</span></h5>
@@ -1610,6 +1680,23 @@
 </div>
 
 <!-- ================= ready-made wallpapers (wallpaper_presets.py) ================= -->
+<div class="modal fade ask-modal" id="askModal" tabindex="-1" aria-labelledby="askBody" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <form class="modal-content" id="askForm" autocomplete="off">
+      <div class="modal-body d-flex gap-3">
+        <i class="bi ask-icon" id="askIcon" aria-hidden="true"></i>
+        <div class="flex-grow-1 min-w-0">
+          <div id="askBody"></div>
+          <input class="form-control mt-3 d-none" id="askInput" maxlength="120">
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-ghost" data-bs-dismiss="modal">Cancel</button>
+        <button type="submit" class="btn btn-acc" id="askOk">OK</button>
+      </div>
+    </form>
+  </div>
+</div>
 <div class="modal fade" id="wpPresetModal" tabindex="-1" aria-labelledby="wpPresetTitle" aria-hidden="true">
   <div class="modal-dialog modal-xl modal-dialog-scrollable">
     <div class="modal-content">
@@ -1682,6 +1769,20 @@
         integrity="sha384-geWF76RCwLtnZ8qwWowPQNguL3RmwHVBC9FhGdlKrxdiJJigb/j/68SIy3Te4Bkz" crossorigin="anonymous"></script>
 <script>
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+const ON_PC = document.body.dataset.onPc === '1';   // false on a phone: no Vault, no account settings
+/* From the phone the manager checks CSRF on every change: send the page's token with each one. */
+(() => {
+  const token = document.querySelector('meta[name=csrf-token]').content, plain = window.fetch.bind(window);
+  window.fetch = (input, init = {}) => {
+    const method = (init.method || (input instanceof Request ? input.method : 'GET')).toUpperCase();
+    const url = new URL(input instanceof Request ? input.url : input, location.href);
+    if (!['GET', 'HEAD', 'OPTIONS'].includes(method) && url.origin === location.origin) {
+      const h = new Headers(init.headers || (input instanceof Request ? input.headers : undefined));
+      h.set('X-CSRFToken', token); init = {...init, headers: h};
+    }
+    return plain(input, init);
+  };
+})();
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const MODE_INFO = {
   once:     ['bi-play-fill', 'Once', 'Each touch plays the whole macro once. Touch the key again while it plays to stop it.'],
@@ -1703,6 +1804,47 @@ function toast(msg, err=false) {
   const t = new bootstrap.Toast(el, {delay: err ? 7000 : 2800}); t.show();
   el.addEventListener('hidden.bs.toast', () => el.remove());
 }
+/* ask(message, {ok, danger}) -> Promise<true|false>: the panel's own confirm(). askText(label, value) ->
+   Promise<string|null>: its prompt(). A blank line starts a new paragraph, "- " a bullet; each line is its own
+   element, so i18n.js translates it line by line like it did for confirm(). */
+function askOpen(msg, {ok = 'OK', danger = false, input = null} = {}) {
+  const body = $('#askBody'); body.innerHTML = '';
+  let para = null, list = null;
+  for (const line of String(msg).split('\n')) {
+    if (!line.trim()) { para = list = null; continue; }
+    const bullet = /^\s*[-•]\s+(.*)$/.exec(line);
+    if (bullet) {
+      if (!list) { list = document.createElement('ul'); body.append(list); para = null; }
+      const li = document.createElement('li'); li.textContent = bullet[1]; list.append(li);
+    } else {
+      if (para) para.append(document.createElement('br'));
+      else { para = document.createElement('p'); body.append(para); list = null; }
+      const span = document.createElement('span'); span.textContent = line; para.append(span);
+    }
+  }
+  $('#askIcon').className = 'bi ask-icon ' + (danger ? 'bi-exclamation-triangle danger' : input !== null ? 'bi-pencil-square' : 'bi-question-circle');
+  const okBtn = $('#askOk'); okBtn.textContent = ok;
+  okBtn.className = danger ? 'btn btn-ghost text-danger' : 'btn btn-acc';
+  const inp = $('#askInput'); inp.classList.toggle('d-none', input === null); inp.value = input ?? '';
+  const el = $('#askModal'), m = bootstrap.Modal.getOrCreateInstance(el);
+  return new Promise(resolve => {
+    let answer = null;
+    const submit = e => { e.preventDefault(); answer = input === null ? true : inp.value; m.hide(); };
+    const shown = () => (input === null ? okBtn : inp).focus();
+    const hidden = () => {
+      $('#askForm').removeEventListener('submit', submit);
+      el.removeEventListener('shown.bs.modal', shown);
+      el.removeEventListener('hidden.bs.modal', hidden);
+      resolve(answer);
+    };
+    $('#askForm').addEventListener('submit', submit);
+    el.addEventListener('shown.bs.modal', shown);
+    el.addEventListener('hidden.bs.modal', hidden);
+    m.show();
+  });
+}
+const ask = (msg, opts) => askOpen(msg, opts).then(a => a === true);
+const askText = (label, value = '', ok = 'OK') => askOpen(label, {ok, input: value}).then(a => a === null ? null : a.trim() || null);
 async function api(path, opts={}) {
   const o = {...opts};
   if (o.json !== undefined) { o.body = JSON.stringify(o.json); o.headers = {...(o.headers || {}), 'Content-Type':'application/json'}; delete o.json; }
@@ -1812,12 +1954,12 @@ $('#wifiForm').onsubmit = async e => {
   catch (err) { toast(err.message, true); }
 };
 $('#btnReset').onclick = async () => {
-  if (!confirm('Make the deck forget the synced keys and show its built-in ones?')) return;
+  if (!await ask('Make the deck forget the synced keys and show its built-in ones?', {ok: 'Reset', danger: true})) return;
   try { await api(`/api/devices/${device.id}/reset-board/`, {method:'POST'}); toast('The deck uses its built-in keys'); markDirty(); }
   catch (err) { toast(err.message, true); }
 };
 $('#btnImport').onclick = async () => {
-  if (!confirm('Replace all pages of this device with the built-in keys from src/buttons.h?')) return;
+  if (!await ask('Replace all pages of this device with the built-in keys from src/buttons.h?', {ok: 'Continue', danger: true})) return;
   await api(`/api/devices/${device.id}/import-defaults/`, {method:'POST'}); page = null; selPos = null;
   await loadPages(); showEditor(); markDirty(); toast('Imported the built-in keys'); showTab('#tabKeys');
 };
@@ -2194,7 +2336,7 @@ async function renamePage() { if (!page) return;
   try { await api(`/api/pages/${page.id}/`, {method:'PATCH', json:{name:$('#pageName').value}}); markDirty(); loadPages(page.id); } catch (e) { toast(e.message, true); } }
 $('#btnPageSave').onclick = renamePage;
 $('#pageName').onkeydown = e => { if (e.key === 'Enter') renamePage(); };
-$('#btnPageDel').onclick = async () => { if (!page || !confirm(`Delete the page "${page.name}" and its keys?`)) return;
+$('#btnPageDel').onclick = async () => { if (!page || !await ask(`Delete the page "${page.name}" and its keys?`, {ok: 'Delete', danger: true})) return;
   await api(`/api/pages/${page.id}/`, {method:'DELETE'}); page = null; selPos = null; markDirty(); await loadPages(); showEditor(); };
 async function movePage(dir) {
   if (!page) return;
@@ -2372,7 +2514,7 @@ $('#edForm').onsubmit = async e => {
     toast('Key saved'); markDirty(); await loadPages(page.id); showEditor();
   } catch (err) { toast(err.message, true); }
 };
-$('#btnDel').onclick = async () => { const b = currentButton(); if (!b || !confirm(`Clear the key "${b.label}"?`)) return;
+$('#btnDel').onclick = async () => { const b = currentButton(); if (!b || !await ask(`Clear the key "${b.label}"?`, {ok: 'Clear', danger: true})) return;
   await api(`/api/buttons/${b.id}/`, {method:'DELETE'}); markDirty(); await loadPages(page.id); showEditor(); };
 $('#btnTest').onclick = async () => {
   try { const r = await api(`/api/devices/${device.id}/press/`, {method:'POST', json:{page: pages.indexOf(page), index: selPos}});
@@ -2800,10 +2942,10 @@ $('#clIdle').onchange = async e => {
   catch (err) { toast(err.message, true); e.target.checked = !e.target.checked; }
 };
 $('#btnNetReset').onclick = async () => {
-  if (!confirm('Reset the deck\'s network?\n\n'
+  if (!await ask('Reset the deck\'s network?\n\n'
     + '- It forgets your WiFi and leaves it: this manager can\'t reach it until you set the WiFi again.\n'
     + '- It forgets every Bluetooth pairing: remove NDeck from your PC\'s Bluetooth settings, then add it again.\n\n'
-    + 'Then join the WiFi network the deck shows on its screen with a phone, or use Settings > Network on the deck.')) return;
+    + 'Then join the WiFi network the deck shows on its screen with a phone, or use Settings > Network on the deck.', {ok: 'Reset', danger: true})) return;
   try { await api(`/api/devices/${device.id}/reset-network/`, {method:'POST'}); toast('Network reset: the deck is restarting in setup mode'); }
   catch (e) { toast(e.message, true); }
 };
@@ -2886,8 +3028,8 @@ async function refreshProfiles() {
 async function switchProfile(id) {
   const p = profiles.find(x => x.id === +id);
   if (!p || p.id === device.active_profile) return;
-  if (!hasProfile() && !confirm(`The deck's current keys are not saved in any profile.\n\nLoad "${p.name}" and replace them?\n` +
-                                `(To keep them, cancel and create a profile "from the deck's current keys" first.)`)) return;
+  if (!hasProfile() && !await ask(`The deck's current keys are not saved in any profile.\n\nLoad "${p.name}" and replace them?\n` +
+                                `(To keep them, cancel and create a profile "from the deck's current keys" first.)`, {ok: 'Load'})) return;
   try {
     await api(`/api/profiles/${p.id}/activate/`, {method: 'POST', json: {device: device.id}});
     toast(`Profile "${p.name}" is active`);
@@ -2945,13 +3087,13 @@ $('#profList').addEventListener('click', async e => {
   if (b.hasAttribute('data-save')) return saveActiveProfile();
   if (b.dataset.dup) {
     const src = profiles.find(p => p.id === +b.dataset.dup);
-    const name = prompt('Name of the copy', src.name + ' copy'); if (!name) return;
+    const name = await askText('Name of the copy', src.name + ' copy', 'Copy'); if (!name) return;
     try { await api('/api/profiles/', {method: 'POST', json: {device: device.id, name, description: src.description, start: String(src.id)}});
           toast('Profile copied'); refreshProfiles(); } catch (err) { toast(err.message, true); }
   }
   if (b.dataset.del) {
     const p = profiles.find(x => x.id === +b.dataset.del);
-    if (!confirm(`Delete the profile "${p.name}"? Its keys and settings are lost.`)) return;
+    if (!await ask(`Delete the profile "${p.name}"? Its keys and settings are lost.`, {ok: 'Delete', danger: true})) return;
     try { await api(`/api/profiles/${p.id}/`, {method: 'DELETE'}); toast('Profile deleted'); await loadDevices(device.id); refreshProfiles(); }
     catch (err) { toast(err.message, true); }
   }
@@ -2967,7 +3109,7 @@ $('#profList').addEventListener('change', async e => {
 $('#profList').addEventListener('keydown', e => { if (e.target.matches('input.inline') && e.key === 'Enter') e.target.blur(); });
 $('#profList').addEventListener('submit', async e => {
   e.preventDefault(); const f = e.target;
-  if (f.start.value !== 'current' && !hasProfile() && !confirm("The deck's current keys are not saved in any profile and will be replaced. Continue?")) return;
+  if (f.start.value !== 'current' && !hasProfile() && !await ask("The deck's current keys are not saved in any profile and will be replaced. Continue?", {ok: 'Continue'})) return;
   try { const p = await api('/api/profiles/', {method: 'POST', json: {device: device.id, name: f.name.value, description: f.description.value,
                                                                         start: f.start.value, activate: true}});
         toast(`Profile "${p.name}" created - now set up its keys`);
@@ -3132,7 +3274,7 @@ function mergeTaps() {                            // down k (+ delay) + up k  ->
   mSteps = out;
 }
 $('#btnMerge').onclick = () => { const n = mSteps.length; mergeTaps(); renderSteps(); toast(n === mSteps.length ? 'Nothing to merge' : 'Merged'); };
-$('#btnClearSteps').onclick = () => { if (mSteps.length && confirm('Remove all steps?')) { mSteps = []; renderSteps(); } };
+$('#btnClearSteps').onclick = async () => { if (mSteps.length && await ask('Remove all steps?', {ok: 'Remove', danger: true})) { mSteps = []; renderSteps(); } };
 $('#btnAddTap').onclick = () => {
   const k = $('#addKey').value.trim(); if (!k) { $('#addKey').focus(); return; }
   mSteps.push({op:'tap', key: k.length === 1 ? k.toLowerCase() : k.toUpperCase()}); $('#addKey').value = ''; renderSteps();
@@ -3156,7 +3298,7 @@ $('#btnMacroSave').onclick = async () => {
   } catch (e) { toast(e.message, true); }
 };
 $('#btnMacroDel').onclick = async () => {
-  if (!mCur || !confirm(`Delete the macro "${mCur.name}"?` + (mCur.used_by.length ? ' Keys using it will do nothing.' : ''))) return;
+  if (!mCur || !await ask(`Delete the macro "${mCur.name}"?` + (mCur.used_by.length ? ' Keys using it will do nothing.' : ''), {ok: 'Delete', danger: true})) return;
   try { await api(`/api/macros/${mCur.id}/`, {method:'DELETE'}); toast('Macro deleted'); if (mCur.used_by.length) markDirty(); await loadMacros(null); }
   catch (e) { toast(e.message, true); }
 };
@@ -3281,7 +3423,7 @@ $('#logBody').onclick = e => {
 };
 $('#logDelete').onclick = async () => {
   const one = $('#logThisDevice').checked && device;
-  if (!confirm(one ? `Delete every sync log of ${device.name}?` : 'Delete every sync log of all devices?')) return;
+  if (!await ask(one ? `Delete every sync log of ${device.name}?` : 'Delete every sync log of all devices?', {ok: 'Delete', danger: true})) return;
   try { const r = await api('/api/sync-logs/' + (one ? `?device=${device.id}` : ''), {method: 'DELETE'});
         toast(`Deleted ${r.deleted} logs`); loadLogs(1); }
   catch (e) { toast(e.message, true); }
@@ -3454,7 +3596,7 @@ function meFill() {
       <td><i class="bi ${l.client === 'phone' ? 'bi-phone' : 'bi-display'} me-1"></i>${esc(l.agent)}</td><td class="mono muted">${esc(l.ip)}</td></tr>`).join('')
     || '<tr><td class="muted">No logins recorded yet.</td></tr>';
 }
-$('#btnMe').onclick = async e => {
+if (ON_PC) $('#btnMe').onclick = async e => {
   e.preventDefault();
   try { await meLoad(); meFill(); bootstrap.Modal.getOrCreateInstance($('#meModal')).show(); } catch (err) { toast(err.message, true); }
 };
@@ -3496,7 +3638,7 @@ $('#mePwBtn').onclick = async () => {
   } catch (err) { toast(err.message, true); }
 };
 $('#meSignOut').onclick = async () => {
-  if (!confirm('Sign out every other browser and the phone? They must log in again.')) return;
+  if (!await ask('Sign out every other browser and the phone?\nThey must log in again.', {ok: 'Sign out', danger: true})) return;
   try { const r = await meApi('sign-out-others/', {method: 'POST'}); toast(r.result); await meLoad(); meFill(); }
   catch (err) { toast(err.message, true); }
 };
@@ -3797,7 +3939,7 @@ $('#vaultForm')?.addEventListener('submit', async ev => {
   } catch (err) { toast(err.message, true); }
 });
 $('#vaultDelBtn')?.addEventListener('click', async () => {
-  if (!vaultSel || !confirm(`Delete "${vaultSel.title}" from the Vault? This can't be undone.`)) return;
+  if (!vaultSel || !await ask(`Delete "${vaultSel.title}" from the Vault? This can't be undone.`, {ok: 'Delete', danger: true})) return;
   try { await vaultCall(`entries/${vaultSel.id}/`, {method: 'DELETE'}); toast('Deleted');
         vaultSel = null; $('#vaultForm').classList.add('d-none'); $('#vaultEdEmpty').classList.remove('d-none');
         $('#vaultEdTitle').textContent = 'Entry'; await vaultLoad(); }
@@ -3907,7 +4049,7 @@ $('#wpReset').onclick = () => {
   wpPreview(true);
 };
 $('#wpDelete').onclick = async () => {
-  if (!wpCur || !confirm(`Delete the wallpaper "${wpCur.name}"? Decks using it go back to no wallpaper after the next sync.`)) return;
+  if (!wpCur || !await ask(`Delete the wallpaper "${wpCur.name}"? Decks using it go back to no wallpaper after the next sync.`, {ok: 'Delete', danger: true})) return;
   try {
     const used = device && (device.wallpaper_keys === wpCur.id || device.wallpaper_clock === wpCur.id);
     await api(`/api/wallpapers/${wpCur.id}/`, {method: 'DELETE'});
@@ -3995,6 +4137,8 @@ navList.addEventListener('scroll', navFades, {passive: true});
 addEventListener('resize', () => { navInk(); navFades(); });
 document.fonts?.ready.then(() => { navInk(); navFades(); });
 navInk(); navFades();
+// on a phone the sections are a bottom bar wider than the screen: keep the one you open in view
+document.addEventListener('shown.bs.tab', e => { if (innerWidth < 576 && e.target.closest('.modnav')) e.target.scrollIntoView({inline: 'center', block: 'nearest', behavior: 'smooth'}); });
 document.addEventListener('keydown', e => {          // Alt+1..9 jump to a section
   if (!e.altKey || e.ctrlKey || e.metaKey || !/^[1-9]$/.test(e.key)) return;
   const b = navList.querySelectorAll('.nav-link')[+e.key - 1];
@@ -4252,7 +4396,7 @@ document.addEventListener('keydown', e => {
 addEventListener('resize', () => { if (tour) tourGo(tour.i); });
 
 (async () => {
-  await meLoad().catch(() => {});                   // Profile & settings: language, start tab, time format...
+  if (ON_PC) await meLoad().catch(() => {});        // Profile & settings: language, start tab, time format...
   meta = await api('/api/meta/');
   [stockCatalog, macros] = await Promise.all([api('/api/stocks/catalog/').catch(() => []), api('/api/macros/').catch(() => [])]);
   renderActions();

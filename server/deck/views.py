@@ -22,7 +22,8 @@ from .serializers import (WallpaperSerializer, BrightnessSerializer, ButtonSeria
 def index(request):
     """Single-page web UI for managing the deck."""
     just_unlocked = request.session.pop("ndeck_unlocked", False)      # play the unlock animation once
-    return render(request, "deck/index.html", {"just_unlocked": just_unlocked})
+    on_pc = request.META.get("REMOTE_ADDR") in LOCAL                  # a phone: no Vault, no account settings
+    return render(request, "deck/index.html", {"just_unlocked": just_unlocked, "on_pc": on_pc})
 
 
 def _board_call(fn, *args, request=None, action=None, info=None):

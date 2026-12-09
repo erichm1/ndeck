@@ -45,7 +45,9 @@ def _key_version(b):
 
 @never_cache
 def app(request):
-    return render(request, "deck/remote.html", {"user": request.user})
+    from django.conf import settings
+    panel = getattr(settings, "DECK_PHONE_PANEL", True)        # the full web panel, adapted to the phone
+    return render(request, "deck/remote.html", {"user": request.user, "panel": panel})
 
 
 def manifest(request):

@@ -428,7 +428,7 @@ def build_payload(device, pc_url=""):
             "stocks": bool(device.stocks.strip()),
             "music": device.music_on_idle,
             "claude": device.claude_on_idle,
-            "matrix": device.matrix_seconds > 0,             # firmware before 5.2 reads only this (20 s)
+            "matrix": device.matrix_seconds > 0,             # firmware before 5.5 reads only this (20 s)
             "mx": device.matrix_seconds,                     # how long the Matrix runs, in seconds
             "player": device.player_after_minutes,
             "sk": f"{','.join(parse_symbols(device.stocks))}|{device.stock_range}"[:60],   # changed -> refetch

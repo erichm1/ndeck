@@ -69,6 +69,7 @@ static const uint16_t GEAR_COL = 0x8C51;   // settings gear: always grey (#8c8c8
 static const uint16_t OK_COL  = 0x2FE6;   // green
 static const uint16_t BAD_COL = 0xF8C3;   // red
 static const uint16_t MACRO_ON_COL = 0xE249;   // #e5484d: a macro is running (its key + "M" in the bar)
+static const uint16_t MACRO_DEEP_COL = 0x78A3; // #7a1418: the "M" tile's fill at the low point of its pulse
 
 TFT_eSPI tft;
 SPIClass touchSPI(VSPI);
@@ -2396,7 +2397,8 @@ void macroKeyRedraw(int pg, int idx) {
   if (!macroPlaying() && !toastUntil && !inSettings) tft.fillRect(BADGE_X, BADGE_Y, BADGE_W, BADGE_H, barBg());
 }
 
-// While a macro plays: a red "M" pulsing with a red glow where the logo is in the top bar
+// While a macro plays: a solid red neon tile pulsing (its fill and glow breathe) with a white "M",
+// where the logo is in the top bar. E-ink: black with a white M (no colour there).
 void macroBadgeTick() {
   if (litPg >= 0 && (int32_t)(millis() - litUntil) >= 0) {   // a short macro's key: lit long enough
     int pg = litPg, idx = litIdx;
@@ -2416,10 +2418,10 @@ void macroBadgeTick() {
     uint8_t a = (uint8_t)((60 + 70 * (2 - r)) * (0.35f + 0.65f * s));
     tft.fillRoundRect(x - r, y - r, s20 + 2 * r, s20 + 2 * r, 4 + r, mix(MACRO_ON_COL, bg, a));
   }
-  uint16_t core = theme == TH_EINK ? TFT_WHITE : 0x18A2;
+  // the fill: deep red (#7a1418) at the low point, the bright macro red at the peak
+  uint16_t core = theme == TH_EINK ? TFT_BLACK : mix(MACRO_ON_COL, MACRO_DEEP_COL, (uint8_t)(110 + 145 * s));
   tft.fillRoundRect(x, y, s20, s20, 4, core);
-  uint16_t ink = mix(0xFAEB, MACRO_ON_COL, (uint8_t)(255 * s));   // brighter at the peak
-  drawBarLetter('M', x, y, ink);
+  drawBarLetter('M', x, y, TFT_WHITE);
   tft.endWrite();
 }
 

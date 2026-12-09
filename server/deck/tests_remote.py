@@ -41,10 +41,51 @@ class AccessTests(RemoteTestCase):
         self.assertRedirects(r, "/m/", fetch_redirect_response=False)
         self.assertEqual(self.phone.get("/m/").status_code, 200)
 
-    def test_the_rest_of_the_panel_stays_on_the_pc(self):
+    def test_the_web_panel_opens_on_the_phone(self):
         self.login()
-        for path in ("/", "/api/devices/", f"/api/devices/{self.dev.pk}/sync/", "/register/", "/admin/"):
+        self.assertEqual(self.phone.get("/").status_code, 200)
+        self.assertEqual(self.phone.get("/api/devices/").status_code, 200)
+        self.assertEqual(self.phone.get(f"/api/pages/?device={self.dev.pk}").status_code, 200)
+
+    def test_the_vault_and_the_account_stay_on_the_pc(self):
+        self.user.is_staff = True
+        self.user.save()
+        self.login()
+        for path in ("/api/vault/", "/api/vault/entries/", "/api/me/", "/api/me/password/", "/api/me/sign-out-others/",
+                     "/register/", "/recover/", "/reset/", "/admin/"):
             self.assertEqual(self.phone.get(path).status_code, 403, path)
+        html = self.phone.get("/").content.decode()
+        for pc_only in ('id="tabVault"', 'id="vaultNav"', 'id="btnMe"', 'href="/admin/"'):
+            self.assertNotIn(pc_only, html)
+        self.assertIn('href="/m/"', html)                                     # back to the remote
+        pc = Client()
+        pc.force_login(self.user)
+        html = pc.get("/").content.decode()
+        for pc_only in ('id="tabVault"', 'id="btnMe"', 'href="/admin/"'):
+            self.assertIn(pc_only, html)
+
+    def test_changes_from_the_phone_need_the_pages_csrf_token(self):
+        phone = Client(REMOTE_ADDR=PHONE, enforce_csrf_checks=True)
+        phone.force_login(self.user)
+        url = f"/api/pages/{self.p1.pk}/"
+        r = phone.patch(url, {"name": "Home"}, content_type="application/json")
+        self.assertEqual(r.status_code, 403)                                  # another site can't send it
+        html = phone.get("/").content.decode()
+        token = html.split('name="csrf-token" content="')[1].split('"')[0]
+        r = phone.patch(url, {"name": "Home"}, content_type="application/json", HTTP_X_CSRFTOKEN=token)
+        self.assertEqual(r.status_code, 200, r.content)
+        self.p1.refresh_from_db()
+        self.assertEqual(self.p1.name, "Home")
+
+    def test_the_panel_on_the_phone_can_be_switched_off(self):
+        from django.test import override_settings
+        self.login()
+        self.assertIn('id="fullPanel"', self.phone.get("/m/").content.decode())
+        with override_settings(DECK_PHONE_PANEL=False):
+            self.assertEqual(self.phone.get("/").status_code, 403)
+            self.assertEqual(self.phone.get("/api/devices/").status_code, 403)
+            self.assertEqual(self.phone.get("/m/").status_code, 200)            # the remote stays
+            self.assertNotIn('id="fullPanel"', self.phone.get("/m/").content.decode())
 
     def test_the_login_page_hides_pc_only_links_on_the_phone(self):
         html = self.phone.get("/login/?next=/m/").content.decode()

@@ -13,6 +13,7 @@
 <link rel="manifest" href="/m/manifest.webmanifest">
 <link rel="icon" type="image/svg+xml" href="/static/deck/ndeck.svg">
 <link rel="apple-touch-icon" href="/m/icon-192.png">
+<link rel="stylesheet" href="/static/deck/fonts/roboto.css">
 <link rel="stylesheet" href="/static/deck/m3.css">
 <style>
   /* state layers and ripple (pressed: 10% of the content color) */
@@ -160,6 +161,7 @@
   <symbol id="i-offline" viewBox="0 -960 960 960"><path d="M790-56 414-434q-47 11-87.5 33T254-346l-84-86q32-32 69-56t79-42l-90-90q-41 21-76.5 46.5T84-516L0-602q32-32 66.5-57.5T140-708l-84-84 56-56 736 736-58 56Zm-310-64q-42 0-71-29.5T380-220q0-42 29-71t71-29q42 0 71 29t29 71q0 41-29 70.5T480-120Zm236-238-29-29-29-29-144-144q81 8 151.5 41T790-432l-74 74Zm160-158q-77-77-178.5-120.5T480-680q-21 0-40.5 1.5T400-674L298-776q44-12 89.5-18t92.5-6q142 0 265 53t215 145l-84 86Z"/></symbol>
   <symbol id="i-install" viewBox="0 -960 960 960"><path d="M280-40q-33 0-56.5-23.5T200-120v-720q0-33 23.5-56.5T280-920h400q33 0 56.5 23.5T760-840v124q18 7 29 22t11 34v80q0 19-11 34t-29 22v424q0 33-23.5 56.5T680-40H280Zm200-280 160-160-56-56-64 62v-166h-80v166l-64-62-56 56 160 160Z"/></symbol>
   <symbol id="i-check" viewBox="0 -960 960 960"><path d="M382-240 154-468l57-57 171 171 367-367 57 57-424 424Z"/></symbol>
+  <symbol id="i-dashboard" viewBox="0 -960 960 960"><path d="M520-600v-240h320v240H520ZM120-440v-400h320v400H120Zm400 320v-400h320v400H520Zm-400 0v-240h320v240H120Z"/></symbol>
   <symbol id="i-grid" viewBox="0 -960 960 960"><path d="M120-520v-320h320v320H120Zm0 400v-320h320v320H120Zm400-400v-320h320v320H520Zm0 400v-320h320v320H520Z"/></symbol>
 </svg>
 
@@ -174,6 +176,8 @@
     <div data-lang-host></div>
     <button class="icon-btn toggle sl" id="follow" aria-pressed="true" title="Follow on the deck: changing the page here changes it on the deck">
       <span class="bg"></span><svg class="i"><use href="#i-sync"/></svg></button>
+    {% if panel %}<a class="icon-btn sl" href="/" id="fullPanel" aria-label="Full panel" title="Full panel: profiles, keys, macros, screens, the deck's settings">
+      <svg class="i"><use href="#i-dashboard"/></svg></a>{% endif %}
     <form method="post" action="/logout/" style="margin:0">
       <input type="hidden" name="csrfmiddlewaretoken" value="{{ csrf_token }}">
       <button class="icon-btn sl" aria-label="Log out ({{ user.get_username }})" title="Log out"><svg class="i"><use href="#i-logout"/></svg></button>
