@@ -4,6 +4,13 @@ All notable changes to NDeck. The project follows [Semantic Versioning](https://
 New entries are written by the Release workflow (`tools/release.py`) from the commit messages on `main` (see [CONTRIBUTING.md](CONTRIBUTING.md)).
 The manager's version tracker shows this file.
 
+## [5.1.2](https://github.com/erichm1/ndeck/compare/v5.1.1...v5.1.2) (2026-12-09)
+
+
+### Bug Fixes
+
+* **vault:** tell the deck at once when the vault opens or locks from the PC ([d4d9502](https://github.com/erichm1/ndeck/commit/d4d9502b0cf7e1ecd769aa8bdba576d70267ad29))
+
 ## [5.1.1](https://github.com/erichm1/ndeck/compare/v5.1.0...v5.1.1) (2026-12-08)
 
 
