@@ -4,6 +4,13 @@ All notable changes to NDeck. The project follows [Semantic Versioning](https://
 New entries are written by the Release workflow (`tools/release.py`) from the commit messages on `main` (see [CONTRIBUTING.md](CONTRIBUTING.md)).
 The manager's version tracker shows this file.
 
+## [5.5.0](https://github.com/erichm1/ndeck/compare/v5.4.0...v5.5.0) (2026-12-09)
+
+
+### Features
+
+* Vault Launch, wallpaper presets, profile, Matrix time, music badge ([e31444b](https://github.com/erichm1/ndeck/commit/e31444b6aade29ba6d3cd00d862807fa8060d9c6))
+
 ## [5.4.0](https://github.com/erichm1/ndeck/compare/v5.3.0...v5.4.0) (2026-12-09)
 
 
