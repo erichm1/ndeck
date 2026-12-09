@@ -765,7 +765,7 @@ def lock_state(request):
     from . import clients
     return Response({"locked": s["locked"], "user": s["user"], "deck_seen_s": seen,
                      "deck_online": seen is not None and seen < 60, "code_active": bool(s["code"]),
-                     "apps": "" if s["locked"] else clients.active(),    # the D / P / B tile on the deck
+                     "apps": "" if s["locked"] else clients.active(),    # the apps tile on the deck (desktop / phone / plug)
                      "vault": not s["locked"] and vault.active(),        # the green locker on the deck
                      "phone": {**clients.phone(),                        # the phone remote, for the Device tab
                                "url": clients.phone_url(device, int(request.get_port() or 8000))}})

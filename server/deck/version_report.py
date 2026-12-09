@@ -1,0 +1,144 @@
+"""The Version & UI report, started from the web panel's Version tracker (admins, on this PC only).
+
+The work is done by tools/version_report/run.py, in its own process: it compiles each release's
+firmware, photographs each release's web panel and builds one PDF (reports/). It only adds the
+releases that are not in the report yet, so pressing Build again never duplicates anything; with
+nothing new it is refused ("up to date"). Its progress (reports/progress.json, with a heartbeat)
+is what GET /api/report/ shows.
+
+    GET  /api/report/        what is in the report, what is new, the progress of a run
+    POST /api/report/build/  start a run (409 while one runs, 400 when up to date)
+    GET  /api/report/pdf/    the PDF (?download=1 to save it)
+"""
+import importlib.util
+import json
+import os
+import subprocess
+import sys
+import threading
+import time
+from datetime import datetime, timezone
+from pathlib import Path
+
+from django.conf import settings
+from django.contrib.auth import get_user
+from django.http import FileResponse
+from rest_framework.decorators import api_view
+from rest_framework.response import Response
+
+_lock = threading.Lock()
+_mod = None
+
+
+def tool_dir():
+    return Path(settings.DECK_ROOT) / "tools" / "version_report"
+
+
+def runner():
+    """tools/version_report/run.py as a module (its paths, tag list and progress reader)."""
+    global _mod
+    if _mod is None:
+        spec = importlib.util.spec_from_file_location("ndeck_version_report", tool_dir() / "run.py")
+        _mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(_mod)
+    return _mod
+
+
+def _iso(ts):
+    return datetime.fromtimestamp(ts, timezone.utc).isoformat(timespec="seconds")
+
+
+def _last_progress(R):
+    try:
+        return json.loads(R.PROGRESS.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+
+
+def status():
+    R = runner()
+    tags = R.tags()
+    pending = [t for t in tags if not R.done(t)]
+    live = R.running()
+    last = live or _last_progress(R)
+    pdf = None
+    if R.PDF.is_file():
+        st = R.PDF.stat()
+        pdf = {"size": st.st_size, "modified": _iso(st.st_mtime), "url": "/api/report/pdf/"}
+    if last and last.get("running") and not live:           # its process is gone without saying so
+        last = {**last, "running": False, "error": last.get("error") or "The run stopped (the manager or the PC restarted?)"}
+    return {"running": bool(live), "progress": last, "releases": len(tags), "in_report": len(tags) - len(pending),
+            "pending": pending, "pdf": pdf, "up_to_date": not pending and pdf is not None}
+
+
+class ReportError(Exception):
+    def __init__(self, msg, status_code):
+        super().__init__(msg)
+        self.status_code = status_code
+
+
+def start():
+    """Start tools/version_report/run.py in its own process."""
+    R = runner()
+    with _lock:
+        if R.running():
+            raise ReportError("A report is already being built", 409)
+        s = status()
+        if s["up_to_date"]:
+            raise ReportError("The report is up to date: there is no new release to add", 400)
+        R.REPORTS.mkdir(parents=True, exist_ok=True)
+        mark = {"running": True, "starting": True, "pid": None, "started": _iso(time.time()), "beat": time.time(),
+                "step": 0, "total": 4 * len(s["pending"]) + 1, "versions": s["pending"], "version": "",
+                "doing": "Starting", "done_versions": [], "error": "", "finished": None, "log": []}
+        R.PROGRESS.write_text(json.dumps(mark), encoding="utf-8")
+        try:
+            log = open(R.REPORTS / "run.log", "w", encoding="utf-8")
+            subprocess.Popen([sys.executable, str(tool_dir() / "run.py")], cwd=settings.DECK_ROOT, stdout=log,
+                             stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, env=dict(os.environ),
+                             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)
+                             | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0))
+        except OSError as e:
+            R.PROGRESS.write_text(json.dumps({**mark, "running": False, "starting": False, "error": str(e)}),
+                                  encoding="utf-8")
+            raise ReportError(f"Could not start the report: {e}", 500)
+        return mark
+
+
+def _admin(request):
+    user = get_user(request._request)
+    return user.is_authenticated and user.is_active and user.is_staff
+
+
+def _denied():
+    return Response({"error": "Only admins can build the version report"}, status=403)
+
+
+@api_view(["GET"])
+def report_status(request):
+    if not _admin(request):
+        return _denied()
+    r = Response(status())
+    r["Cache-Control"] = "no-store"
+    return r
+
+
+@api_view(["POST"])
+def report_build(request):
+    if not _admin(request):
+        return _denied()
+    try:
+        start()
+    except ReportError as e:
+        return Response({"error": str(e)}, status=e.status_code)
+    return Response(status(), status=202)
+
+
+@api_view(["GET"])
+def report_pdf(request):
+    if not _admin(request):
+        return _denied()
+    R = runner()
+    if not R.PDF.is_file():
+        return Response({"error": "No report yet: build it first"}, status=404)
+    return FileResponse(open(R.PDF, "rb"), content_type="application/pdf",
+                        as_attachment=request.GET.get("download") == "1", filename=R.PDF.name)

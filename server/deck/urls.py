@@ -1,7 +1,7 @@
 from django.urls import include, path
 from rest_framework.routers import DefaultRouter
 
-from . import auth_views, remote, user_profile, vault_views, views
+from . import auth_views, remote, user_profile, vault_views, version_report, views
 
 router = DefaultRouter()
 router.register("devices", views.DeviceViewSet)
@@ -35,6 +35,10 @@ urlpatterns = [
     path("api/me/password/", user_profile.change_password),
     path("api/me/sign-out-others/", user_profile.sign_out_others),
     path("api/password/", views.password),          # random password, shown here and on the deck (passgen.py)
+    # Version & UI report (admins, this PC only): see version_report.py and tools/version_report/
+    path("api/report/", version_report.report_status),
+    path("api/report/build/", version_report.report_build),
+    path("api/report/pdf/", version_report.report_pdf),
     # Vault (admins, this PC only, deck plugged in): see vault.py
     path("api/vault/", vault_views.status),
     path("api/vault/code/", vault_views.send_code),

@@ -62,6 +62,7 @@ Both are released together under one version. See [Releases and versions](#relea
   [profile & settings](#profile--settings) ·
   [wallpaper presets](#wallpaper-presets) ·
   [password generator](#password-generator) ·
+  [version & UI report](#version--ui-report) ·
   [open programs](#open-programs-on-your-pc-vs-code-discord-steam) ·
   [clock & weather](#clock--weather-screen) ·
   [audio player](#audio-player-spotify-deezer-apple-music-any-player) ·
@@ -91,6 +92,7 @@ Both are released together under one version. See [Releases and versions](#relea
 | **Audio player** | Cover, song, artist and progress from any Windows player (Spotify, Deezer, Apple Music, browsers…), with media controls on the deck and in the web page. A purple neon note in the deck's top bar while music plays. |
 | **Claude Code view** | Tokens today, this week and this month, 5-hour, daily and weekly gauges, your plan and the model in use, read locally from Claude Code's logs. |
 | **Version tracker** | A firmware badge that turns amber when the deck needs flashing, and every release's notes, read from [CHANGELOG.md](CHANGELOG.md). |
+| **Version & UI report** | One PDF comparing every release: each one's firmware compiled (flash and RAM), its web panel run and photographed, and what changed. Built from the version tracker; it only ever adds the new releases. |
 | **Optimize** | Faster syncs: up to 4 chosen pages, a compact config, every new icon compressed in one upload, and no upload when the deck already has the config. E-ink only, with a pink neon **P** on the deck's bar. |
 | **Vault** *(premium, admins)* | A password vault in the web panel: logins, passwords, cards, WiFi, servers and notes, encrypted on your PC. It opens only with a code shown on the deck, and the deck shows a green neon locker while it is open. **Launch** opens a login's site and types its username and password for you. |
 | **Profile & settings** | Your account (email, avatar colour, password), panel preferences (language, start tab, time format), security (Vault idle time, Vault Launch, other sessions, recent logins) and which notifications pop up. |
@@ -306,8 +308,8 @@ What it does:
   is nothing to scroll; in landscape, now playing and brightness sit beside the keys.
 - **Now playing**: song, cover, previous / play-pause / next.
 - **Brightness** of the deck, and the lock and online status at the top.
-- **On the deck**: a letter tile right of the NDeck logo in the top bar shows which app is in use: **D** (blue) the web panel on
-  the PC, **P** (green) the phone, **B** (amber) both. An app counts while it's open: the phone up to 30 s after you
+- **On the deck**: a tile right of the NDeck logo in the top bar shows which app is in use: a **desktop** (blue) for the web
+  panel on the PC, a **phone** (green) for the phone, a **plug** (amber) for both. An app counts while it's open: the phone up to 30 s after you
   leave it, the web panel up to 75 s after you close its tab. It shows at once when an app opens, and goes away
   at the deck's next lock check (every 15 s).
 - **In the web panel**: the Device tab's **Status** shows **Phone remote: connected** (green) with the phone's
@@ -437,7 +439,7 @@ The deck holds at most **10 pages**, because every page sits in one block of its
 4. **Play on the PC** tests it right away: the deck types it over Bluetooth into the window in front. A 3 or 5 second countdown gives you time to switch to that window.
 5. To put the macro on a key, go to **Keys**, click a key, choose **Macro** and pick it. Press **Sync to deck**.
 
-While a macro runs, its key shows as **on**: a light background tinted with the key's own colour, with a red ring around it (black on the e-ink theme). A solid red neon tile with a white **M** pulses in the top bar, right of the NDeck logo and the app tile (D / P / B): its red and its glow breathe every 1.2 s (black with a white M on the E-ink theme). When the macro stops, the key gets its normal look back and the **M** disappears. A macro too short to see keeps its key lit for 0.4 s.
+While a macro runs, its key shows as **on**: a light background tinted with the key's own colour, with a red ring around it (black on the e-ink theme). A solid red neon tile with a white **M** pulses in the top bar, right of the NDeck logo and the app tile (desktop / phone / plug): its red and its glow breathe every 1.2 s (black with a white M on the E-ink theme). When the macro stops, the key gets its normal look back and the **M** disappears. A macro too short to see keeps its key lit for 0.4 s.
 
 Notes:
 - The browser can't capture keys that Windows keeps for itself (for example Win+L or Ctrl+Alt+Del).
@@ -639,6 +641,7 @@ The deck shows what plays on your PC: the cover, song, artist, album and progres
 - **Clock screen:** while music plays, the bottom row also shows the song, in turn with the forecast and stocks. Turn this off in the **Music** tab.
 - **Web page:** the **Music** tab is a full player. It has the cover, a progress bar you can click to jump in the song, shuffle, repeat, previous/play/next and the PC's volume. Keyboard: space to play/pause, ← → to go 10 s back/forward. A mini player in the top bar keeps the controls on every tab.
 
+- **Sync tile:** while a sync arrives (from the web panel, the phone or the API), a **yellow tile with a black sync icon** shows in the deck's top bar, right of the app tile (right of the **M** while a macro plays). It goes as soon as the new pages are in, or 8 s after the last sync request. The web panel's preview shows it while its own sync runs.
 - **Music badge:** while any of these players is playing, a **purple neon note** shows in the deck's top bar, left of the other badges (the pink **P**, the green locker), in the same style. Paused music doesn't count. The manager checks every 2 s and tells the deck at once, so the note comes and goes within about 2 s. With many pages there may be no room left in the bar: then the note is left out.
 
 The deck's fonts have no accents, so "Beyoncé" is shown as "Beyonce". Titles in non-Latin scripts (for example Japanese) show as "?".
@@ -676,6 +679,16 @@ the dialog and on the deck's screen for **30 seconds**, then fades away on both.
   shows the password and says why the deck didn't.
 - It goes to the deck over your WiFi in plain HTTP, like the Vault codes, with the deck's API key.
 
+## Version & UI report
+
+A PDF that compares every release of NDeck: what it changed in the web panel and on the deck, its firmware's compiled size (flash and static RAM), the size of its code and tests, and screenshots of its web panel (the Keys tab with the deck preview, every other tab, the sign-in page and the phone views). Admins open it from the **version tracker** (click the version badge) on the PC: **Build report**, with a progress bar and the step it is on.
+
+- **Only new releases are added.** Each release (git tag) is processed once and kept in `reports/cache/`; a build handles only the releases that are not there yet, then rebuilds the one PDF, `reports/NDeck-versions-UI-report.pdf`. With nothing new the button says **Up to date**. Two builds never run at once.
+- **What a new release costs:** its firmware is compiled (about 3 minutes) and, if its manager code changed, its web panel is run on a throwaway database and photographed (about 2 minutes). Releases with the same manager code share screenshots.
+- **Safe:** each release is extracted with `git archive` into `reports/work/` (your working copy and branches are never touched) and built with a placeholder `.env`: no real WiFi password, API key or secret goes into these builds or the old managers. `reports/` is never committed.
+- **Needs** Chrome or Edge (for the screenshots and the PDF) and Playwright (`pip install -r requirements.txt`). From a terminal: `env\Scripts\python tools\version_report\run.py`.
+- **Notes per release** are written by hand in `tools/version_report/notes.json`; a release that is not there gets notes from its changelog and commit messages.
+
 ## Optional PC companion over USB (older alternative to program buttons)
 
 Every press is also sent over USB serial. With the board plugged in, run:
@@ -699,6 +712,7 @@ The manager's API lives at `/api/` (Django REST Framework). The Django admin is 
 | `/api/macros/` | Recorded macros |
 | `/api/password/` | `POST {"length": 8..14}`: a [random password](#password-generator) for the page and the deck (this PC, needs `X-NDeck-Panel: 1`) |
 | `/api/vault/…` | The [Vault](#vault-passwords-admins-only): state, the deck code, entries, [Launch](#vault-launch-open-a-site-and-log-in) (admins, this PC, open Vault) |
+| `/api/report/…` | The [version & UI report](#version--ui-report): `GET` what is in it and the progress, `POST build/` add the new releases, `GET pdf/` the PDF (admins, this PC) |
 | `/api/me/…` | [Profile & settings](#profile--settings): account, preferences, password, other sessions (this PC) |
 | `/api/wallpaper-presets/…` | [Wallpaper presets](#wallpaper-presets): list, previews, add one to your wallpapers |
 | `/api/optimize-pages/` | The [Optimize](#optimize-faster-syncs) list: up to 4 pages, in deck order |
@@ -739,7 +753,8 @@ ndeck/
 │                           now playing, Claude usage, macros, changelog, page templates, tests
 ├── companion/              optional USB-serial companion
 └── tools/                  build hooks (.env, flash screen), icon and font generators,
-                            help screenshots, JavaScript check, WiFi over serial
+                            help screenshots, JavaScript check, WiFi over serial,
+                            version_report/ (the version & UI report: run.py, shoot.py, pdf.py)
 ```
 
 ---

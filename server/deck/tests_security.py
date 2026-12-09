@@ -176,6 +176,40 @@ class ResetCodeTests(LoginTestCase):
 
 
 class LockPushTests(TestCase):
+    def test_pushes_go_one_at_a_time_with_the_newest_state(self):
+        """A login, the phone opening and music starting together: the deck gets the last state, and
+        never two POSTs at once (an older one landing last left the phone's tile late)."""
+        import threading
+        import time as _time
+        from . import lock as L
+        state = {"n": 0}
+        sent, busy, first_in, release = [], [], threading.Event(), threading.Event()
+
+        def fake_send(data):
+            busy.append(1)
+            self.assertEqual(len(busy), 1)                   # never two at once
+            sent.append(data["n"])
+            if len(sent) == 1:
+                first_in.set()
+                release.wait(5)                              # a slow deck
+            busy.pop()
+            return True
+        with mock.patch.object(L, "board_state", side_effect=lambda: dict(state)), \
+             mock.patch.object(L, "_send", side_effect=fake_send):
+            state["n"] = 1
+            _real_push()
+            self.assertTrue(first_in.wait(5))
+            for n in (2, 3, 4):                              # asked while the first is being sent
+                state["n"] = n
+                _real_push()
+            release.set()
+            for _ in range(100):
+                if len(sent) >= 2 and not L._wanted.is_set() and not busy:
+                    break
+                _time.sleep(0.05)
+            _time.sleep(0.2)
+        self.assertEqual(sent, [1, 4])                       # merged into one, with the newest state
+
     def test_push_tells_every_deck(self):
         Device.objects.create(host="a.test")
         Device.objects.create(host="b.test")

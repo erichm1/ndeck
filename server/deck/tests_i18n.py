@@ -40,6 +40,7 @@ class SourceTests(SimpleTestCase):
         files = list((HERE / "templates").rglob("*.html")) + [HERE / "static" / "deck" / "i18n.js"]
         files += [f for f in HERE.glob("*.py") if not f.name.startswith("tests")]
         files.append(pathlib.Path(password_validation.__file__))          # Django's password messages
+        files.append(HERE.parent.parent / "tools" / "version_report" / "run.py")   # the report's steps, shown in the panel
         src = " ".join(f.read_text(encoding="utf-8") for f in files).replace("\\'", "'").replace("\\\\", "\\")
         page = re.sub(r"\s+", " ", html.unescape(src))
         words = set(re.findall(r"[a-z']+", page.lower()))   # any case: WWW_SEARCH -> "Www search", 'TODAY'

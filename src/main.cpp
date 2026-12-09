@@ -1259,8 +1259,8 @@ void drawButtonBody(int idx, bool pressed) {
 }
 
 // ---------------- Status bar ----------------
-//  [<] [logo][D/P/B][M]         [P][moon][gear][wifi][bt] [. o . .] [>]     moon = clock screen now
-//  P (pink neon) = Optimize is on
+//  [<] [logo][apps][M][sync]   [P][moon][gear][wifi][bt] [. o . .] [>]     moon = clock screen now
+//  apps = desktop / phone / plug, sync = yellow while a sync arrives, P (pink neon) = Optimize is on
 // Every item is a 20 x 20 tile like the NDeck logo: rounded (radius 4), filled, with a dark glyph
 // in it the size of the logo's N. 4 px apart, and 4 px from the top and bottom of the 28 px bar.
 // The page dots sit right of the tiles, before the > arrow; the tiles move left to make room.
@@ -1269,7 +1269,7 @@ static const int BAR_ICON = 20, BAR_ICON_Y = (BAR_H - BAR_ICON) / 2, BAR_GAP = 4
 static const int BAR_INK = 0x0841;                              // the logo's ink (#0b0b0c)
 static const int DOT_GAP = 6;                                   // page dots: 5 px wide, 6 px apart
 static const int LOGO_X  = 20 + BAR_GAP;                        // 24: the NDeck logo (< ends at 20)
-static const int APPS_X  = LOGO_X + BAR_ICON + BAR_GAP;         // 48: which apps use the deck (D / P / B)
+static const int APPS_X  = LOGO_X + BAR_ICON + BAR_GAP;         // 48: which apps use the deck (desktop / phone / plug)
 static const int BAR_RIGHT = SCR_W - 24 - BAR_GAP;              // 292: the > arrow starts at 296
 static const int NAV_W  = 44;       // touch zone width of < and >
 int barDotsW() { int n = pages.size(); return n > 1 ? (n - 1) * DOT_GAP + 5 : 0; }
@@ -1304,17 +1304,15 @@ uint16_t barTile(int x, uint16_t col, bool on = true) {
 }
 uint16_t barTileFill(uint16_t col, bool on = true) { return theme == TH_EINK ? (on ? TFT_BLACK : TFT_WHITE) : col; }
 
-// The bar's letters (D / P / B, the pink P, the macro's M): bold 8 x 10 bitmaps, centred to the
+// The bar's letters (the pink P, the macro's M): bold 8 x 10 bitmaps, centred to the
 // pixel in the 20 px tile (6 px each side, 5 px above and below), like the 12 px glyphs. A font's
 // letters sit where its baseline puts them, and drawing one twice for bold shifted it 1 px right.
 // One byte a row, the left pixel in the top bit. The web panel's preview draws the same bitmaps.
 static const int BL_W = 8, BL_H = 10;
-static const uint8_t BL_D[BL_H] = {0xFC, 0xFE, 0xC7, 0xC3, 0xC3, 0xC3, 0xC3, 0xC7, 0xFE, 0xFC};
 static const uint8_t BL_P[BL_H] = {0xFC, 0xFE, 0xC7, 0xC3, 0xC7, 0xFE, 0xFC, 0xC0, 0xC0, 0xC0};
-static const uint8_t BL_B[BL_H] = {0xFC, 0xFE, 0xC6, 0xC6, 0xFC, 0xFE, 0xC3, 0xC3, 0xFF, 0xFE};
 static const uint8_t BL_M[BL_H] = {0xC3, 0xE7, 0xFF, 0xDB, 0xDB, 0xC3, 0xC3, 0xC3, 0xC3, 0xC3};
 void drawBarLetter(char ch, int x, int y, uint16_t ink) {      // x, y: the tile's top-left
-  const uint8_t* g = ch == 'D' ? BL_D : ch == 'P' ? BL_P : ch == 'B' ? BL_B : BL_M;
+  const uint8_t* g = ch == 'P' ? BL_P : BL_M;
   int ox = x + (BAR_ICON - BL_W) / 2, oy = y + (BAR_ICON - BL_H) / 2;
   for (int r = 0; r < BL_H; r++)
     for (int c = 0; c < BL_W; c++) {
@@ -1371,14 +1369,15 @@ void drawWifiIcon() {
   drawBarIcon(glyph, barWifiX(), OK_COL, true, IS_wifi);
 }
 
-// which apps use the deck (the manager says, with the lock check): D the web panel on the PC,
-// P the phone remote, B both. A tile right of the logo; nothing when none is open.
+// which apps use the deck (the manager says, with the lock check): D the web panel on the PC
+// (a desktop), P the phone remote (a phone), B both (a plug). A tile right of the logo; nothing
+// when none is open.
 void drawAppsIcon() {
   if (deckHidden() || toastUntil || inSettings || lockMode) return;   // locked: no app, and "NDeck" is there
   tft.fillRect(APPS_X, BAR_ICON_Y, BAR_ICON, BAR_ICON, barBg());
   if (appsOn != 'D' && appsOn != 'P' && appsOn != 'B') return;
   uint16_t c = appsOn == 'D' ? 0x3D9F : appsOn == 'P' ? 0x46A5 : 0xFD20;   // blue, green, amber
-  drawBarLetter(appsOn, APPS_X, BAR_ICON_Y, barTile(APPS_X, c));
+  drawBarIcon(appsOn == 'D' ? IS_desktop_windows : appsOn == 'P' ? IS_smartphone : IS_power, APPS_X, c);
 }
 
 // Exclusive badges in the bar, left of the moon: Optimize (pink "P"), then the Vault (green locker).
@@ -1601,6 +1600,7 @@ void showUpdatedOnce() {
 
 void drawVersionBadge(int x, int y, uint16_t bg);
 void drawSettingsHeader(const char* title);
+void drawSyncIcon();
 String fitText(const String& s, int maxW);
 // deck bar layout (see "Status bar"): logo 24..44, apps tile 48..68, then the macro "M" tile while a
 // macro plays, 72..92 (its glow reaches 70..94 x 2..26). No page name: the dots on the right say
@@ -1633,6 +1633,7 @@ void drawBar() {
   drawOptIcon();
   drawVaultIcon();
   drawMusicIcon();
+  drawSyncIcon();
 }
 
 bool pageOnScreen = false;    // the deck page is showing: page changes need no full clear
@@ -2423,6 +2424,36 @@ void macroBadgeTick() {
   tft.fillRoundRect(x, y, s20, s20, 4, core);
   drawBarLetter('M', x, y, TFT_WHITE);
   tft.endWrite();
+}
+
+// A sync is arriving (the manager's GET /api/icons, then the icons and the config): a yellow tile
+// with a black sync glyph right of the apps tile (right of the "M" while a macro plays). It goes
+// when the new config is in, when the icons are pruned, or 8 s after the last sync request (an
+// Optimize sync of an unchanged config sends no config).
+static const uint16_t SYNC_COL = 0xFEA0;      // #ffd400
+static const uint32_t SYNC_IDLE_MS = 8000;
+uint32_t syncUntil = 0;                         // 0: no sync; else when the tile goes by itself
+int syncX = -1;                                 // where the tile is drawn (-1: not on screen)
+void drawSyncIcon() {
+  if (!syncUntil || deckHidden() || toastUntil || inSettings || lockMode) return;
+  syncX = macroPlaying() ? BADGE_TILE_X + BAR_ICON + BAR_GAP + 2 : BADGE_TILE_X;
+  drawBarIcon(IS_sync, syncX, SYNC_COL);
+}
+void syncShow() {
+  bool was = syncUntil != 0;
+  syncUntil = millis() + SYNC_IDLE_MS;
+  if (!syncUntil) syncUntil = 1;
+  if (!was) drawSyncIcon();
+}
+void syncHide() {
+  if (!syncUntil) return;
+  syncUntil = 0;
+  if (syncX >= 0 && !deckHidden() && !toastUntil && !inSettings && !lockMode)
+    tft.fillRect(syncX, BAR_ICON_Y, BAR_ICON, BAR_ICON, barBg());
+  syncX = -1;
+}
+void syncTick() {
+  if (syncUntil && (int32_t)(millis() - syncUntil) >= 0) syncHide();
 }
 
 bool runAction(int pg, int idx, bool holdKeys = true) {
@@ -4030,6 +4061,8 @@ void wifiTick() {
 //  POST /api/network/reset  forget WiFi + Bluetooth pairings, restart in setup mode
 // All /api POSTs and /wifi (unless sent over the setup AP) need header X-Api-Key.
 
+void syncShow();
+void syncHide();
 bool viaAP() { return apActive && server.client().localIP() == WiFi.softAPIP(); }
 bool authOk() {
   bool ok = viaAP() || server.header("X-Api-Key") == apiKey || server.arg("key") == apiKey;
@@ -4038,6 +4071,10 @@ bool authOk() {
   // downloads (weather, stocks, now playing, Claude, lock check) wait, so the sync has the RAM.
   // With them running, a new config didn't fit (NoMemory) and the deck fell back to its built-in keys.
   if (ok && (server.method() != HTTP_GET || server.uri() == "/api/icons")) netQuietUntil = millis() + 20000;
+  const String& u = server.uri();                       // a sync's requests: the yellow sync tile
+  if (ok && ((server.method() == HTTP_GET && u == "/api/icons") ||
+             (server.method() == HTTP_POST && (u == "/api/icons" || u == "/api/icons/bundle" || u == "/api/icons/clear" ||
+                                               u == "/api/config" || u == "/api/config/upload")))) syncShow();
   return ok;
 }
 bool requireAuth() {
@@ -4279,6 +4316,7 @@ void installConfigTmp() {
     f.close();
     if (!ok && err.indexOf("NoMemory") < 0) break;
   }
+  syncHide();                        // the sync is over: the keys come back with the new config
   if (!ok) {
     LittleFS.remove("/config.tmp");
     Serial.println("New config rejected: " + err);
@@ -4497,6 +4535,7 @@ void handleIconList() {
 // POST /api/icons/prune  keep=a.ic,b.ic,...  -> deletes every other icon file
 void handleIconsPrune() {
   if (!requireAuth()) return;
+  syncHide();                          // the last step of a sync
   String keep = "," + server.arg("keep") + ",";
   std::vector<String> gone;
   fs::File dir = LittleFS.open("/icons");
@@ -5744,6 +5783,7 @@ void loop() {
   wpTick();
   macroTick();
   macroBadgeTick();
+  syncTick();
   trackTick();
   matrixTick();
   idleTick();

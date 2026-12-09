@@ -161,6 +161,15 @@
   .vt-card { flex: 1 1 180px; background: var(--bg3); border-radius: 12px; padding: 12px 14px; }
   .vt-card small { display: block; color: #9a9aa3; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; }
   .vt-card b { font-size: 22px; }
+  .rp-card { background: var(--bg3); border-radius: 12px; padding: 14px 16px; margin-bottom: 18px; }
+  .rp-card h6 { display: flex; align-items: center; gap: 8px; margin: 0 0 4px; }
+  .rp-card h6 .bi { color: var(--acc); }
+  .rp-bar { height: 8px; background: var(--bg2); border-radius: 4px; overflow: hidden; margin: 10px 0 6px; }
+  .rp-bar i { display: block; height: 100%; width: 0; background: var(--acc); transition: width .6s ease; }
+  .rp-card.running .rp-bar i { background-image: linear-gradient(90deg, transparent 0, rgba(255,255,255,.25) 50%, transparent 100%);
+    background-size: 200% 100%; animation: rpMove 1.4s linear infinite; }
+  @keyframes rpMove { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+  .rp-log { font-family: Consolas, monospace; font-size: 11px; color: #9a9aa3; max-height: 90px; overflow: auto; white-space: pre-line; }
   .vt-line { position: relative; padding-left: 26px; }
   .vt-line::before { content: ""; position: absolute; left: 8px; top: 6px; bottom: 6px; width: 2px; background: var(--line); }
   .vt-item { position: relative; margin-bottom: 16px; }
@@ -1580,7 +1589,23 @@
         <h5 class="modal-title" id="vtTitle"><i class="bi bi-clock-history me-2" style="color:var(--acc)"></i>Version tracker <span class="muted fs-6" id="vtDevice"></span></h5>
         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
       </div>
-      <div class="modal-body" id="vtBody"><div class="muted">Loading…</div></div>
+      <div class="modal-body">
+        {% if user.is_staff and on_pc %}
+        <div class="rp-card" id="rpCard">
+          <h6><i class="bi bi-file-earmark-richtext"></i>Version &amp; UI report <span class="muted small fw-normal ms-auto" id="rpInfo"></span></h6>
+          <div class="muted small">Every release compiled and its web panel photographed, compared in one PDF. Building adds only the releases that are not in it yet: nothing is done twice.</div>
+          <div class="rp-bar" role="progressbar" aria-label="Report progress" aria-valuemin="0" aria-valuemax="100"><i id="rpBar"></i></div>
+          <div class="small d-flex gap-2"><span id="rpDoing"></span><span class="muted ms-auto" id="rpPct"></span></div>
+          <div class="rp-log mt-1" id="rpLog"></div>
+          <div class="d-flex flex-wrap gap-2 mt-2">
+            <button type="button" class="btn btn-acc btn-sm" id="rpBuild"><i class="bi bi-hammer me-1"></i><span>Build report</span></button>
+            <a class="btn btn-ghost btn-sm d-none" id="rpOpen" href="/api/report/pdf/" target="_blank" rel="noopener"><i class="bi bi-file-earmark-pdf me-1"></i>Open PDF</a>
+            <a class="btn btn-ghost btn-sm d-none" id="rpSave" href="/api/report/pdf/?download=1"><i class="bi bi-download me-1"></i>Download</a>
+          </div>
+        </div>
+        {% endif %}
+        <div id="vtBody"><div class="muted">Loading…</div></div>
+      </div>
       <div class="modal-footer">
         <span class="muted small me-auto">Updates go over WiFi. Only the first one, which adds the second firmware slot, is by USB: <span class="mono">env\Scripts\python tools\flash.py</span>.</span>
         <button type="button" class="btn btn-ghost" data-bs-dismiss="modal">Close</button>
@@ -2060,9 +2085,10 @@ function renderPages() {
   renderScreenBar();
 }
 // ---------- the deck's top bar, as the firmware draws it (src/main.cpp, "Status bar") ----------
-// 320 x 28 deck pixels: [<] logo, D/P/B tile | moon, gear, WiFi, Bluetooth tiles, page dots [>].
+// 320 x 28 deck pixels: [<] logo, apps tile (desktop / phone / plug), sync tile while syncing |
+// moon, gear, WiFi, Bluetooth tiles, page dots [>].
 // Tiles are 20 x 20 at y 4, radius 4, 4 apart; glyphs are the same Material icons, 12 px.
-let deckLive = {rssi: null, ble: null, apps: '', vault: false};      // from the deck's status and the lock poll
+let deckLive = {rssi: null, ble: null, apps: '', vault: false, sync: false};   // the deck's status, the lock poll; sync: this panel is syncing
 const MI = {                                           // Material Icons (Apache 2.0), 24-unit paths
   lock: 'M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zm-6 9c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zm3.1-9H8.9V6c0-1.71 1.39-3.1 3.1-3.1 1.71 0 3.1 1.39 3.1 3.1v2z',
   bedtime: 'M12.34 2.02C6.59 1.82 2 6.42 2 12c0 5.52 4.48 10 10 10 3.71 0 6.93-2.02 8.66-5.02-7.51-.25-12.09-8.43-8.32-14.96z',
@@ -2070,12 +2096,15 @@ const MI = {                                           // Material Icons (Apache
   wifiDot: 'M9 17l3 3 3-3c-1.65-1.66-4.34-1.66-6 0z',
   wifiMid: 'M5 13l2 2c2.76-2.76 7.24-2.76 10 0l2-2C15.14 9.14 8.87 9.14 5 13z',
   wifiOut: 'M1 9l2 2c4.97-4.97 13.03-4.97 18 0l2-2C16.93 2.93 7.08 2.93 1 9z',
+  desktop: 'M21 2H3c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h7v2H8v2h8v-2h-2v-2h7c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm0 14H3V4h18v12z',
+  phone: 'M17 1.01L7 1c-1.1 0-2 .9-2 2v18c0 1.1.9 2 2 2h10c1.1 0 2-.9 2-2V3c0-1.1-.9-1.99-2-1.99zM17 19H7V5h10v14z',
+  plug: 'M16.01 7L16 3h-2v4h-4V3H8v4h-.01C7 6.99 6 7.99 6 8.99v5.49L9.5 18v3h5v-3l3.5-3.51v-5.5c0-1-1-2-1.99-1.99z',
+  sync: 'M12 4V1L8 5l4 4V6c3.31 0 6 2.69 6 6 0 1.01-.25 1.97-.7 2.8l1.46 1.46C19.54 15.03 20 13.57 20 12c0-4.42-3.58-8-8-8zm0 14c-3.31 0-6-2.69-6-6 0-1.01.25-1.97.7-2.8L5.24 7.74C4.46 8.97 4 10.43 4 12c0 4.42 3.58 8 8 8v3l4-4-4-4v3z',
   wifiOff: 'M22.99 9C19.15 5.16 13.8 3.76 8.84 4.78l2.52 2.52c3.47-.17 6.99 1.05 9.63 3.7l2-2zm-4 4c-1.29-1.29-2.84-2.2-4.49-2.73l3.53 3.53.96-.8zM2 3.05L5.07 6.1C3.6 6.82 2.22 7.78 1 9l1.99 2c1.24-1.24 2.67-2.16 4.2-2.77l2.24 2.24C7.81 10.89 6.27 11.73 5 13v.01L6.99 15c1.36-1.36 3.14-2.04 4.92-2.06L18.98 20l1.27-1.26L3.29 1.79 2 3.05zM9 17l3 3 3-3c-1.65-1.66-4.34-1.66-6 0z',
 };
-// the bar's letters, the same 8 x 10 bitmaps as the firmware (BL_D, BL_P, BL_B, BL_M in drawBarLetter):
+// the bar's letters, the same 8 x 10 bitmaps as the firmware (BL_P, BL_M in drawBarLetter):
 // centred to the pixel in the 20 px tile, 6 px each side and 5 px above and below
-const BAR_LETTERS = {D: [0xFC, 0xFE, 0xC7, 0xC3, 0xC3, 0xC3, 0xC3, 0xC7, 0xFE, 0xFC], P: [0xFC, 0xFE, 0xC7, 0xC3, 0xC7, 0xFE, 0xFC, 0xC0, 0xC0, 0xC0],
-                     B: [0xFC, 0xFE, 0xC6, 0xC6, 0xFC, 0xFE, 0xC3, 0xC3, 0xFF, 0xFE], M: [0xC3, 0xE7, 0xFF, 0xDB, 0xDB, 0xC3, 0xC3, 0xC3, 0xC3, 0xC3]};
+const BAR_LETTERS = {P: [0xFC, 0xFE, 0xC7, 0xC3, 0xC7, 0xFE, 0xFC, 0xC0, 0xC0, 0xC0], M: [0xC3, 0xE7, 0xFF, 0xDB, 0xDB, 0xC3, 0xC3, 0xC3, 0xC3, 0xC3]};
 function barLetter(x, ch, ink, style = '') {
   let d = '';
   BAR_LETTERS[ch].forEach((row, r) => {
@@ -2112,13 +2141,14 @@ function renderScreenBar() {
   // the NDeck logo: always its own green and ink, on every theme (drawBarLogo)
   const [lb, li] = ['#44d62c', DECK_INK];
   out += tip('NDeck', 24, 20, `<svg x="24" y="4" width="20" height="20" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="${lb}"/><g fill="${li}"><rect x="16" y="13" width="9" height="31"/><rect x="39" y="13" width="9" height="31"/><polygon points="16,13 25,13 48,44 39,44"/><circle cx="24" cy="52" r="2.5"/><circle cx="32" cy="52" r="2.5"/><circle cx="40" cy="52" r="2.5"/></g></svg>`);
-  // which apps use the deck: D web panel, P phone, B both
+  // which apps use the deck: a desktop (web panel), a phone (phone remote), a plug (both)
   const a = deckLive.apps;
   if (a === 'D' || a === 'P' || a === 'B') {
-    const [t, ink] = tile(48, {D: '#39b2ff', P: '#44d62c', B: '#ffa500'}[a]);
     out += tip({D: 'In use by the web panel', P: 'In use by the phone app', B: 'In use by the web panel and the phone app'}[a], 48, 20,
-      t + barLetter(48, a, ink));
+      iconTile(48, {D: '#39b2ff', P: '#44d62c', B: '#ffa500'}[a], {D: MI.desktop, P: MI.phone, B: MI.plug}[a]));
   }
+  // a sync is on its way: the yellow tile with a black sync glyph, right of the apps tile (drawSyncIcon)
+  if (deckLive.sync) out += tip('Syncing', 72, 20, iconTile(72, '#ffd400', MI.sync));
   out += tip('Clock screen: tap the moon to show it', mn, 20, iconTile(mn, '#bdbeff', MI.bedtime)) +
          tip("Settings: the deck's own menu", gr, 20, iconTile(gr, '#8c8a8c', MI.settings));
   // Optimize on: the pink neon P left of the moon (drawOptIcon). Fixed colours on every theme.
@@ -2568,6 +2598,7 @@ $('#edForm').app_target.onchange = e => showChosen(e.target.value);
 $('#btnSync').onclick = async () => {
   const btn = $('#btnSync'), label = btn.querySelector('span');
   btn.disabled = true; label.textContent = 'Syncing…'; btn.querySelector('i').classList.add('spin');
+  deckLive.sync = true; renderScreenBar();
   try { const r = await api(`/api/devices/${device.id}/sync/?source=web`, {method:'POST'});
         markDirty(false);
         if (r.warning) toast(r.warning, true);
@@ -2575,6 +2606,7 @@ $('#btnSync').onclick = async () => {
                    + (r.wallpapers_downloading?.length ? `. The deck is downloading the ${r.wallpapers_downloading.join(' and ')} wallpaper (a few seconds)` : ''));
         refreshStatus(true); refreshProfiles(); }
   catch (e) { toast(e.message, true); }
+  deckLive.sync = false; renderScreenBar();
   btn.disabled = false; label.textContent = 'Sync to deck';
   if ($('#tabLogs').classList.contains('active')) loadLogs();
 };
@@ -2706,6 +2738,50 @@ async function refreshStatus(quiet) {
 }
 $('#btnStatus').onclick = () => refreshStatus();
 
+// ---- Version & UI report (admins on this PC; version_report.py, tools/version_report/) ----
+// Build adds only the releases the report lacks, then rebuilds the one PDF; the bar follows the run.
+let rpTimer = null;
+function rpFmtSize(b) { return b > 1e6 ? (b / 1e6).toFixed(1) + ' MB' : Math.round(b / 1e3) + ' KB'; }
+function reportRender(s) {
+  const card = $('#rpCard'); if (!card) return;
+  const p = s.progress || {}, run = s.running, btn = $('#rpBuild'), label = btn.querySelector('span');
+  card.classList.toggle('running', run);
+  const pct = run || p.error ? Math.round(100 * (p.step || 0) / Math.max(1, p.total || 1)) : s.pdf ? 100 : 0;
+  $('#rpBar').style.width = pct + '%';
+  card.querySelector('.rp-bar').setAttribute('aria-valuenow', pct);
+  $('#rpPct').textContent = run ? `${pct}%` : '';
+  $('#rpInfo').innerHTML = `<span>${s.in_report} of ${s.releases} releases</span>` +
+    (s.pdf ? ` · <span data-no-t>${rpFmtSize(s.pdf.size)}</span> · <span data-no-t>${esc(vtDate(s.pdf.modified))}</span>` : '');
+  const doing = $('#rpDoing');
+  doing.classList.toggle('text-danger', !run && !!p.error);
+  if (run) doing.innerHTML = (p.version ? `<b data-no-t>${esc(p.version)}</b> · ` : '') + `<span>${esc(p.doing || 'Starting')}</span>`;
+  else if (p.error) doing.textContent = `Stopped: ${p.error}`;
+  else if (s.up_to_date) doing.textContent = 'Up to date: every release is in the report';
+  else doing.textContent = s.pending.length === 1 ? `1 new release to add: ${s.pending[0]}`
+                                                  : `${s.pending.length} new releases to add: ${s.pending.join(', ')}`;
+  $('#rpLog').textContent = run ? (p.log || []).slice(-4).join('\n') : '';
+  btn.disabled = run || s.up_to_date;
+  btn.querySelector('i').className = run ? 'bi bi-arrow-repeat spin me-1' : 'bi bi-hammer me-1';
+  label.textContent = run ? 'Building…' : s.up_to_date ? 'Up to date' : s.pdf ? 'Add the new releases' : 'Build report';
+  $('#rpOpen').classList.toggle('d-none', !s.pdf); $('#rpSave').classList.toggle('d-none', !s.pdf);
+  clearTimeout(rpTimer);
+  if (run && $('#versionModal').classList.contains('show')) rpTimer = setTimeout(reportLoad, 2000);
+}
+async function reportLoad() {
+  if (!$('#rpCard')) return;
+  try { reportRender(await api('/api/report/')); }
+  catch (e) { $('#rpDoing').textContent = e.message; }
+}
+(() => {
+  const b = $('#rpBuild'); if (!b) return;
+  b.onclick = async () => {
+    b.disabled = true;
+    try { reportRender(await api('/api/report/build/', {method: 'POST'})); }
+    catch (e) { toast(e.message, true); reportLoad(); }
+  };
+  $('#versionModal').addEventListener('hidden.bs.modal', () => clearTimeout(rpTimer));
+})();
+
 // ---- version tracker (web page only): what the deck runs, what each version added, when it was seen ----
 function vtDate(d) { return d ? new Date(d).toLocaleString(uiLocale(), {...uiTimeOpts(), dateStyle: 'medium', timeStyle: 'short'}) : ''; }
 async function openVersions() {
@@ -2713,6 +2789,7 @@ async function openVersions() {
   $('#vtDevice').textContent = device.name || '';
   $('#vtBody').innerHTML = '<div class="muted">Loading…</div>';
   bootstrap.Modal.getOrCreateInstance($('#versionModal')).show();
+  reportLoad();
   let v;
   try { v = await api(`/api/devices/${device.id}/versions/`); }
   catch (e) { $('#vtBody').innerHTML = `<div class="text-danger">${esc(e.message)}</div>`; return; }

@@ -95,23 +95,61 @@ def deck_seen_seconds(device):
     return None if t is None else max(0, int(timezone.now().timestamp() - t))
 
 
+def _send(data):
+    """POST the state to every deck. True when every deck took it."""
+    from .board import BoardClient, BoardError
+    ok = True
+    for d in Device.objects.all():
+        try:
+            BoardClient(d)._request("POST", "/api/lock", data=data, timeout=4)
+        except BoardError as e:              # offline, or firmware without the lock: it asks by itself
+            log.info("lock push to %s: %s", d, e)
+            ok = False
+        except Exception:                     # never break a login because of the deck
+            log.exception("lock push to %s", d)
+            ok = False
+    return ok
+
+
+# One worker sends the pushes, one at a time, each with the state as it is when it is sent. Several
+# things often change together (a login, the phone remote opening, music starting): sent from
+# separate threads, their POSTs raced to the deck (it serves one request at a time), an older state
+# could land last or time out, and the deck kept it until its next check (15 s), e.g. the phone's
+# tile came late. Pushes asked while one is being sent are merged into one more push.
+PUSH_RETRY_S = (1, 3)                      # a push the deck didn't take is tried again after these waits
+_wanted = threading.Event()
+_worker_lock = threading.Lock()
+_worker = None
+
+
+def _push_worker():
+    from django.db import connection
+    while True:
+        _wanted.wait()
+        _wanted.clear()
+        try:
+            ok = _send(board_state())
+            for wait in PUSH_RETRY_S:
+                if ok or _wanted.wait(wait):        # a newer push is asked: that one goes instead
+                    break
+                ok = _send(board_state())
+        except Exception:
+            log.exception("lock push")
+        finally:
+            connection.close()                      # this thread lives on: no connection left open
+
+
 def push(sync=False):
     """Tell every deck the new state now (in the background: login must not wait for the deck)."""
-    from .board import BoardClient, BoardError
-    data = board_state()
-
-    def run():
-        for d in Device.objects.all():
-            try:
-                BoardClient(d)._request("POST", "/api/lock", data=data, timeout=4)
-            except BoardError as e:          # offline, or firmware without the lock: it asks by itself
-                log.info("lock push to %s: %s", d, e)
-            except Exception:                 # never break a login because of the deck
-                log.exception("lock push to %s", d)
+    global _worker
     if sync:
-        run()
-    else:
-        threading.Thread(target=run, daemon=True).start()
+        _send(board_state())
+        return
+    _wanted.set()
+    with _worker_lock:
+        if _worker is None or not _worker.is_alive():
+            _worker = threading.Thread(target=_push_worker, name="ndeck-lock-push", daemon=True)
+            _worker.start()
 
 
 def email_configured():

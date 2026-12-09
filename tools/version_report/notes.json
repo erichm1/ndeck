@@ -1,0 +1,243 @@
+{
+ "v3.3.0": {
+  "kind": "feature",
+  "summary": "The baseline of this report: the first tagged release.",
+  "web": [
+   "One header row: logo, device, profile, then the eight tabs in capitals (Profiles, Keys, Macros, Music, Clock screen, Claude, Device, Logs); WiFi, Bluetooth, Help and Sync to deck on a second row.",
+   "Segoe UI type. No sign-in: the panel opens straight from the PC.",
+   "20 page templates (games and work)."
+  ],
+  "deck": [
+   "Top bar: a gear, the page name in the middle and the page dots.",
+   "Themes Classic, Neon, Glossy, Light, E-ink and HD (anti-aliased Noto Sans).",
+   "Matrix screen saver (20 s) and the full-screen Claude Code view."
+  ]
+ },
+ "v3.3.1": {
+  "kind": "docs",
+  "summary": "Documentation and CI only: the rich README.",
+  "web": [],
+  "deck": []
+ },
+ "v3.3.2": {
+  "kind": "docs",
+  "summary": "Documentation (firmware and manager versions in the README) and CI updates.",
+  "web": [
+   "No visible change (one test added)."
+  ],
+  "deck": []
+ },
+ "v3.3.3": {
+  "kind": "docs",
+  "summary": "Documentation: flash with python -m platformio; releases start automatically after CI.",
+  "web": [],
+  "deck": []
+ },
+ "v3.4.0": {
+  "kind": "feature",
+  "summary": "Sign-in, the deck lock, wallpapers and a leaner Bluetooth stack.",
+  "web": [
+   "Sign-in page: the panel needs an account, and signing in unlocks the deck.",
+   "The tabs move to their own row under the header, grouped as Build, Screens and System; a ninth tab, Wallpapers.",
+   "Keys tab: see-through keys (glass) over the keys wallpaper, with an opacity slider."
+  ],
+  "deck": [
+   "Lock screen while nobody is signed in to the manager.",
+   "Wallpapers behind the keys and the clock.",
+   "Bluetooth moves from Bluedroid to NimBLE: about 40 KB more free RAM for WiFi and the web server, and the compiled firmware shrinks by about 500 KB (1,888 to 1,391 KB)."
+  ]
+ },
+ "v3.4.1": {
+  "kind": "fix",
+  "summary": "Force flash: tools/flash.py keeps trying until a USB flash works (normal upload, slower esptool speeds, then manual boot mode).",
+  "web": [],
+  "deck": []
+ },
+ "v3.5.0": {
+  "kind": "feature",
+  "summary": "Firmware updates over WiFi.",
+  "web": [
+   "Device tab and version badge: update the deck's firmware over WiFi (the manager builds it, the deck downloads it); only the first update goes by USB."
+  ],
+  "deck": [
+   "New flash layout with two 1.5 MB app slots (was one 3 MB slot), so an update can be written beside the running firmware.",
+   "A full-screen progress view while an update downloads; nothing else runs meanwhile."
+  ]
+ },
+ "v3.6.0": {
+  "kind": "feature",
+  "summary": "The phone remote.",
+  "web": [
+   "New phone remote at /m/: the deck's keys on a phone on the same WiFi."
+  ],
+  "deck": [
+   "A D / P / B tile in the bar: which apps use the deck (blue web panel, green phone, amber both)."
+  ]
+ },
+ "v3.6.1": {
+  "kind": "fix",
+  "summary": "Bar icons repositioned.",
+  "web": [],
+  "deck": [
+   "Every bar item becomes a 20 x 20 box like the logo: [<] logo, apps tile, page name, moon, gear, WiFi, Bluetooth [>]."
+  ]
+ },
+ "v3.6.2": {
+  "kind": "fix",
+  "summary": "New top-bar layout on the deck.",
+  "web": [
+   "Logs tab: each call shows which app made it (Web panel or Phone tag), with quick filters."
+  ],
+  "deck": [
+   "Bar items become filled tiles like the logo, with dark glyphs; Bluetooth and WiFi tiles go green when connected, red when not.",
+   "The page dots move to the right of the tiles, before the > arrow."
+  ]
+ },
+ "v3.6.3": {
+  "kind": "docs",
+  "summary": "README fixes.",
+  "web": [],
+  "deck": []
+ },
+ "v3.6.4": {
+  "kind": "docs",
+  "summary": "README badges and GitHub Actions.",
+  "web": [],
+  "deck": []
+ },
+ "v3.7.0": {
+  "kind": "feature",
+  "summary": "Storage details on the deck.",
+  "web": [],
+  "deck": [
+   "The storage card lists the deck's own files (pages, icons, wallpapers): used, free, and a bar."
+  ]
+ },
+ "v3.7.1": {
+  "kind": "fix",
+  "summary": "WiFi icon.",
+  "web": [],
+  "deck": [
+   "The WiFi tile shows a fan whose arcs fill with the signal, like a phone's, crossed out without WiFi.",
+   "The 'Updating firmware' screen hides the bar icons."
+  ]
+ },
+ "v3.7.2": {
+  "kind": "fix",
+  "summary": "Media preview.",
+  "web": [
+   "Media preview fixed in the panel."
+  ],
+  "deck": [
+   "The page name leaves the bar: the dots on the right say which page is showing."
+  ]
+ },
+ "v4.0.0": {
+  "kind": "major",
+  "summary": "Optimize mode (exclusive feature 001). Releases now go straight to main.",
+  "web": [
+   "Keys tab: an Optimize card. Choose up to 4 pages and syncs send only those, compressed, in E-ink."
+  ],
+  "deck": [
+   "A pink neon P badge left of the moon while Optimize is on.",
+   "Optimize forces the E-ink theme."
+  ]
+ },
+ "v5.0.0": {
+  "kind": "major",
+  "summary": "The Vault (exclusive feature 002): a password vault for admins.",
+  "web": [
+   "New Vault tab (admins, on the PC only), opened with a code shown on the deck."
+  ],
+  "deck": [
+   "A green neon locker badge in the bar (and on the clock) while a Vault is open.",
+   "A 'Vault code' screen that shows the 6-digit code."
+  ]
+ },
+ "v5.1.0": {
+  "kind": "feature",
+  "summary": "Vault: unlock both ways, keypad on the deck.",
+  "web": [
+   "Vault tab: 'Show a code on the deck' or 'Type a code on the deck'."
+  ],
+  "deck": [
+   "A keypad screen on the deck for typing the PC's code; both screens take the lock screen's look (shield, box, code card)."
+  ]
+ },
+ "v5.1.1": {
+  "kind": "fix",
+  "summary": "Vault requests are numbered: each code shows once, and a hidden one stays hidden.",
+  "web": [],
+  "deck": [
+   "Vault screens wait until the deck can show them (not over the lock screen or an update)."
+  ]
+ },
+ "v5.1.2": {
+  "kind": "fix",
+  "summary": "The deck hears at once when the Vault opens or locks from the PC.",
+  "web": [],
+  "deck": []
+ },
+ "v5.2.0": {
+  "kind": "feature",
+  "summary": "Translations (exclusive feature 003).",
+  "web": [
+   "A language picker (flag) in the header; the panel in 8 languages: English, Portuguese (Brazil), Spanish, French, German, Italian, Japanese and Chinese."
+  ],
+  "deck": [
+   "The bar letters (D / P / B, P, M) become pixel-exact bitmaps, also drawn by the panel's preview.",
+   "The logo keeps the brand's green on every theme."
+  ]
+ },
+ "v5.3.0": {
+  "kind": "feature",
+  "summary": "Password generator.",
+  "web": [
+   "A key button in the header opens the password generator."
+  ],
+  "deck": [
+   "A 'Password' screen shows the generated password with a countdown, then fades it out and wipes it."
+  ]
+ },
+ "v5.4.0": {
+  "kind": "feature",
+  "summary": "Logs: API calls get an orange CPU tag next to the Web panel and Phone tags.",
+  "web": [
+   "Logs tab: orange 'API' tag."
+  ],
+  "deck": []
+ },
+ "v5.5.0": {
+  "kind": "feature",
+  "summary": "Vault Launch, wallpaper presets, profile, Matrix time, music badge.",
+  "web": [
+   "Avatar menu with Profile & settings (account, preferences, security, notifications).",
+   "Vault Launch: open an entry's site and type its login.",
+   "Wallpaper presets; Matrix duration choice; 40 page templates (Streaming & media added)."
+  ],
+  "deck": [
+   "A purple neon music-note badge while music plays on the PC.",
+   "Matrix screen saver for 30 s, 1 min, 3 min, or off."
+  ]
+ },
+ "v5.6.0": {
+  "kind": "feature",
+  "summary": "The web panel on the phone, Roboto, panel dialogs, neon macro tile.",
+  "web": [
+   "Roboto type across the panel, sign-in pages and remote.",
+   "The panel's own dialogs replace the browser's confirm and prompt boxes.",
+   "On a phone: bottom section bar, floating Sync and full-screen windows (Vault and account stay PC-only)."
+  ],
+  "deck": [
+   "The macro M becomes a solid red neon tile that pulses, with a white M."
+  ]
+ },
+ "v5.6.1": {
+  "kind": "fix",
+  "summary": "Logging out locks the deck even with another tab signed in.",
+  "web": [
+   "The sign-in page says when another account keeps the deck unlocked."
+  ],
+  "deck": []
+ }
+}

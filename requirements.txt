@@ -32,6 +32,10 @@ winrt-Windows.Media.Playback==4!10.0.28000.2957; sys_platform == 'win32'
 winrt-Windows.Storage==4!10.0.28000.2957; sys_platform == 'win32'
 winrt-Windows.Storage.Streams==4!10.0.28000.2957; sys_platform == 'win32'
 
+# ---- Version & UI report (tools/version_report): screenshots and the PDF, through your Chrome or Edge ----
+playwright==1.65.3
+greenlet==3.5.6
+
 # ---- USB serial: companion/deck_companion.py, tools/set_wifi.py, tools/pio_flash_screen.py ----
 pyserial==3.5
 

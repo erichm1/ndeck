@@ -25,6 +25,9 @@ server/staticfiles/
 # your own companion actions (may hold paths and commands)
 companion/actions.json
 
+# ---- Version & UI report (tools/version_report): builds, screenshots and the PDF ----
+reports/
+
 # ---- Python ----
 env/
 venv/
