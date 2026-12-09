@@ -765,7 +765,36 @@ def lock_state(request):
     return Response({"locked": s["locked"], "user": s["user"], "deck_seen_s": seen,
                      "deck_online": seen is not None and seen < 60, "code_active": bool(s["code"]),
                      "apps": "" if s["locked"] else clients.active(),    # the D / P / B tile on the deck
-                     "vault": not s["locked"] and vault.active()})       # the green locker on the deck
+                     "vault": not s["locked"] and vault.active(),        # the green locker on the deck
+                     "phone": {**clients.phone(),                        # the phone remote, for the Device tab
+                               "url": clients.phone_url(device, int(request.get_port() or 8000))}})
+
+
+@api_view(["POST"])
+def password(request):
+    """A random password (passgen.py), shown here and on the deck for passgen.TTL seconds.
+    {"length": 8..14, "device": id} -> {"password", "ttl", "deck": "" or why the deck didn't show it}.
+    Nothing keeps it: the page drops it after ttl, the deck too."""
+    from . import passgen
+    from .vault_views import PANEL_HEADER
+    if request.headers.get(PANEL_HEADER) != "1":            # only the web panel's own page asks
+        return Response({"error": "refused: open the NDeck web panel"}, status=403)
+    try:
+        length = int(request.data.get("length", passgen.DEFAULT_LEN))
+        pw = passgen.generate(length)
+    except (TypeError, ValueError):
+        return Response({"error": f"length must be {passgen.MIN_LEN} to {passgen.MAX_LEN}"}, status=400)
+    device = Device.objects.filter(pk=request.data.get("device")).first() or Device.objects.first()
+    seen = lock.deck_seen_seconds(device) if device else None
+    if device is None:
+        deck = "no deck is set up"
+    elif seen is None or seen >= 60:                          # off: answer now, don't wait for a timeout
+        deck = "the deck is offline: it shows nothing until it is back"
+    else:
+        deck = passgen.send_to_deck(device, pw)
+    r = Response({"password": pw, "length": len(pw), "ttl": passgen.TTL, "deck": deck})
+    r["Cache-Control"] = "no-store"
+    return r
 
 
 # ---------------- Wallpapers ----------------

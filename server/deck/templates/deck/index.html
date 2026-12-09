@@ -324,6 +324,18 @@
   kbd { background: var(--bg3); border: 1px solid #3a3a40; color: #ddd; }
   /* ---- sync logs ---- */
   .mono { font-family: Consolas, "Cascadia Mono", monospace; }
+  /* password generator: the password in a card, its 30 s as a shrinking bar, then it fades */
+  .pw-out { display: flex; align-items: center; gap: 10px; background: var(--bg3); border: 1px solid var(--line);
+            border-radius: 12px; padding: 10px 10px 10px 16px; min-height: 58px; transition: opacity .8s ease; }
+  .pw-out.is-empty .pw-text { color: #8a8a93; font-family: inherit; font-size: 14px; letter-spacing: 0; }
+  .pw-out.gone { opacity: 0; }
+  .pw-text { flex: 1; font-size: 22px; letter-spacing: .06em; color: #fff; word-break: break-all; user-select: all; }
+  .pw-text .d { color: var(--acc); }
+  .pw-text .s { color: #ffb224; }
+  .pw-timer { height: 4px; background: var(--bg3); border-radius: 2px; margin-top: 8px; overflow: hidden; }
+  .pw-timer i { display: block; height: 100%; width: 0; background: var(--acc); border-radius: 2px; }
+  .pw-timer i.low { background: #ff5a4f; }
+  #phoneLine a { color: var(--acc); text-decoration: none; } #phoneLine a:hover { text-decoration: underline; }
   .log-tpl { font-size: 12px; padding: 2px 10px; border-radius: 20px; background: var(--bg2); border: 1px solid var(--line); color: #cfcfd4; }
   .log-tpl:hover { border-color: var(--acc); color: #fff; }
   .logs-table { --bs-table-bg: transparent; font-size: 13px; }
@@ -577,6 +589,7 @@
         <span class="lock-pill is-offline" id="lockPill" title="NDeck lock: the deck works while you are logged in">
           {% include "deck/auth/badge.html" with state="offline" size="sm" badge_id="lockBadge" %}<span id="lockTxt">Deck…</span></span>
       </div>
+      <button class="btn btn-sm btn-ghost tb-icon" id="btnPw" type="button" title="Password generator: a random password here and on the deck for 30 s" aria-label="Password generator"><i class="bi bi-key"></i></button>
       <div data-lang-host></div>
       <button class="btn btn-sm btn-ghost tb-icon help-btn" id="btnHelp" type="button" title="Help center and guided tour (?)" aria-label="Help"><i class="bi bi-question-circle"></i></button>
       <div class="dropdown">
@@ -1187,6 +1200,7 @@
         <div class="panel-h"><i class="bi bi-activity"></i>Status<span class="ms-auto muted text-transform-none" id="seen2"></span>
           <button class="btn btn-sm btn-ghost" id="btnStatus" title="Refresh"><i class="bi bi-arrow-clockwise"></i></button></div>
         <div class="panel-b" id="statusBody"><div class="muted">Not loaded yet.</div></div>
+        <div class="panel-b pt-0 small d-flex flex-wrap align-items-center gap-2" id="phoneLine"></div>
       </div>
       <div class="panel">
         <div class="panel-h"><i class="bi bi-tools"></i>Maintenance</div>
@@ -1478,6 +1492,33 @@
       <div class="modal-footer">
         <span class="muted small me-auto">Updates go over WiFi. Only the first one, which adds the second firmware slot, is by USB: <span class="mono">env\Scripts\python tools\flash.py</span>.</span>
         <button type="button" class="btn btn-ghost" data-bs-dismiss="modal">Close</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ================= password generator (passgen.py; not the Vault's) ================= -->
+<div class="modal fade" id="pwModal" tabindex="-1" aria-labelledby="pwTitle" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="pwTitle"><i class="bi bi-key me-2" style="color:var(--acc)"></i>Password generator</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <p class="small muted mb-3">A random password with lowercase and uppercase letters, numbers and symbols. It shows here and on the deck for 30 seconds, then fades away. It is not saved anywhere.</p>
+        <label class="form-label d-flex" for="pwLen">Length<span class="ms-auto text-transform-none"><b id="pwLenVal">14</b> characters</span></label>
+        <input type="range" class="form-range mb-3" id="pwLen" min="8" max="14" step="1" value="14">
+        <div class="pw-out is-empty" id="pwOut">
+          <span class="pw-text mono" id="pwText" aria-live="polite">Press Generate</span>
+          <button type="button" class="btn btn-sm btn-ghost tb-icon" id="pwCopy" title="Copy the password" aria-label="Copy the password" disabled><i class="bi bi-clipboard"></i></button>
+        </div>
+        <div class="pw-timer" aria-hidden="true"><i id="pwBar"></i></div>
+        <div class="small muted mt-2 d-flex gap-2" id="pwNote"><span id="pwDeck"></span><span class="ms-auto text-nowrap" id="pwLeft"></span></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-ghost" data-bs-dismiss="modal">Close</button>
+        <button type="button" class="btn btn-acc" id="pwGen"><i class="bi bi-shuffle me-1"></i>Generate</button>
       </div>
     </div>
   </div>
@@ -3218,6 +3259,7 @@ async function lockPoll() {
   const state = !st.deck_online ? 'offline' : st.locked ? 'locked' : 'unlocked';
   if (deckLive.apps !== (st.apps || '') || deckLive.vault !== !!st.vault) { deckLive.apps = st.apps || ''; deckLive.vault = !!st.vault; renderScreenBar(); }
   vaultDeck(!!st.deck_online);
+  renderPhone(st.phone);
   $('#lockPill').className = 'lock-pill is-' + state;
   $('#lockBadge').className = 'sec-badge sec-sm is-' + (state === 'offline' ? 'offline' : st.locked ? 'locked' : 'unlocked');
   $('#lockTxt').textContent = state === 'offline' ? 'Deck offline' : st.locked ? 'Deck locked' : 'Deck unlocked';
@@ -3225,6 +3267,87 @@ async function lockPoll() {
     ? 'The deck has not called this manager for a minute: it is off, or not on this network'
     : st.locked ? 'Nobody is logged in: the deck is locked' : `Unlocked by ${st.user}. It locks when you log out.`;
 }
+// The phone remote in the Device tab's Status (clients.phone): open now, from which address, and where to open it.
+function agoShort(s) { return s < 60 ? `${s} s ago` : s < 3600 ? `${Math.floor(s / 60)} min ago` : `${Math.floor(s / 3600)} h ago`; }
+function renderPhone(ph) {
+  const el = $('#phoneLine');
+  if (!el || !ph) return;
+  const state = ph.open ? `connected${ph.ip ? ' · ' + esc(ph.ip) : ''} · seen ${agoShort(ph.seen_s)}`
+    : ph.seen_s != null ? `not open · last seen ${agoShort(ph.seen_s)}` : 'not open';
+  el.innerHTML = `<span title="The phone app (/m/): counts as connected while it asks this manager, every 3 to 8 s while on screen">
+      <span class="dot ${ph.open ? 'on' : 'off'}"></span><i class="bi bi-phone me-1"></i>Phone remote: ${state}</span>`
+    + (ph.url ? `<span class="ms-auto muted">Open on the phone: <a class="mono" href="${esc(ph.url)}" target="_blank" rel="noopener" data-no-t>${esc(ph.url)}</a></span>` : '');
+}
+
+// ---------- Password generator (deck/passgen.py; nothing to do with the Vault) ----------
+// The manager makes the password and puts it on the deck's screen; it shows here for the same
+// 30 s, then fades and is dropped. Never saved: not in the page's storage, the Logs tab or the server.
+let pwValue = '', pwUntil = 0, pwTtl = 30, pwTimer = null;
+function pwPaint() {                                    // digits green, symbols amber: easy to read and type
+  const t = $('#pwText');
+  t.setAttribute('data-no-t', '');
+  t.innerHTML = [...pwValue].map(c => /[0-9]/.test(c) ? `<span class="d">${esc(c)}</span>`
+    : /[A-Za-z]/.test(c) ? esc(c) : `<span class="s">${esc(c)}</span>`).join('');
+}
+function pwClear() {
+  clearInterval(pwTimer); pwTimer = null; pwValue = ''; pwUntil = 0;
+  const t = $('#pwText');
+  t.removeAttribute('data-no-t');
+  t.textContent = 'Press Generate';
+  $('#pwOut').classList.add('is-empty'); $('#pwOut').classList.remove('gone');
+  $('#pwCopy').disabled = true;
+  $('#pwBar').style.width = '0'; $('#pwLeft').textContent = '';
+}
+function pwTick() {
+  const left = Math.max(0, pwUntil - Date.now());
+  $('#pwBar').style.width = (left * 100 / (pwTtl * 1000)) + '%';
+  $('#pwBar').classList.toggle('low', left < 5000);
+  $('#pwLeft').textContent = left ? `disappears in ${Math.ceil(left / 1000)} s` : '';
+  if (!left && pwValue) {                              // time's up: fade, then forget it
+    clearInterval(pwTimer); pwTimer = null; pwValue = '';
+    $('#pwCopy').disabled = true;
+    $('#pwOut').classList.add('gone');
+    setTimeout(() => { if (!pwValue) { pwClear(); $('#pwDeck').textContent = 'The password is gone. Generate another one when you need it.'; } }, 800);
+  }
+}
+async function pwCopyText(text) {                       // the clipboard API needs https or localhost
+  if (navigator.clipboard && window.isSecureContext) { await navigator.clipboard.writeText(text); return; }
+  const ta = document.createElement('textarea');
+  ta.value = text; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.opacity = '0';
+  document.body.appendChild(ta); ta.select();
+  const ok = document.execCommand('copy');
+  ta.remove();
+  if (!ok) throw new Error('the browser refused to copy');
+}
+$('#btnPw').onclick = () => bootstrap.Modal.getOrCreateInstance($('#pwModal')).show();
+$('#pwLen').oninput = () => { $('#pwLenVal').textContent = $('#pwLen').value; };
+$('#pwGen').onclick = async () => {
+  const btn = $('#pwGen');
+  btn.disabled = true;
+  try {
+    const r = await api('/api/password/', {method: 'POST', headers: {'X-NDeck-Panel': '1'},
+                                           json: {length: +$('#pwLen').value, device: device ? device.id : null}});
+    pwClear();
+    pwValue = r.password; pwTtl = r.ttl || 30; pwUntil = Date.now() + pwTtl * 1000;
+    pwPaint();
+    $('#pwOut').classList.remove('is-empty');
+    $('#pwCopy').disabled = false;
+    $('#pwDeck').innerHTML = r.deck ? `<i class="bi bi-exclamation-triangle me-1" style="color:#ffb224"></i>Not on the deck: ${esc(r.deck)}`
+                                    : `<i class="bi bi-check2 me-1" style="color:var(--acc)"></i>Also on the deck's screen`;
+    pwTick(); pwTimer = setInterval(pwTick, 250);
+  } catch (e) { toast(e.message, true); }
+  finally { btn.disabled = false; }
+};
+$('#pwCopy').onclick = async () => {
+  if (!pwValue) return;
+  try {
+    await pwCopyText(pwValue);
+    const i = $('#pwCopy i');
+    i.className = 'bi bi-check2'; setTimeout(() => { i.className = 'bi bi-clipboard'; }, 1500);
+    toast('Password copied');
+  } catch (e) { toast('Could not copy: ' + e.message, true); }
+};
+
 // ---------- Vault (admins): passwords, opened with a code shown on the deck (deck/vault.py) ----------
 // The tab shows only while the deck is online. "Send a code" puts 6 random digits on the deck's
 // screen; typing them here opens the Vault for this login, until it sits unused for a while, is

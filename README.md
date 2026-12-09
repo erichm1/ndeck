@@ -58,6 +58,7 @@ Both are released together under one version. See [Releases and versions](#relea
   [icons only](#icons-only-hide-the-text) ·
   [optimize](#optimize-faster-syncs) ·
   [vault](#vault-passwords-admins-only) ·
+  [password generator](#password-generator) ·
   [open programs](#open-programs-on-your-pc-vs-code-discord-steam) ·
   [clock & weather](#clock--weather-screen) ·
   [audio player](#audio-player-spotify-deezer-apple-music-any-player) ·
@@ -300,6 +301,8 @@ What it does:
   the PC, **P** (green) the phone, **B** (amber) both. An app counts while it's open: the phone up to 30 s after you
   leave it, the web panel up to 75 s after you close its tab. It shows at once when an app opens, and goes away
   at the deck's next lock check (every 15 s).
+- **In the web panel**: the Device tab's **Status** shows **Phone remote: connected** (green) with the phone's
+  address and when it last asked, or **not open** (red), and the address to open on the phone.
 
 Notes:
 - The phone talks to the manager, never to the deck, so the deck's API key stays on the PC. From the WiFi only the
@@ -585,6 +588,23 @@ Tap **←** at the top to go back.
 
 ---
 
+## Password generator
+
+The **key** button in the web panel's top bar (left of the language flag) makes a random password. It shows in
+the dialog and on the deck's screen for **30 seconds**, then fades away on both. It has nothing to do with the
+[Vault](#vault-passwords-admins-only) (its own "strong password" button is separate).
+
+- **Length** 8 to 14 characters (14 by default), always with lowercase and uppercase letters, numbers and
+  symbols (`! @ # $ % & * ? - _ = +`). Characters easy to misread on the deck (`0 O o 1 l I`) are left out.
+- **Copy** with the button next to it (a fallback copies even on plain `http://` from another address). Copy it
+  before the 30 s run out: the panel then forgets it, and so does the deck.
+- On the deck it has its own screen with a countdown; a tap hides it at once. Locking the deck, a firmware update
+  or another screen also wipes it.
+- The manager makes it with Python's `secrets` (`server/deck/passgen.py`) and keeps it nowhere: not in the
+  database, the cache, the Logs tab or the log. If the deck is offline or its firmware is older, the panel still
+  shows the password and says why the deck didn't.
+- It goes to the deck over your WiFi in plain HTTP, like the Vault codes, with the deck's API key.
+
 ## Optional PC companion over USB (older alternative to program buttons)
 
 Every press is also sent over USB serial. With the board plugged in, run:
@@ -606,6 +626,7 @@ The manager's API lives at `/api/` (Django REST Framework). The Django admin is 
 | `/api/pages/` · `/api/buttons/` | Pages and keys. `GET /api/pages/<id>/export/` gives a page as JSON |
 | `/api/profiles/` · `/api/profiles/<id>/pages/` | Profiles and their pages |
 | `/api/macros/` | Recorded macros |
+| `/api/password/` | `POST {"length": 8..14}`: a [random password](#password-generator) for the page and the deck (this PC, needs `X-NDeck-Panel: 1`) |
 | `/api/vault/…` | The [Vault](#vault-passwords-admins-only): state, the deck code, entries (admins, this PC, open Vault) |
 | `/api/optimize-pages/` | The [Optimize](#optimize-faster-syncs) list: up to 4 pages, in deck order |
 | `/api/page-templates/` | Game and work templates |

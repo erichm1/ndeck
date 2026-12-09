@@ -203,6 +203,9 @@ char vaultCode[8] = "";                                   // the Vault's 2FA cod
 uint32_t vaultCodeUntil = 0;
 bool vaultCodeMode = false;                               // the "Vault code" screen is showing
 bool vaultPadMode = false;                                // the Vault keypad is showing (a code shown on the PC)
+char pwText[16] = "";                                     // a generated password on screen ("" = none; wiped after)
+uint32_t pwUntil = 0;
+bool pwMode = false;                                      // the "Password" screen is showing (POST /api/password)
 char appsOn = 0;                                          // the apps using the deck: 'D' web panel, 'P' phone, 'B' both
 void drawAppsIcon();
 LockInfo lockNew;                                         // the state a lock check (or a sync) brought
@@ -232,7 +235,7 @@ bool netMode = false;         // Network screen (Settings > WiFi / Bluetooth row
 bool aboutMode = false;       // About NDeck screen (Settings > About)
 bool lockMode = false;        // the lock screen shows (nobody is logged in to the manager)
 bool flashScreenOn = false;   // "Updating firmware" / "Update complete" fills the screen (drawFlashScreen)
-bool deckHidden() { return idleMode || playerMode || netMode || aboutMode || claudeMode || lockMode || flashScreenOn || vaultCodeMode || vaultPadMode; }   // the deck's top bar is not on screen
+bool deckHidden() { return idleMode || playerMode || netMode || aboutMode || claudeMode || lockMode || flashScreenOn || vaultCodeMode || vaultPadMode || pwMode; }   // the deck's top bar is not on screen
 bool   iconsOnly = false;    // hide the text of every button that has an icon
 uint8_t keyAlpha = 255;      // key faces over the keys wallpaper: 255 solid, less shows the wallpaper through
 enum : uint8_t { TH_CLASSIC, TH_NEON, TH_GLOSSY, TH_LIGHT, TH_EINK, TH_HD, TH_COUNT };
@@ -4691,7 +4694,8 @@ void drawLockScreen() {
 
 void enterLock() {
   lockMode = true;
-  idleMode = playerMode = claudeMode = netMode = aboutMode = inSettings = vaultCodeMode = vaultPadMode = false;
+  idleMode = playerMode = claudeMode = netMode = aboutMode = inSettings = vaultCodeMode = vaultPadMode = pwMode = false;
+  memset(pwText, 0, sizeof(pwText));                    // a password never waits behind the lock screen
   matrixShowing = false;
   toastUntil = 0;
   dimmed = false;
@@ -4864,7 +4868,8 @@ void drawVaultPad() {
 }
 
 void vaultScreenOn() {                                    // what any Vault screen does first
-  idleMode = playerMode = claudeMode = netMode = aboutMode = inSettings = false;
+  idleMode = playerMode = claudeMode = netMode = aboutMode = inSettings = pwMode = false;
+  memset(pwText, 0, sizeof(pwText));
   matrixShowing = false;
   toastUntil = 0;
   dimmed = false;
@@ -4998,6 +5003,108 @@ void vaultTick() {
     uint32_t left = (int32_t)(vaultPadUntil - millis()) > 0 ? (vaultPadUntil - millis()) / 1000 : 0;
     if (!padMsgCol && vaultPadWanted && left != vaultShownSec) drawPadMsg();
   }
+}
+
+// ---------------- Generated password (the web panel's Password generator, passgen.py) ----------------
+// POST /api/password  p=<8..15 characters> t=<seconds, 1..120>  -> the "Password" screen: the
+// password in the code card's yellow, a countdown, and in the last 3 s it fades into the card.
+// Then (or on a tap, or when the deck locks) it is wiped from memory and the keys come back.
+static const uint32_t PW_FADE_MS = 3000;
+uint32_t pwShownSec = 0;
+uint8_t pwShownFade = 0;
+void drawPwLeft() {
+  uint32_t left = (int32_t)(pwUntil - millis()) > 0 ? (pwUntil - millis() + 999) / 1000 : 0;
+  pwShownSec = left;
+  char t[32];
+  snprintf(t, sizeof(t), "Disappears in 0:%02u", (unsigned)left);
+  tft.setTextFont(2);
+  tft.setTextDatum(MC_DATUM);
+  tft.setTextPadding(SCR_W - 60);
+  tft.setTextColor(left <= 5 ? LK_RED : LK_DIM, LK_BG);
+  tft.drawString(t, SCR_W / 2, 186);
+  tft.setTextPadding(0);
+}
+void drawPwText(uint8_t fade) {                          // fade 0..255: 255 = gone into the card
+  tft.setTextFont(4);
+  tft.setTextDatum(MC_DATUM);
+  tft.setTextPadding(SCR_W - 48);
+  tft.setTextColor(mix(CARD_BG, 0xFFE0, fade), CARD_BG);
+  tft.drawString(pwText, SCR_W / 2, 133);
+  tft.setTextPadding(0);
+  pwShownFade = fade;
+}
+void drawPassword() {
+  pageOnScreen = false;
+  tft.fillScreen(LK_BG);
+  drawSettingsHeader("Password");
+  tft.setTextDatum(MC_DATUM);
+  tft.setTextFont(2);
+  tft.setTextColor(TFT_WHITE, LK_BG);
+  tft.drawString("New password from your PC", SCR_W / 2, 72);
+  tft.setTextColor(0xC7F8, LK_BG);
+  tft.drawString("Copy it from the web panel", SCR_W / 2, 90);
+  tft.fillRoundRect(20, 106, SCR_W - 40, 54, 10, CARD_BG);
+  tft.drawRoundRect(20, 106, SCR_W - 40, 54, 10, LK_GREEN);
+  drawPwText(0);
+  drawPwLeft();
+  tft.setTextColor(LK_DIM, LK_BG);
+  tft.drawString("Tap to hide", SCR_W / 2, 214);
+}
+void leavePassword() {
+  memset(pwText, 0, sizeof(pwText));
+  pwUntil = 0;
+  if (!pwMode) return;
+  pwMode = false;
+  lastActivity = millis();
+  pageOnScreen = false;
+  drawPage();
+}
+void enterPassword() {
+  idleMode = playerMode = claudeMode = netMode = aboutMode = inSettings = vaultCodeMode = vaultPadMode = false;
+  matrixShowing = false;
+  toastUntil = 0;
+  dimmed = false;
+  setBacklight(fullBacklight());
+  lastActivity = millis();
+  pwMode = true;
+  drawPassword();
+}
+void pwTick() {
+  if (!pwMode) return;
+  if (lockMode || flashScreenOn || playerMode || idleMode || claudeMode || netMode || aboutMode || inSettings
+      || vaultCodeMode || vaultPadMode) {               // another screen took over (the PC opened the player...):
+    pwMode = false;                                     // the password goes, without redrawing over it
+    memset(pwText, 0, sizeof(pwText));
+    return;
+  }
+  lastActivity = millis();                              // no clock screen or player over it
+  int32_t left = (int32_t)(pwUntil - millis());
+  if (left <= 0) { leavePassword(); return; }
+  if ((uint32_t)(left + 999) / 1000 != pwShownSec) drawPwLeft();
+  if ((uint32_t)left < PW_FADE_MS) {                    // the last seconds: into the card, a step at a time
+    uint8_t fade = 255 - (uint32_t)left * 255 / PW_FADE_MS;
+    if (fade >= pwShownFade + 16) drawPwText(fade);
+  }
+}
+void handlePassword() {
+  if (!requireAuth()) return;
+  String p = server.arg("p");
+  int t = server.arg("t").toInt();
+  bool printable = p.length() >= 8 && p.length() < sizeof(pwText);
+  for (size_t i = 0; printable && i < p.length(); i++) printable = p[i] > 32 && p[i] < 127;
+  if (!printable || t < 1 || t > 120) {
+    server.send(400, "application/json", "{\"error\":\"p: 8 to 15 printable characters, t: 1 to 120 s\"}");
+    return;
+  }
+  if (lockMode || locked || unlockPhase || flashScreenOn) {
+    server.send(409, "application/json", "{\"error\":\"the deck is locked or updating: nothing shown\"}");
+    return;
+  }
+  strlcpy(pwText, p.c_str(), sizeof(pwText));
+  pwUntil = millis() + (uint32_t)t * 1000UL;
+  Serial.printf("password: shown for %d s (from %s)\n", t, server.client().remoteIP().toString().c_str());
+  sendOk("shown");
+  enterPassword();
 }
 
 void lockApply(const LockInfo& in) {
@@ -5471,6 +5578,7 @@ void setupServer() {
   server.on("/api/claude", HTTP_POST, handleClaude);
   server.on("/api/macro", HTTP_POST, handleMacro);
   server.on("/api/lock", HTTP_POST, handleLock);
+  server.on("/api/password", HTTP_POST, handlePassword);
   server.on("/api/wallpaper", HTTP_GET, handleWallpaperGet);
   server.on("/api/ota", HTTP_POST, handleOtaPost);
   server.on("/api/ota", HTTP_GET, handleOtaGet);
@@ -5609,6 +5717,7 @@ void loop() {
   flashTestTick();
   netTick();
   vaultTick();
+  pwTick();
   if (wpDirty) {                             // a wallpaper arrived or was removed
     wpDirty = false;
     if (idleMode && !matrixShowing) drawIdle();
@@ -5644,6 +5753,11 @@ void loop() {
     svcHit(SV_TOUCH);
     lastActivity = millis();
     wasTouched = true;
+    if (pwMode) {                            // a generated password: a tap hides it (and wipes it)
+      leavePassword();
+      pressedIdx = -99;
+      return;
+    }
     if (vaultCodeMode) {                     // the Vault code: a tap hides it (it still works until it expires)
       leaveVaultCode();
       pressedIdx = -99;

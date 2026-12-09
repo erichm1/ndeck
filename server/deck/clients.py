@@ -11,6 +11,7 @@ import time
 from django.core.cache import cache
 
 SEEN_KEY = "ndeck-client-{}"
+PHONE_IP_KEY = "ndeck-client-phone-ip"
 WINDOW = {"D": 75, "P": 30}            # seconds without a request before the app counts as closed
 PHONE_PATHS = ("/m/", "/api/remote/")
 NOT_AN_APP = ("/api/board/", "/api/launch/", "/static/", "/login/", "/logout/", "/favicon.ico",
@@ -43,9 +44,35 @@ def client_of(request):
     return {"D": "desktop", "P": "phone"}.get(kind_of(request), "")
 
 
-def note(kind):
+def phone():
+    """The phone remote, for the Device tab: open now?, seconds since its last request (None = not
+    in the last 10 min) and the address it called from."""
+    t = cache.get(SEEN_KEY.format("P"))
+    ago = None if t is None else max(0, int(time.time() - t))
+    return {"open": ago is not None and ago < WINDOW["P"], "seen_s": ago, "ip": cache.get(PHONE_IP_KEY) or ""}
+
+
+def phone_url(device, port):
+    """Where the phone opens the remote: this manager's address on the network + /m/. The automatic
+    address asks the operating system for the route to the deck, so it is kept for 10 minutes."""
+    if device is None:
+        return ""
+    base = (device.pc_url or "").rstrip("/")
+    if not base:
+        key = f"ndeck-phone-url-{device.pk}-{device.host}-{port}"
+        base = cache.get(key)
+        if base is None:
+            from .board import BoardClient
+            base = BoardClient(device).auto_pc_url(port)
+            cache.set(key, base, 600)
+    return base + "/m/"
+
+
+def note(kind, ip=""):
     before = active()
     cache.set(SEEN_KEY.format(kind), time.time(), 600)
+    if kind == "P" and ip:
+        cache.set(PHONE_IP_KEY, ip, 600)
     if active() != before:             # an app started: the deck shows it now, not at its next check
         from . import lock
         lock.push()
@@ -64,5 +91,5 @@ class ClientSeenMiddleware:
         if logged_in and response.status_code < 400:
             kind = kind_of(request)
             if kind:
-                note(kind)
+                note(kind, request.META.get("REMOTE_ADDR", ""))
         return response

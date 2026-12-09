@@ -31,6 +31,7 @@ urlpatterns = [
     path("recover/", auth_views.recover_view, name="recover"),
     path("reset/", auth_views.reset_view, name="reset"),
     path("api/lock/", views.lock_state),
+    path("api/password/", views.password),          # random password, shown here and on the deck (passgen.py)
     # Vault (admins, this PC only, deck plugged in): see vault.py
     path("api/vault/", vault_views.status),
     path("api/vault/code/", vault_views.send_code),
