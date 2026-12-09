@@ -4,6 +4,13 @@ All notable changes to NDeck. The project follows [Semantic Versioning](https://
 New entries are written by the Release workflow (`tools/release.py`) from the commit messages on `main` (see [CONTRIBUTING.md](CONTRIBUTING.md)).
 The manager's version tracker shows this file.
 
+## [5.7.0](https://github.com/erichm1/ndeck/compare/v5.6.1...v5.7.0) (2026-12-09)
+
+
+### Features
+
+* version & UI report, deck sync tile, app icons, steadier deck pushes ([8c5caeb](https://github.com/erichm1/ndeck/commit/8c5caebbdc63edffaa6fece0b92cdb85a915f87d))
+
 ## [5.6.1](https://github.com/erichm1/ndeck/compare/v5.6.0...v5.6.1) (2026-12-09)
 
 
