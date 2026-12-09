@@ -4,6 +4,13 @@ All notable changes to NDeck. The project follows [Semantic Versioning](https://
 New entries are written by the Release workflow (`tools/release.py`) from the commit messages on `main` (see [CONTRIBUTING.md](CONTRIBUTING.md)).
 The manager's version tracker shows this file.
 
+## [5.6.1](https://github.com/erichm1/ndeck/compare/v5.6.0...v5.6.1) (2026-12-09)
+
+
+### Bug Fixes
+
+* logging out locks the deck even with another tab logged in ([30c4cb9](https://github.com/erichm1/ndeck/commit/30c4cb946865cec01e24edcd63fbfc2ac8602025))
+
 ## [5.6.0](https://github.com/erichm1/ndeck/compare/v5.5.0...v5.6.0) (2026-12-09)
 
 
