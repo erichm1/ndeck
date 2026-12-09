@@ -4,6 +4,13 @@ All notable changes to NDeck. The project follows [Semantic Versioning](https://
 New entries are written by the Release workflow (`tools/release.py`) from the commit messages on `main` (see [CONTRIBUTING.md](CONTRIBUTING.md)).
 The manager's version tracker shows this file.
 
+## [5.4.0](https://github.com/erichm1/ndeck/compare/v5.3.0...v5.4.0) (2026-12-09)
+
+
+### Features
+
+* **logs:** show API calls with an orange CPU tag ([63daf81](https://github.com/erichm1/ndeck/commit/63daf815c1c5e69f8abe0c1259ddee8948c938f0))
+
 ## [5.3.0](https://github.com/erichm1/ndeck/compare/v5.2.0...v5.3.0) (2026-12-09)
 
 
