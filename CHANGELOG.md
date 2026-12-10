@@ -4,6 +4,18 @@ All notable changes to NDeck. The project follows [Semantic Versioning](https://
 New entries are written by the Release workflow (`tools/release.py`) from the commit messages on `main` (see [CONTRIBUTING.md](CONTRIBUTING.md)).
 The manager's version tracker shows this file.
 
+## [6.0.0](https://github.com/erichm1/ndeck/compare/v5.9.0...v6.0.0) (2026-12-10)
+
+
+### ⚠ BREAKING CHANGES
+
+* /api/stocks/candles/ and /api/stocks/watch/ answer only the web panel (X-NDeck-Panel: 1) of an admin on this PC with Trading open; otherwise 403 or 423. The Markets tab shows only for admins. Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com> ([d7e4786](https://github.com/erichm1/ndeck/commit/d7e4786b37d05354c1af9b35a2569a98a629dc0b))
+
+
+### Features
+
+* Markets with trading simulator behind a Trading lock, media source badges ([d7e4786](https://github.com/erichm1/ndeck/commit/d7e4786b37d05354c1af9b35a2569a98a629dc0b))
+
 ## [5.9.0](https://github.com/erichm1/ndeck/compare/v5.8.0...v5.9.0) (2026-12-10)
 
 
