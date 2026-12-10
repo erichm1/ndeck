@@ -4,6 +4,13 @@ All notable changes to NDeck. The project follows [Semantic Versioning](https://
 New entries are written by the Release workflow (`tools/release.py`) from the commit messages on `main` (see [CONTRIBUTING.md](CONTRIBUTING.md)).
 The manager's version tracker shows this file.
 
+## [6.2.0](https://github.com/erichm1/ndeck/compare/v6.1.1...v6.2.0) (2026-12-10)
+
+
+### Features
+
+* Markets forecasts, news feed, wallet and price alerts ([dc133a3](https://github.com/erichm1/ndeck/commit/dc133a3a9abf34529f5ce8414c0df270d26c9f72))
+
 ## [6.1.1](https://github.com/erichm1/ndeck/compare/v6.1.0...v6.1.1) (2026-12-10)
 
 
