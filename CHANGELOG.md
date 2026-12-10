@@ -4,6 +4,13 @@ All notable changes to NDeck. The project follows [Semantic Versioning](https://
 New entries are written by the Release workflow (`tools/release.py`) from the commit messages on `main` (see [CONTRIBUTING.md](CONTRIBUTING.md)).
 The manager's version tracker shows this file.
 
+## [5.9.0](https://github.com/erichm1/ndeck/compare/v5.8.0...v5.9.0) (2026-12-10)
+
+
+### Features
+
+* Russian and Arabic web panel, version report in the panel's language ([38af0c1](https://github.com/erichm1/ndeck/commit/38af0c1919c88089bd60fe41583f72d0ca63979c))
+
 ## [5.8.0](https://github.com/erichm1/ndeck/compare/v5.7.0...v5.8.0) (2026-12-10)
 
 
