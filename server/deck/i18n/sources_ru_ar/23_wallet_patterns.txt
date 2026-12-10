@@ -1,0 +1,213 @@
+# Markets: the Wallet window, the pattern tooltip and the indicator cards (6.2)
+# en || ru || ar
+Wallet || Кошелёк || المحفظة
+Your paper account as a wallet: what you hold, by kind of asset, and every buy and sell || Ваш учебный счёт как кошелёк: что у вас есть по видам активов и каждая покупка и продажа || حسابك التجريبي كمحفظة: ما تملكه حسب نوع الأصل، وكل عملية شراء وبيع
+Your paper account: what you hold and every buy and sell || Ваш учебный счёт: что у вас есть и каждая покупка и продажа || حسابك التجريبي: ما تملكه وكل عملية شراء وبيع
+Money not in any trade: what a new trade can use || Деньги вне сделок: то, что может использовать новая сделка || أموال خارج أي صفقة: ما يمكن لصفقة جديدة استخدامه
+Shares of companies, and funds (ETFs) that hold many of them || Акции компаний и фонды (ETF), которые держат много таких акций || أسهم الشركات، والصناديق (ETF) التي تضم الكثير منها
+Digital coins such as Bitcoin, priced in dollars || Цифровые монеты, например биткоин, в долларах || عملات رقمية مثل البيتكوين، مسعّرة بالدولار
+The rate between two kinds of money, such as euros in dollars || Курс между двумя валютами, например евро в долларах || سعر الصرف بين عملتين، مثل اليورو مقابل الدولار
+Futures on goods such as gold, oil or wheat || Фьючерсы на товары: золото, нефть или пшеницу || عقود آجلة على سلع مثل الذهب أو النفط أو القمح
+A basket of stocks followed as one number, such as the S&P 500 || Корзина акций, отслеживаемая одним числом, например S&P 500 || سلة أسهم تُتابَع كرقم واحد، مثل S&P 500
+Stocks and funds || Акции и фонды || الأسهم والصناديق
+Crypto || Криптовалюта || العملات المشفرة
+Currencies || Валюты || العملات
+Commodities || Сырьё || السلع
+Indexes || Индексы || المؤشرات
+Starting money || Стартовый капитал || رأس المال الابتدائي
+Panel || Панель || اللوحة
+Total value || Общая стоимость || القيمة الإجمالية
+Cash plus what the open trades are worth now || Наличные плюс текущая стоимость открытых сделок || النقد مضافًا إليه القيمة الحالية للصفقات المفتوحة
+Cash || Наличные || النقد
+Invested || Вложено || المستثمر
+What the open trades are worth now: what they cost plus their profit || Текущая стоимость открытых сделок: их цена плюс прибыль || القيمة الحالية للصفقات المفتوحة: تكلفتها مضافًا إليها ربحها
+Total value minus the money put in || Общая стоимость минус внесённые деньги || القيمة الإجمالية ناقص الأموال المودعة
+Realised || Зафиксировано || المحقق
+The profit of the trades already closed: it is in the cash || Прибыль уже закрытых сделок: она уже в наличных || ربح الصفقات المغلقة: وهو ضمن النقد
+Open profit || Плавающая прибыль || الربح العائم
+The profit of the open trades if they were closed at the price now || Прибыль открытых сделок, если закрыть их по текущей цене || ربح الصفقات المفتوحة لو أُغلقت بالسعر الحالي
+Where the money is || Где деньги || أين توجد الأموال
+No trades yet. Buy or Sell in Markets: your assets and every buy and sell show here. || Сделок пока нет. Купите или продайте в разделе «Рынки»: здесь появятся ваши активы и каждая покупка и продажа. || لا توجد صفقات بعد. اشترِ أو بِع في الأسواق: ستظهر هنا أصولك وكل عملية شراء وبيع.
+Money put in || Внесённые деньги || الأموال المودعة
+Paper money: nothing here is real. Values in {1}; prices in each asset's own currency. || Учебные деньги: здесь нет ничего настоящего. Суммы в {1}; цены в валюте каждого актива. || أموال تجريبية: لا شيء هنا حقيقي. القيم بـ {1}؛ والأسعار بعملة كل أصل.
+Updated {1} || Обновлено {1} || تم التحديث {1}
+No open trades: only its history || Нет открытых сделок: только история || لا صفقات مفتوحة: السجل فقط
+As much bought as sold: the trades cancel out || Куплено столько же, сколько продано: сделки взаимно погашаются || الكمية المشتراة تساوي المبيعة: الصفقات تلغي بعضها
+Even || Ноль || متعادل
+Bought: gains when the price rises || Куплено: выигрывает, когда цена растёт || شراء: يربح عندما يرتفع السعر
+Long || Лонг || شراء
+Sold first (short): gains when the price falls || Сначала продано (шорт): выигрывает, когда цена падает || بيع أولًا (على المكشوف): يربح عندما ينخفض السعر
+Short || Шорт || بيع
+Asset || Актив || الأصل
+The average price paid in the open trades || Средняя цена в открытых сделках || متوسط السعر المدفوع في الصفقات المفتوحة
+Average price || Средняя цена || متوسط السعر
+Price now || Цена сейчас || السعر الآن
+What the open trades are worth now (US dollars) || Текущая стоимость открытых сделок (доллары США) || القيمة الحالية للصفقات المفتوحة (بالدولار الأمريكي)
+The profit of this asset's closed trades || Прибыль закрытых сделок по этому активу || ربح الصفقات المغلقة لهذا الأصل
+Trades opened in this asset || Сделки, открытые по этому активу || الصفقات المفتوحة على هذا الأصل
+Trades || Сделки || الصفقات
+Show every buy and sell || Показать каждую покупку и продажу || عرض كل عملية شراء وبيع
+Open its chart || Открыть график || فتح الرسم البياني
+Opening: what it cost. Closing: what came back to the cash || Открытие: сколько стоило. Закрытие: сколько вернулось в наличные || الفتح: ما كلّفه. الإغلاق: ما عاد إلى النقد
+Note || Примечание || ملاحظة
+Opened || Открыта || مفتوحة
+Learn more: || Подробнее: || اعرف المزيد:
+How to read it || Как это читать || كيف تقرؤه
+What it can mean || Что это может значить || ما الذي قد يعنيه
+The market and the news || Рынок и новости || السوق والأخبار
+Click the bar to keep this open, with the news and the references. || Нажмите на свечу, чтобы закрепить это окно с новостями и ссылками. || انقر على الشمعة لإبقاء هذا مفتوحًا مع الأخبار والمراجع.
+Loading the market and the news of that day… || Загрузка рынка и новостей того дня… || جارٍ تحميل السوق وأخبار ذلك اليوم…
+S&P 500 that day: {1} || S&P 500 в тот день: {1} || S&P 500 في ذلك اليوم: {1}
+S&P 500 over the week before: {1} || S&P 500 за неделю до этого: {1} || S&P 500 خلال الأسبوع السابق: {1}
+Market mood: {1} (VIX {2}) || Настроение рынка: {1} (VIX {2}) || مزاج السوق: {1} (VIX {2})
+Headlines of those days: {1} || Заголовки тех дней: {1} || عناوين تلك الأيام: {1}
+Headlines of those days || Заголовки тех дней || عناوين تلك الأيام
+Loading the news of those days… || Загрузка новостей тех дней… || جارٍ تحميل أخبار تلك الأيام…
+The news archive starts in 2017. || Архив новостей начинается с 2017 года. || يبدأ أرشيف الأخبار في عام 2017.
+The news archive is busy right now: try again in a moment. || Архив новостей сейчас занят: попробуйте чуть позже. || أرشيف الأخبار مشغول الآن: حاول مرة أخرى بعد قليل.
+No news found for those days. || Новостей за те дни не найдено. || لم يتم العثور على أخبار لتلك الأيام.
+Search those days on Google News || Искать те дни в Google Новостях || ابحث عن تلك الأيام في أخبار Google
+What came next: {1} in {2} bars || Что было дальше: {1} за {2} свечей || ما حدث بعدها: {1} خلال {2} شموع
+Candle patterns are shapes of one to three bars that traders read as a hint of what buyers and sellers are doing. Hover a marked bar to see the pattern explained, what came next, and the market and the news of that day. || Свечные паттерны — это фигуры из одной–трёх свечей, которые трейдеры читают как подсказку о действиях покупателей и продавцов. Наведите на отмеченную свечу, чтобы увидеть объяснение паттерна, что было дальше, а также рынок и новости того дня. || أنماط الشموع أشكال من شمعة إلى ثلاث يقرؤها المتداولون كتلميح لما يفعله المشترون والبائعون. مرّر المؤشر فوق شمعة مُعلَّمة لترى شرح النمط وما حدث بعده والسوق وأخبار ذلك اليوم.
+Calm || Спокойно || هادئ
+Nervous || Нервно || متوتر
+Fearful || Страх || خائف
+Patterns are clues, not signals: on their own they are right only a little more often than a coin. Look at the trend, the volume and the news. || Паттерны — это подсказки, а не сигналы: сами по себе они верны лишь чуть чаще монетки. Смотрите на тренд, объём и новости. || الأنماط مؤشرات وليست إشارات: وحدها تصيب أكثر بقليل فقط من رمي عملة. انظر إلى الاتجاه والحجم والأخبار.
+The average closing price of the last 20 bars, drawn as a line. It smooths the noise to show the short-term direction. || Средняя цена закрытия последних 20 свечей в виде линии. Она сглаживает шум и показывает краткосрочное направление. || متوسط سعر الإغلاق لآخر 20 شمعة مرسومًا كخط. يخفف الضوضاء ليُظهر الاتجاه قصير المدى.
+Price above the line: buyers are in control for now. Price below: sellers are. A rising line means a rising short-term trend. || Цена выше линии: пока контролируют покупатели. Ниже: продавцы. Растущая линия означает краткосрочный восходящий тренд. || السعر فوق الخط: المشترون يسيطرون حاليًا. تحته: البائعون. الخط الصاعد يعني اتجاهًا صاعدًا قصير المدى.
+On D1, 20 bars is about one month of trading. || На D1 20 свечей — это примерно месяц торгов. || على D1، تعادل 20 شمعة نحو شهر من التداول.
+The average closing price of the last 50 bars: a slower line that shows the medium-term trend. || Средняя цена закрытия последних 50 свечей: более медленная линия, показывающая среднесрочный тренд. || متوسط سعر الإغلاق لآخر 50 شمعة: خط أبطأ يُظهر الاتجاه متوسط المدى.
+Many traders treat it as support in an uptrend (the price bounces up from it) and as resistance in a downtrend. || Многие трейдеры считают её поддержкой в восходящем тренде (цена отскакивает от неё вверх) и сопротивлением в нисходящем. || يعتبره كثير من المتداولين دعمًا في الاتجاه الصاعد (يرتد السعر منه للأعلى) ومقاومة في الاتجاه الهابط.
+When SMA 20 crosses above SMA 50, the short-term trend turns up: see Cross signals. || Когда SMA 20 пересекает SMA 50 снизу вверх, краткосрочный тренд разворачивается вверх: см. сигналы пересечения. || عندما يتقاطع SMA 20 صعودًا فوق SMA 50 يتحول الاتجاه قصير المدى للأعلى: انظر إشارات التقاطع.
+Two exponential moving averages, of 9 and 21 bars. They weigh the latest prices more, so they turn faster than simple averages. || Две экспоненциальные скользящие средние, по 9 и 21 свече. Они придают больший вес последним ценам, поэтому разворачиваются быстрее простых средних. || متوسطان متحركان أسيّان لـ 9 و21 شمعة. يعطيان وزنًا أكبر لأحدث الأسعار، لذا ينعطفان أسرع من المتوسطات البسيطة.
+EMA 9 above EMA 21: momentum is up. When the fast one crosses under the slow one, momentum is fading. || EMA 9 выше EMA 21: импульс вверх. Когда быстрая пересекает медленную сверху вниз, импульс слабеет. || EMA 9 فوق EMA 21: الزخم صاعد. عندما يتقاطع السريع تحت البطيء يضعف الزخم.
+Fast lines react sooner but also give more false alarms. || Быстрые линии реагируют раньше, но дают и больше ложных сигналов. || الخطوط السريعة تتفاعل أبكر لكنها تعطي إنذارات كاذبة أكثر.
+Bollinger bands: a 20-bar average with a band 2 standard deviations above and below it. The bands widen when prices swing more and narrow when they calm down. || Полосы Боллинджера: средняя за 20 свечей и полосы на 2 стандартных отклонения выше и ниже. Полосы расширяются, когда цены колеблются сильнее, и сужаются, когда успокаиваются. || نطاقات بولينجر: متوسط 20 شمعة مع نطاق بانحرافين معياريين فوقه وتحته. تتسع النطاقات عندما تتقلب الأسعار أكثر وتضيق عندما تهدأ.
+Touching the upper band means the price is high compared with its recent range, not that it must fall. Very narrow bands often come before a big move. || Касание верхней полосы значит, что цена высока относительно недавнего диапазона, а не что она обязана упасть. Очень узкие полосы часто предшествуют сильному движению. || ملامسة النطاق العلوي تعني أن السعر مرتفع مقارنة بنطاقه الأخير، لا أنه يجب أن ينخفض. النطاقات الضيقة جدًا تسبق غالبًا حركة كبيرة.
+In a strong trend the price can ride along one band for a long time. || В сильном тренде цена может долго идти вдоль одной полосы. || في الاتجاه القوي قد يسير السعر بمحاذاة أحد النطاقين لفترة طويلة.
+Volume: how many shares (or units) changed hands in each bar. || Объём: сколько акций (или единиц) сменили владельца за каждую свечу. || الحجم: عدد الأسهم (أو الوحدات) التي تم تداولها في كل شمعة.
+A move on high volume has more conviction than one on low volume. A breakout with no volume often fails. || Движение на высоком объёме убедительнее, чем на низком. Пробой без объёма часто не удаётся. || الحركة بحجم مرتفع أكثر إقناعًا من الحركة بحجم منخفض. الاختراق بلا حجم يفشل غالبًا.
+Compare a bar with the volume of the bars around it, not with a fixed number. || Сравнивайте свечу с объёмом соседних свечей, а не с фиксированным числом. || قارن الشمعة بحجم الشموع المحيطة بها، لا برقم ثابت.
+The Relative Strength Index (14 bars): it compares the size of recent rises with recent falls, on a scale from 0 to 100. || Индекс относительной силы (14 свечей): сравнивает величину недавних подъёмов с недавними падениями по шкале от 0 до 100. || مؤشر القوة النسبية (14 شمعة): يقارن حجم الارتفاعات الأخيرة بالانخفاضات الأخيرة على مقياس من 0 إلى 100.
+Above 70 is called overbought (it rose fast), under 30 oversold (it fell fast). In a strong trend it can stay there for weeks. || Выше 70 называют перекупленностью (быстро вырос), ниже 30 — перепроданностью (быстро упал). В сильном тренде он может оставаться там неделями. || فوق 70 يسمى تشبعًا شرائيًا (ارتفع بسرعة)، وتحت 30 تشبعًا بيعيًا (انخفض بسرعة). في الاتجاه القوي قد يبقى هناك أسابيع.
+A price making a new high while the RSI makes a lower high (a divergence) warns that the move is tiring. || Если цена обновляет максимум, а RSI делает более низкий максимум (дивергенция), движение выдыхается. || عندما يسجل السعر قمة جديدة بينما يسجل RSI قمة أدنى (تباعد) فهذا تحذير من أن الحركة تضعف.
+MACD: the gap between a 12-bar and a 26-bar exponential average (the MACD line), its 9-bar average (the signal line), and the difference of the two as bars (the histogram). || MACD: разница между экспоненциальными средними за 12 и 26 свечей (линия MACD), её средняя за 9 свечей (сигнальная линия) и разница этих двух в виде столбцов (гистограмма). || MACD: الفرق بين متوسطين أسيّين لـ 12 و26 شمعة (خط MACD)، ومتوسطه لـ 9 شموع (خط الإشارة)، والفرق بينهما كأعمدة (المدرج التكراري).
+MACD crossing above its signal line: momentum turns up. Histogram bars growing: the move is speeding up; shrinking: it is slowing. || MACD пересекает сигнальную линию снизу вверх: импульс разворачивается вверх. Столбцы гистограммы растут: движение ускоряется; уменьшаются: замедляется. || تقاطع MACD فوق خط الإشارة: الزخم يتحول للأعلى. أعمدة المدرج تكبر: الحركة تتسارع؛ تصغر: تتباطأ.
+It follows the price, so it confirms trends rather than predicting them. || Он следует за ценой, поэтому подтверждает тренды, а не предсказывает их. || يتبع السعر، لذا يؤكد الاتجاهات بدلًا من التنبؤ بها.
+Buy and Sell arrows where SMA 20 crosses SMA 50. Up: a short-term uptrend begins (on long averages this is called a golden cross). Down: a downtrend begins (a death cross). || Стрелки покупки и продажи там, где SMA 20 пересекает SMA 50. Вверх: начинается краткосрочный восходящий тренд (на длинных средних это называют золотым крестом). Вниз: начинается нисходящий тренд (крест смерти). || أسهم شراء وبيع حيث يتقاطع SMA 20 مع SMA 50. للأعلى: يبدأ اتجاه صاعد قصير المدى (يسمى على المتوسطات الطويلة التقاطع الذهبي). للأسفل: يبدأ اتجاه هابط (تقاطع الموت).
+Crosses work in clear trends and fail in sideways markets, where they flip back and forth. || Пересечения работают в явных трендах и подводят в боковом рынке, где они мечутся туда-сюда. || تنجح التقاطعات في الاتجاهات الواضحة وتفشل في الأسواق العرضية حيث تتقلب ذهابًا وإيابًا.
+Check the longer timeframe first: a cross with the bigger trend is more reliable. || Сначала смотрите старший таймфрейм: пересечение по большому тренду надёжнее. || تحقق من الإطار الزمني الأطول أولًا: التقاطع مع الاتجاه الأكبر أكثر موثوقية.
+Opening and closing price almost the same: a thin body with wicks. || Цена открытия и закрытия почти одинаковы: тонкое тело с тенями. || سعر الافتتاح والإغلاق متقاربان جدًا: جسم رفيع مع ظلال.
+Buyers and sellers were balanced: indecision. After a long rise or fall it can warn that the move is pausing. || Покупатели и продавцы уравновесились: нерешительность. После долгого роста или падения это может предупреждать о паузе. || تعادل المشترون والبائعون: تردد. بعد صعود أو هبوط طويل قد ينبه إلى توقف الحركة.
+After a fall: a small body at the top and a long lower wick, at least twice the body. || После падения: маленькое тело вверху и длинная нижняя тень, минимум вдвое длиннее тела. || بعد هبوط: جسم صغير في الأعلى وظل سفلي طويل، ضعف الجسم على الأقل.
+Sellers pushed the price down, but buyers brought it back up before the close. A possible bottom, stronger if the next bar closes higher. || Продавцы давили цену вниз, но покупатели вернули её до закрытия. Возможное дно, сильнее, если следующая свеча закроется выше. || دفع البائعون السعر للأسفل لكن المشترين أعادوه قبل الإغلاق. قاع محتمل، أقوى إذا أغلقت الشمعة التالية أعلى.
+After a rise: a small body at the bottom and a long upper wick. || После роста: маленькое тело внизу и длинная верхняя тень. || بعد صعود: جسم صغير في الأسفل وظل علوي طويل.
+Buyers pushed up, but sellers took over before the close. A possible top, stronger if the next bar closes lower. || Покупатели толкали вверх, но продавцы перехватили инициативу до закрытия. Возможная вершина, сильнее, если следующая свеча закроется ниже. || دفع المشترون للأعلى لكن البائعين سيطروا قبل الإغلاق. قمة محتملة، أقوى إذا أغلقت الشمعة التالية أدنى.
+A falling bar, then a rising bar whose body covers the whole body of the first. || Падающая свеча, затем растущая, тело которой полностью перекрывает тело первой. || شمعة هابطة ثم شمعة صاعدة يغطي جسمها جسم الأولى بالكامل.
+Buyers overpowered the sellers of the day before: a possible turn up, mostly after a fall. || Покупатели пересилили продавцов предыдущего дня: возможный разворот вверх, особенно после падения. || تغلّب المشترون على بائعي اليوم السابق: انعكاس صاعد محتمل، خاصة بعد هبوط.
+A rising bar, then a falling bar whose body covers the whole body of the first. || Растущая свеча, затем падающая, тело которой полностью перекрывает тело первой. || شمعة صاعدة ثم شمعة هابطة يغطي جسمها جسم الأولى بالكامل.
+Sellers overpowered the buyers of the day before: a possible turn down, mostly after a rise. || Продавцы пересилили покупателей предыдущего дня: возможный разворот вниз, особенно после роста. || تغلّب البائعون على مشتري اليوم السابق: انعكاس هابط محتمل، خاصة بعد صعود.
+Three bars: a big falling bar, a small bar, then a rising bar that closes above the middle of the first. || Три свечи: большая падающая, маленькая, затем растущая, которая закрывается выше середины первой. || ثلاث شموع: شمعة هابطة كبيرة، ثم صغيرة، ثم صاعدة تغلق فوق منتصف الأولى.
+Selling dried up and buyers came back: a classic bottom-reversal pattern. || Продажи иссякли, покупатели вернулись: классический паттерн разворота на дне. || جفّ البيع وعاد المشترون: نمط كلاسيكي لانعكاس القاع.
+Three bars: a big rising bar, a small bar, then a falling bar that closes below the middle of the first. || Три свечи: большая растущая, маленькая, затем падающая, которая закрывается ниже середины первой. || ثلاث شموع: شمعة صاعدة كبيرة، ثم صغيرة، ثم هابطة تغلق تحت منتصف الأولى.
+Buying dried up and sellers came back: a classic top-reversal pattern. || Покупки иссякли, продавцы вернулись: классический паттерн разворота на вершине. || جفّ الشراء وعاد البائعون: نمط كلاسيكي لانعكاس القمة.
+Three strong rising bars in a row, each opening inside the previous body and closing higher. || Три сильные растущие свечи подряд, каждая открывается внутри тела предыдущей и закрывается выше. || ثلاث شموع صاعدة قوية متتالية، تفتح كل منها داخل جسم السابقة وتغلق أعلى.
+Steady buying over three sessions: often the start of an uptrend, or its continuation. || Устойчивые покупки три сессии подряд: часто начало восходящего тренда или его продолжение. || شراء ثابت على مدى ثلاث جلسات: غالبًا بداية اتجاه صاعد أو استمراره.
+Three strong falling bars in a row, each opening inside the previous body and closing lower. || Три сильные падающие свечи подряд, каждая открывается внутри тела предыдущей и закрывается ниже. || ثلاث شموع هابطة قوية متتالية، تفتح كل منها داخل جسم السابقة وتغلق أدنى.
+Steady selling over three sessions: often the start of a downtrend. || Устойчивые продажи три сессии подряд: часто начало нисходящего тренда. || بيع ثابت على مدى ثلاث جلسات: غالبًا بداية اتجاه هابط.
+# the News section under the chart window
+News || Новости || الأخبار
+The headlines of your Market Watch, and how each stock moved after them || Заголовки по вашему «Обзору рынка» и как каждая акция двигалась после них || عناوين قائمة مراقبة السوق لديك، وكيف تحرك كل سهم بعدها
+That session || Та сессия || تلك الجلسة
+Since then || С тех пор || منذ ذلك الحين
+Vs S&P 500 || Отн. S&P 500 || مقابل S&P 500
+How much the stock moved from the headline to the close of the session it came out in (the next one if the market was closed) || Насколько акция изменилась от заголовка до закрытия сессии, в которую он вышел (следующей, если рынок был закрыт) || مقدار تحرك السهم من نشر العنوان حتى إغلاق الجلسة التي صدر فيها (أو التالية إن كان السوق مغلقًا)
+How much the stock moved from the headline to now || Насколько акция изменилась с момента заголовка до сейчас || مقدار تحرك السهم من نشر العنوان حتى الآن
+The move since the headline minus the S&P 500's in the same time: what the whole market did is taken out || Изменение с момента заголовка минус изменение S&P 500 за то же время: движение всего рынка исключено || الحركة منذ العنوان ناقص حركة S&P 500 في الفترة نفسها: يُستبعد ما فعله السوق كله
+Only headlines that name the stock || Только заголовки, где названа акция || العناوين التي تذكر السهم فقط
+Hide headlines that come from a stock's news feed but do not name it || Скрыть заголовки из ленты акции, в которых она не названа || إخفاء العناوين الواردة من موجز أخبار السهم دون أن تذكره
+Read the news again || Обновить новости || إعادة قراءة الأخبار
+What came after the news, not proof the news caused it: prices also move with the market, other news and chance. || То, что было после новости, а не доказательство, что её вызвала новость: цены движутся и вместе с рынком, другими новостями и случайно. || ما حدث بعد الخبر وليس دليلًا على أن الخبر سببه: الأسعار تتحرك أيضًا مع السوق والأخبار الأخرى والصدفة.
+{1} h || {1} ч || {1} س
+{1} d || {1} д || {1} ي
+{1} since then: {2} || {1} с тех пор: {2} || {1} منذ ذلك الحين: {2}
+No trading since it came out || С момента выхода торгов не было || لا تداول منذ صدوره
+{1} by the close of that session: {2} || {1} к закрытию той сессии: {2} || {1} حتى إغلاق تلك الجلسة: {2}
+Against the S&P 500: {1} || Относительно S&P 500: {1} || مقابل S&P 500: {1}
+From {1}'s news feed: the headline does not name it || Из ленты новостей {1}: в заголовке она не названа || من موجز أخبار {1}: العنوان لا يذكره
+Click to open its chart || Нажмите, чтобы открыть график || انقر لفتح الرسم البياني
+Add symbols to Market Watch to see their news here. || Добавьте символы в «Обзор рынка», чтобы видеть здесь их новости. || أضف رموزًا إلى مراقبة السوق لترى أخبارها هنا.
+No headlines match. || Подходящих заголовков нет. || لا توجد عناوين مطابقة.
+The tone of the headline's words: a hint, not a verdict || Тон слов заголовка: подсказка, а не приговор || نبرة كلمات العنوان: تلميح وليست حكمًا
+no symbols || нет символов || لا توجد رموز
+# the wallet's sums and transaction IDs
+ID || ID || المعرّف
+Total || Итого || الإجمالي
+Transaction ID copied || ID транзакции скопирован || تم نسخ معرّف المعاملة
+Every number adds up: the assets' values make the invested amount, their profits make the result. || Все числа сходятся: стоимость активов даёт вложенную сумму, их прибыль — результат. || كل الأرقام متطابقة: قيم الأصول تكوّن المبلغ المستثمر، وأرباحها تكوّن النتيجة.
+The numbers do not add up right now: a price is missing. They will when it comes back. || Сейчас числа не сходятся: нет одной цены. Сойдутся, когда она появится. || الأرقام غير متطابقة الآن: هناك سعر مفقود. ستتطابق عند عودته.
+Total profit || Общая прибыль || إجمالي الربح
+What the open trades cost (US dollars) || Сколько стоили открытые сделки (доллары США) || تكلفة الصفقات المفتوحة (بالدولار الأمريكي)
+What the open trades are worth now: cost plus open profit (US dollars) || Текущая стоимость открытых сделок: цена плюс плавающая прибыль (доллары США) || القيمة الحالية للصفقات المفتوحة: التكلفة مضافًا إليها الربح العائم (بالدولار الأمريكي)
+Realised plus open profit: everything this asset made or lost || Зафиксированная плюс плавающая прибыль: всё, что этот актив принёс или потерял || المحقق مضافًا إليه الربح العائم: كل ما ربحه هذا الأصل أو خسره
+Bought || Куплено || تم الشراء
+Sold || Продано || تم البيع
+Closed trades || Закрытые сделки || الصفقات المغلقة
+The transaction's own ID (UUID): click to copy || Собственный ID транзакции (UUID): нажмите, чтобы скопировать || المعرّف الخاص بالمعاملة (UUID): انقر للنسخ
+Trade {1} || Сделка {1} || الصفقة {1}
+# the wallet's put in / got back, and price alerts
+Put in || Вложено || المدفوع
+Got back || Возвращено || المسترد
+Value now || Стоимость сейчас || القيمة الآن
+What all of this asset's trades cost when they opened (US dollars) || Сколько стоили все сделки по этому активу при открытии (доллары США) || تكلفة جميع صفقات هذا الأصل عند فتحها (بالدولار الأمريكي)
+What closing its trades brought back to the cash (US dollars) || Сколько закрытие сделок вернуло в наличные (доллары США) || ما أعاده إغلاق صفقاته إلى النقد (بالدولار الأمريكي)
+What its open trades are worth now: their cost plus the open profit (US dollars) || Текущая стоимость открытых сделок: их цена плюс плавающая прибыль (доллары США) || القيمة الحالية لصفقاته المفتوحة: تكلفتها مضافًا إليها الربح العائم (بالدولار الأمريكي)
+Got back plus value now minus put in: everything this asset made or lost || Возвращено плюс стоимость сейчас минус вложено: всё, что этот актив принёс или потерял || المسترد مضافًا إليه القيمة الآن ناقص المدفوع: كل ما ربحه هذا الأصل أو خسره
+The average price of all its trades || Средняя цена всех его сделок || متوسط سعر جميع صفقاته
+The average price paid in the open trades (in all its trades when none is open) || Средняя цена открытых сделок (всех сделок, если открытых нет) || متوسط السعر المدفوع في الصفقات المفتوحة (أو في كل صفقاته إن لم تكن هناك صفقة مفتوحة)
+Alerts || Оповещения || التنبيهات
+Price alerts: a window when a price falls to your buy level or rises to your sell level || Ценовые оповещения: окно, когда цена падает до вашего уровня покупки или растёт до уровня продажи || تنبيهات السعر: نافذة عندما ينخفض السعر إلى مستوى الشراء أو يرتفع إلى مستوى البيع
+Buy alert || Оповещение о покупке || تنبيه شراء
+Sell alert || Оповещение о продаже || تنبيه بيع
+Price alert || Ценовое оповещение || تنبيه سعر
+Price alerts || Ценовые оповещения || تنبيهات السعر
+Good time to buy? || Пора покупать? || وقت مناسب للشراء؟
+Good time to sell? || Пора продавать? || وقت مناسب للبيع؟
+{1} fell to {2}: at or below your buy alert at {3}. || {1} упала до {2}: на уровне вашего оповещения о покупке {3} или ниже. || انخفض {1} إلى {2}: عند تنبيه الشراء {3} أو أدنى.
+{1} rose to {2}: at or above your sell alert at {3}. || {1} выросла до {2}: на уровне вашего оповещения о продаже {3} или выше. || ارتفع {1} إلى {2}: عند تنبيه البيع {3} أو أعلى.
+Set when the price was {1}: {2} since. || Создано при цене {1}: с тех пор {2}. || أُنشئ عندما كان السعر {1}: {2} منذ ذلك الحين.
+Your note: || Ваша заметка: || ملاحظتك:
+Your own level, not advice: look at the chart and the news before you trade. || Это ваш собственный уровень, а не совет: посмотрите на график и новости перед сделкой. || مستواك الخاص وليس نصيحة: انظر إلى الرسم البياني والأخبار قبل التداول.
+Open the chart || Открыть график || فتح الرسم البياني
+Set it again || Установить снова || إعادة الضبط
+Alert set again || Оповещение установлено снова || أُعيد ضبط التنبيه
+Alert set || Оповещение установлено || تم ضبط التنبيه
+Buy alert: when the price falls to || Оповещение о покупке: когда цена упадёт до || تنبيه شراء: عندما ينخفض السعر إلى
+Sell alert: when the price rises to || Оповещение о продаже: когда цена вырастет до || تنبيه بيع: عندما يرتفع السعر إلى
+Note (optional) || Заметка (необязательно) || ملاحظة (اختياري)
+Lower Bollinger band || Нижняя полоса Боллинджера || نطاق بولينجر السفلي
+Lowest of the last 20 bars || Минимум последних 20 свечей || أدنى سعر لآخر 20 شمعة
+5% below the price now || На 5% ниже текущей цены || أقل من السعر الحالي بـ 5%
+10% below the price now || На 10% ниже текущей цены || أقل من السعر الحالي بـ 10%
+Upper Bollinger band || Верхняя полоса Боллинджера || نطاق بولينجر العلوي
+Highest of the last 20 bars || Максимум последних 20 свечей || أعلى سعر لآخر 20 شمعة
+5% above the price now || На 5% выше текущей цены || أعلى من السعر الحالي بـ 5%
+10% above the price now || На 10% выше текущей цены || أعلى من السعر الحالي بـ 10%
+The suggestions come from the chart: levels many traders watch. They are not advice, and a price can go straight through them. || Подсказки взяты с графика: уровни, за которыми следят многие трейдеры. Это не советы, и цена может пройти их, не останавливаясь. || الاقتراحات مأخوذة من الرسم البياني: مستويات يراقبها كثير من المتداولين. ليست نصيحة، وقد يتجاوزها السعر مباشرة.
+Waiting || Ожидают || في الانتظار
+Alert || Оповещение || التنبيه
+Level || Уровень || المستوى
+Distance || Расстояние || المسافة
+How far the price has to go || Сколько ещё должна пройти цена || المسافة التي يجب أن يقطعها السعر
+Delete this alert || Удалить это оповещение || حذف هذا التنبيه
+No alerts yet. || Оповещений пока нет. || لا توجد تنبيهات بعد.
+Fired || Сработали || تم تفعيلها
+reached || достигла || بلغ
+Alerts are checked while Markets is open on this PC, every few seconds. While Trading is locked, they wait. || Оповещения проверяются каждые несколько секунд, пока «Рынки» открыты на этом ПК. Пока торговля заблокирована, они ждут. || يتم فحص التنبيهات كل بضع ثوانٍ ما دامت الأسواق مفتوحة على هذا الحاسوب. وأثناء قفل التداول تنتظر.
+Not a symbol || Это не символ || ليس رمزًا
+An alert is to buy or to sell || Оповещение — на покупку или на продажу || التنبيه إما للشراء أو للبيع
+{1} must be above 0 || {1} должна быть больше 0 || يجب أن يكون {1} أكبر من 0
+A buy alert goes below the price now, a sell alert above it || Оповещение о покупке ставится ниже текущей цены, о продаже — выше || يُضبط تنبيه الشراء تحت السعر الحالي وتنبيه البيع فوقه
+{1} alerts at most: delete one first || Не более {1} оповещений: сначала удалите одно || {1} تنبيهًا كحد أقصى: احذف واحدًا أولًا
+No such alert || Такого оповещения нет || لا يوجد هذا التنبيه
+The price has not reached the alert || Цена не достигла оповещения || لم يبلغ السعر التنبيه

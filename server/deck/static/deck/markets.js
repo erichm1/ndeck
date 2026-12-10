@@ -236,6 +236,74 @@ const TFS = ['M1', 'M5', 'M15', 'M30', 'H1', 'H4', 'D1', 'W1', 'MN'];
 const TYPES = [['candles', 'bi-bar-chart-steps', 'Candles'], ['bars', 'bi-distribute-vertical', 'Bars'], ['line', 'bi-graph-up', 'Line']];
 const INDICATORS = [['sma20', 'SMA 20'], ['sma50', 'SMA 50'], ['ema', 'EMA 9 / 21'], ['bb', 'Bollinger'], ['vol', 'Volume'],
                     ['rsi', 'RSI'], ['macd', 'MACD'], ['marks', 'Cross signals']];
+// What each indicator and pattern is, for someone new to markets (the hover cards), with references.
+const INV = 'https://www.investopedia.com/terms/', WIKI = 'https://en.wikipedia.org/wiki/';
+const IND_INFO = {
+  sma20: {what: 'The average closing price of the last 20 bars, drawn as a line. It smooths the noise to show the short-term direction.',
+          read: 'Price above the line: buyers are in control for now. Price below: sellers are. A rising line means a rising short-term trend.',
+          tip: 'On D1, 20 bars is about one month of trading.',
+          refs: [['Investopedia: simple moving average', INV + 's/sma.asp'], ['Wikipedia: moving average', WIKI + 'Moving_average']]},
+  sma50: {what: 'The average closing price of the last 50 bars: a slower line that shows the medium-term trend.',
+          read: 'Many traders treat it as support in an uptrend (the price bounces up from it) and as resistance in a downtrend.',
+          tip: 'When SMA 20 crosses above SMA 50, the short-term trend turns up: see Cross signals.',
+          refs: [['Investopedia: simple moving average', INV + 's/sma.asp'], ['Wikipedia: moving average', WIKI + 'Moving_average']]},
+  ema: {what: 'Two exponential moving averages, of 9 and 21 bars. They weigh the latest prices more, so they turn faster than simple averages.',
+        read: 'EMA 9 above EMA 21: momentum is up. When the fast one crosses under the slow one, momentum is fading.',
+        tip: 'Fast lines react sooner but also give more false alarms.',
+        refs: [['Investopedia: exponential moving average', INV + 'e/ema.asp'], ['Wikipedia: moving average', WIKI + 'Moving_average']]},
+  bb: {what: 'Bollinger bands: a 20-bar average with a band 2 standard deviations above and below it. The bands widen when prices swing more and narrow when they calm down.',
+       read: 'Touching the upper band means the price is high compared with its recent range, not that it must fall. Very narrow bands often come before a big move.',
+       tip: 'In a strong trend the price can ride along one band for a long time.',
+       refs: [['Investopedia: Bollinger bands', INV + 'b/bollingerbands.asp'], ['Wikipedia: Bollinger bands', WIKI + 'Bollinger_Bands']]},
+  vol: {what: 'Volume: how many shares (or units) changed hands in each bar.',
+        read: 'A move on high volume has more conviction than one on low volume. A breakout with no volume often fails.',
+        tip: 'Compare a bar with the volume of the bars around it, not with a fixed number.',
+        refs: [['Investopedia: volume', INV + 'v/volume.asp'], ['Wikipedia: volume (finance)', WIKI + 'Volume_(finance)']]},
+  rsi: {what: 'The Relative Strength Index (14 bars): it compares the size of recent rises with recent falls, on a scale from 0 to 100.',
+        read: 'Above 70 is called overbought (it rose fast), under 30 oversold (it fell fast). In a strong trend it can stay there for weeks.',
+        tip: 'A price making a new high while the RSI makes a lower high (a divergence) warns that the move is tiring.',
+        refs: [['Investopedia: RSI', INV + 'r/rsi.asp'], ['Wikipedia: relative strength index', WIKI + 'Relative_strength_index']]},
+  macd: {what: 'MACD: the gap between a 12-bar and a 26-bar exponential average (the MACD line), its 9-bar average (the signal line), and the difference of the two as bars (the histogram).',
+         read: 'MACD crossing above its signal line: momentum turns up. Histogram bars growing: the move is speeding up; shrinking: it is slowing.',
+         tip: 'It follows the price, so it confirms trends rather than predicting them.',
+         refs: [['Investopedia: MACD', INV + 'm/macd.asp'], ['Wikipedia: MACD', WIKI + 'MACD']]},
+  marks: {what: 'Buy and Sell arrows where SMA 20 crosses SMA 50. Up: a short-term uptrend begins (on long averages this is called a golden cross). Down: a downtrend begins (a death cross).',
+          read: 'Crosses work in clear trends and fail in sideways markets, where they flip back and forth.',
+          tip: 'Check the longer timeframe first: a cross with the bigger trend is more reliable.',
+          refs: [['Investopedia: golden cross', INV + 'g/goldencross.asp'], ['Investopedia: death cross', INV + 'd/deathcross.asp'],
+                 ['Wikipedia: moving average crossover', WIKI + 'Moving_average_crossover']]},
+};
+const CANDLE_REF = ['Investopedia: candlesticks', INV + 'c/candlestick.asp'];
+const PAT_INFO = {
+  'Doji': {what: 'Opening and closing price almost the same: a thin body with wicks.',
+           means: 'Buyers and sellers were balanced: indecision. After a long rise or fall it can warn that the move is pausing.',
+           refs: [['Investopedia: doji', INV + 'd/doji.asp'], ['Wikipedia: doji', WIKI + 'Doji']]},
+  'Hammer': {what: 'After a fall: a small body at the top and a long lower wick, at least twice the body.',
+             means: 'Sellers pushed the price down, but buyers brought it back up before the close. A possible bottom, stronger if the next bar closes higher.',
+             refs: [['Investopedia: hammer', INV + 'h/hammer.asp'], ['Wikipedia: candlestick pattern', WIKI + 'Candlestick_pattern']]},
+  'Shooting star': {what: 'After a rise: a small body at the bottom and a long upper wick.',
+                    means: 'Buyers pushed up, but sellers took over before the close. A possible top, stronger if the next bar closes lower.',
+                    refs: [['Investopedia: shooting star', INV + 's/shootingstar.asp'], ['Wikipedia: candlestick pattern', WIKI + 'Candlestick_pattern']]},
+  'Bullish engulfing': {what: 'A falling bar, then a rising bar whose body covers the whole body of the first.',
+                        means: 'Buyers overpowered the sellers of the day before: a possible turn up, mostly after a fall.',
+                        refs: [['Investopedia: bullish engulfing', INV + 'b/bullishengulfingpattern.asp'], CANDLE_REF]},
+  'Bearish engulfing': {what: 'A rising bar, then a falling bar whose body covers the whole body of the first.',
+                        means: 'Sellers overpowered the buyers of the day before: a possible turn down, mostly after a rise.',
+                        refs: [['Investopedia: bearish engulfing', INV + 'b/bearishengulfingp.asp'], CANDLE_REF]},
+  'Morning star': {what: 'Three bars: a big falling bar, a small bar, then a rising bar that closes above the middle of the first.',
+                   means: 'Selling dried up and buyers came back: a classic bottom-reversal pattern.',
+                   refs: [['Investopedia: morning star', INV + 'm/morningstar.asp'], ['Wikipedia: morning star', WIKI + 'Morning_star_(candlestick_pattern)']]},
+  'Evening star': {what: 'Three bars: a big rising bar, a small bar, then a falling bar that closes below the middle of the first.',
+                   means: 'Buying dried up and sellers came back: a classic top-reversal pattern.',
+                   refs: [['Investopedia: evening star', INV + 'e/eveningstar.asp'], CANDLE_REF]},
+  'Three white soldiers': {what: 'Three strong rising bars in a row, each opening inside the previous body and closing higher.',
+                           means: 'Steady buying over three sessions: often the start of an uptrend, or its continuation.',
+                           refs: [['Investopedia: three white soldiers', INV + 't/three_white_soldiers.asp'], ['Wikipedia: three white soldiers', WIKI + 'Three_white_soldiers']]},
+  'Three black crows': {what: 'Three strong falling bars in a row, each opening inside the previous body and closing lower.',
+                        means: 'Steady selling over three sessions: often the start of a downtrend.',
+                        refs: [['Investopedia: three black crows', INV + 't/three_black_crows.asp'], ['Wikipedia: three black crows', WIKI + 'Three_black_crows']]},
+};
+const PAT_NOTE = 'Patterns are clues, not signals: on their own they are right only a little more often than a coin. Look at the trend, the volume and the news.';
 // the simulation tools: one drawing tool at a time; patterns is a switch of its own
 const TOOLS = [['cursor', 'bi-cursor', 'Move the chart'], ['select', 'bi-bounding-box', 'Select a range'],
                ['compare', 'bi-layout-split', 'Compare two ranges'], ['similar', 'bi-intersect', 'Find similar shapes'],
@@ -266,7 +334,7 @@ function decimals(p, symbol) {
 }
 const tzShift = t => t - new Date(t * 1000).getTimezoneOffset() * 60;   // the chart shows the PC's local time
 
-function mount(el, {api, esc, toast, defaults = []}) {
+function mount(el, {api, esc, toast, defaults = [], forecast = null, wallet = null}) {
   const saved = JSON.parse(localStorage.getItem(STORE) || '{}');
   const st = {
     watch: saved.watch || [...new Set([...defaults, 'BTC-USD', 'EURUSD=X', 'GC=F'])].slice(0, 12),
@@ -307,6 +375,9 @@ function mount(el, {api, esc, toast, defaults = []}) {
           <button type="button" data-mode="trade" title="Indicators, tools, the signal and paper trades"><i class="bi bi-graph-up-arrow me-1"></i>Trade</button></div>
         <div class="mkt-grp" id="mktTf">${TFS.map(t => `<button type="button" data-tf="${t}">${t}</button>`).join('')}</div>
         <div class="mkt-grp" id="mktType">${TYPES.map(([id, ic, name]) => `<button type="button" data-type="${id}" title="${name}"><i class="bi ${ic}"></i></button>`).join('')}</div>
+        <button type="button" class="mkt-chip mkt-al" id="mktAl" title="Price alerts: a window when a price falls to your buy level or rises to your sell level"><i class="bi bi-bell me-1"></i>Alerts <b id="mktAlN"></b></button>
+        ${wallet ? `<button type="button" class="mkt-chip mkt-wl" id="mktWl" title="Your paper account as a wallet: what you hold, by kind of asset, and every buy and sell"><i class="bi bi-wallet2 me-1"></i>Wallet</button>` : ''}
+        ${forecast ? `<button type="button" class="mkt-chip mkt-fc" id="mktFc" title="Chance of a rise, scenarios and targets, from a model trained on this stock (on this PC)"><i class="bi bi-cpu me-1"></i>Forecast</button>` : ''}
       </div>
       <div class="mkt-inds" id="mktInds">${INDICATORS.map(([id, name]) => `<button type="button" data-ind="${id}">${name}</button>`).join('')}</div>
       <div class="mkt-tools">
@@ -324,7 +395,7 @@ function mount(el, {api, esc, toast, defaults = []}) {
       <div class="mkt-chart-wrap"><div class="mkt-chart" id="mktChart"></div>
         <div class="mkt-bands" id="mktBands"></div><div class="mkt-pulse" id="mktPulse" hidden></div>
         <div class="mkt-ohlc" id="mktOhlc"></div><div class="mkt-loading" id="mktLoading" hidden>Loading…</div>
-        <div class="mkt-msg" id="mktMsg" hidden></div></div>
+        <div class="mkt-msg" id="mktMsg" hidden></div><div class="mkt-ptip" id="mktPTip" hidden></div></div>
       <div class="mkt-term">
         <div class="mkt-tabs">
           <button type="button" data-term="trade" class="on">Trade</button><button type="button" data-term="history">History</button>
@@ -375,7 +446,7 @@ function mount(el, {api, esc, toast, defaults = []}) {
         <div class="mkt-h"><span>Data window</span></div>
         <table class="mkt-data" id="mktData"></table>
       </div>
-    </aside>`;
+    </aside><div class="mkt-icard" id="mktICard" hidden></div>`;
   const $ = s => el.querySelector(s), $$ = s => [...el.querySelectorAll(s)];
   const fmt = (p, sym = st.symbol) => p == null ? '-' : Number(p).toLocaleString(undefined, {minimumFractionDigits: decimals(p, sym), maximumFractionDigits: decimals(p, sym)});
   const fmtVol = v => !v ? '-' : v >= 1e9 ? (v / 1e9).toFixed(2) + 'B' : v >= 1e6 ? (v / 1e6).toFixed(2) + 'M' : v >= 1e3 ? (v / 1e3).toFixed(1) + 'K' : String(Math.round(v));
@@ -400,11 +471,158 @@ function mount(el, {api, esc, toast, defaults = []}) {
     });
     pollWatch();
   }
+  // ---- price alerts (deck/alerts.py): a buy level below the price, a sell level above it ----
+  // Checked with Market Watch's prices while Markets is on screen; the manager records that one fired,
+  // so it fires once. A window says so, with a sound.
+  let alerts = {active: [], fired: []}, alines = [], alertBox = null, alertsAt = 0;
+  const ALERTS_MS = 30000;                              // the list is read again (another tab may have set one)
+  const firing = new Set(), alertQueue = [];
+  async function loadAlerts(res) {
+    alertsAt = Date.now();
+    try { alerts = res || await api('/api/trading/alerts/'); } catch (e) { return; }
+    const n = alerts.active.length;
+    $('#mktAlN').textContent = n ? String(n) : '';
+    syncAlertLines();
+    if (alertBox) renderAlertBox();
+  }
+  function syncAlertLines() {
+    if (!main) return;
+    alines.forEach(l => main.removePriceLine(l)); alines = [];
+    for (const a of alerts.active.filter(x => x.symbol === st.symbol))
+      alines.push(main.createPriceLine({price: a.price, color: '#f5b942', lineWidth: 1, lineStyle: 3, axisLabelVisible: true,
+                                        title: tr(a.side === 'buy' ? 'Buy alert' : 'Sell alert')}));
+  }
+  function checkAlerts() {
+    for (const a of alerts.active) {
+      const p = lastPx[a.symbol];
+      if (p == null || firing.has(a.uid) || (a.side === 'buy' ? p > a.price : p < a.price)) continue;
+      firing.add(a.uid);
+      api('/api/trading/alerts/fire/', {method: 'POST', json: {uid: a.uid, price: p}})
+        .then(r => { if (r.show) { alertQueue.push(r.alert); nextAlert(); } loadAlerts(); })
+        .catch(() => firing.delete(a.uid));                  // the next round tries again
+    }
+  }
+  function beep() {                                     // two soft tones
+    try {
+      const ctx = new (root.AudioContext || root.webkitAudioContext)();
+      [[880, 0], [1175, 0.18]].forEach(([f, at]) => {
+        const o = ctx.createOscillator(), g = ctx.createGain();
+        o.frequency.value = f; o.connect(g); g.connect(ctx.destination);
+        g.gain.setValueAtTime(0.0001, ctx.currentTime + at);
+        g.gain.exponentialRampToValueAtTime(0.18, ctx.currentTime + at + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + at + 0.16);
+        o.start(ctx.currentTime + at); o.stop(ctx.currentTime + at + 0.18);
+      });
+      setTimeout(() => ctx.close(), 800);
+    } catch (e) { /* no sound */ }
+  }
+  function overlay(cls, html, onClose) {               // a window over the whole panel
+    const o = document.createElement('div');
+    o.className = 'mkt-overlay';
+    o.innerHTML = `<div class="mkt-dialog ${cls}" role="dialog" aria-modal="true">${html}</div>`;
+    const close = () => { o.remove(); document.removeEventListener('keydown', key); if (onClose) onClose(); };
+    const key = e => { if (e.key === 'Escape') close(); };
+    o.addEventListener('mousedown', e => { if (e.target === o) close(); });
+    document.addEventListener('keydown', key);
+    document.body.appendChild(o);
+    return {o, close};
+  }
+  function nextAlert() {
+    if (document.querySelector('.mkt-overlay .mkt-fire') || !alertQueue.length) return;
+    const a = alertQueue.shift(), buy = a.side === 'buy';
+    const since = a.price_then ? (a.fired_price / a.price_then - 1) * 100 : null;
+    const w = overlay(`mkt-fire ${buy ? 'buy' : 'sell'}`, `
+      <div class="mkt-fire-h"><i class="bi bi-bell-fill"></i><div><small>Price alert</small><b>${esc(a.symbol)}</b></div>
+        <button type="button" class="btn-close btn-close-white ms-auto" data-x aria-label="Close"></button></div>
+      <div class="mkt-fire-big ${buy ? 'up' : 'down'}">${buy ? 'Good time to buy?' : 'Good time to sell?'}</div>
+      <p>${esc(buy ? `${a.symbol} fell to ${fmt(a.fired_price, a.symbol)}: at or below your buy alert at ${fmt(a.price, a.symbol)}.`
+                   : `${a.symbol} rose to ${fmt(a.fired_price, a.symbol)}: at or above your sell alert at ${fmt(a.price, a.symbol)}.`)}</p>
+      ${a.price_then ? `<p class="muted">${esc(`Set when the price was ${fmt(a.price_then, a.symbol)}: ${pct(since)} since.`)}</p>` : ''}
+      ${a.note ? `<p><span class="muted">Your note:</span> ${esc(a.note)}</p>` : ''}
+      <p class="small muted">Your own level, not advice: look at the chart and the news before you trade.</p>
+      <div class="mkt-fire-b">
+        <button type="button" class="btn btn-sm btn-acc" data-chart><i class="bi bi-graph-up me-1"></i>Open the chart</button>
+        <button type="button" class="btn btn-sm btn-ghost" data-again><i class="bi bi-arrow-repeat me-1"></i>Set it again</button>
+        <button type="button" class="btn btn-sm btn-ghost" data-x>Close</button></div>`, () => setTimeout(nextAlert, 200));
+    beep();
+    w.o.querySelectorAll('[data-x]').forEach(b => b.onclick = w.close);
+    w.o.querySelector('[data-chart]').onclick = () => { w.close(); if (st.mode === 'watch') { st.mode = 'trade'; save(); applyMode(); } open(a.symbol); };
+    w.o.querySelector('[data-again]').onclick = async () => {
+      try { await addAlert(a.symbol, a.side, a.price, a.note, null); toast('Alert set again'); w.close(); }
+      catch (e) { toast(e.message, true); }
+    };
+  }
+  async function addAlert(symbol, side, price, note, then) {
+    const r = await api('/api/trading/alerts/', {method: 'POST', json: {symbol, side, price, note, price_then: then}});
+    loadAlerts(r);
+  }
+  function suggestions() {                             // levels many traders watch, from the chart shown
+    const v = view(), now = curPrice(st.symbol, false) ?? (v.length ? v[v.length - 1].c : null);
+    if (now == null || v.length < 20) return {now, buy: [], sell: []};
+    const last = v.slice(-20), c = v.map(b => b.c), bb = bollinger(c), i = c.length - 1;
+    const buy = [['Lower Bollinger band', bb.lower[i]], ['Lowest of the last 20 bars', Math.min(...last.map(b => b.l))],
+                 ['5% below the price now', now * 0.95], ['10% below the price now', now * 0.9]];
+    const sell = [['Upper Bollinger band', bb.upper[i]], ['Highest of the last 20 bars', Math.max(...last.map(b => b.h))],
+                  ['5% above the price now', now * 1.05], ['10% above the price now', now * 1.1]];
+    return {now, buy: buy.filter(([, p]) => p != null && p < now), sell: sell.filter(([, p]) => p != null && p > now)};
+  }
+  function renderAlertBox() {
+    const box = alertBox.o.querySelector('.mkt-dialog'), sg = suggestions(), sym = st.symbol;
+    const away = a => lastPx[a.symbol] ? (a.price / lastPx[a.symbol] - 1) * 100 : null;
+    const form = (side, label, list) => `<form class="mkt-al-f ${side === 'buy' ? 'up' : 'down'}" data-side="${side}">
+        <label>${label}</label>
+        <div class="mkt-al-row"><input type="number" step="any" min="0" required name="price" placeholder="${side === 'buy' ? 'Price' : 'Price'}" aria-label="Price">
+          <input type="text" maxlength="80" name="note" placeholder="Note (optional)" aria-label="Note (optional)">
+          <button class="btn btn-sm ${side === 'buy' ? 'btn-acc' : 'btn-ghost'}"><i class="bi bi-bell me-1"></i>Add</button></div>
+        <div class="mkt-al-s">${list.map(([n, p]) => `<button type="button" class="mkt-chip" data-p="${p}" data-n="${esc(n)}" title="${esc(n)}"><span>${n}</span> <b>${fmt(p, sym)}</b></button>`).join('')}</div>
+      </form>`;
+    box.innerHTML = `<div class="mkt-fire-h"><i class="bi bi-bell"></i><div><small>Price alerts</small><b>${esc(sym)}</b></div>
+        <span class="ms-3 muted">Price now</span> <b class="ms-1">${fmt(sg.now, sym)}</b>
+        <button type="button" class="btn-close btn-close-white ms-auto" data-x aria-label="Close"></button></div>
+      <div class="mkt-al-forms">${form('buy', 'Buy alert: when the price falls to', sg.buy)}${form('sell', 'Sell alert: when the price rises to', sg.sell)}</div>
+      <p class="small muted mb-2">The suggestions come from the chart: levels many traders watch. They are not advice, and a price can go straight through them.</p>
+      <h6 class="fc-h">Waiting <small>${alerts.active.length} / ${alerts.max || 50}</small></h6>
+      ${alerts.active.length ? `<table class="wl-t"><thead><tr><th>Symbol</th><th>Alert</th><th class="r">Level</th><th class="r">Price now</th><th class="r" title="How far the price has to go">Distance</th><th>Note</th><th></th></tr></thead>
+        <tbody>${alerts.active.map(a => `<tr><td><button type="button" class="mkt-al-sym" data-open="${esc(a.symbol)}">${esc(a.symbol)}</button></td>
+          <td class="${a.side === 'buy' ? 'up' : 'down'}">${a.side === 'buy' ? 'Buy alert' : 'Sell alert'}</td>
+          <td class="r"><b>${fmt(a.price, a.symbol)}</b></td><td class="r">${fmt(lastPx[a.symbol], a.symbol)}</td>
+          <td class="r">${pct(away(a))}</td><td class="muted">${esc(a.note)}</td>
+          <td class="r"><button type="button" class="mkt-x on" data-del="${esc(a.uid)}" title="Delete this alert"><i class="bi bi-x-lg"></i></button></td></tr>`).join('')}</tbody></table>`
+        : '<div class="muted small">No alerts yet.</div>'}
+      ${alerts.fired.length ? `<h6 class="fc-h">Fired</h6><table class="wl-t"><tbody>${alerts.fired.slice(0, 8).map(a => `<tr>
+          <td><b>${esc(a.symbol)}</b></td><td class="${a.side === 'buy' ? 'up' : 'down'}">${a.side === 'buy' ? 'Buy alert' : 'Sell alert'}</td>
+          <td class="r">${fmt(a.price, a.symbol)}</td><td class="r"><span class="muted">reached</span> ${fmt(a.fired_price, a.symbol)}</td>
+          <td class="muted">${new Date(a.fired * 1000).toLocaleString(undefined, {dateStyle: 'short', timeStyle: 'short'})}</td></tr>`).join('')}</tbody></table>` : ''}
+      <p class="small muted mt-2 mb-0">Alerts are checked while Markets is open on this PC, every few seconds. While Trading is locked, they wait.</p>`;
+    box.querySelector('[data-x]').onclick = alertBox.close;
+    box.querySelectorAll('.mkt-al-f').forEach(f => {
+      f.querySelectorAll('[data-p]').forEach(b => b.onclick = () => {
+        f.price.value = (+b.dataset.p).toFixed(decimals(+b.dataset.p, sym)); f.note.value = tr(b.dataset.n); f.price.focus();
+      });
+      f.onsubmit = async e => {
+        e.preventDefault();
+        try { await addAlert(sym, f.dataset.side, +f.price.value, f.note.value, sg.now); toast('Alert set'); }
+        catch (err) { toast(err.message, true); }
+      };
+    });
+    box.querySelectorAll('[data-del]').forEach(b => b.onclick = async () => {
+      try { loadAlerts(await api('/api/trading/alerts/delete/', {method: 'POST', json: {uid: b.dataset.del}})); }
+      catch (e) { toast(e.message, true); }
+    });
+    box.querySelectorAll('[data-open]').forEach(b => b.onclick = () => { alertBox.close(); open(b.dataset.open); });
+  }
+  function openAlerts() {
+    if (alertBox) return;
+    alertBox = overlay('mkt-alerts', '', () => { alertBox = null; });
+    renderAlertBox();
+    loadAlerts();
+  }
   async function pollWatch() {
     clearTimeout(watchT);
     if (!visible()) return;
-    const syms = st.watch;
+    const syms = [...new Set([...st.watch, ...alerts.active.map(a => a.symbol)])].slice(0, 20);   // and the alerts' symbols
     loadAcct();                                     // the account, valued at the prices now
+    if (Date.now() - alertsAt > ALERTS_MS) await loadAlerts();
     try {
       const rows = await api('/api/stocks/watch/?symbols=' + encodeURIComponent(syms.join(',')));
       rows.forEach(q => {
@@ -420,6 +638,7 @@ function mount(el, {api, esc, toast, defaults = []}) {
         tr.title = q.name + (q.exchange ? ' · ' + q.exchange : '');
         if (before != null && before !== q.price) flash(pxEl, q.price > before);   // a tick: flash like a trading platform
       });
+      checkAlerts();
     } catch (e) { /* the next round tries again */ }
     watchT = setTimeout(pollWatch, WATCH_MS);
   }
@@ -462,6 +681,9 @@ function mount(el, {api, esc, toast, defaults = []}) {
     if (watching()) { if (rp) stopReplay(true); setTool('cursor'); if (ana) showAnalysis(null); }
     if (chart) { syncSeries(); draw(); finishDraw(); }
   }
+  if (forecast) $('#mktFc').onclick = () => forecast(st.symbol);
+  if (wallet) $('#mktWl').onclick = () => wallet();
+  $('#mktAl').onclick = openAlerts;
   $$('#mktMode [data-mode]').forEach(b => b.onclick = () => {
     if (st.mode === b.dataset.mode) return;
     st.mode = b.dataset.mode; save(); applyMode();
@@ -493,6 +715,7 @@ function mount(el, {api, esc, toast, defaults = []}) {
   }
   async function load() {
     const my = ++loading;
+    unpin();
     clearTimeout(liveT);
     if (rp) stopReplay(true);                          // another symbol or timeframe ends the replay
     $('#mktSym').textContent = st.symbol;
@@ -552,6 +775,93 @@ function mount(el, {api, esc, toast, defaults = []}) {
     lastValueVisible: false, crosshairMarkerVisible: false, ...extra}, pane);
   const precOf = () => bars.length ? decimals(bars[bars.length - 1].c, st.symbol) : 2;
 
+  // ---- hover cards: what an indicator is; a pattern explained, with the market and the news of its day ----
+  const refsHtml = refs => `<div class="mkt-refs"><span class="muted">Learn more:</span>${refs.map(([n, u]) =>
+    `<a href="${u}" target="_blank" rel="noopener noreferrer"><i class="bi bi-box-arrow-up-right me-1"></i>${esc(n)}</a>`).join('')}</div>`;
+  let cardT = 0, pin = null;
+  const ctxCache = new Map();
+  function showCard(btn, html) {
+    const card = $('#mktICard');
+    clearTimeout(cardT);
+    card.innerHTML = html; card.hidden = false;
+    const r = btn.getBoundingClientRect();
+    card.style.left = Math.max(8, Math.min(innerWidth - 356, r.left)) + 'px'; card.style.top = (r.bottom + 6) + 'px';
+  }
+  const hideCard = () => { clearTimeout(cardT); cardT = setTimeout(() => { $('#mktICard').hidden = true; }, 250); };
+  function patAt(time) {
+    if (!pats.length || time == null) return null;
+    const v = view();
+    return pats.find(p => v[p.i] && tzShift(v[p.i].t) === time) || null;
+  }
+  function unpin() { pin = null; const t = $('#mktPTip'); if (t) t.hidden = true; }
+  function patTip(p) {
+    if (pin) return;
+    const hit = p.point ? patAt(p.time) : null;
+    if (!hit) { $('#mktPTip').hidden = true; return; }
+    fillTip(hit, p.point);
+  }
+  function ctxHtml(c) {
+    if (c === undefined) return '<div class="muted">Loading the market and the news of that day…</div>';
+    if (!c || c.error) return '';
+    const m = c.market, out = [];
+    if (m) out.push(`<div>${`S&P 500 that day: ${pct(m.sp_day * 100)}`}</div><div>${`S&P 500 over the week before: ${pct(m.sp_week * 100)}`}</div>`
+                    + (m.vix != null ? `<div>${`Market mood: ${m.feel} (VIX ${m.vix})`}</div>` : ''));
+    if (c.news && c.news.length) {
+      out.push(`<div class="mkt-ptip-k">${c.mood ? `Headlines of those days: ${c.mood}` : 'Headlines of those days'}</div>` +
+        c.news.slice(0, 4).map(n => `<a class="mkt-ptip-n" href="${esc(n.link)}" target="_blank" rel="noopener noreferrer"><span class="${n.mood === 'Positive' ? 'up' : n.mood === 'Negative' ? 'down' : 'muted'}">${esc(n.mood)}</span> ${esc(n.title)} <span class="muted">${esc(n.source)}</span></a>`).join(''));
+    } else if (c.pending) out.push('<div class="muted">Loading the news of those days…</div>');
+    else if (c.note === 'before') out.push('<div class="muted">The news archive starts in 2017.</div>');
+    else if (c.busy) out.push('<div class="muted">The news archive is busy right now: try again in a moment.</div>');
+    else if (c.news) out.push('<div class="muted">No news found for those days.</div>');
+    out.push(`<a class="mkt-ptip-s" href="${esc(c.search)}" target="_blank" rel="noopener noreferrer"><i class="bi bi-search me-1"></i>Search those days on Google News</a>`);
+    return out.join('');
+  }
+  function fillTip(hit, point) {
+    const tip = $('#mktPTip'), v = view(), b = v[hit.i], info = PAT_INFO[hit.name] || {};
+    const n = Math.min(5, v.length - 1 - hit.i), next = n > 0 ? (v[hit.i + n].c / b.c - 1) * 100 : null;
+    const day = new Date(b.t * 1000).toISOString().slice(0, 10), key = st.symbol + ' ' + day;
+    tip.dataset.key = key;
+    tip.innerHTML = `<div class="mkt-ptip-h"><b class="${cls(hit.dir)}">${tr(hit.name)}</b><span class="muted">${when(b.t)}</span>
+        ${pin ? '<button type="button" class="mkt-ptip-x" data-x aria-label="Close">&times;</button>' : ''}</div>
+      <p>${info.what || ''}</p><div class="mkt-ptip-k">What it can mean</div><p>${info.means || ''}</p>
+      ${next != null ? `<p class="${cls(next)}">${`What came next: ${pct(next)} in ${n} bars`}</p>` : ''}
+      <div class="mkt-ptip-k">The market and the news</div><div id="mktPCtx">${ctxHtml(ctxCache.get(key))}</div>
+      <p class="muted small mt-2">${PAT_NOTE}</p>
+      ${pin ? refsHtml(info.refs || []) : '<div class="muted small">Click the bar to keep this open, with the news and the references.</div>'}`;
+    tip.classList.toggle('pinned', !!pin);
+    tip.hidden = false;
+    const wrap = tip.parentElement, W = wrap.clientWidth, H = wrap.clientHeight;
+    const x = point.x + 18 + tip.offsetWidth > W ? point.x - 18 - tip.offsetWidth : point.x + 18;
+    tip.style.left = Math.max(4, x) + 'px';
+    tip.style.top = Math.max(4, Math.min(H - tip.offsetHeight - 4, point.y - 30)) + 'px';
+    if (!ctxCache.has(key)) {                         // the market at once, the news (GDELT, slow) after
+      ctxCache.set(key, undefined);
+      const url = `/api/forecast/context/?s=${encodeURIComponent(st.symbol)}&d=${day}`;
+      const show = c => { const box = $('#mktPCtx'); if (box && !tip.hidden && tip.dataset.key === key) box.innerHTML = ctxHtml(c); };
+      api(url + '&news=0').catch(e => ({error: e.message})).then(c => {
+        if (ctxCache.get(key) === undefined) { ctxCache.set(key, c); show(c); }
+        if (!c || !c.pending) return;
+        api(url).catch(() => ({...c, pending: false, busy: true})).then(full => {
+          if (full.busy) ctxCache.delete(key); else ctxCache.set(key, full);   // busy: ask again next time
+          show(full);
+        });
+      });
+    }
+  }
+  $('#mktPTip').onclick = e => { if (e.target.closest('[data-x]')) unpin(); };
+  $('#mktICard').onmouseenter = () => clearTimeout(cardT);
+  $('#mktICard').onmouseleave = hideCard;
+  el.querySelectorAll('#mktInds [data-ind]').forEach(b => {
+    const i = IND_INFO[b.dataset.ind];
+    if (!i) return;
+    b.onmouseenter = () => showCard(b, `<h6>${esc(b.textContent)}</h6><p>${i.what}</p><div class="mkt-ptip-k">How to read it</div><p>${i.read}</p>
+      <p class="muted">${i.tip}</p>${refsHtml(i.refs)}`);
+    b.onmouseleave = hideCard;
+  });
+  $('#mktPat').onmouseenter = () => showCard($('#mktPat'), `<h6>${esc(tr('Patterns'))}</h6><p>Candle patterns are shapes of one to three bars that traders read as a hint of what buyers and sellers are doing. Hover a marked bar to see the pattern explained, what came next, and the market and the news of that day.</p>
+    <p class="muted">${PAT_NOTE}</p>${refsHtml([CANDLE_REF, ['Wikipedia: candlestick pattern', WIKI + 'Candlestick_pattern']])}`);
+  $('#mktPat').onmouseleave = hideCard;
+
   function ensureChart() {
     if (chart) return;
     chart = L.createChart($('#mktChart'), {
@@ -563,7 +873,12 @@ function mount(el, {api, esc, toast, defaults = []}) {
       rightPriceScale: {borderColor: '#26262b'},
       timeScale: {borderColor: '#26262b', secondsVisible: false, rightOffset: 6},
     });
-    chart.subscribeCrosshairMove(p => dataWindow(p.time != null ? p.time : null));
+    chart.subscribeCrosshairMove(p => { dataWindow(p.time != null ? p.time : null); patTip(p); });
+    chart.subscribeClick(p => {                        // a click on a pattern keeps its tooltip open (links, news)
+      if (tool !== 'cursor') return;
+      const hit = patAt(p.time);
+      if (hit && p.point) { pin = hit; fillTip(hit, p.point); } else if (pin) unpin();
+    });
     chart.timeScale().subscribeVisibleLogicalRangeChange(placeOverlays);
     chart.timeScale().subscribeSizeChange(placeOverlays);
   }
@@ -713,6 +1028,7 @@ function mount(el, {api, esc, toast, defaults = []}) {
     if (markersApi) markersApi.setMarkers(list); else markersApi = L.createSeriesMarkers(main, list);
   }
   function syncPriceLines() {                          // the open trades of this symbol: entry, stop loss, take profit
+    syncAlertLines();                                  // and its alerts (in Watch too)
     if (watching()) { if (main) plines.forEach(l => main.removePriceLine(l)); plines = []; return; }
     if (!main) return;
     plines.forEach(l => main.removePriceLine(l)); plines = [];
@@ -1120,10 +1436,12 @@ function mount(el, {api, esc, toast, defaults = []}) {
     $('#mktOhlc').innerHTML = `<b>${esc(st.symbol)}, ${st.tf}</b> O <span>${fmt(raw.o)}</span> H <span>${fmt(raw.h)}</span> L <span>${fmt(raw.l)}</span> C <span class="${raw.c >= raw.o ? 'up' : 'down'}">${fmt(raw.c)}</span>`;
   }
 
-  renderBar(); renderWatch(); renderTerminal(); renderAnalysis(); applyMode(); load();
+  renderBar(); renderWatch(); renderTerminal(); renderAnalysis(); applyMode(); load(); loadAlerts();
   return {
     resume() { pollWatch(); clearTimeout(liveT); if (main) liveT = setTimeout(live, 100); else load(); if (rp) rpSchedule(); },
     pause() { clearTimeout(liveT); clearTimeout(watchT); if (rp) clearTimeout(rp.timer); },
+    open(symbol) { if (symbol && symbol !== st.symbol) open(symbol); },     // the wallet's "Chart"
+    watchList() { return st.watch.slice(); },                                  // the news feed follows Market Watch
   };
 }
 root.Markets = {mount};

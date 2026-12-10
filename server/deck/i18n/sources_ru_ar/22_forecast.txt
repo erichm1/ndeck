@@ -1,0 +1,162 @@
+# Markets forecasts: the Forecast window, its server messages and its help article (6.2)
+# en || ru || ar
+Forecast || Прогноз || توقع
+On this PC only: a model trained on the stock's own history, its reports and the news || Только на этом ПК: модель, обученная на истории самой акции, её отчётах и новостях || على هذا الحاسوب فقط: نموذج مدرَّب على تاريخ السهم نفسه وتقاريره والأخبار
+Chance of a rise, scenarios and targets, from a model trained on this stock (on this PC) || Шанс роста, сценарии и цели от модели, обученной на этой акции (на этом ПК) || احتمال الارتفاع والسيناريوهات والأهداف من نموذج مدرَّب على هذا السهم (على هذا الحاسوب)
+Try again || Повторить || أعد المحاولة
+Building the forecast of {1} || Строится прогноз для {1} || جارٍ بناء توقع {1}
+The first time takes a minute or two: decades of daily prices, the company's reports and the news. After that, the manager keeps it trained by itself. || В первый раз это займёт минуту-две: десятилетия дневных цен, отчёты компании и новости. Потом менеджер сам поддерживает модель обученной. || تستغرق المرة الأولى دقيقة أو دقيقتين: عقود من الأسعار اليومية وتقارير الشركة والأخبار. بعد ذلك يُبقي المدير النموذج مدرَّبًا بنفسه.
+Waiting for the other forecasts || Ожидание других прогнозов || في انتظار التوقعات الأخرى
+Downloading the S&P 500 and the fear index || Загрузка S&P 500 и индекса страха || جارٍ تنزيل مؤشر S&P 500 ومؤشر الخوف
+Downloading the daily prices || Загрузка дневных цен || جارٍ تنزيل الأسعار اليومية
+Reading the company's reports (SEC) || Чтение отчётов компании (SEC) || جارٍ قراءة تقارير الشركة (SEC)
+Building the features || Подготовка признаков || جارٍ بناء الخصائص
+Training and testing: {1} || Обучение и проверка: {1} || التدريب والاختبار: {1}
+Checking past forecasts || Проверка прошлых прогнозов || جارٍ التحقق من التوقعات السابقة
+Forecast updated || Прогноз обновлён || تم تحديث التوقع
+Prices up to {1} · trained {2} min ago · {3} trading days since {4} || Цены до {1} · обучена {2} мин назад · {3} торговых дней с {4} || الأسعار حتى {1} · دُرِّب قبل {2} دقيقة · {3} يوم تداول منذ {4}
+Prices up to {1} · trained {2} h ago · {3} trading days since {4} || Цены до {1} · обучена {2} ч назад · {3} торговых дней с {4} || الأسعار حتى {1} · دُرِّب قبل {2} ساعة · {3} يوم تداول منذ {4}
+Train again || Обучить заново || أعد التدريب
+Download what is new and train again now || Загрузить новое и обучить заново сейчас || نزِّل الجديد وأعد التدريب الآن
+A forecast is a chance, not a promise. Prices move mostly at random: even the best funds are right only a little more often than not. This model says how often it was right; trust that number, not the chance alone. || Прогноз — это вероятность, а не обещание. Цены движутся в основном случайно: даже лучшие фонды правы лишь немного чаще, чем ошибаются. Эта модель показывает, как часто она была права; доверяйте этому числу, а не только вероятности. || التوقع احتمال وليس وعدًا. تتحرك الأسعار في الغالب عشوائيًا: حتى أفضل الصناديق تصيب أكثر مما تخطئ بقليل فقط. يخبرك هذا النموذج بعدد مرات إصابته؛ ثق بهذا الرقم، لا بالاحتمال وحده.
+Chance of a higher price || Шанс более высокой цены || احتمال سعر أعلى
+Scenarios || Сценарии || السيناريوهات
+Scenario || Сценарий || السيناريو
+The news now || Новости сейчас || الأخبار الآن
+The data || Данные || البيانات
+Target, a multiple of the price || Цель, кратная цене || الهدف، مضاعف للسعر
+1 week || 1 неделя || أسبوع واحد
+3 months || 3 месяца || 3 أشهر
+3 years || 3 года || 3 سنوات
+Simulating… || Моделирование… || جارٍ المحاكاة…
+Not enough history for this horizon. || Недостаточно истории для этого срока. || لا يوجد تاريخ كافٍ لهذه المدة.
+higher || выше || أعلى
+lower: {1} || ниже: {1} || أدنى: {1}
+No skill || Нет преимущества || بلا مهارة
+Weak skill || Слабое преимущество || مهارة ضعيفة
+Some skill || Есть преимущество || بعض المهارة
+In testing it was not right more often than history alone: the chance shown is history's own rate. || На проверке она была права не чаще, чем одна история: показан шанс самой истории. || في الاختبار لم يُصِب أكثر من التاريخ وحده: الاحتمال المعروض هو معدل التاريخ نفسه.
+A small edge in testing: the chance shown is pulled toward history's rate. || Небольшое преимущество на проверке: показанный шанс сдвинут к доле истории. || أفضلية صغيرة في الاختبار: الاحتمال المعروض مُقرَّب من معدل التاريخ.
+A clear edge in testing, which can still vanish when the market changes. || Явное преимущество на проверке, которое всё же может исчезнуть, когда рынок изменится. || أفضلية واضحة في الاختبار، قد تختفي مع ذلك عندما يتغير السوق.
+Right in testing || Верно на проверке || الإصابة في الاختبار
+History alone || Только история || التاريخ وحده
+Tested on || Проверено на || اختُبر على
+{1} days || {1} дн. || {1} يوم
+Live record || Реальный счёт || السجل الفعلي
+{1} waiting || {1} в ожидании || {1} قيد الانتظار
+What it looked at most: || На что она смотрела больше всего: || أكثر ما اعتمد عليه:
+0.5 is a coin flip, 1 is never wrong || 0,5 — подбрасывание монеты, 1 — без ошибок || 0.5 رمي عملة، و1 لا يخطئ أبدًا
+The company || Компания || الشركة
+Normal || Обычно || عادي
+Busy || Много || كثير
+Very busy || Очень много || كثير جدًا
+No data || Нет данных || لا توجد بيانات
+How much the world's news talks about each, against its last 90 days (GDELT). || Насколько мировые новости говорят о каждом, по сравнению с последними 90 днями (GDELT). || مدى حديث أخبار العالم عن كل منها، مقارنةً بآخر 90 يومًا (GDELT).
+Daily prices || Дневные цены || الأسعار اليومية
+Company reports || Отчёты компании || تقارير الشركة
+Company news || Новости компании || أخبار الشركة
+World themes || Мировые темы || مواضيع عالمية
+{1} days since {2} (Yahoo Finance) || {1} дн. с {2} (Yahoo Finance) || {1} يوم منذ {2} (Yahoo Finance)
+{1} quarters, last filed {2} (SEC) || {1} кварт., последний подан {2} (SEC) || {1} ربع، آخرها قُدِّم في {2} (SEC)
+None: not a US-listed company || Нет: компания не торгуется в США || لا شيء: ليست شركة مدرجة في الولايات المتحدة
+{1} days (GDELT) || {1} дн. (GDELT) || {1} يوم (GDELT)
+Coming: GDELT is read slowly, in the background || Скоро: GDELT читается медленно, в фоне || قادم: تُقرأ GDELT ببطء في الخلفية
+{1} of {2} (the rest are coming) || {1} из {2} (остальные загружаются) || {1} من {2} (البقية قادمة)
+{1} of {2} || {1} из {2} || {1} من {2}
+The manager trains again every 6 hours while you follow this stock, and checks each forecast when its time has passed. || Пока вы следите за этой акцией, менеджер обучает модель заново каждые 6 часов и проверяет каждый прогноз, когда его срок проходит. || يعيد المدير التدريب كل 6 ساعات ما دمت تتابع هذا السهم، ويتحقق من كل توقع عند انقضاء مدته.
+Loading the headlines… || Загрузка заголовков… || جارٍ تحميل العناوين…
+No headlines found. || Заголовки не найдены. || لم يُعثر على عناوين.
+Mood of the headlines: || Настроение заголовков: || مزاج العناوين:
+Positive || Позитивно || إيجابي
+Negative || Негативно || سلبي
+(a word count, not a verdict) || (подсчёт слов, а не вердикт) || (عدٌّ للكلمات، لا حكم)
+The news for this theme is still being downloaded (GDELT answers slowly): try again in a while. || Новости по этой теме ещё загружаются (GDELT отвечает медленно): попробуйте позже. || لا تزال أخبار هذا الموضوع قيد التنزيل (GDELT بطيئة في الرد): حاول بعد قليل.
+Not enough history for this scenario: it happened {1} times since 2017 while {2} traded (3 are needed). || Недостаточно истории для этого сценария: с 2017 года, пока торговалась {2}, это случилось {1} раз (нужно 3). || لا يوجد تاريخ كافٍ لهذا السيناريو: حدث {1} مرة منذ 2017 أثناء تداول {2} (يلزم 3).
+Possible prices || Возможные цены || الأسعار المحتملة
+Middle outcome || Средний исход || النتيجة الوسطى
+Half of the outcomes || Половина исходов || نصف النتائج
+9 of 10 outcomes || 9 из 10 исходов || 9 من 10 نتائج
+Ends higher || Закончится выше || ينتهي أعلى
+Bad case (1 in 20) || Плохой случай (1 из 20) || حالة سيئة (1 من 20)
+Good case (1 in 20) || Хороший случай (1 из 20) || حالة جيدة (1 من 20)
+Reaches {1}x ({2}) at some point || Достигнет {1}x ({2}) в какой-то момент || يبلغ {1}x ‏({2}) في وقت ما
+Ends at {1}x or more || Закончится на {1}x или выше || ينتهي عند {1}x أو أكثر
+{1} really did {2}x within this time || {1} действительно делала {2}x за это время || حقق {1} فعلًا {2}x خلال هذه المدة
+of {1} start days in its history || из {1} стартовых дней в её истории || من {1} يوم بداية في تاريخه
+{1} paths built from real {2} days (its last 3 years of moves), trend {3} a year like the S&P 500, not its own past {4}. || {1} траекторий из реальных дней {2} (её движения за последние 3 года), тренд {3} в год, как у S&P 500, а не её собственное прошлое {4}. || {1} مسار مبني من أيام حقيقية لـ {2} (تحركاته في آخر 3 سنوات)، باتجاه {3} سنويًا مثل S&P 500، لا ماضيه الخاص {4}.
+The first month replays the {1} times this happened before. || Первый месяц повторяет {1} случаев, когда это уже происходило. || يعيد الشهر الأول المرات الـ {1} التي حدث فيها ذلك من قبل.
+The month after each time ({1} latest) || Месяц после каждого случая ({1} последних) || الشهر التالي لكل مرة (آخر {1})
+Price {1} || Цена {1} || السعر {1}
+9 of 10: {1} – {2} || 9 из 10: {1} – {2} || 9 من 10: {1} – {2}
+Half: {1} – {2} || Половина: {1} – {2} || النصف: {1} – {2}
+Middle: {1} || Середина: {1} || الوسط: {1}
+Base: the stock's usual moves, the market's trend || База: обычные движения акции, тренд рынка || الأساس: تحركات السهم المعتادة واتجاه السوق
+Market crash (S&P 500 -10% in a month) || Обвал рынка (S&P 500 −10% за месяц) || انهيار السوق (S&P 500 ‏-10% في شهر)
+Fear spike (VIX over 30) || Всплеск страха (VIX выше 30) || ذروة الخوف (VIX فوق 30)
+Market rally (S&P 500 +8% in a month) || Ралли рынка (S&P 500 +8% за месяц) || صعود السوق (S&P 500 ‏+8% في شهر)
+The company makes big news || Компания в громких новостях || الشركة تتصدر الأخبار
+{1} in the news || {1} в новостях || {1} في الأخبار
+War and conflict || Война и конфликты || الحرب والنزاعات
+Sanctions || Санкции || العقوبات
+Interest rates || Процентные ставки || أسعار الفائدة
+Inflation || Инфляция || التضخم
+Recession || Рецессия || الركود
+Tariffs and trade || Пошлины и торговля || الرسوم الجمركية والتجارة
+Laws and regulation || Законы и регулирование || القوانين والتنظيم
+Elections and government || Выборы и правительство || الانتخابات والحكومة
+Banking crisis || Банковский кризис || الأزمة المصرفية
+Pandemic || Пандемия || الجائحة
+News: {1} || Новости: {1} || الأخبار: {1}
+Return, 1 day || Доходность, 1 день || العائد، يوم واحد
+Return, 1 week || Доходность, 1 неделя || العائد، أسبوع
+Return, 1 month || Доходность, 1 месяц || العائد، شهر
+Return, 3 months || Доходность, 3 месяца || العائد، 3 أشهر
+Return, 6 months || Доходность, 6 месяцев || العائد، 6 أشهر
+Volatility, 1 month || Волатильность, 1 месяц || التقلب، شهر
+Volatility, 3 months || Волатильность, 3 месяца || التقلب، 3 أشهر
+Volatility now vs 3 months || Волатильность сейчас и за 3 месяца || التقلب الآن مقابل 3 أشهر
+RSI 14 || RSI 14 || RSI 14
+MACD histogram || Гистограмма MACD || مدرج MACD
+Price vs 50-day average || Цена и 50-дневная средняя || السعر مقابل متوسط 50 يومًا
+Price vs 200-day average || Цена и 200-дневная средняя || السعر مقابل متوسط 200 يوم
+Below the year's high || Ниже годового максимума || أدنى من أعلى سعر في السنة
+Above the year's low || Выше годового минимума || أعلى من أدنى سعر في السنة
+Unusual volume || Необычный объём || حجم غير معتاد
+S&P 500, 1 week || S&P 500, 1 неделя || S&P 500، أسبوع
+S&P 500, 1 month || S&P 500, 1 месяц || S&P 500، شهر
+S&P 500 vs its 200-day average || S&P 500 и его 200-дневная средняя || S&P 500 مقابل متوسطه لـ 200 يوم
+Stock vs S&P 500, 1 month || Акция против S&P 500, 1 месяц || السهم مقابل S&P 500، شهر
+Fear index (VIX) || Индекс страха (VIX) || مؤشر الخوف (VIX)
+VIX change, 1 week || Изменение VIX, 1 неделя || تغير VIX، أسبوع
+Revenue growth (year on year) || Рост выручки (год к году) || نمو الإيرادات (على أساس سنوي)
+EPS growth (year on year) || Рост EPS (год к году) || نمو ربحية السهم (على أساس سنوي)
+Net margin || Чистая маржа || هامش صافي الربح
+Days since the last report || Дней с последнего отчёта || أيام منذ آخر تقرير
+News about the company || Новости о компании || أخبار عن الشركة
+not a symbol || не тикер || ليس رمزًا
+unknown scenario || неизвестный сценарий || سيناريو غير معروف
+unknown horizon || неизвестный срок || مدة غير معروفة
+{1}: no forecast yet || {1}: прогноза пока нет || {1}: لا يوجد توقع بعد
+{1}: no data yet || {1}: данных пока нет || {1}: لا توجد بيانات بعد
+the target is a multiple of the price, from 1.01 to 100 || цель — это множитель цены, от 1,01 до 100 || الهدف مضاعف للسعر، من 1.01 إلى 100
+{1}: not enough daily history to learn from ({2} days) || {1}: недостаточно дневной истории для обучения ({2} дн.) || {1}: لا يوجد تاريخ يومي كافٍ للتعلم ({2} يوم)
+{1}: not enough history to train || {1}: недостаточно истории для обучения || {1}: لا يوجد تاريخ كافٍ للتدريب
+{1}: no daily data || {1}: нет дневных данных || {1}: لا توجد بيانات يومية
+Forecasts: what the model can and cannot do || Прогнозы: что модель может и чего не может || التوقعات: ما يستطيعه النموذج وما لا يستطيعه
+Chance of a rise, skill, scenarios, targets. || Шанс роста, преимущество, сценарии, цели. || احتمال الارتفاع، المهارة، السيناريوهات، الأهداف.
+Forecast, in the chart's bar, trains a model on one stock: decades of its daily prices, the S&P 500 and the fear index, the company's reports and the world's news. It all runs on this PC; nothing runs on the deck. || «Прогноз» на панели графика обучает модель на одной акции: десятилетия её дневных цен, S&P 500 и индекс страха, отчёты компании и мировые новости. Всё работает на этом ПК; на деке ничего не запускается. || يدرِّب «توقع» في شريط الرسم البياني نموذجًا على سهم واحد: عقود من أسعاره اليومية، ومؤشر S&P 500 ومؤشر الخوف، وتقارير الشركة وأخبار العالم. كل شيء يعمل على هذا الحاسوب؛ ولا شيء يعمل على الجهاز.
+What you see || Что вы видите || ما تراه
+After 1 week, 1 month and 3 months. When the model has no skill, it is simply how often the stock rose over that time in its history. || Через 1 неделю, 1 месяц и 3 месяца. Если у модели нет преимущества, это просто то, как часто акция росла за такой срок в своей истории. || بعد أسبوع وشهر و3 أشهر. عندما لا يملك النموذج مهارة، فهو ببساطة عدد مرات ارتفاع السهم خلال تلك المدة في تاريخه.
+The model is tested walk-forward: trained on the past, then tested on years it never saw. This is how often it picked the right side. || Модель проверяется методом скользящего окна: обучается на прошлом и проверяется на годах, которых не видела. Это то, как часто она выбирала верное направление. || يُختبر النموذج بالتقدم المتتابع: يُدرَّب على الماضي ثم يُختبر على سنوات لم يرها. هذه نسبة اختياره للاتجاه الصحيح.
+How often simply saying the stock goes up was right over the same years. The model is worth something only above this number. || Как часто простое «акция вырастет» было верным за те же годы. Модель чего-то стоит только выше этого числа. || عدد مرات صحة القول ببساطة إن السهم سيرتفع خلال السنوات نفسها. لا قيمة للنموذج إلا فوق هذا الرقم.
+0.5 is a coin flip. For prices, 0.55 is already rare. || 0,5 — подбрасывание монеты. Для цен даже 0,55 — редкость. || 0.5 رمي عملة. وبالنسبة للأسعار فإن 0.55 نادر بالفعل.
+Every forecast is written down and checked when its time has passed: the only score that counts in the end. || Каждый прогноз записывается и проверяется, когда проходит его срок: в итоге важен только этот счёт. || يُسجَّل كل توقع ويُتحقق منه عند انقضاء مدته: وهذه هي النتيجة الوحيدة المهمة في النهاية.
+Thousands of possible paths built from the stock's real days. A scenario such as a market crash or war in the news replays how the stock moved the month after each time it happened before. || Тысячи возможных траекторий из реальных дней акции. Сценарий вроде обвала рынка или войны в новостях повторяет, как акция двигалась в месяц после каждого такого случая. || آلاف المسارات المحتملة المبنية من أيام السهم الحقيقية. سيناريو مثل انهيار السوق أو الحرب في الأخبار يعيد حركة السهم في الشهر التالي لكل مرة حدث فيها ذلك.
+The chance of reaching 2x, 10x or your own multiple within the time chosen, next to how often the stock really did it in its history. || Шанс достичь 2x, 10x или вашего множителя за выбранный срок, рядом с тем, как часто акция действительно делала это в своей истории. || احتمال بلوغ 2x أو 10x أو مضاعفك الخاص خلال المدة المختارة، بجانب عدد مرات تحقيق السهم لذلك فعلًا في تاريخه.
+Read it honestly || Читайте честно || اقرأه بصدق
+Most of the time the model shows no skill. That is normal: prices already contain what the news says. || Чаще всего модель не показывает преимущества. Это нормально: цены уже учитывают то, о чём говорят новости. || في أغلب الأحيان لا يُظهر النموذج مهارة. هذا طبيعي: فالأسعار تتضمن بالفعل ما تقوله الأخبار.
+A 10x is very rare. Plan with the middle and the bad case, not with the good one. || 10x бывает очень редко. Планируйте по среднему и плохому случаю, а не по хорошему. || تحقيق 10x نادر جدًا. خطِّط بالحالة الوسطى والسيئة، لا بالحالة الجيدة.
+A past boom is not a forecast: the scenarios use the market's long-run trend, not the stock's best years. || Прошлый бум — не прогноз: сценарии используют долгосрочный тренд рынка, а не лучшие годы акции. || الطفرة السابقة ليست توقعًا: تستخدم السيناريوهات اتجاه السوق طويل الأمد، لا أفضل سنوات السهم.
+The model learns again every 6 hours while you follow the stock, and the world news fills in slowly in the background. || Пока вы следите за акцией, модель переобучается каждые 6 часов, а мировые новости медленно подгружаются в фоне. || يتعلم النموذج من جديد كل 6 ساعات ما دمت تتابع السهم، وتكتمل أخبار العالم ببطء في الخلفية.
+Combine it with the risk rules: a stop loss and 1% risk per trade still decide how long you stay in the game. || Сочетайте это с правилами риска: стоп-лосс и 1% риска на сделку по-прежнему решают, как долго вы останетесь в игре. || اجمعه مع قواعد المخاطرة: وقف الخسارة ومخاطرة 1% لكل صفقة هما ما يقرر مدة بقائك في اللعبة.
+Forecasts are statistics on past data, not financial advice. || Прогнозы — это статистика по прошлым данным, а не финансовый совет. || التوقعات إحصاءات على بيانات سابقة، وليست نصيحة مالية.

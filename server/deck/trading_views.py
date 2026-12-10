@@ -1,6 +1,6 @@
 """The paper account's API (deck/paper.py).
 
-Web panel: /api/trading/account/, order/, close/, deposit/, reset/: the login's own account, while its
+Web panel: /api/trading/account/, wallet/, alerts/, order/, close/, deposit/, reset/: the login's own account, while its
 Trading is open (vault_views.trading_guard: admins, this PC, the panel's header, the deck online).
 
 Deck: /api/board/markets/ (one symbol's chart, price and position), order/, close/: the account of
@@ -44,6 +44,15 @@ def account(request):
     if no:
         return no
     return _no_store(Response(paper.summary(user, request.query_params.get("symbol") or None)))
+
+
+@api_view(["GET"])
+def wallet(request):
+    """The paper wallet: cash, the assets held by class, every buy and sell of each asset, the deposits."""
+    user, no = _panel(request)
+    if no:
+        return no
+    return _no_store(Response(paper.wallet(user)))
 
 
 @api_view(["POST"])
@@ -178,3 +187,47 @@ def board_close(request):
     except paper.TradeError as e:
         return Response({"e": str(e)[:70]}, status=400)
     return Response({"r": f"Closed {'+' if made >= 0 else ''}{made:,.2f} USD", "pl": made})
+
+
+# ---------------- price alerts (deck/alerts.py) ----------------
+@api_view(["GET", "POST"])
+def alerts(request):
+    """GET: the alerts waiting and the last that fired. POST {symbol, side: buy|sell, price, note, price_then}: a new one."""
+    from . import alerts as al
+    user, no = _panel(request)
+    if no:
+        return no
+    if request.method == "POST":
+        d = request.data
+        try:
+            al.add(user, d.get("symbol"), d.get("side"), d.get("price"), d.get("note", ""), d.get("price_then"))
+        except al.AlertError as e:
+            return _fail(e)
+    return _no_store(Response(al.listing(user)))
+
+
+@api_view(["POST"])
+def alert_delete(request):
+    from . import alerts as al
+    user, no = _panel(request)
+    if no:
+        return no
+    try:
+        al.delete(user, request.data.get("uid"))
+    except (al.AlertError, ValueError) as e:
+        return _fail(e)
+    return _no_store(Response(al.listing(user)))
+
+
+@api_view(["POST"])
+def alert_fire(request):
+    """{uid, price}: the price reached it. {"show": true} for the first tab to say so."""
+    from . import alerts as al
+    user, no = _panel(request)
+    if no:
+        return no
+    try:
+        show, row = al.fire(user, request.data.get("uid"), request.data.get("price"))
+    except (al.AlertError, ValueError) as e:
+        return _fail(e)
+    return _no_store(Response({"show": show, "alert": row}))

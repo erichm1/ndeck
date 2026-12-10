@@ -20,6 +20,8 @@ secrets.*
 *.sqlite3-*
 # uploaded key pictures and icons
 server/media/
+# Markets forecasts: downloaded history, news and the trained models
+server/forecast_data/
 # collectstatic output
 server/staticfiles/
 # your own companion actions (may hold paths and commands)

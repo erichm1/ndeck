@@ -16,6 +16,7 @@ account is read (the panel and the deck read it every few seconds while they sho
 Prices: deck/markets.py (Yahoo Finance, a few seconds old).
 """
 import math
+import uuid
 
 from django.db import transaction
 from django.utils import timezone
@@ -71,7 +72,7 @@ def _profit(t, price, rate):
 
 
 def _close(acc, t, price, rate, why):
-    t.exit, t.closed, t.why = price, timezone.now(), why
+    t.exit, t.closed, t.why, t.close_uid = price, timezone.now(), why, uuid.uuid4()   # the closing's own UUID
     t.profit = round(_profit(t, price, rate), 2)
     t.save()
     acc.balance = round(acc.balance + t.profit, 2)
@@ -121,6 +122,28 @@ def _row(t, quote=None, rate=None):
     return out
 
 
+def _cents(x):
+    return int(round((x or 0) * 100))
+
+
+def _cents_sum(values):
+    return sum(_cents(v) for v in values) / 100
+
+
+def _cost(t):
+    """What a trade cost when it opened, in US cents: rounded once, so every sum of costs agrees."""
+    return _cents(t.entry * t.qty * t.fx_entry)
+
+
+def _margin_by_symbol(open_trades):
+    """symbol -> what its open trades hold, in US dollars (the margin is their sum). Whole cents are
+    added, so the order of the trades cannot move a sum by a cent."""
+    out = {}
+    for t in open_trades:
+        out[t.symbol] = out.get(t.symbol, 0) + _cost(t)
+    return {k: v / 100 for k, v in out.items()}
+
+
 def summary(user, symbol=None):
     """The account now: money, open trades valued at the price now, the last closed ones.
     Closes what a stop loss, take profit or the stop out says to first."""
@@ -141,7 +164,7 @@ def summary(user, symbol=None):
             acc.save(update_fields=["balance"])
     rows = [_row(t, quotes.get(t.symbol), rates.get(t.symbol)) for t in open_trades]
     floating = round(sum(r["profit"] or 0 for r in rows), 2)
-    margin = round(sum(t.entry * t.qty * t.fx_entry for t in open_trades), 2)
+    margin = _cents_sum(_margin_by_symbol(open_trades).values())
     equity = round(acc.balance + floating, 2)
     closed = list(acc.trades.filter(closed__isnull=False).order_by("-closed")[:HISTORY])
     done = acc.trades.filter(closed__isnull=False)
@@ -260,3 +283,129 @@ def position(user, symbol):
     vol = sum(r["qty"] for r in side_trades)
     entry = sum(r["entry"] * r["qty"] for r in side_trades) / vol if vol else 0
     return {"net": net, "entry": entry, "profit": round(sum(r["profit"] or 0 for r in mine), 2), "n": len(mine), "acc": s}
+
+
+# ---------------- the wallet: what the account holds, by asset, and each asset's buys and sells ----------------
+CLASSES = [("stock", "Stocks and funds"), ("crypto", "Crypto"), ("currency", "Currencies"),
+           ("commodity", "Commodities"), ("index", "Indexes")]
+CRYPTO_QUOTES = ("-USD", "-EUR", "-BRL", "-GBP", "-USDT", "-BTC")
+
+
+def asset_class(symbol):
+    """stock, crypto, currency, commodity or index, from the Yahoo symbol's shape."""
+    s = symbol.upper()
+    if s.startswith("^"):
+        return "index"
+    if s.endswith("=X"):
+        return "currency"
+    if s.endswith("=F"):
+        return "commodity"
+    if s.endswith(CRYPTO_QUOTES):
+        return "crypto"
+    return "stock"
+
+
+def _events(t):
+    """A trade's transactions: the opening (a buy, or a sell for a short), and the closing when it is
+    closed. Each one has its own UUID; "trade" is the UUID of the trade both belong to."""
+    trade = str(t.uid)
+    out = [{"uid": trade, "trade": trade, "t": int(t.opened.timestamp()), "at": t.opened.timestamp(),
+            "act": "Buy" if t.side > 0 else "Sell", "open": True,
+            "qty": t.qty, "price": t.entry, "usd": _cost(t) / 100, "via": t.via}]
+    if t.closed:
+        out.append({"uid": str(t.close_uid) if t.close_uid else None, "trade": trade,
+                    "t": int(t.closed.timestamp()), "at": t.closed.timestamp(),
+                    "act": "Sell" if t.side > 0 else "Buy", "open": False,
+                    "qty": t.qty, "price": t.exit, "profit": t.profit, "why": t.why, "via": t.via,
+                    "usd": (_cost(t) + _cents(t.profit)) / 100})     # what came back to the cash
+    return out
+
+
+def _prices(symbols):
+    """symbol -> price now, for assets no longer held too (20 per request, as Market Watch)."""
+    out = {}
+    symbols = sorted(set(symbols))
+    for i in range(0, len(symbols), markets.MAX_WATCH):
+        for s, q in _quotes(symbols[i:i + markets.MAX_WATCH]).items():
+            out[s] = q["price"]
+    return out
+
+
+def _total(items, key):
+    return _cents_sum(x[key] for x in items)
+
+
+def wallet(user):
+    """The account as a wallet: cash, each asset held or traded before (cost, value, open and realised
+    profit), every buy and sell with its UUID, and the money put in. The numbers add up:
+    money put in + realised + open profit = total value = cash + invested."""
+    s = summary(user)                               # closes what a stop loss / take profit says first
+    acc = account_of(user)
+    trades = list(acc.trades.all().order_by("opened"))
+    open_by = {}
+    for r in s["open"]:
+        open_by.setdefault(r["symbol"], []).append(r)
+    prices = {k: v["price"] for k, v in s["prices"].items()}
+    try:
+        prices.update(_prices({t.symbol for t in trades} - set(prices)))
+    except StockError:
+        pass
+    assets = {}
+    for t in trades:
+        a = assets.setdefault(t.symbol, {"symbol": t.symbol, "class": asset_class(t.symbol), "cur": t.currency,
+                                         "events": [], "realized": 0.0, "trades": 0, "won": 0, "closed": 0,
+                                         "bought": 0.0, "sold": 0.0})
+        for e in _events(t):
+            a["events"].append(e)
+            a["bought" if e["act"] == "Buy" else "sold"] += e["qty"]
+        a["trades"] += 1
+        if t.closed:
+            a["closed"] += 1
+            a["realized"] += t.profit or 0
+            a["won"] += 1 if (t.profit or 0) > 0 else 0
+    costs = _margin_by_symbol([x for x in trades if not x.closed])
+    for sym, a in assets.items():
+        rows = open_by.get(sym, [])
+        held = [x for x in trades if x.symbol == sym and not x.closed]
+        net = sum(x.side * x.qty for x in held)
+        cost = costs.get(sym, 0.0)                                  # what the open trades hold (USD, to the cent)
+        profit = _cents_sum(r["profit"] for r in rows)
+        priced = all(r["profit"] is not None for r in rows)          # no open trades: nothing to price
+        same = [x for x in held if (x.side > 0) == (net > 0)] if net else held
+        vol = sum(x.qty for x in same)
+        a.update(net=round(net, 6), open_trades=len(held), avg=sum(x.entry * x.qty for x in same) / vol if vol else None,
+                 price=prices.get(sym), cost=cost, value=(_cents(cost) + _cents(profit)) / 100,
+                 profit=round(profit, 2) if priced else None,
+                 profit_pct=round(profit / cost * 100, 2) if priced and cost else None,
+                 realized=_cents_sum(t.profit for t in trades if t.symbol == sym and t.closed),
+                 bought=round(a["bought"], 6), sold=round(a["sold"], 6),
+                 avg_all=(sum(x.entry * x.qty for x in trades if x.symbol == sym)
+                          / (sum(x.qty for x in trades if x.symbol == sym) or 1)),        # of every trade, open or closed
+                 put_in=sum(_cost(x) for x in trades if x.symbol == sym) / 100,           # every trade's cost
+                 got_back=sum(_cost(x) + _cents(x.profit) for x in trades if x.symbol == sym and x.closed) / 100)
+        a["total"] = (_cents(a["realized"]) + _cents(a["profit"])) / 100   # everything this asset made or lost
+        a["events"].sort(key=lambda e: e.pop("at"), reverse=True)      # the exact time: several can share a second
+    cash = (_cents(s["balance"]) - _cents(s["margin"])) / 100     # the margin is the assets' costs, to the cent
+    classes = []
+    for k, n in CLASSES:
+        mine = sorted((a for a in assets.values() if a["class"] == k),
+                      key=lambda a: (-(a["open_trades"] > 0), -a["value"], a["symbol"]))
+        classes.append({"k": k, "name": n, "assets": mine, "value": _total(mine, "value"), "cost": _total(mine, "cost"),
+                        "profit": _total(mine, "profit"), "realized": _total(mine, "realized"), "total": _total(mine, "total"),
+                        "put_in": _total(mine, "put_in"), "got_back": _total(mine, "got_back")})
+    realized = _cents_sum(t.profit for t in trades if t.closed)
+    invested = _total(classes, "value")                         # the assets' values, to the cent
+    equity = (_cents(cash) + _cents(invested)) / 100
+    floating = _total(classes, "profit")
+    result = (_cents(equity) - _cents(s["deposited"])) / 100
+    check = {"deposited": s["deposited"], "realized": realized, "floating": floating, "equity": equity,
+             "cash": cash, "invested": invested, "assets_value": invested, "assets_total": _total(classes, "total")}
+    check["ok"] = (_cents(s["deposited"]) + _cents(realized) + _cents(floating) == _cents(equity)   # in whole cents
+                   and _cents(check["assets_total"]) == _cents(result)
+                   and all(a["profit"] is not None for c in classes for a in c["assets"]))
+    deposits = [{"uid": str(d.uid), "t": int(d.at.timestamp()), "amount": d.amount, "kind": d.kind} for d in acc.deposits.all()]
+    return {"currency": CURRENCY, "equity": equity, "cash": cash, "balance": s["balance"], "invested": invested,
+            "deposited": s["deposited"], "result": result,
+            "result_pct": round(result / s["deposited"] * 100, 2) if s["deposited"] else None,
+            "floating": floating, "realized": realized, "check": check,
+            "classes": classes, "deposits": deposits}

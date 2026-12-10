@@ -278,6 +278,115 @@ class PaperTests(TradingBase):
         a = r.json()["account"]
         self.assertEqual((a["balance"], a["equity"], a["margin"], a["open"], a["won"], a["result"]), (10030, 10030, 0, [], 1, 30))
 
+    def test_the_wallet(self):
+        self.px["BTC-USD"] = (50000.0, "USD")
+        self.post("order/", {"symbol": "NVDA", "side": 1, "qty": 10})            # 1,000
+        self.post("order/", {"symbol": "NVDA", "side": 1, "qty": 10})            # 1,000 more
+        self.post("order/", {"symbol": "BTC-USD", "side": 1, "qty": 0.1})        # 5,000
+        first = self.acc()["open"][-1]["id"]                                     # the first NVDA buy
+        self.px["NVDA"] = (110.0, "USD")
+        self.post("close/", {"id": first})                                       # +100 realised
+        self.px["BTC-USD"] = (45000.0, "USD")                                    # -500 open
+        r = self.c.get("/api/trading/wallet/", **H)
+        self.assertEqual(r.status_code, 200, r.content)
+        w = r.json()
+        self.assertEqual((w["cash"], w["realized"], w["floating"], w["equity"]), (4100, 100, -400, 9700))
+        self.assertEqual(w["cash"] + w["invested"], w["equity"])
+        cls = {c["k"]: c for c in w["classes"]}
+        nvda, btc = cls["stock"]["assets"][0], cls["crypto"]["assets"][0]
+        self.assertEqual((nvda["net"], nvda["value"], nvda["profit"], nvda["realized"], nvda["trades"]), (10, 1100, 100, 100, 2))
+        self.assertEqual([e["act"] for e in nvda["events"]], ["Sell", "Buy", "Buy"])   # newest first: the close, two buys
+        self.assertEqual((btc["value"], btc["profit_pct"]), (4500, -10))
+        self.assertEqual((cls["crypto"]["value"], cls["currency"]["assets"]), (4500, []))
+        self.assertEqual(w["deposits"][0]["kind"], "start")
+        # the numbers add up: money put in + realised + open profit = total = cash + invested
+        c = w["check"]
+        self.assertTrue(c["ok"], c)
+        self.assertEqual((c["deposited"], c["realized"], c["floating"], c["equity"]), (10000, 100, -400, 9700))
+        self.assertEqual((c["assets_value"], c["assets_total"]), (w["invested"], w["result"]))
+        self.assertEqual((cls["stock"]["cost"], cls["stock"]["value"], cls["stock"]["realized"], cls["stock"]["total"]), (1000, 1100, 100, 200))
+        self.assertEqual((nvda["cost"], nvda["total"], nvda["bought"], nvda["sold"], nvda["closed"]), (1000, 200, 20, 10, 1))
+        self.assertEqual(btc["total"], -500)
+        # every transaction has its own UUID; a trade's opening and closing share the trade's
+        ids = [e["uid"] for a in (nvda, btc) for e in a["events"]] + [d["uid"] for d in w["deposits"]]
+        self.assertEqual(len(ids), 5)
+        self.assertEqual(len(set(ids)), 5)
+        self.assertTrue(all(len(i) == 36 for i in ids))
+        close, opening = nvda["events"][0], next(e for e in nvda["events"] if e["open"] and e["trade"] == nvda["events"][0]["trade"])
+        self.assertNotEqual(close["uid"], opening["uid"])
+        self.assertEqual(close["trade"], opening["uid"])
+        self.assertEqual(self.c.get("/api/trading/wallet/").status_code, 403)    # the panel only
+
+    def test_every_total_adds_up_to_the_cent(self):
+        cents = lambda x: round(x * 100)
+        self.px["NVDA"] = (33.3337, "USD")
+        self.px["AMD"] = (12.3456, "USD")
+        for sym, q in (("NVDA", 3.33), ("NVDA", 1.17), ("AMD", 7.77), ("AMD", 2.01)):
+            self.post("order/", {"symbol": sym, "side": 1, "qty": q})
+        self.post("close/", {"id": self.acc()["open"][-1]["id"]})
+        self.px["NVDA"], self.px["AMD"] = (34.4449, "USD"), (11.1111, "USD")
+        w = self.c.get("/api/trading/wallet/", **H).json()
+        stock = w["classes"][0]
+        self.assertEqual(sum(cents(a["value"]) for a in stock["assets"]), cents(stock["value"]))
+        self.assertEqual(sum(cents(a["total"]) for a in stock["assets"]), cents(stock["total"]))
+        self.assertEqual(sum(cents(c["value"]) for c in w["classes"]), cents(w["invested"]))
+        self.assertEqual(cents(w["cash"]) + cents(w["invested"]), cents(w["equity"]))
+        self.assertEqual(cents(w["deposited"]) + cents(w["realized"]) + cents(w["floating"]), cents(w["equity"]))
+        self.assertEqual(sum(cents(c["total"]) for c in w["classes"]), cents(w["result"]))
+        for row in stock["assets"] + [stock]:          # got back + value now - put in = total profit, to the cent
+            self.assertEqual(cents(row["got_back"]) + cents(row["value"]) - cents(row["put_in"]), cents(row["total"]), row.get("symbol"))
+        self.assertEqual(w["equity"], self.acc()["equity"])                     # the same as the Markets account bar
+        self.assertTrue(w["check"]["ok"])
+
+    def test_the_order_of_the_trades_cannot_move_a_cent(self):
+        """These three costs add to 6348.755: in one order floats round it up, in another down."""
+        import itertools
+        from types import SimpleNamespace
+        from . import paper
+        trades = [SimpleNamespace(symbol="X", entry=e, qty=1, fx_entry=1) for e in (918.748, 1393.682, 4036.325, 0.005, 1.115)]
+        got = {paper._margin_by_symbol(list(o))["X"] for o in itertools.permutations(trades)}
+        self.assertEqual(len(got), 1)
+
+    def test_price_alerts(self):
+        r = self.post("alerts/", {"symbol": "nvda", "side": "buy", "price": 95, "note": "Lower band", "price_then": 100})
+        self.assertEqual(r.status_code, 200, r.content)
+        a = r.json()["active"][0]
+        self.assertEqual((a["symbol"], a["side"], a["price"], a["note"], a["price_then"], a["fired"]), ("NVDA", "buy", 95, "Lower band", 100, None))
+        self.assertEqual(len(a["uid"]), 36)
+        # a buy alert goes below the price now, a sell alert above it
+        self.assertEqual(self.post("alerts/", {"symbol": "NVDA", "side": "buy", "price": 105, "price_then": 100}).status_code, 400)
+        self.assertEqual(self.post("alerts/", {"symbol": "NVDA", "side": "sell", "price": 90, "price_then": 100}).status_code, 400)
+        self.assertEqual(self.post("alerts/", {"symbol": "NVDA", "side": "hold", "price": 90}).status_code, 400)
+        self.assertEqual(self.post("alerts/", {"symbol": "NVDA", "side": "sell", "price": -1}).status_code, 400)
+        sell = self.post("alerts/", {"symbol": "NVDA", "side": "sell", "price": 110}).json()["active"]
+        self.assertEqual(len(sell), 2)
+        # it fires only when the price has reached it, and only once
+        self.assertEqual(self.post("alerts/fire/", {"uid": a["uid"], "price": 96}).status_code, 400)
+        r = self.post("alerts/fire/", {"uid": a["uid"], "price": 94.5}).json()
+        self.assertTrue(r["show"])
+        self.assertEqual((r["alert"]["fired_price"], r["alert"]["price"]), (94.5, 95))
+        self.assertFalse(self.post("alerts/fire/", {"uid": a["uid"], "price": 94}).json()["show"])     # another tab
+        lst = self.c.get("/api/trading/alerts/", **H).json()
+        self.assertEqual(([x["side"] for x in lst["active"]], [x["uid"] for x in lst["fired"]]), (["sell"], [a["uid"]]))
+        # delete; somebody else's alert or a bad ID is not found
+        self.assertEqual(self.post("alerts/delete/", {"uid": "not-a-uuid"}).status_code, 400)
+        self.assertEqual(self.post("alerts/delete/", {"uid": lst["active"][0]["uid"]}).json()["active"], [])
+        self.assertEqual(self.c.get("/api/trading/alerts/").status_code, 403)     # the panel only
+
+    def test_a_closed_asset_still_shows_its_price(self):
+        self.post("order/", {"symbol": "NVDA", "side": 1, "qty": 10})
+        self.post("close/", {"id": self.acc()["open"][0]["id"]})
+        w = self.c.get("/api/trading/wallet/", **H).json()
+        nvda = w["classes"][0]["assets"][0]
+        self.assertEqual((nvda["open_trades"], nvda["price"], nvda["value"], nvda["cost"], nvda["total"]), (0, 100, 0, 0, 0))
+        self.assertEqual((nvda["put_in"], nvda["got_back"], nvda["avg_all"]), (1000, 1000, 100))   # what was traded still shows
+        self.assertTrue(w["check"]["ok"])
+
+    def test_asset_classes(self):
+        from . import paper
+        self.assertEqual([paper.asset_class(s) for s in ("NVDA", "PETR4.SA", "BTC-USD", "EURUSD=X", "GC=F", "^GSPC")],
+                         ["stock", "stock", "crypto", "currency", "commodity", "index"])
+
     def test_a_sell_gains_when_the_price_falls(self):
         self.post("order/", {"symbol": "NVDA", "side": -1, "qty": 5})
         self.px["NVDA"] = (90.0, "USD")

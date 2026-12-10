@@ -1,4 +1,5 @@
 import re
+import uuid
 
 from django.conf import settings
 from django.core.validators import MaxValueValidator, MinValueValidator, RegexValidator
@@ -685,6 +686,8 @@ class PaperTrade(models.Model):
     exit = models.FloatField(null=True, blank=True)
     profit = models.FloatField(null=True, blank=True)     # in US dollars, when closed
     why = models.CharField(max_length=16, blank=True)     # Closed, Stop loss, Take profit, Stop out, Reset
+    uid = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)           # the opening transaction
+    close_uid = models.UUIDField(null=True, blank=True, unique=True, editable=False)  # the closing one
 
     class Meta:
         ordering = ["-opened"]
@@ -696,6 +699,26 @@ class PaperDeposit(models.Model):
     amount = models.FloatField()
     kind = models.CharField(max_length=8, default="deposit")   # start, deposit, reset
     at = models.DateTimeField(auto_now_add=True)
+    uid = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
 
     class Meta:
         ordering = ["-at"]
+
+
+class PriceAlert(models.Model):
+    """A price the Markets tab watches for (deck/alerts.py): a buy alert fires when the price falls to it
+    or below, a sell alert when it rises to it or above. It fires once; the panel shows a window."""
+    SIDES = [("buy", "Buy"), ("sell", "Sell")]
+    uid = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="price_alerts")
+    symbol = models.CharField(max_length=20)
+    side = models.CharField(max_length=4, choices=SIDES)
+    price = models.FloatField()
+    note = models.CharField(max_length=80, blank=True)       # why: "Lower Bollinger band", the user's words
+    price_then = models.FloatField(null=True, blank=True)    # the price when it was set
+    created = models.DateTimeField(auto_now_add=True)
+    fired_at = models.DateTimeField(null=True, blank=True)
+    fired_price = models.FloatField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created"]

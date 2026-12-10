@@ -514,6 +514,168 @@
   .mkt-chart-wrap { position: relative; flex: 1; min-height: 0; margin: 0 6px 6px; border-radius: 8px; overflow: hidden; }
   /* Watch: the live candles alone (no indicators, tools, signal or trading) */
   .mkt.mkt-watching { grid-template-columns: 250px minmax(0, 1fr); }
+  .mkt-watching #mktFc { display: none !important; }
+  .mkt-fc { margin-left: auto; border-color: rgba(79,140,255,.5) !important; color: #9cc0ff !important; }
+  .mkt-wl { margin-left: auto; } .mkt-wl + .mkt-fc { margin-left: 0; }
+  .mkt-al { margin-left: auto; } .mkt-al + .mkt-wl { margin-left: 0; } .mkt-al b { color: #f5b942; }
+  /* ---- price alerts: the alerts window and the window when one fires ---- */
+  .mkt-overlay { position: fixed; inset: 0; z-index: 1060; background: rgba(0,0,0,.55); display: flex; align-items: center; justify-content: center; padding: 16px; }
+  .mkt-dialog { background: var(--bg1); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; width: min(760px, 100%);
+                max-height: calc(100vh - 32px); overflow-y: auto; box-shadow: 0 18px 50px rgba(0,0,0,.6); }
+  .mkt-dialog .up { color: #26c281; } .mkt-dialog .down { color: #ef5350; } .mkt-dialog .r { text-align: right; }
+  .mkt-fire-h { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+  .mkt-fire-h > i { font-size: 22px; color: #f5b942; } .mkt-fire-h small { display: block; font-size: 11px; color: var(--bs-secondary-color); } .mkt-fire-h b { font-size: 17px; }
+  .mkt-fire { width: min(460px, 100%); border-width: 2px; animation: mktFireIn .25s ease-out; }
+  .mkt-fire.buy { border-color: rgba(38,194,129,.6); } .mkt-fire.sell { border-color: rgba(239,83,80,.6); }
+  .mkt-fire-big { font-size: 22px; font-weight: 800; margin: 2px 0 8px; }
+  .mkt-fire p { margin-bottom: 6px; } .mkt-fire-b { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  @keyframes mktFireIn { from { transform: scale(.92); opacity: 0; } to { transform: none; opacity: 1; } }
+  .mkt-al-forms { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 8px; }
+  .mkt-al-f { background: var(--bg2); border: 1px solid var(--line); border-radius: 10px; padding: 10px; }
+  .mkt-al-f.up { border-left: 3px solid #26c281; } .mkt-al-f.down { border-left: 3px solid #ef5350; }
+  .mkt-al-f label { font-size: 13px; font-weight: 600; margin-bottom: 6px; color: inherit; }
+  .mkt-al-row { display: flex; gap: 6px; } .mkt-al-row input { min-width: 0; flex: 1; background: var(--bg1); border: 1px solid var(--line); border-radius: 6px; color: inherit; padding: 3px 8px; font-size: 13px; }
+  .mkt-al-row input[name=price] { flex: 0 0 110px; }
+  .mkt-al-s { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; } .mkt-al-s .mkt-chip { font-weight: 500; color: #c9c9d1; } .mkt-al-s b { color: #fff; }
+  .mkt-al-sym { border: 0; background: none; color: inherit; font-weight: 700; padding: 0; } .mkt-al-sym:hover { text-decoration: underline; }
+  @media (max-width: 700px) { .mkt-al-forms { grid-template-columns: 1fr; } }
+  /* hover cards: an indicator explained; a candle pattern explained, with its day's market and news */
+  .mkt-ptip, .mkt-icard { background: rgba(14,14,16,.97); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px;
+                          font-size: 12.5px; line-height: 1.45; box-shadow: 0 10px 30px rgba(0,0,0,.5); }
+  .mkt-ptip { position: absolute; z-index: 6; width: 330px; max-height: calc(100% - 8px); overflow: auto; pointer-events: none; }
+  .mkt-ptip.pinned { pointer-events: auto; border-color: #3a3a41; }
+  .mkt-icard { position: fixed; z-index: 1060; width: 340px; }
+  .mkt-icard h6 { margin: 0 0 6px; font-size: 14px; }
+  .mkt-ptip p, .mkt-icard p { margin: 0 0 6px; }
+  .mkt-ptip-h { display: flex; gap: 8px; align-items: baseline; margin-bottom: 6px; } .mkt-ptip-h b { font-size: 14px; }
+  .mkt-ptip-x { margin-left: auto; background: none; border: 0; color: #a9a9b2; font-size: 18px; line-height: 1; }
+  .mkt-ptip-k { font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: #8b8b93; margin: 6px 0 2px; }
+  .mkt-ptip-n { display: block; color: inherit; text-decoration: none; margin: 3px 0; } .mkt-ptip-n:hover { text-decoration: underline; }
+  .mkt-ptip-s { display: inline-block; margin-top: 6px; }
+  .mkt-refs { display: flex; flex-direction: column; gap: 3px; margin-top: 6px; font-size: 12px; }
+  .mkt-ptip .up { color: #26a69a; } .mkt-ptip .down { color: #ef5350; }
+  /* ---- News section (under the chart window) ---- */
+  .mkt-feed { margin-top: 10px; background: var(--bg2); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
+  .nf-h { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; justify-content: space-between; }
+  .nf-title { display: flex; align-items: center; font-size: 14px; }
+  .nf-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .nf-check { display: inline-flex; gap: 6px; align-items: center; font-size: 12px; color: #a9a9b2; cursor: pointer; }
+  .nf-syms { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 4px; }
+  .nf-syms small { opacity: .7; margin-left: 2px; }
+  .nf-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-left: 3px; }
+  .nf-dot.up { background: #26c281; } .nf-dot.down { background: #ef5350; }
+  .nf-item { display: grid; grid-template-columns: 54px minmax(0, 1fr) auto; gap: 4px 12px; align-items: center; padding: 8px 4px; border-bottom: 1px solid var(--line); }
+  .nf-when { font-size: 12px; color: var(--bs-secondary-color); white-space: nowrap; }
+  .nf-link { color: inherit; text-decoration: none; font-size: 13.5px; } .nf-link:hover { text-decoration: underline; }
+  .nf-meta { display: flex; gap: 10px; font-size: 11.5px; margin-top: 2px; }
+  .nf-mood { font-weight: 600; color: #a9a9b2; } .nf-mood.up { color: #26c281; } .nf-mood.down { color: #ef5350; }
+  .nf-tags { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; max-width: 380px; }
+  .nf-tag { position: relative; display: inline-flex; align-items: center; gap: 5px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg1);
+            color: #c9c9d1; font-size: 12px; padding: 2px 8px; white-space: nowrap; }
+  .nf-tag.up { border-color: rgba(38,194,129,.45); } .nf-tag.up i, .nf-tag.up > span { color: #26c281; }
+  .nf-tag.down { border-color: rgba(239,83,80,.45); } .nf-tag.down i, .nf-tag.down > span { color: #ef5350; }
+  .nf-tag.feed { border-style: dashed; opacity: .8; }
+  .nf-tag:hover { background: var(--bg3); }
+  .nf-pop { display: none; position: absolute; right: 0; top: calc(100% + 6px); z-index: 30; min-width: 260px; max-width: 340px; white-space: normal;
+            flex-direction: column; gap: 3px; text-align: left; padding: 8px 10px; border-radius: 8px; background: #1d1d21; border: 1px solid var(--line);
+            color: #d6d6dc !important; font-size: 12px; box-shadow: 0 8px 24px rgba(0,0,0,.45); }
+  .nf-tag:hover .nf-pop { display: flex; }
+  .nf-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px; margin-top: 8px; }
+  @media (max-width: 760px) { .nf-item { grid-template-columns: 44px minmax(0, 1fr); } .nf-tags { grid-column: 1 / -1; justify-content: flex-start; max-width: none; } }
+  /* ---- Wallet window ---- */
+  #wlModal .modal-content { background: var(--bg1); }
+  .wl { display: flex; flex-direction: column; gap: 12px; }
+  .wl .r { text-align: right; } .wl .up { color: #26c281; } .wl .down { color: #ef5350; }
+  .wl-hero { display: flex; gap: 14px; flex-wrap: wrap; align-items: stretch; }
+  .wl-total { display: flex; flex-direction: column; justify-content: center; padding: 10px 18px; background: var(--bg2); border: 1px solid var(--line); border-radius: 10px; min-width: 220px; }
+  .wl-total span, .wl-tile span { font-size: 12px; color: var(--bs-secondary-color); }
+  .wl-total b { font-size: 30px; line-height: 1.15; } .wl-total small { color: var(--bs-secondary-color); }
+  .wl-tiles { flex: 1; display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; }
+  .wl-tile { display: flex; flex-direction: column; padding: 8px 12px; background: var(--bg2); border: 1px solid var(--line); border-radius: 10px; }
+  .wl-tile b { font-size: 17px; } .wl-tile small { font-size: 12px; }
+  .wl-bar { display: flex; gap: 2px; height: 14px; border-radius: 4px; overflow: hidden; background: var(--bg2); }
+  .wl-bar i { display: block; flex-basis: 0; min-width: 3px; }
+  .wl-legend { display: flex; flex-wrap: wrap; gap: 4px 18px; margin-top: 8px; font-size: 13px; }
+  .wl-legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .wl-legend i, .wl-sec-h i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; }
+  .wl-legend small { color: var(--bs-secondary-color); }
+  .wl-sec { background: var(--bg2); border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; }
+  .wl-sec-h { display: flex; align-items: center; gap: 8px; padding: 2px 0 6px; font-size: 14px; }
+  .wl-t { width: 100%; font-size: 13px; border-collapse: collapse; }
+  .wl-t th { font-weight: 600; font-size: 11px; color: var(--bs-secondary-color); padding: 4px 6px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  .wl-t td { padding: 5px 6px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  .wl-t small { font-size: 11px; }
+  .wl-row { cursor: pointer; } .wl-row:hover, .wl-row.on { background: rgba(255,255,255,.03); }
+  .wl-row .mkt-x { visibility: visible; }
+  .wl-hist > td { padding: 4px 0 10px 22px; background: rgba(0,0,0,.15); }
+  .wl-hist .wl-t td { border-bottom-color: rgba(255,255,255,.04); }
+  .wl-act { font-weight: 700; } .wl-empty { padding: 24px; text-align: center; }
+  .wl-dep { max-width: 640px; }
+  .wl-check { display: flex; flex-direction: column; gap: 4px; padding: 8px 12px; border: 1px dashed var(--line); border-radius: 10px; font-size: 13px; }
+  .wl-check > div { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 6px; }
+  .wl-check span { color: var(--bs-secondary-color); } .wl-check i { font-style: normal; color: #6b6b74; font-weight: 700; }
+  .wl-check small { color: var(--bs-secondary-color); } .wl-ok { font-size: 12px; } .wl-ok span { color: inherit !important; }
+  .wl-sec-n { display: inline-flex; align-items: baseline; gap: 6px; font-size: 13px; } .wl-sec-n > span, .wl-sec-n small { color: var(--bs-secondary-color); }
+  .wl-t tfoot td { font-weight: 700; border-top: 1px solid rgba(255,255,255,.12); border-bottom: 0; }
+  .wl-id { border: 0; background: rgba(255,255,255,.05); color: #a9a9b2; border-radius: 4px; padding: 0 5px; font: 11px ui-monospace, SFMono-Regular, Consolas, monospace; }
+  .wl-id:hover { color: #fff; background: rgba(255,255,255,.1); }
+  .wl-hsum { display: flex; flex-wrap: wrap; gap: 4px 8px; font-size: 12px; padding: 2px 6px 6px; } .wl-hsum span { color: var(--bs-secondary-color); }
+  .wl-hsum b + span { margin-left: 8px; }
+  /* ---- Forecast window ---- */
+  #fcModal .modal-content { background: var(--bg1); }
+  .fc-wrap { display: flex; flex-direction: column; gap: 10px; }
+  .fc-msg { padding: 30px; text-align: center; }
+  .fc-build { max-width: 560px; margin: 40px auto; }
+  .fc-bar { height: 6px; border-radius: 3px; background: var(--bg3); overflow: hidden; }
+  .fc-bar i { display: block; height: 100%; background: rgb(79,140,255); transition: width .4s; }
+  .fc-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .fc-warn { font-size: 13px; padding: 8px 12px; border-radius: 8px; background: rgba(245,185,66,.08); border: 1px solid rgba(245,185,66,.3); color: #e9d6a8; }
+  .fc-h { margin: 8px 0 2px; font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--bs-secondary-color); }
+  .fc-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+  .fc-card { background: var(--bg2); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; }
+  .fc-k { font-size: 13px; color: var(--bs-secondary-color); }
+  .fc-p { font-size: 30px; font-weight: 700; line-height: 1.1; } .fc-p small { font-size: 13px; font-weight: 400; margin-left: 6px; color: var(--bs-secondary-color); }
+  .fc-p.up, .fc-wrap .up { color: #26a69a; } .fc-p.down, .fc-wrap .down { color: #ef5350; }
+  .fc-meter { height: 4px; border-radius: 2px; background: rgba(239,83,80,.5); margin: 6px 0 8px; overflow: hidden; }
+  .fc-meter i { display: block; height: 100%; background: #26a69a; border-right: 2px solid var(--bg2); }
+  .fc-sk { font-size: 12px; padding: 2px 8px; border-radius: 10px; cursor: help; }
+  .fc-sk0 { background: var(--bg3); color: #b5b5bd; } .fc-sk1 { background: rgba(245,185,66,.15); color: #f5c96a; } .fc-sk2 { background: rgba(38,166,154,.18); color: #5fd3c6; }
+  .fc-dl { display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; font-size: 13px; margin: 8px 0 0; }
+  .fc-dl dt { font-weight: 400; color: var(--bs-secondary-color); } .fc-dl dd { margin: 0; text-align: right; }
+  .fc-src dd { text-align: left; }
+  .fc-drv { font-size: 12px; margin-top: 8px; display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+  .fc-drv span:not(.muted) { background: var(--bg3); border-radius: 6px; padding: 1px 6px; }
+  .fc-sim { background: var(--bg2); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; }
+  .fc-ctl { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; margin-bottom: 10px; }
+  .fc-ctl label { display: flex; align-items: center; gap: 6px; font-size: 13px; } .fc-ctl select { width: auto; max-width: 380px; }
+  .fc-tg { display: flex; align-items: center; gap: 6px; font-size: 13px; }
+  .fc-tg input { width: 64px; background: var(--bg1); border: 1px solid var(--line); color: inherit; border-radius: 6px; padding: 2px 6px; }
+  .fc-sim-grid { display: grid; grid-template-columns: minmax(0, 1fr) 250px; gap: 14px; }
+  .fc-fan-wrap { position: relative; } .fc-fan { width: 100%; height: 260px; display: block; }
+  .fc-fan .fc-grid { stroke: var(--line); stroke-width: 1; } .fc-fan .fc-ax { fill: #8b8b93; font-size: 11px; }
+  .fc-fan .fc-now { stroke: #55555c; stroke-dasharray: 3 3; } .fc-fan .fc-cross { stroke: #8b8b93; }
+  .fc-fan .fc-med { fill: none; stroke: rgb(110,168,255); stroke-width: 2; } .fc-fan .fc-hist { fill: none; stroke: #e6e6e6; stroke-width: 2; }
+  .fc-fan .fc-tgl { stroke: #f5b942; stroke-width: 1.5; stroke-dasharray: 6 4; } .fc-fan .fc-tgt-t { fill: #f5b942; }
+  .fc-tip { position: absolute; background: var(--bg0); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; font-size: 12px; pointer-events: none; min-width: 170px; }
+  .fc-legend { display: flex; flex-wrap: wrap; gap: 12px; font-size: 12px; color: var(--bs-secondary-color); margin-top: 4px; }
+  .fc-legend i { display: inline-block; width: 14px; height: 8px; margin-right: 5px; vertical-align: 0; border-radius: 2px; }
+  .fc-legend .l-hist { background: #e6e6e6; height: 2px; vertical-align: 3px; } .fc-legend .l-med { background: rgb(110,168,255); height: 2px; vertical-align: 3px; }
+  .fc-legend .l-50 { background: rgba(79,140,255,.48); } .fc-legend .l-90 { background: rgba(79,140,255,.16); }
+  .fc-legend .l-tg { border-top: 2px dashed #f5b942; height: 0; vertical-align: 3px; }
+  .fc-stats { display: flex; flex-direction: column; gap: 6px; }
+  .fc-stats div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 8px; font-size: 13px; border-bottom: 1px solid var(--line); padding-bottom: 5px; }
+  .fc-stats b { font-size: 15px; } .fc-stats small { flex-basis: 100%; color: var(--bs-secondary-color); font-size: 11px; }
+  .fc-tgt span { color: #f5c96a; }
+  .fc-past summary { font-size: 13px; cursor: pointer; margin-top: 6px; } .fc-past div { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; margin-top: 4px; }
+  .fc-cols { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 14px; }
+  .fc-chips { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 4px; }
+  .fc-chip { font-size: 12px; padding: 2px 8px; border-radius: 10px; background: var(--bg3); }
+  .fc-z2 { background: rgba(245,185,66,.15); color: #f5c96a; } .fc-z3 { background: rgba(239,83,80,.18); color: #f38b89; } .fc-z0 { opacity: .55; }
+  .fc-heads { display: flex; flex-direction: column; gap: 2px; }
+  .fc-head-i { display: grid; grid-template-columns: 70px minmax(0, 1fr); gap: 0 8px; padding: 5px 6px; border-radius: 6px; color: inherit; text-decoration: none; font-size: 13px; }
+  .fc-head-i:hover { background: var(--bg2); color: inherit; } .fc-head-i .small { grid-column: 2; }
+  .fc-mood { font-size: 11px; color: #9a9aa3; padding-top: 2px; }
+  @media (max-width: 992px) { .fc-cards, .fc-cols, .fc-sim-grid { grid-template-columns: 1fr; } }
   .mkt-watching .mkt-inds, .mkt-watching .mkt-tools, .mkt-watching .mkt-term, .mkt-watching .mkt-side, .mkt-watching #mktType { display: none !important; }
   .mkt-mode button.on { background: var(--acc); color: #000; }
   .mkt-chart { position: absolute; inset: 0; }
@@ -1363,6 +1525,7 @@
         <li><button class="dropdown-item" data-mkt-help="markets"><i class="bi bi-graph-up-arrow me-2"></i>Markets: start here</button></li>
         <li><button class="dropdown-item" data-mkt-help="mkt-risk"><i class="bi bi-shield-check me-2"></i>How to trade with less risk</button></li>
         <li><button class="dropdown-item" data-mkt-help="mkt-account"><i class="bi bi-wallet2 me-2"></i>The paper account</button></li>
+        <li><button class="dropdown-item" data-mkt-help="mkt-forecast"><i class="bi bi-cpu me-2"></i>Forecasts: what the model can and cannot do</button></li>
       </ul>
     </div>
     <div class="d-flex align-items-center gap-2 d-none" id="tradeOpenBar">
@@ -1392,6 +1555,23 @@
     </form>
   </div></div>
   <div class="mkt d-none" id="mkt"></div>
+  <section class="mkt-feed d-none" id="mktFeed" aria-label="News"></section>
+  <div class="modal fade" id="wlModal" tabindex="-1" aria-labelledby="wlTitle" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-scrollable modal-fullscreen-lg-down"><div class="modal-content">
+      <div class="modal-header"><h5 class="modal-title" id="wlTitle"><i class="bi bi-wallet2 me-2" style="color:var(--acc)"></i>Wallet</h5>
+        <span class="ms-3 small muted">Your paper account: what you hold and every buy and sell</span>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button></div>
+      <div class="modal-body" id="wlBody"></div>
+    </div></div>
+  </div>
+  <div class="modal fade" id="fcModal" tabindex="-1" aria-labelledby="fcTitle" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-scrollable modal-fullscreen-lg-down"><div class="modal-content">
+      <div class="modal-header"><h5 class="modal-title" id="fcTitle"><i class="bi bi-cpu me-2" style="color:var(--acc)"></i>Forecast</h5>
+        <span class="ms-3 small muted">On this PC only: a model trained on the stock's own history, its reports and the news</span>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button></div>
+      <div class="modal-body" id="fcBody"></div>
+    </div></div>
+  </div>
 </div>{% endif %}
 
 <!-- ================= WALLPAPERS ================= -->
@@ -4571,9 +4751,41 @@ async function marketsApi(path, opts = {}) {          // what markets.js calls: 
 function openMarkets() {
   if (!hasTrading()) return;
   if (!tradeSt || !tradeSt.open) { tradeRefresh(); return; }
-  if (markets) { markets.resume(); return; }
+  if (markets) { markets.resume(); if (newsFeed) newsFeed.resume(); return; }
   if (!window.Markets) { const s = document.createElement('script'); s.src = '/static/deck/markets.js'; s.onload = openMarkets; document.head.appendChild(s); return; }
-  markets = Markets.mount($('#mkt'), {api: marketsApi, esc, toast, defaults: (device?.stocks || '').split(',').map(x => x.trim()).filter(Boolean)});
+  markets = Markets.mount($('#mkt'), {api: marketsApi, esc, toast, forecast: openForecast, wallet: openWallet, defaults: (device?.stocks || '').split(',').map(x => x.trim()).filter(Boolean)});
+  openNews();
+}
+// the News section under the chart window (static/deck/newsfeed.js): Market Watch's headlines and how each stock moved after them
+let newsFeed = null;
+function openNews() {
+  if (newsFeed || !markets) return;
+  if (!window.NewsFeed) { const s = document.createElement('script'); s.src = '/static/deck/newsfeed.js'; s.onload = openNews; document.head.appendChild(s); return; }
+  newsFeed = NewsFeed.mount($('#mktFeed'), {api: marketsApi, esc, symbols: () => markets.watchList(),
+    open: sym => { markets.open(sym); $('#mkt').scrollIntoView({behavior: 'smooth', block: 'start'}); }});
+}
+// the Forecast window (static/deck/forecast.js): a stock's model, scenarios and news; on this PC only
+let fc = null, fcModal = null;
+function openForecast(symbol) {
+  if (!window.Forecast) { const s = document.createElement('script'); s.src = '/static/deck/forecast.js'; s.onload = () => openForecast(symbol); document.head.appendChild(s); return; }
+  if (!fcModal) {
+    fcModal = new bootstrap.Modal('#fcModal');
+    $('#fcModal').addEventListener('hidden.bs.modal', () => { if (fc) fc.close(); });
+  }
+  if (fc && fc.sym === symbol) fc.resume();
+  else { if (fc) fc.close(); fc = Forecast.open($('#fcBody'), {api: marketsApi, esc, toast, symbol}); fc.sym = symbol; }
+  fcModal.show();
+}
+// the Wallet window (static/deck/wallet.js): the paper account by asset, with every buy and sell
+let wl = null, wlModal = null;
+function openWallet() {
+  if (!window.Wallet) { const s = document.createElement('script'); s.src = '/static/deck/wallet.js'; s.onload = openWallet; document.head.appendChild(s); return; }
+  if (!wlModal) {
+    wlModal = new bootstrap.Modal('#wlModal');
+    $('#wlModal').addEventListener('hidden.bs.modal', () => { if (wl) { wl.close(); wl = null; } });
+  }
+  if (!wl) wl = Wallet.open($('#wlBody'), {api: marketsApi, esc, toast, chart: sym => { wlModal.hide(); if (markets) markets.open(sym); }});
+  wlModal.show();
 }
 let tradeOnline = null;
 function tradeDeck(online) {                         // from the lock poll: offline closes Trading (the server says so)
@@ -4590,6 +4802,7 @@ async function tradeRefresh() {
   const st = tradeSt, open = st.open;
   $('#tradeGate').classList.toggle('d-none', open);
   $('#mkt').classList.toggle('d-none', !open);
+  $('#mktFeed').classList.toggle('d-none', !open);
   $('#tradeOpenBar').classList.toggle('d-none', !open);
   if (open) { tradeLeft = st.open_s; if (tradeShown()) openMarkets(); return; }
   if (markets) markets.pause();
@@ -4912,6 +5125,25 @@ const HELP = [
     <p>Use Replay on past days and the paper account for weeks before you think about real money. Real money feels different: start small if you ever do.</p>
     ${tip('Leverage (borrowed money) multiplies the losses as much as the profits. This simulator has none, and many real accounts do.')}
     <p class="muted small">This guide teaches risk control with paper money. It is not financial advice.</p>`},
+  {id:'mkt-forecast', group:'mkt', icon:'bi-cpu', title:'Forecasts: what the model can and cannot do', sum:'Chance of a rise, skill, scenarios, targets.', body: `
+    <p class="lead">Forecast, in the chart's bar, trains a model on one stock: decades of its daily prices, the S&P 500 and the fear index, the company's reports and the world's news. It all runs on this PC; nothing runs on the deck.</p>
+    <h5 class="mt-3">What you see</h5>
+    <dl class="help-terms">
+      <dt>Chance of a higher price</dt><dd>After 1 week, 1 month and 3 months. When the model has no skill, it is simply how often the stock rose over that time in its history.</dd>
+      <dt>Right in testing</dt><dd>The model is tested walk-forward: trained on the past, then tested on years it never saw. This is how often it picked the right side.</dd>
+      <dt>History alone</dt><dd>How often simply saying the stock goes up was right over the same years. The model is worth something only above this number.</dd>
+      <dt>AUC</dt><dd>0.5 is a coin flip. For prices, 0.55 is already rare.</dd>
+      <dt>Live record</dt><dd>Every forecast is written down and checked when its time has passed: the only score that counts in the end.</dd>
+      <dt>Scenarios</dt><dd>Thousands of possible paths built from the stock's real days. A scenario such as a market crash or war in the news replays how the stock moved the month after each time it happened before.</dd>
+      <dt>Target</dt><dd>The chance of reaching 2x, 10x or your own multiple within the time chosen, next to how often the stock really did it in its history.</dd>
+    </dl>
+    <h5 class="mt-3">Read it honestly</h5>
+    <ul><li>Most of the time the model shows no skill. That is normal: prices already contain what the news says.</li>
+    <li>A 10x is very rare. Plan with the middle and the bad case, not with the good one.</li>
+    <li>A past boom is not a forecast: the scenarios use the market's long-run trend, not the stock's best years.</li>
+    <li>The model learns again every 6 hours while you follow the stock, and the world news fills in slowly in the background.</li></ul>
+    ${tip('Combine it with the risk rules: a stop loss and 1% risk per trade still decide how long you stay in the game.')}
+    <p class="muted small">Forecasts are statistics on past data, not financial advice.</p>`},
 ];
 HELP.forEach(h => { if (!h.body.includes('<h3')) h.body = `<h3 class="mb-2"><i class="bi ${h.icon} me-2" style="color:var(--acc)"></i>${h.title}</h3>` + h.body; });
 

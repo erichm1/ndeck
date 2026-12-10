@@ -1,7 +1,7 @@
 from django.urls import include, path
 from rest_framework.routers import DefaultRouter
 
-from . import auth_views, icon_helper, remote, user_profile, vault_views, version_report, views, trading_views
+from . import auth_views, icon_helper, remote, user_profile, vault_views, version_report, views, trading_views, forecast_views
 
 router = DefaultRouter()
 router.register("devices", views.DeviceViewSet)
@@ -60,10 +60,21 @@ urlpatterns = [
     path("api/trading/unlock/", vault_views.trading_unlock),
     path("api/trading/lock/", vault_views.trading_lock),
     path("api/trading/account/", trading_views.account),
+    path("api/trading/wallet/", trading_views.wallet),
+    path("api/trading/alerts/", trading_views.alerts),
+    path("api/trading/alerts/delete/", trading_views.alert_delete),
+    path("api/trading/alerts/fire/", trading_views.alert_fire),
     path("api/trading/order/", trading_views.order),
     path("api/trading/close/", trading_views.close),
     path("api/trading/deposit/", trading_views.deposit),
     path("api/trading/reset/", trading_views.reset),
+    # Forecasts of the Markets tab (deck/forecast): web panel only, behind the Trading lock
+    path("api/forecast/", forecast_views.forecast),
+    path("api/forecast/retrain/", forecast_views.retrain),
+    path("api/forecast/simulate/", forecast_views.simulate),
+    path("api/forecast/news/", forecast_views.news),
+    path("api/forecast/context/", forecast_views.context),
+    path("api/forecast/feed/", forecast_views.feed),
     path("api/board/markets/", trading_views.board_markets),
     path("api/board/markets/order/", trading_views.board_order),
     path("api/board/markets/close/", trading_views.board_close),

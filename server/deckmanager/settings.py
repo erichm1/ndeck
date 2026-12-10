@@ -136,6 +136,8 @@ STATIC_URL = 'static/'
 # Uploaded button images (converted to deck icons with Pillow)
 MEDIA_URL = 'media/'
 MEDIA_ROOT = BASE_DIR / 'media'
+# Markets forecasts (deck/forecast): downloaded history, news and the trained models; personal, not committed
+FORECAST_DIR = BASE_DIR / 'forecast_data'
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
