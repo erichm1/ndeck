@@ -855,7 +855,7 @@
       <li class="nav-item" role="presentation"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabDevice" type="button" role="tab" title="Device  (Alt+8)" aria-keyshortcuts="Alt+8"><i class="bi bi-cpu"></i><span class="lbl">Device</span></button></li>
       <li class="nav-item" role="presentation"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabLogs" type="button" role="tab" title="Logs  (Alt+9)" aria-keyshortcuts="Alt+9"><i class="bi bi-journal-text"></i><span class="lbl">Logs</span></button></li>
       <li class="nav-group" role="presentation" aria-hidden="true">Tools</li>
-      {% if user.is_staff and on_pc %}<li class="nav-item" role="presentation"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabMarkets" type="button" role="tab" title="Markets: charts, live prices, signals and a trading simulator (admins)"><i class="bi bi-graph-up-arrow"></i><span class="lbl">Markets</span></button></li>{% endif %}
+      {% if user.is_staff and on_pc %}<li class="nav-item d-none" role="presentation" id="marketsNav"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabMarkets" type="button" role="tab" title="Markets: charts, live prices, signals and a trading simulator (admins)"><i class="bi bi-graph-up-arrow"></i><span class="lbl">Markets</span></button></li>{% endif %}
       {% if user.is_staff and on_pc %}<li class="nav-item d-none" role="presentation" id="vaultNav"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabVault" type="button" role="tab" title="Vault: passwords, opened with a code from your deck (admins)"><i class="bi bi-shield-lock"></i><span class="lbl">Vault</span></button></li>{% endif %}
       <li class="nav-ink" id="navInk" aria-hidden="true"></li>
     </ul>
@@ -4577,7 +4577,10 @@ function openMarkets() {
 }
 let tradeOnline = null;
 function tradeDeck(online) {                         // from the lock poll: offline closes Trading (the server says so)
-  if (!hasTrading() || online === tradeOnline) return;
+  if (!hasTrading()) return;
+  $('#marketsNav').classList.toggle('d-none', !online);   // like the Vault: the tab shows while the deck is online
+  if (!online && tradeShown()) showTab('#tabKeys');
+  if (online === tradeOnline) return;
   tradeOnline = online;
   if (tradeShown() || !online) tradeRefresh();
 }
@@ -4914,7 +4917,7 @@ HELP.forEach(h => { if (!h.body.includes('<h3')) h.body = `<h3 class="mb-2"><i c
 
 // the help center's sections; Markets articles only where the Markets tab exists (admins, on the PC)
 const HELP_GROUPS = [['', 'NDeck'], ['mkt', 'Markets & trading']];
-const helpItems = () => HELP.filter(h => h.group !== 'mkt' || document.getElementById('tabMarkets'));
+const helpItems = () => HELP.filter(h => h.group !== 'mkt' || ($('#marketsNav') && !$('#marketsNav').classList.contains('d-none')));   // with the tab
 let helpModal = null, helpCur = null;
 function renderHelpList(q = '') {
   q = q.trim().toLowerCase();
