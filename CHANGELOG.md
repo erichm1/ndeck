@@ -4,6 +4,13 @@ All notable changes to NDeck. The project follows [Semantic Versioning](https://
 New entries are written by the Release workflow (`tools/release.py`) from the commit messages on `main` (see [CONTRIBUTING.md](CONTRIBUTING.md)).
 The manager's version tracker shows this file.
 
+## [6.1.0](https://github.com/erichm1/ndeck/compare/v6.0.0...v6.1.0) (2026-12-10)
+
+
+### Features
+
+* paper trading account, Markets on the deck, SD card support ([5102cf2](https://github.com/erichm1/ndeck/commit/5102cf256203367fe23464a8367f5fa998ae06cf))
+
 ## [6.0.0](https://github.com/erichm1/ndeck/compare/v5.9.0...v6.0.0) (2026-12-10)
 
 

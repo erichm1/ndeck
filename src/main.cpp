@@ -33,7 +33,7 @@
 #include "fonts_hd.h"     // anti-aliased Noto Sans for the HD theme (tools/make_vlw.py)
 #include "wifi_config.h"
 
-#define FW_VERSION "6.0.0"  // x-release-please-version (set by the release; see CONTRIBUTING.md)
+#define FW_VERSION "6.1.0"  // x-release-please-version (set by the release; see CONTRIBUTING.md)
 
 // ---------------- Pins (CYD) ----------------
 #define XPT_IRQ   36
