@@ -4,6 +4,13 @@ All notable changes to NDeck. The project follows [Semantic Versioning](https://
 New entries are written by the Release workflow (`tools/release.py`) from the commit messages on `main` (see [CONTRIBUTING.md](CONTRIBUTING.md)).
 The manager's version tracker shows this file.
 
+## [5.8.0](https://github.com/erichm1/ndeck/compare/v5.7.0...v5.8.0) (2026-12-10)
+
+
+### Features
+
+* smooth deck drawing, icon helper, profile photo, logo export ([4bd9440](https://github.com/erichm1/ndeck/commit/4bd9440e4bc46f3ca3b194fd369356b306563051))
+
 ## [5.7.0](https://github.com/erichm1/ndeck/compare/v5.6.1...v5.7.0) (2026-12-09)
 
 
