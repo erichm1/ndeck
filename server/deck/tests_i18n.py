@@ -19,7 +19,7 @@ PAGE = HERE / "templates" / "deck" / "index.html"
 
 class SourceTests(SimpleTestCase):
     def test_every_row_is_complete_and_keeps_its_tokens(self):
-        self.assertEqual(build.problems(build.load_rows()), [])
+        self.assertEqual(build.problems(build.load_rows(), build.load_more()), [])
 
     def test_the_generated_language_files_match_the_sources(self):
         """Editing deck/i18n/sources/*.txt without running build.py leaves the browser on stale text."""
@@ -52,9 +52,9 @@ class SourceTests(SimpleTestCase):
                     break
         self.assertEqual(missing, [])
 
-    def test_no_english_left_in_ja_and_zh(self):
+    def test_no_english_left_in_ja_zh_ru_and_ar(self):
         tables = build.tables(build.load_rows())
-        for lang in ("ja", "zh"):
+        for lang in ("ja", "zh", "ru", "ar"):
             same = [en for en, tr in tables[lang].items() if en == tr and len(en) > 20]
             self.assertEqual(same, [], f"{lang}: long phrases left in English")
 

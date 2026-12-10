@@ -35,7 +35,7 @@ def settings_of(user):
 
 class SettingsSerializer(serializers.ModelSerializer):
     avatar_color = serializers.RegexField(r"^#[0-9a-fA-F]{6}$")
-    language = serializers.ChoiceField(choices=["", "en", "pt-BR", "es", "fr", "de", "it", "ja", "zh"],
+    language = serializers.ChoiceField(choices=["", "en", "pt-BR", "es", "fr", "de", "it", "ja", "zh", "ru", "ar"],
                                        required=False, allow_blank=True)
 
     class Meta:

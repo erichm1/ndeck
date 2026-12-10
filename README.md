@@ -93,7 +93,7 @@ Both are released together under one version. See [Releases and versions](#relea
 | **Audio player** | Cover, song, artist and progress from any Windows player (Spotify, Deezer, Apple Music, browsers…), with media controls on the deck and in the web page. A purple neon note in the deck's top bar while music plays. |
 | **Claude Code view** | Tokens today, this week and this month, 5-hour, daily and weekly gauges, your plan and the model in use, read locally from Claude Code's logs. |
 | **Version tracker** | A firmware badge that turns amber when the deck needs flashing, and every release's notes, read from [CHANGELOG.md](CHANGELOG.md). |
-| **Version & UI report** | One PDF comparing every release: each one's firmware compiled (flash and RAM), its web panel run and photographed, and what changed. Built from the version tracker; it only ever adds the new releases. |
+| **Version & UI report** | One PDF comparing every release: each one's firmware compiled (flash and RAM), its web panel run and photographed, and what changed. Built from the version tracker, in the panel's language; it only ever adds the new releases. |
 | **Optimize** | Faster syncs: up to 4 chosen pages, a compact config, every new icon compressed in one upload, and no upload when the deck already has the config. E-ink only, with a pink neon **P** on the deck's bar. |
 | **Vault** *(premium, admins)* | A password vault in the web panel: logins, passwords, cards, WiFi, servers and notes, encrypted on your PC. It opens only with a code shown on the deck, and the deck shows a green neon locker while it is open. **Launch** opens a login's site and types its username and password for you. |
 | **Profile & settings** | Your account (email, profile photo, avatar colour, password), panel preferences (language, start tab, time format), security (Vault idle time, Vault Launch, other sessions, recent logins) and which notifications pop up. |
@@ -375,7 +375,9 @@ To add a page, append another `{ "Name", { ...12 buttons... } }` block. Use `EMP
 
 ## Languages (web panel)
 
-The web panel comes in English, Portuguese, Spanish, French, German, Italian, Japanese and Chinese. Pick one with the flag in the top bar, left of **Help**. The choice is kept per browser. The deck's own screens stay in English.
+The web panel comes in English, Portuguese, Spanish, French, German, Italian, Japanese, Chinese, Russian and Arabic. Pick one with the flag in the top bar, left of **Help**. The choice is kept per browser. The deck's own screens stay in English.
+
+In Arabic the whole panel, the login pages and the remote are laid out right to left (Bootstrap's RTL stylesheet, loaded by `i18n.js`).
 
 Every tab, dialog, help page, the tour, the login pages and the remote are translated, and dates and times follow the chosen language. What you type stays as you wrote it: key labels (also those of the page templates), page and profile names, stock names and music titles.
 
@@ -384,8 +386,12 @@ Every tab, dialog, help page, the tour, the login pages and the remote are trans
   ```text
   Pages || Páginas || Páginas || Pages || Seiten || Pagine || ページ || 页面
   ```
+  and the same English to the file of the same name in `server/deck/i18n/sources_ru_ar/`, with Russian and Arabic:
+  ```text
+  Pages || Страницы || الصفحات
+  ```
   Values go in as tokens: `Page {1} of {2}: {3}` matches `Page 3 of 7: Media`. Keep a sentence in one text node, or it is translated in pieces.
-- Then run `python deck/i18n/build.py` and `python manage.py test deck.tests_i18n` from `server/`. The tests fail if a generated file is out of date or a phrase is no longer on the page. Set `NODE` to run the engine tests if `node` isn't on your PATH.
+- Then run `python deck/i18n/build.py` and `python manage.py test deck.tests_i18n` from `server/`. The build lists any phrase that is missing a Russian or Arabic row; the tests fail if a generated file is out of date or a phrase is no longer on the page. Set `NODE` to run the engine tests if `node` isn't on your PATH.
 
 ---
 
@@ -701,10 +707,11 @@ the dialog and on the deck's screen for **30 seconds**, then fades away on both.
 A PDF that compares every release of NDeck: what it changed in the web panel and on the deck, its firmware's compiled size (flash and static RAM), the size of its code and tests, and screenshots of its web panel (the Keys tab with the deck preview, every other tab, the sign-in page and the phone views). Admins open it from the **version tracker** (click the version badge) on the PC: **Build report**, with a progress bar and the step it is on.
 
 - **Only new releases are added.** Each release (git tag) is processed once and kept in `reports/cache/`; a build handles only the releases that are not there yet, then rebuilds the one PDF, `reports/NDeck-versions-UI-report.pdf`. With nothing new the button says **Up to date**. Two builds never run at once.
+- **In the panel's language.** The PDF is made in the language the panel shows (`reports/NDeck-versions-UI-report.<lang>.pdf`; English keeps the plain name), right to left in Arabic. A language that has no PDF yet only needs the PDF step (a few seconds); when new releases are added, every language that already has a PDF is rebuilt too. The report's own text is in `tools/version_report/i18n/<lang>.json` (`ui`, by id, and the release notes under `notes`); the changelog and commit messages are quoted from git in English, and say so.
 - **What a new release costs:** its firmware is compiled (about 3 minutes) and, if its manager code changed, its web panel is run on a throwaway database and photographed (about 2 minutes). Releases with the same manager code share screenshots.
 - **Safe:** each release is extracted with `git archive` into `reports/work/` (your working copy and branches are never touched) and built with a placeholder `.env`: no real WiFi password, API key or secret goes into these builds or the old managers. `reports/` is never committed.
-- **Needs** Chrome or Edge (for the screenshots and the PDF) and Playwright (`pip install -r requirements.txt`). From a terminal: `env\Scripts\python tools\version_report\run.py`.
-- **Notes per release** are written by hand in `tools/version_report/notes.json`; a release that is not there gets notes from its changelog and commit messages.
+- **Needs** Chrome or Edge (for the screenshots and the PDF) and Playwright (`pip install -r requirements.txt`). From a terminal: `env\Scripts\python tools\version_report\run.py` (add `--lang ru`, for example, for another language).
+- **Notes per release** are written by hand in `tools/version_report/notes.json`, and translated in each `i18n/<lang>.json` (`deck.tests_report` checks that every language has every note); a release that is not there gets notes from its changelog and commit messages, in English.
 
 ## Optional PC companion over USB (older alternative to program buttons)
 
@@ -729,7 +736,7 @@ The manager's API lives at `/api/` (Django REST Framework). The Django admin is 
 | `/api/macros/` | Recorded macros |
 | `/api/password/` | `POST {"length": 8..14}`: a [random password](#password-generator) for the page and the deck (this PC, needs `X-NDeck-Panel: 1`) |
 | `/api/vault/…` | The [Vault](#vault-passwords-admins-only): state, the deck code, entries, [Launch](#vault-launch-open-a-site-and-log-in) (admins, this PC, open Vault) |
-| `/api/report/…` | The [version & UI report](#version--ui-report): `GET` what is in it and the progress, `POST build/` add the new releases, `GET pdf/` the PDF (admins, this PC) |
+| `/api/report/…` | The [version & UI report](#version--ui-report): `GET` what is in it and the progress, `POST build/` add the new releases, `GET pdf/` the PDF; each takes `?lang=` (admins, this PC) |
 | `/api/me/…` | [Profile & settings](#profile--settings): account, preferences, password, other sessions (this PC) |
 | `/api/wallpaper-presets/…` | [Wallpaper presets](#wallpaper-presets): list, previews, add one to your wallpapers |
 | `/api/optimize-pages/` | The [Optimize](#optimize-faster-syncs) list: up to 4 pages, in deck order |

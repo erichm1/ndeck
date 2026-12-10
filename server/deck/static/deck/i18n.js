@@ -27,6 +27,8 @@
     { code: 'it',    flag: 'it', name: 'Italian',    native: 'Italiano',  locale: 'it-IT' },
     { code: 'ja',    flag: 'ja', name: 'Japanese',   native: '日本語',     locale: 'ja-JP' },
     { code: 'zh',    flag: 'zh', name: 'Chinese',    native: '中文',       locale: 'zh-CN' },
+    { code: 'ru',    flag: 'ru', name: 'Russian',    native: 'Русский',   locale: 'ru-RU' },
+    { code: 'ar',    flag: 'ar', name: 'Arabic',     native: 'العربية',   locale: 'ar', rtl: true },
   ];
   /* The flags as small SVGs (30 x 20): Windows has no flag emoji, it shows the letters "US", "BR". */
   function star(cx, cy, r, rot) {
@@ -57,6 +59,8 @@
     'de': '<rect width="30" height="20" fill="#ffce00"/><rect width="30" height="6.67" fill="#000"/><rect y="6.67" width="30" height="6.67" fill="#dd0000"/>',
     'it': '<rect width="30" height="20" fill="#fff"/><rect width="10" height="20" fill="#009246"/><rect x="20" width="10" height="20" fill="#ce2b37"/>',
     'ja': '<rect width="30" height="20" fill="#fff"/><circle cx="15" cy="10" r="6" fill="#bc002d"/>',
+    'ru': '<rect width="30" height="20" fill="#fff"/><rect y="6.67" width="30" height="6.67" fill="#0039a6"/><rect y="13.33" width="30" height="6.67" fill="#d52b1e"/>',
+    'ar': '<rect width="30" height="20" fill="#006c35"/><path d="M8 8.2h14M9 8.9h12" stroke="#fff" stroke-width=".9"/><path d="M8.5 12.6h12" stroke="#fff" stroke-width=".8"/><path d="M19.5 12.1l1.6.5-1.6.5" fill="#fff"/>',
     'zh': '<rect width="30" height="20" fill="#ee1c25"/>' + star(5, 5, 3) + star(10, 2, 1, 0.9) + star(12, 4, 1, 0.5) + star(12, 7, 1, 0) + star(10, 9, 1, -0.5),
   };
   function flagSvg(code) {
@@ -82,6 +86,17 @@
 
   function entry(code) { return LANGS.filter(function (l) { return l.code === code; })[0] || LANGS[0]; }
   function getLang() { try { return localStorage.getItem(K_LANG) || 'en'; } catch (e) { return 'en'; } }
+
+  /* Arabic reads right to left: the page is mirrored at once (this script runs in <head>, after the
+     stylesheets), with Bootstrap's own right-to-left stylesheet. */
+  var RTL_CSS = 'https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.rtl.min.css';
+  var RTL_SRI = 'sha384-PJsj/BTMqILvmcej7ulplguok8ag4xFTPryRq8xevL7eBYSmpXKcbNVuy+P0RMgq';
+  (function rtl() {
+    if (!entry(getLang()).rtl) return;
+    document.documentElement.setAttribute('dir', 'rtl');
+    var links = document.querySelectorAll('link[rel="stylesheet"][href*="bootstrap.min.css"]');
+    Array.prototype.forEach.call(links, function (l) { l.integrity = RTL_SRI; l.href = RTL_CSS; });
+  }());
 
   /* ── phrase tables ─────────────────────────────────────────────────────── */
   function install(dict) {

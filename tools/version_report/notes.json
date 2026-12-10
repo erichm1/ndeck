@@ -239,5 +239,32 @@
    "The sign-in page says when another account keeps the deck unlocked."
   ],
   "deck": []
+ },
+ "v5.7.0": {
+  "kind": "feature",
+  "summary": "The Version & UI report, a sync tile and app icons on the deck.",
+  "web": [
+   "Version tracker: admins build this report from the PC, with a progress bar; a build adds only the releases that are not in it yet.",
+   "App icons for the browser tab and the phone's home screen."
+  ],
+  "deck": [
+   "A yellow tile with a black sync icon in the top bar while a sync arrives.",
+   "The apps tile shows a desktop, a phone or a plug instead of D / P / B; the panel's preview draws the same.",
+   "Lock changes reach the deck one at a time with the newest state, so the phone's tile no longer comes late."
+  ]
+ },
+ "v5.8.0": {
+  "kind": "feature",
+  "summary": "Smooth drawing on the deck, the icon helper and the profile photo.",
+  "web": [
+   "Key editor: an icon helper suggests icons from the key's shortcut, media key, label and program, with icon categories.",
+   "Profile & settings: a profile photo on every avatar.",
+   "The NDeck logo as the panel's icon, and as PNG files for buttons and shortcuts."
+  ],
+  "deck": [
+   "Every theme, the top bar and the logo are drawn anti-aliased; each key is put together off screen, so nothing blinks on syncs or presses.",
+   "Smooth Noto Sans text on every screen; the About cards use the small font.",
+   "The player's elapsed and total times show again."
+  ]
  }
 }

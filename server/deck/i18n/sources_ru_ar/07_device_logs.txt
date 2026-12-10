@@ -1,0 +1,170 @@
+# Russian and Arabic for sources/07_device_logs.txt
+# en || ru || ar
+Status || Состояние || الحالة
+Not loaded yet. || Ещё не загружено. || لم يُحمّل بعد.
+Maintenance || Обслуживание || الصيانة
+Replace the pages with the firmware's built-in keys (src/buttons.h) || Заменить страницы встроенными клавишами прошивки (src/buttons.h) || استبدال الصفحات بالمفاتيح المدمجة في البرنامج الثابت (src/buttons.h)
+Import built-in keys || Импорт встроенных клавиш || استيراد المفاتيح المدمجة
+The deck forgets the synced keys || Дека забывает синхронизированные клавиши || ينسى الجهاز المفاتيح المتزامنة
+Deck: use built-in keys || Дека: встроенные клавиши || الجهاز: استخدام المفاتيح المدمجة
+The deck forgets its WiFi and Bluetooth pairings and restarts in setup mode || Дека забывает WiFi и сопряжения Bluetooth и перезапускается в режиме настройки || ينسى الجهاز شبكة WiFi واقترانات Bluetooth ويعيد التشغيل في وضع الإعداد
+Reset network || Сбросить сеть || إعادة تعيين الشبكة
+Plays the screens the deck shows while its firmware is updated over USB. Nothing is written. || Показывает экраны, которые дека выводит при обновлении прошивки по USB. Ничего не записывается. || يعرض الشاشات التي يظهرها الجهاز أثناء تحديث برنامجه الثابت عبر USB. لا يُكتب شيء.
+Test update screens || Проверить экраны обновления || اختبار شاشات التحديث
+Connection || Подключение || الاتصال
+Host / IP || Хост / IP || المضيف / IP
+(shown in the deck's settings) || (показан в настройках деки) || (معروض في إعدادات الجهاز)
+API key || Ключ API || مفتاح API
+in .env) || в .env) || في .env)
+Address of this PC for the deck || Адрес этого ПК для деки || عنوان هذا الكمبيوتر للجهاز
+(blank = automatic) || (пусто = автоматически) || (فارغ = تلقائي)
+New device || Новое устройство || جهاز جديد
+New deck || Новая дека || جهاز جديد
+Deck WiFi || WiFi деки || WiFi الجهاز
+Network (2.4 GHz) || Сеть (2,4 ГГц) || الشبكة (2.4 غيغاهرتز)
+Password || Пароль || كلمة المرور
+Send to the deck (it restarts) || Отправить на деку (она перезапустится) || الإرسال إلى الجهاز (سيُعاد تشغيله)
+Device saved || Устройство сохранено || تم حفظ الجهاز
+Make the deck forget the synced keys and show its built-in ones? || Заставить деку забыть синхронизированные клавиши и показать встроенные? || جعل الجهاز ينسى المفاتيح المتزامنة ويعرض المدمجة؟
+The deck uses its built-in keys || Дека использует встроенные клавиши || يستخدم الجهاز مفاتيحه المدمجة
+Replace all pages of this device with the built-in keys from src/buttons.h? || Заменить все страницы этого устройства встроенными клавишами из src/buttons.h? || استبدال كل صفحات هذا الجهاز بالمفاتيح المدمجة من src/buttons.h؟
+Imported the built-in keys || Встроенные клавиши импортированы || تم استيراد المفاتيح المدمجة
+Reset the deck's network? || Сбросить сеть деки? || إعادة تعيين شبكة الجهاز؟
+It forgets your WiFi and leaves it: this manager can't reach it until you set the WiFi again. || Она забудет ваш WiFi и отключится от него: менеджер не сможет связаться с ней, пока вы снова не настроите WiFi. || سينسى شبكة WiFi ويغادرها: لن يتمكن هذا المدير من الوصول إليه حتى تضبط WiFi مجددًا.
+It forgets every Bluetooth pairing: remove NDeck from your PC's Bluetooth settings, then add it again. || Она забудет все сопряжения Bluetooth: удалите NDeck из настроек Bluetooth ПК, затем добавьте снова. || سينسى كل اقترانات Bluetooth: أزل NDeck من إعدادات Bluetooth في الكمبيوتر، ثم أضفه مرة أخرى.
+Then join the WiFi network the deck shows on its screen with a phone, or use Settings > Network on the deck. || Затем подключитесь с телефона к сети WiFi, которую дека показывает на экране, или используйте «Настройки > Сеть» на деке. || ثم انضم بهاتف إلى شبكة WiFi التي يعرضها الجهاز على شاشته، أو استخدم الإعدادات > الشبكة على الجهاز.
+Network reset: the deck is restarting in setup mode || Сеть сброшена: дека перезапускается в режиме настройки || تمت إعادة تعيين الشبكة: يُعاد تشغيل الجهاز في وضع الإعداد
+Watch the deck: "Updating firmware", then "Update complete" (about 10 s) || Смотрите на деку: «Обновление прошивки», затем «Обновление завершено» (около 10 с) || راقب الجهاز: "تحديث البرنامج الثابت"، ثم "اكتمل التحديث" (نحو 10 ث)
+CPU || ЦП || المعالج
+{1} cores @ {2} MHz || ядер: {1} @ {2} МГц || {1} أنوية @ {2} ميغاهرتز
+up {1} h {2} min || работает {1} ч {2} мин || يعمل منذ {1} س {2} د
+Memory || Память || الذاكرة
+{1}% used || занято {1}% || مستخدم {1}%
+{1} free of {2} || свободно {1} из {2} || {1} متاح من {2}
+Storage || Хранилище || التخزين
+not connected || не подключено || غير متصل
+firmware · {1} pages ({2}) || прошивка · страниц: {1} ({2}) || البرنامج الثابت · {1} صفحات ({2})
+Firmware version not known yet: the deck has not answered || Версия прошивки пока неизвестна: дека не ответила || إصدار البرنامج الثابت غير معروف بعد: لم يستجب الجهاز
+Last seen with firmware {1} || Последний раз с прошивкой {1} || آخر ظهور بالبرنامج الثابت {1}
+Last seen with firmware {1} (the deck is offline) || Последний раз с прошивкой {1} (дека не в сети) || آخر ظهور بالبرنامج الثابت {1} (الجهاز غير متصل)
+The deck runs {1}; this project has {2}: click to update it over WiFi || На деке {1}; в этом проекте {2}: нажмите, чтобы обновить по WiFi || يعمل الجهاز بـ {1}؛ وفي هذا المشروع {2}: انقر لتحديثه عبر WiFi
+The deck runs firmware {1}, the latest in this project || На деке прошивка {1}, последняя в этом проекте || يعمل الجهاز بالبرنامج الثابت {1}، الأحدث في هذا المشروع
+The firmware is being updated over WiFi - click for details || Прошивка обновляется по WiFi — нажмите для подробностей || يجري تحديث البرنامج الثابت عبر WiFi - انقر للتفاصيل
+Building the firmware on this PC… || Сборка прошивки на этом ПК… || جارٍ بناء البرنامج الثابت على هذا الكمبيوتر…
+Asking the deck to update… || Запрос обновления у деки… || جارٍ مطالبة الجهاز بالتحديث…
+The deck is downloading it || Дека загружает её || الجهاز يقوم بتنزيله
+The deck is restarting into the new firmware… || Дека перезапускается с новой прошивкой… || يُعاد تشغيل الجهاز بالبرنامج الثابت الجديد…
+Updated || Обновлено || تم التحديث
+The update failed || Обновление не удалось || فشل التحديث
+v{1} → v{2}. The deck shows the progress: don't unplug it. || v{1} → v{2}. Дека показывает ход: не отключайте её. || v{1} ← v{2}. يعرض الجهاز التقدم: لا تفصله.
+v{1} → v{2} · automatic. The deck shows the progress: don't unplug it. || v{1} → v{2} · автоматически. Дека показывает ход: не отключайте её. || v{1} ← v{2} · تلقائي. يعرض الجهاز التقدم: لا تفصله.
+Updates over WiFi need one USB flash first || Для обновлений по WiFi сначала нужна одна прошивка по USB || تحتاج التحديثات عبر WiFi إلى تثبيت أول عبر USB
+It adds the second firmware slot. Plug the deck in and run || Она добавляет второй слот прошивки. Подключите деку и выполните || يضيف خانة البرنامج الثابت الثانية. صِل الجهاز وشغّل
+; your pages, icons and wallpapers stay. || ; ваши страницы, значки и обои сохранятся. || ؛ تبقى صفحاتك وأيقوناتك وخلفياتك.
+{1}. The deck still runs its old firmware. || {1}. Дека всё ещё работает на старой прошивке. || {1}. لا يزال الجهاز يعمل ببرنامجه الثابت القديم.
+v{1} is ready to install || v{1} готова к установке || v{1} جاهز للتثبيت
+The manager builds it from this project (with your .env) and the deck downloads it over WiFi, about 2 minutes. || Менеджер собирает её из этого проекта (с вашим .env), а дека загружает по WiFi — около 2 минут. || يبنيه المدير من هذا المشروع (مع ملف .env الخاص بك) ويقوم الجهاز بتنزيله عبر WiFi، في نحو دقيقتين.
+Up to date || Актуально || محدّث
+New versions are installed automatically. || Новые версии устанавливаются автоматически. || تُثبَّت الإصدارات الجديدة تلقائيًا.
+New versions are installed when you press Update. || Новые версии устанавливаются, когда вы нажимаете «Обновить». || تُثبَّت الإصدارات الجديدة عند الضغط على تحديث.
+Update now || Обновить сейчас || تحديث الآن
+Reinstall || Переустановить || إعادة التثبيت
+Automatic || Автоматически || تلقائي
+When this project has a newer firmware, build it and send it to the deck by itself || Когда в проекте появляется более новая прошивка, собирать её и отправлять на деку самостоятельно || عندما يحتوي هذا المشروع على برنامج ثابت أحدث، ابنه وأرسله إلى الجهاز تلقائيًا
+Firmware update failed: {1} || Ошибка обновления прошивки: {1} || فشل تحديث البرنامج الثابت: {1}
+Firmware updates: automatic || Обновления прошивки: автоматически || تحديثات البرنامج الثابت: تلقائية
+Firmware updates: only when you press Update || Обновления прошивки: только по кнопке «Обновить» || تحديثات البرنامج الثابت: فقط عند الضغط على تحديث
+Version tracker || Отслеживание версий || متتبع الإصدارات
+Updates go over WiFi. Only the first one, which adds the second firmware slot, is by USB: || Обновления идут по WiFi. Только первое, добавляющее второй слот прошивки, — по USB: || تتم التحديثات عبر WiFi. الأول فقط، الذي يضيف خانة البرنامج الثابت الثانية، يكون عبر USB:
+Not known yet || Пока неизвестно || غير معروف بعد
+the deck has not answered || дека не ответила || لم يستجب الجهاز
+it runs the newest firmware || на ней новейшая прошивка || يعمل بأحدث برنامج ثابت
+Update available || Доступно обновление || يتوفر تحديث
+v{1}: update it below || v{1}: обновите ниже || v{1}: حدّثه أدناه
+never seen || не встречалась || لم يُرَ أبدًا
+Newest in this project || Новейшая в этом проекте || الأحدث في هذا المشروع
+on your deck || на вашей деке || على جهازك
+not flashed yet || ещё не прошита || لم يُثبَّت بعد
+ran before || работала раньше || عمل سابقًا
+last seen || последний раз || آخر ظهور
+Compare with the version before || Сравнить с предыдущей версией || المقارنة مع الإصدار السابق
+{1} release (semantic versioning) || выпуск {1} (семантическое версионирование) || إصدار {1} (ترقيم دلالي)
+Show changes for || Показать изменения для || إظهار التغييرات لـ
+What the deck runs || Что работает на деке || ما يشغّله الجهاز
+WiFi is used for || WiFi используется для || يُستخدم WiFi لـ
+Bluetooth is used for || Bluetooth используется для || يُستخدم Bluetooth لـ
+All || Все || الكل
+On the board || На плате || على اللوحة
+Service || Служба || الخدمة
+Link || Связь || الاتصال
+When it runs || Когда работает || متى يعمل
+Runs || Запусков || مرات التشغيل
+Last run || Последний запуск || آخر تشغيل
+never || никогда || أبدًا
+just now || только что || الآن
+{1} s ago || {1} с назад || منذ {1} ث
+{1} min ago || {1} мин назад || منذ {1} د
+{1} h ago || {1} ч назад || منذ {1} س
+refused (key) || отказано (ключ) || مرفوض (المفتاح)
+not active now || сейчас не активно || غير نشط الآن
+paired PC connected || сопряжённый ПК подключён || الكمبيوتر المقترن متصل
+no PC connected || ПК не подключён || لا يوجد كمبيوتر متصل
+macro playing || выполняется макрос || ماكرو قيد التشغيل
+deck up {1} h {2} min · counts since the last restart || дека работает {1} ч {2} мин · счёт с последнего перезапуска || الجهاز يعمل منذ {1} س {2} د · العدّ منذ آخر إعادة تشغيل
+Deck not answering: {1} || Дека не отвечает: {1} || الجهاز لا يستجيب: {1}
+Files || Файлы || الملفات
+Sync logs || Журналы синхронизации || سجلات المزامنة
+Every || Каждая || كل
+(from this page, the admin or the API): each request to the deck, how long it took and why it failed. || (с этой страницы, из админки или API): каждый запрос к деке, сколько он занял и почему не удался. || (من هذه الصفحة أو لوحة الإدارة أو API): كل طلب إلى الجهاز، وكم استغرق، ولماذا فشل.
+Search || Поиск || بحث
+Clear × || Очистить × || مسح ×
+Quick filters: || Быстрые фильтры: || عوامل تصفية سريعة:
+errors · 24h || ошибки · 24 ч || أخطاء · 24 س
+ok · 24h || успешно · 24 ч || ناجح · 24 س
+deck didn't answer || дека не ответила || لم يستجب الجهاز
+status ≥400 || статус ≥400 || الحالة ≥400
+slow >10 s || медленно >10 с || بطيء >10 ث
+icons uploaded || значки загружены || تم رفع الأيقونات
+all · 1h || все · 1 ч || الكل · 1 س
+from the phone || с телефона || من الهاتف
+from the web panel || из веб-панели || من لوحة الويب
+syncs only || только синхронизации || المزامنات فقط
+Query syntax ▾ || Синтаксис запроса ▾ || صيغة الاستعلام ▾
+this device only || только это устройство || هذا الجهاز فقط
+Per page || На странице || لكل صفحة
+Delete the logs shown (this device or all) || Удалить показанные журналы (этого устройства или все) || حذف السجلات المعروضة (هذا الجهاز أو الكل)
+Space-separated terms, AND-combined — quote a value with spaces ( || Термины через пробел, объединяются по И — значение с пробелами берите в кавычки ( || مصطلحات مفصولة بمسافات، تُجمع بـ AND — ضع القيمة التي تحتوي مسافات بين علامتي اقتباس (
+). A bare word searches the error, warning, host, device name and request paths. || ). Отдельное слово ищется в ошибке, предупреждении, хосте, имени устройства и путях запросов. || ). الكلمة المفردة تبحث في الخطأ والتحذير والمضيف واسم الجهاز ومسارات الطلبات.
+last HTTP status the deck answered || последний HTTP-статус ответа деки || آخر حالة HTTP أجاب بها الجهاز
+= it never answered || = она не ответила || = لم يستجب أبدًا
+comparison — also || сравнение — также || مقارنة — أيضًا
+only failed syncs (or || только неудачные синхронизации (или || المزامنات الفاشلة فقط (أو
+substring match on the device's name || совпадение подстроки в имени устройства || مطابقة جزئية لاسم الجهاز
+substring match on the deck's address || совпадение подстроки в адресе деки || مطابقة جزئية لعنوان الجهاز
+who started it: || кто запустил: || من بدأها:
+syncs that made this request to the deck (substring) || синхронизации, отправившие этот запрос деке (подстрока) || المزامنات التي أرسلت هذا الطلب إلى الجهاز (جزء من النص)
+exact log id || точный id журнала || معرّف السجل الدقيق
+duration_ms comparison || сравнение duration_ms || مقارنة duration_ms
+pages, icons, icons uploaded in that sync || страницы, значки, загруженные в этой синхронизации значки || الصفحات والأيقونات والأيقونات المرفوعة في تلك المزامنة
+only syncs from the last hour — also 30m, 2d, 45s || только синхронизации за последний час — также 30m, 2d, 45s || المزامنات من الساعة الأخيرة فقط — أيضًا 30m و2d و45s
+a field of the stored result — dotted paths work, e.g. || поле сохранённого результата — работают пути через точку, напр. || حقل من النتيجة المخزنة — تعمل المسارات المنقوطة، مثل
+Web panel || Веб-панель || لوحة الويب
+Phone || Телефон || الهاتف
+The admin, a script or the manager by itself || Админка, скрипт или сам менеджер || لوحة الإدارة أو برنامج نصي أو المدير نفسه
+no answer || нет ответа || لا استجابة
+Requests to the deck || Запросы к деке || الطلبات إلى الجهاز
+None: it stopped before talking to the deck. || Нет: остановилась до связи с декой. || لا شيء: توقفت قبل التواصل مع الجهاز.
+Result || Результат || النتيجة
+No call to the deck matches this query. || Ни один запрос к деке не соответствует этому запросу. || لا يوجد طلب إلى الجهاز يطابق هذا الاستعلام.
+Nothing yet. Press || Пока ничего. Нажмите || لا شيء بعد. اضغط
+, or a key here or on the phone. || или клавишу здесь или на телефоне. || ، أو مفتاحًا هنا أو على الهاتف.
+Time || Время || الوقت
+Action || Действие || الإجراء
+Client || Клиент || العميل
+Duration || Длительность || المدة
+Icons || Значки || الأيقونات
+Message || Сообщение || الرسالة
+Delete every sync log of {1}? || Удалить все журналы синхронизации {1}? || حذف كل سجلات المزامنة لـ {1}؟
+Delete every sync log of all devices? || Удалить все журналы синхронизации всех устройств? || حذف كل سجلات المزامنة لكل الأجهزة؟
+Deleted {1} logs || Удалено журналов: {1} || تم حذف {1} سجلات
+Called through the manager's API: a script, or the manager by itself || Вызвано через API менеджера: скриптом или самим менеджером || استُدعي عبر API المدير: برنامج نصي، أو المدير نفسه

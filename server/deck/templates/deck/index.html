@@ -2827,7 +2827,9 @@ $('#btnStatus').onclick = () => refreshStatus();
 
 // ---- Version & UI report (admins on this PC; version_report.py, tools/version_report/) ----
 // Build adds only the releases the report lacks, then rebuilds the one PDF; the bar follows the run.
+// The PDF is in the panel's language (one per language): a language without one only builds the PDF.
 let rpTimer = null;
+function rpLang() { return (window.ndeckI18n && ndeckI18n.getLang()) || 'en'; }
 function rpFmtSize(b) { return b > 1e6 ? (b / 1e6).toFixed(1) + ' MB' : Math.round(b / 1e3) + ' KB'; }
 function reportRender(s) {
   const card = $('#rpCard'); if (!card) return;
@@ -2851,19 +2853,20 @@ function reportRender(s) {
   btn.querySelector('i').className = run ? 'bi bi-arrow-repeat spin me-1' : 'bi bi-hammer me-1';
   label.textContent = run ? 'Building…' : s.up_to_date ? 'Up to date' : s.pdf ? 'Add the new releases' : 'Build report';
   $('#rpOpen').classList.toggle('d-none', !s.pdf); $('#rpSave').classList.toggle('d-none', !s.pdf);
+  if (s.pdf) { $('#rpOpen').href = s.pdf.url; $('#rpSave').href = s.pdf.url + (s.pdf.url.includes('?') ? '&' : '?') + 'download=1'; }
   clearTimeout(rpTimer);
   if (run && $('#versionModal').classList.contains('show')) rpTimer = setTimeout(reportLoad, 2000);
 }
 async function reportLoad() {
   if (!$('#rpCard')) return;
-  try { reportRender(await api('/api/report/')); }
+  try { reportRender(await api('/api/report/?lang=' + encodeURIComponent(rpLang()))); }
   catch (e) { $('#rpDoing').textContent = e.message; }
 }
 (() => {
   const b = $('#rpBuild'); if (!b) return;
   b.onclick = async () => {
     b.disabled = true;
-    try { reportRender(await api('/api/report/build/', {method: 'POST'})); }
+    try { reportRender(await api('/api/report/build/?lang=' + encodeURIComponent(rpLang()), {method: 'POST'})); }
     catch (e) { toast(e.message, true); reportLoad(); }
   };
   $('#versionModal').addEventListener('hidden.bs.modal', () => clearTimeout(rpTimer));

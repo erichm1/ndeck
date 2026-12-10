@@ -1,0 +1,44 @@
+# Russian and Arabic for sources/01_shell.txt
+# en || ru || ar
+Build || Создание || الإنشاء
+Screens || Экраны || الشاشات
+System || Система || النظام
+Sections || Разделы || الأقسام
+Profiles || Профили || الملفات الشخصية
+Profile || Профиль || الملف الشخصي
+Keys || Клавиши || المفاتيح
+Macros || Макросы || وحدات الماكرو
+Music || Музыка || الموسيقى
+Clock screen || Экран часов || شاشة الساعة
+Wallpapers || Обои || الخلفيات
+Device || Устройство || الجهاز
+Logs || Журналы || السجلات
+Vault || Хранилище || الخزنة
+{1} (Alt+{2}) || {1} (Alt+{2}) || {1} (Alt+{2})
+Vault: passwords, opened with a code from your deck (admins) || Хранилище: пароли, открывается кодом с вашего деки (администраторы) || الخزنة: كلمات المرور، تُفتح برمز من جهاز NDeck (للمسؤولين)
+Sync to deck || Синхронизировать с декой || مزامنة مع الجهاز
+Send pages, icons and settings to the deck over WiFi || Отправить страницы, значки и настройки на деку по Wi‑Fi || إرسال الصفحات والأيقونات والإعدادات إلى الجهاز عبر WiFi
+You have changes that are not on the deck yet || Есть изменения, которых ещё нет на деке || لديك تغييرات لم تصل إلى الجهاز بعد
+Help center and guided tour (?) || Справочный центр и экскурсия (?) || مركز المساعدة والجولة الإرشادية (?)
+Help || Справка || المساعدة
+Your account || Ваша учётная запись || حسابك
+Logged in as || Вы вошли как || تم تسجيل الدخول باسم
+The deck locks when you log out. || Дека блокируется, когда вы выходите. || يُقفَل الجهاز عند تسجيل خروجك.
+Admin || Администратор || مسؤول
+Log out and lock the deck || Выйти и заблокировать деку || تسجيل الخروج وقفل الجهاز
+The deck right now || Дека сейчас || الجهاز الآن
+NDeck lock: the deck works while you are logged in || Блокировка NDeck: дека работает, пока вы в системе || قفل NDeck: يعمل الجهاز ما دمت مسجّل الدخول
+Deck offline || Дека не в сети || الجهاز غير متصل
+Deck locked || Дека заблокирована || الجهاز مقفل
+Deck unlocked || Дека разблокирована || الجهاز غير مقفل
+NDeck locked || NDeck заблокирована || NDeck مقفل
+NDeck unlocked || NDeck разблокирована || NDeck غير مقفل
+Checking your login… || Проверяем вход… || جارٍ التحقق من تسجيل دخولك…
+seen {1} || видна {1} || شوهد {1}
+deck offline || дека не в сети || الجهاز غير متصل
+Open the player || Открыть плеер || فتح المشغّل
+Previous || Назад || السابق
+Play / pause || Воспроизведение / пауза || تشغيل / إيقاف مؤقت
+Next || Далее || التالي
+Select language || Выбрать язык || اختيار اللغة
+Language of the web panel || Язык веб-панели || لغة لوحة الويب

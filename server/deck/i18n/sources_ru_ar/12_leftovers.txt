@@ -1,0 +1,154 @@
+# Russian and Arabic for sources/12_leftovers.txt
+# en || ru || ar
+- choose a macro - || - выберите макрос - || - اختر ماكرو -
+- none - || - нет - || - لا شيء -
+remove || убрать || إزالة
+active || активно || نشط
+unknown || неизвестно || غير معروف
+offline || не в сети || غير متصل
+{1} · key {2} || {1} · клавиша {2} || {1} · المفتاح {2}
+{1} · key {2} (new) || {1} · клавиша {2} (новая) || {1} · المفتاح {2} (جديد)
+Firmware function || Функция прошивки || دالة البرنامج الثابت
+last HTTP status the deck answered — || последний HTTP-статус ответа деки — || آخر حالة HTTP أجاب بها الجهاز —
+{1} call || {1} обращение || {1} طلب
+{1} calls || обращений: {1} || {1} طلبات
+{1} call matches || совпадает {1} обращение || يطابق {1} طلب
+{1} calls match || совпадает обращений: {1} || تطابق {1} طلبات
+after || после || بعد
+Show it on the deck || Показать на деке || إظهاره على الجهاز
+About NDeck || О NDeck || حول NDeck
+"cannot reach ndeck.local" || «не удаётся связаться с ndeck.local» || "تعذّر الوصول إلى ndeck.local"
+{1} Played {2}. While a macro runs, a red || {1} Воспроизведено {2}. Пока выполняется макрос, красная || {1} تم تشغيل {2}. أثناء تشغيل ماكرو، ينبض حرف
+Next track || Следующий трек || المقطع التالي
+Previous track || Предыдущий трек || المقطع السابق
+Stop || Стоп || إيقاف
+Play pause || Воспроизведение/пауза || تشغيل/إيقاف مؤقت
+Www home || Домашняя страница || الصفحة الرئيسية للويب
+Local machine browser || Проводник || مستعرض الجهاز المحلي
+Calculator || Калькулятор || الآلة الحاسبة
+Www bookmarks || Закладки || الإشارات المرجعية
+Www search || Веб-поиск || بحث الويب
+Www stop || Остановить загрузку || إيقاف الويب
+Www back || Назад в браузере || رجوع في الويب
+Consumer control configuration || Медиапроигрыватель || إعداد التحكم بالوسائط
+Email reader || Почта || قارئ البريد
+idle || простой || خامل
+tokens || токены || رموز
+today || сегодня || اليوم
+5-HOUR BLOCK || 5-ЧАСОВОЙ БЛОК || فترة 5 ساعات
+TODAY || СЕГОДНЯ || اليوم
+7-DAY WINDOW || 7-ДНЕВНОЕ ОКНО || نافذة 7 أيام
+resets {1} || сброс {1} || إعادة التعيين {1}
+{1} replies || ответов: {1} || {1} ردود
+{1} reply || {1} ответ || {1} رد
+{1} session || {1} сеанс || {1} جلسة
+{1} sessions || сеансов: {1} || {1} جلسات
+{1} output · {2} replies || вывод {1} · ответов: {2} || {1} مخرجات · {2} ردود
+{1} output · {2} reply || вывод {1} · {2} ответ || {1} مخرجات · {2} رد
+vs {1} || против {1} || مقابل {1}
+vs {1} ({2}) || против {1} ({2}) || مقابل {1} ({2})
+{1} total · busiest {2} ({3}) · {4} active days || всего {1} · максимум {2} ({3}) · активных дней: {4} || الإجمالي {1} · الأكثر انشغالًا {2} ({3}) · {4} أيام نشطة
+{1} total · busiest {2} ({3}) · {4} active day || всего {1} · максимум {2} ({3}) · {4} активный день || الإجمالي {1} · الأكثر انشغالًا {2} ({3}) · {4} يوم نشط
+{1} total · busiest {2} · {3} active days || всего {1} · максимум {2} · активных дней: {3} || الإجمالي {1} · الأكثر انشغالًا {2} · {3} أيام نشطة
+Tokens per day, last {1} days: total {2}, busiest {3} || Токены за день, последние {1} дн.: всего {2}, максимум {3} || الرموز يوميًا، آخر {1} أيام: الإجمالي {2}، الأكثر انشغالًا {3}
+What the deck will show · mostly {1} · {2} · last reply {3} || Что покажет дека · в основном {1} · {2} · последний ответ {3} || ما سيعرضه الجهاز · غالبًا {1} · {2} · آخر رد {3}
+What the deck will show · mostly {1} · {2} || Что покажет дека · в основном {1} · {2} || ما سيعرضه الجهاز · غالبًا {1} · {2}
+What the deck will show · {1} · last reply {2} || Что покажет дека · {1} · последний ответ {2} || ما سيعرضه الجهاز · {1} · آخر رد {2}
+What the deck will show · {1} || Что покажет дека · {1} || ما سيعرضه الجهاز · {1}
+· paid until {1} || · оплачено до {1} || · مدفوع حتى {1}
+Active || Активен || نشط
+on || вкл || مفعّل
+off || выкл || متوقف
+Claude {1} · {2} · {3} since {4} · extra usage {5} · paid until = next monthly renewal (estimated from the start date) || Claude {1} · {2} · {3} с {4} · доп. использование {5} · оплачено до = следующее ежемесячное продление (оценка по дате начала) || Claude {1} · {2} · {3} منذ {4} · استخدام إضافي {5} · مدفوع حتى = التجديد الشهري التالي (مقدّر من تاريخ البدء)
+Claude {1} · {2} · {3} since {4} · extra usage {5} || Claude {1} · {2} · {3} с {4} · доп. использование {5} || Claude {1} · {2} · {3} منذ {4} · استخدام إضافي {5}
+Claude {1} · {2} · {3} · extra usage {4} || Claude {1} · {2} · {3} · доп. использование {4} || Claude {1} · {2} · {3} · استخدام إضافي {4}
+Gaming tools || Игровые инструменты || أدوات الألعاب
+Coding || Программирование || البرمجة
+Meetings || Встречи || الاجتماعات
+Desktop || Рабочий стол || سطح المكتب
+Office & web || Офис и веб || المكتب والويب
+Heals, potions, spells and runes on F1-F10 (set them in Tibia's hotkey options), stop and logout. || Лечение, зелья, заклинания и руны на F1-F10 (задайте их в настройках горячих клавиш Tibia), стоп и выход. || العلاج والجرعات والتعاويذ والرونات على F1-F10 (اضبطها في خيارات مفاتيح Tibia السريعة)، والإيقاف وتسجيل الخروج.
+Abilities, summoner spells, ward, recall, shop, camera and scoreboard. || Способности, заклинания призывателя, вард, возврат, магазин, камера и таблица счёта. || القدرات، وتعاويذ المستدعي، والحارس، والعودة، والمتجر، والكاميرا، ولوحة النتائج.
+Abilities, item slots, TP scroll, select hero and shop (default Legacy keys). || Способности, слоты предметов, свиток телепорта, выбор героя и магазин (стандартные клавиши Legacy). || القدرات، وخانات العناصر، ولفافة الانتقال، واختيار البطل، والمتجر (مفاتيح Legacy الافتراضية).
+Weapon slots, buy menu, reload, drop, use, last weapon, scoreboard and chat. || Слоты оружия, меню покупки, перезарядка, выбросить, использовать, последнее оружие, таблица счёта и чат. || خانات الأسلحة، وقائمة الشراء، وإعادة التعبئة، والإسقاط، والاستخدام، والسلاح الأخير، ولوحة النتائج، والدردشة.
+Agent abilities, weapons, spike, buy, drop, map and scoreboard. || Способности агента, оружие, спайк, покупка, выбросить, карта и таблица счёта. || قدرات العميل، والأسلحة، والقنبلة، والشراء، والإسقاط، والخريطة، ولوحة النتائج.
+Build pieces, edit, build mode, pickaxe, weapon slots, reload and map. || Элементы строительства, редактирование, режим строительства, кирка, слоты оружия, перезарядка и карта. || قطع البناء، والتحرير، ووضع البناء، والفأس، وخانات الأسلحة، وإعادة التعبئة، والخريطة.
+Inventory, drop, swap hands, chat, commands, debug, camera, screenshot and more. || Инвентарь, выбросить, сменить руку, чат, команды, отладка, камера, снимок экрана и другое. || المخزون، والإسقاط، وتبديل اليدين، والدردشة، والأوامر، والتصحيح، والكاميرا، ولقطة الشاشة، والمزيد.
+Vehicle, weapon wheel, cover, phone, interaction menu, horn and camera. || Транспорт, колесо оружия, укрытие, телефон, меню взаимодействия, гудок и камера. || المركبة، وعجلة الأسلحة، والاحتماء، والهاتف، وقائمة التفاعل، والبوق، والكاميرا.
+Tactical, ultimate, weapons, heals, grenade, melee, inventory and map. || Тактическая способность, ультимейт, оружие, лечение, граната, ближний бой, инвентарь и карта. || التكتيكي، والقدرة القصوى، والأسلحة، والعلاج، والقنبلة، والقتال القريب، والمخزون، والخريطة.
+Weapon slots, throwables, reload, interact, inventory, map, fire mode and stances. || Слоты оружия, метательное, перезарядка, взаимодействие, инвентарь, карта, режим огня и стойки. || خانات الأسلحة، والمقذوفات، وإعادة التعبئة، والتفاعل، والمخزون، والخريطة، ووضع الإطلاق، والوضعيات.
+Action bar 1-6 and the main windows: map, bags, character, spellbook, talents, quests. || Панель действий 1-6 и основные окна: карта, сумки, персонаж, книга заклинаний, таланты, задания. || شريط الإجراءات 1-6 والنوافذ الرئيسية: الخريطة، والحقائب، والشخصية، وكتاب التعاويذ، والمواهب، والمهام.
+Xbox Game Bar capture, Discord mute, Steam overlay, volume and Task Manager: for any game. || Запись Xbox Game Bar, отключение звука в Discord, оверлей Steam, громкость и диспетчер задач: для любой игры. || التقاط Xbox Game Bar، وكتم Discord، وواجهة Steam، والصوت، ومدير المهام: لأي لعبة.
+VS Code: command palette, quick open, terminal, find, go to definition, rename, format, run, Git. || VS Code: палитра команд, быстрое открытие, терминал, поиск, перейти к определению, переименование, форматирование, запуск, Git. || VS Code: لوحة الأوامر، والفتح السريع، والطرفية، والبحث، والانتقال إلى التعريف، وإعادة التسمية، والتنسيق، والتشغيل، وGit.
+Zoom: mute, camera, share, raise hand, chat, people, record, gallery, volume and leave. || Zoom: микрофон, камера, демонстрация, поднять руку, чат, участники, запись, галерея, громкость и выход. || Zoom: كتم الصوت، والكاميرا، والمشاركة، ورفع اليد، والدردشة، والأشخاص، والتسجيل، والمعرض، والصوت، والمغادرة.
+Show desktop, task view, snap windows, Explorer, snip, clipboard history, virtual desktops, lock. || Показать рабочий стол, представление задач, прикрепление окон, Проводник, ножницы, журнал буфера обмена, виртуальные рабочие столы, блокировка. || إظهار سطح المكتب، وعرض المهام، وترتيب النوافذ، والمستكشف، والقص، وسجل الحافظة، وأسطح المكتب الافتراضية، والقفل.
+GNOME / Ubuntu: desktop, overview, snap windows, Files, screenshot, terminal, workspaces, lock. || GNOME / Ubuntu: рабочий стол, обзор, прикрепление окон, Файлы, снимок экрана, терминал, рабочие пространства, блокировка. || GNOME / Ubuntu: سطح المكتب، والنظرة العامة، وترتيب النوافذ، والملفات، ولقطة الشاشة، والطرفية، ومساحات العمل، والقفل.
+Copy, paste, cut, undo, redo, find, save, and browser tabs (new, close, reopen). || Копировать, вставить, вырезать, отменить, повторить, найти, сохранить и вкладки браузера (новая, закрыть, открыть снова). || النسخ، واللصق، والقص، والتراجع، والإعادة، والبحث، والحفظ، وعلامات تبويب المتصفح (جديدة، إغلاق، إعادة فتح).
+: {1} || : {1} || : {1}
+Deck API (HTTP server) || API деки (HTTP-сервер) || واجهة API للجهاز (خادم HTTP)
+Setup web page || Веб-страница настройки || صفحة ويب الإعداد
+Name on the network (mDNS) || Имя в сети (mDNS) || الاسم على الشبكة (mDNS)
+Clock time (NTP) || Время часов (NTP) || وقت الساعة (NTP)
+Weather || Погода || الطقس
+Stock prices || Цены акций || أسعار الأسهم
+Claude Code usage || Использование Claude Code || استخدام Claude Code
+Deck lock || Блокировка деки || قفل الجهاز
+Album cover || Обложка альбома || غلاف الألبوم
+Open programs || Открытие программ || فتح البرامج
+Player buttons without Bluetooth || Кнопки проигрывателя без Bluetooth || أزرار المشغل دون Bluetooth
+Keyboard shortcuts & hold keys || Сочетания клавиш и удерживаемые клавиши || اختصارات لوحة المفاتيح ومفاتيح الضغط المستمر
+Media keys || Медиаклавиши || مفاتيح الوسائط
+Touch screen || Сенсорный экран || شاشة اللمس
+USB serial commands || Последовательные команды USB || أوامر USB التسلسلية
+Receives the pages, keys and icons when you press Sync to deck, and answers the status shown in this tab. || Принимает страницы, клавиши и значки при нажатии «Синхронизировать с декой» и отвечает на запрос состояния, показанного на этой вкладке. || يستقبل الصفحات والمفاتيح والأيقونات عند الضغط على مزامنة مع الجهاز، ويجيب بالحالة المعروضة في هذا التبويب.
+This manager → deck, port 80 || Этот менеджер → дека, порт 80 || هذا المدير ← الجهاز، المنفذ 80
+When the manager calls it (sync, status every 15 s, remote press) || Когда менеджер обращается к ней (синхронизация, состояние каждые 15 с, удалённое нажатие) || عندما يستدعيه المدير (المزامنة، والحالة كل 15 ث، والضغط عن بُعد)
+Lets you choose the deck's WiFi network, or see its address. || Позволяет выбрать сеть WiFi деки или узнать её адрес. || يتيح لك اختيار شبكة WiFi للجهاز، أو رؤية عنوانه.
+Browser → deck || Браузер → дека || المتصفح ← الجهاز
+When you open http://ndeck.local in a browser || Когда вы открываете http://ndeck.local в браузере || عند فتح http://ndeck.local في المتصفح
+Makes the deck reachable as ndeck.local, so you don't need its IP address. || Делает деку доступной как ndeck.local, чтобы не нужен был её IP-адрес. || يجعل الجهاز قابلًا للوصول باسم ndeck.local، فلا تحتاج إلى عنوان IP الخاص به.
+Local network || Локальная сеть || الشبكة المحلية
+Once, after WiFi connects || Один раз, после подключения WiFi || مرة واحدة، بعد اتصال WiFi
+The time on the clock screen. || Время на экране часов. || الوقت على شاشة الساعة.
+pool.ntp.org (internet) || pool.ntp.org (интернет) || pool.ntp.org (الإنترنت)
+Once after WiFi connects; the ESP32 keeps it up to date || Один раз после подключения WiFi; ESP32 поддерживает его актуальным || مرة واحدة بعد اتصال WiFi؛ ويحافظ ESP32 على تحديثه
+Temperature, wind and forecast on the clock screen. || Температура, ветер и прогноз на экране часов. || درجة الحرارة والرياح والتوقعات على شاشة الساعة.
+api.open-meteo.com (internet) || api.open-meteo.com (интернет) || api.open-meteo.com (الإنترنت)
+Every 15 min (1 min after a failure), when a city is set || Каждые 15 мин (1 мин после ошибки), если задан город || كل 15 د (1 د بعد الفشل)، عند ضبط مدينة
+Prices and charts on the clock screen (the manager fetches them from the internet). || Цены и графики на экране часов (менеджер получает их из интернета). || الأسعار والمخططات على شاشة الساعة (يجلبها المدير من الإنترنت).
+This manager: /api/board/stocks/ || Этот менеджер: /api/board/stocks/ || هذا المدير: /api/board/stocks/
+Every 5 min (1 min after a failure), when stocks are chosen || Каждые 5 мин (1 мин после ошибки), если выбраны акции || كل 5 د (1 د بعد الفشل)، عند اختيار أسهم
+Tokens used by Claude Code on this PC, for the Claude view and the clock screen (the manager reads its local logs). || Токены, использованные Claude Code на этом ПК, для экрана Claude и экрана часов (менеджер читает локальные журналы). || الرموز التي استخدمها Claude Code على هذا الكمبيوتر، لعرض Claude وشاشة الساعة (يقرأ المدير سجلاته المحلية).
+This manager: /api/board/claude/ || Этот менеджер: /api/board/claude/ || هذا المدير: /api/board/claude/
+Every 30 s while the Claude view shows; every minute on the clock screen, when turned on || Каждые 30 с, пока показан экран Claude; каждую минуту на экране часов, если включено || كل 30 ث أثناء ظهور عرض Claude؛ وكل دقيقة على شاشة الساعة، عند التفعيل
+The deck works only while someone is logged in to this manager; with no answer for 20 s it locks. || Дека работает, только пока кто-то вошёл в этот менеджер; без ответа 20 с она блокируется. || يعمل الجهاز فقط ما دام أحدهم مسجّلًا الدخول إلى هذا المدير؛ ودون استجابة لمدة 20 ث يُقفل.
+This manager: /api/board/lock/ (and the manager POSTs /api/lock to the deck) || Этот менеджер: /api/board/lock/ (а менеджер отправляет POST /api/lock на деку) || هذا المدير: /api/board/lock/ (ويرسل المدير POST /api/lock إلى الجهاز)
+Every 3 s while locked, every 5 s while unlocked; also when you log in or out || Каждые 3 с при блокировке, каждые 5 с без неё; а также при входе и выходе || كل 3 ث أثناء القفل، وكل 5 ث أثناء الفتح؛ وأيضًا عند تسجيل الدخول أو الخروج
+Song, artist and album from your PC's music player, for the audio player and the clock screen. || Песня, исполнитель и альбом из музыкального проигрывателя ПК, для аудиопроигрывателя и экрана часов. || الأغنية والفنان والألبوم من مشغل موسيقى الكمبيوتر، لمشغل الصوت وشاشة الساعة.
+This manager: /api/board/nowplaying/ || Этот менеджер: /api/board/nowplaying/ || هذا المدير: /api/board/nowplaying/
+Only while the player or clock screen shows, or just before the player opens by itself: every 2 s (player), 5 s (music playing) or 10 s || Только пока показан проигрыватель или экран часов, или прямо перед самостоятельным открытием проигрывателя: каждые 2 с (проигрыватель), 5 с (играет музыка) или 10 с || فقط أثناء ظهور المشغل أو شاشة الساعة، أو قبيل فتح المشغل تلقائيًا: كل 2 ث (المشغل)، أو 5 ث (موسيقى قيد التشغيل)، أو 10 ث
+The cover picture of the audio player (prepared by the manager in the deck's colour format). || Обложка аудиопроигрывателя (подготовлена менеджером в цветовом формате деки). || صورة غلاف مشغل الصوت (يجهّزها المدير بتنسيق ألوان الجهاز).
+This manager: /api/board/nowplaying/art/ || Этот менеджер: /api/board/nowplaying/art/ || هذا المدير: /api/board/nowplaying/art/
+When the song changes (while now playing is being checked) || Когда меняется песня (пока проверяется текущее воспроизведение) || عند تغيّر الأغنية (أثناء التحقق مما يُشغَّل الآن)
+Asks this PC to open a program, file or website (Bluetooth can't start programs). || Просит этот ПК открыть программу, файл или сайт (Bluetooth не может запускать программы). || يطلب من هذا الكمبيوتر فتح برنامج أو ملف أو موقع ويب (لا يستطيع Bluetooth تشغيل البرامج).
+This manager: /api/launch/<key>/ || Этот менеджер: /api/launch/<key>/ || هذا المدير: /api/launch/<key>/
+When you touch a Launch program key || Когда вы касаетесь клавиши запуска программы || عند لمس مفتاح تشغيل برنامج
+Play / pause, next and previous through the manager when the keyboard link is down. || Воспроизведение / пауза, следующий и предыдущий через менеджер, когда клавиатурная связь недоступна. || تشغيل / إيقاف مؤقت، والتالي والسابق عبر المدير عند انقطاع اتصال لوحة المفاتيح.
+This manager: /api/board/media/<cmd>/ || Этот менеджер: /api/board/media/<cmd>/ || هذا المدير: /api/board/media/<cmd>/
+Player buttons, when Bluetooth is not connected || Кнопки проигрывателя, когда Bluetooth не подключён || أزرار المشغل، عند عدم اتصال Bluetooth
+Sends key combos like Ctrl+C, or holds a key down while you touch it (games). || Отправляет сочетания вроде Ctrl+C или удерживает клавишу, пока вы её касаетесь (игры). || يرسل تركيبات مفاتيح مثل Ctrl+C، أو يبقي مفتاحًا مضغوطًا ما دمت تلمسه (الألعاب).
+Paired PC (Bluetooth keyboard "NDeck") || Сопряжённый ПК (Bluetooth-клавиатура «NDeck») || الكمبيوتر المقترن (لوحة مفاتيح Bluetooth "NDeck")
+When you touch a shortcut or hold key || Когда вы касаетесь клавиши сочетания или удержания || عند لمس مفتاح اختصار أو ضغط مستمر
+Volume, mute, play / pause, next and previous: work with any player. || Громкость, без звука, воспроизведение / пауза, следующий и предыдущий: работают с любым проигрывателем. || الصوت، والكتم، والتشغيل / الإيقاف المؤقت، والتالي والسابق: تعمل مع أي مشغل.
+Paired PC || Сопряжённый ПК || الكمبيوتر المقترن
+Media keys and the audio player's buttons || Медиаклавиши и кнопки аудиопроигрывателя || مفاتيح الوسائط وأزرار مشغل الصوت
+Types a phrase for you, one character at a time. || Печатает фразу за вас, по одному символу. || يكتب عبارة نيابةً عنك، حرفًا تلو الآخر.
+When you touch a Type text key || Когда вы касаетесь клавиши ввода текста || عند لمس مفتاح كتابة نص
+Plays recorded key sequences with their delays. Touch the key again to stop. || Воспроизводит записанные последовательности клавиш с их паузами. Коснитесь клавиши снова, чтобы остановить. || يشغّل تسلسلات المفاتيح المسجّلة مع تأخيراتها. المس المفتاح مرة أخرى للإيقاف.
+Macro keys, or Play on the PC in the Macros tab || Клавиши макросов или «Воспроизвести на ПК» на вкладке «Макросы» || مفاتيح الماكرو، أو التشغيل على الكمبيوتر في تبويب الماكرو
+Your touches on the keys, page arrows, gear and player. || Ваши касания клавиш, стрелок страниц, шестерёнки и проигрывателя. || لمساتك على المفاتيح وأسهم الصفحات والترس والمشغل.
+Always, checked on every loop (about every 10 ms) || Всегда, проверяется в каждом цикле (примерно каждые 10 мс) || دائمًا، يُفحص في كل دورة (نحو كل 10 مللي ث)
+Set up WiFi or debug over the cable; key presses are also reported there for the optional companion script. || Настройка WiFi или отладка по кабелю; нажатия клавиш также передаются туда для необязательного скрипта-компаньона. || إعداد WiFi أو التصحيح عبر الكابل؛ وتُبلَّغ ضغطات المفاتيح هناك أيضًا للبرنامج النصي المرافق الاختياري.
+PC over the USB cable || ПК по USB-кабелю || الكمبيوتر عبر كابل USB
+When something sends a command over USB || Когда что-то отправляет команду по USB || عندما يرسل شيء ما أمرًا عبر USB
+{1} - {2} || {1} - {2} || {1} - {2}

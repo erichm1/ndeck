@@ -1,0 +1,27 @@
+# Russian and Arabic for sources/15_report_sync.txt
+# en || ru || ar
+Version & UI report || Отчёт о версиях и интерфейсе || تقرير الإصدارات والواجهة
+Every release compiled and its web panel photographed, compared in one PDF. Building adds only the releases that are not in it yet: nothing is done twice. || Каждый выпуск собран, его веб-панель сфотографирована, и всё сравнено в одном PDF. При сборке добавляются только выпуски, которых в нём ещё нет: ничего не делается дважды. || كل إصدار مُجمَّع ولوحة الويب الخاصة به مصوّرة، ومقارنة في ملف PDF واحد. يضيف البناء فقط الإصدارات غير الموجودة فيه بعد: لا شيء يُنفَّذ مرتين.
+Build report || Собрать отчёт || بناء التقرير
+Open PDF || Открыть PDF || فتح PDF
+Download || Скачать || تنزيل
+Building… || Сборка… || جارٍ البناء…
+Add the new releases || Добавить новые выпуски || إضافة الإصدارات الجديدة
+{1} of {2} releases || {1} из {2} выпусков || {1} من {2} إصدارات
+Starting || Запуск || جارٍ البدء
+Stopped: {1} || Остановлено: {1} || توقف: {1}
+Up to date: every release is in the report || Актуально: все выпуски уже в отчёте || محدّث: كل الإصدارات في التقرير
+1 new release to add: {1} || 1 новый выпуск для добавления: {1} || إصدار جديد واحد للإضافة: {1}
+{1} new releases to add: {2} || новых выпусков для добавления: {1}: {2} || {1} إصدارات جديدة للإضافة: {2}
+Extracting the release from git || Извлечение выпуска из git || استخراج الإصدار من git
+Compiling the firmware (a few minutes) || Компиляция прошивки (несколько минут) || تجميع البرنامج الثابت (بضع دقائق)
+Measuring the code || Измерение кода || قياس الشيفرة
+Web panel unchanged since {1}: sharing its screenshots || Веб-панель не менялась с {1}: используются её снимки || لوحة الويب لم تتغير منذ {1}: مشاركة لقطاتها
+Running its web panel and taking screenshots || Запуск его веб-панели и создание снимков || تشغيل لوحة الويب الخاصة به والتقاط لقطات الشاشة
+Building the PDF || Сборка PDF || بناء ملف PDF
+A report is already being built || Отчёт уже собирается || يجري بناء تقرير بالفعل
+The report is up to date: there is no new release to add || Отчёт актуален: новых выпусков для добавления нет || التقرير محدّث: لا يوجد إصدار جديد للإضافة
+Only admins can build the version report || Только администраторы могут собирать отчёт о версиях || يمكن للمسؤولين فقط بناء تقرير الإصدارات
+No report yet: build it first || Отчёта пока нет: сначала соберите его || لا يوجد تقرير بعد: ابنِه أولًا
+The run stopped (the manager or the PC restarted?) || Выполнение остановилось (менеджер или ПК перезапустились?) || توقف التشغيل (هل أُعيد تشغيل المدير أو الكمبيوتر؟)
+Syncing || Синхронизация || جارٍ المزامنة

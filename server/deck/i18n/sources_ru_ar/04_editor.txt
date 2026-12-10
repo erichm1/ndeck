@@ -1,0 +1,64 @@
+# Russian and Arabic for sources/04_editor.txt
+# en || ru || ar
+key: a, 1, F1, ESC, TAB, SPACE… || клавиша: a, 1, F1, ESC, TAB, SPACE… || المفتاح: a، 1، F1، ESC، TAB، SPACE…
+code, discord, steam… || напр. code, discord, steam… || code، discord، steam…
+Target || Цель || الهدف
+program, file, folder or https://… || программа, файл, папка или https://… || برنامج أو ملف أو مجلد أو https://…
+Arguments || Аргументы || الوسيطات
+optional, e.g. --new-window || необязательно, напр. --new-window || اختياري، مثل --new-window
+Use the program's icon || Использовать значок программы || استخدام أيقونة البرنامج
+Appearance || Внешний вид || المظهر
+Label || Надпись || التسمية
+Sub-label || Подпись || التسمية الفرعية
+Colour || Цвет || اللون
+Icon || Значок || الأيقونة
+search icons: volume, mic, discord, sword… || поиск значков: volume, mic, discord, sword… || ابحث عن أيقونات: volume، mic، discord، sword…
+Icon only on this key (hide the text) || Только значок на этой клавише (скрыть текст) || أيقونة فقط على هذا المفتاح (إخفاء النص)
+Or your own picture || Или своё изображение || أو صورتك الخاصة
+Save || Сохранить || حفظ
+Press this key on the deck now (synced version) || Нажать эту клавишу на деке сейчас (синхронизированная версия) || اضغط هذا المفتاح على الجهاز الآن (النسخة المتزامنة)
+Test || Проверить || اختبار
+Open the program on this PC now || Открыть программу на этом ПК сейчас || افتح البرنامج على هذا الكمبيوتر الآن
+Open now || Открыть сейчас || افتح الآن
+Clear this key || Очистить эту клавишу || مسح هذا المفتاح
+Optimize is on: E-ink only || Оптимизация включена: только E-ink || التحسين مُفعّل: E-ink فقط
+Remove from the list || Убрать из списка || إزالة من القائمة
+No page chosen yet. || Страница ещё не выбрана. || لم تُختر أي صفحة بعد.
+The list is full ({1} pages) || Список заполнен ({1} стр.) || القائمة ممتلئة ({1} صفحات)
+Every page is in the list || Все страницы уже в списке || كل الصفحات في القائمة
+Optimize on - press "Sync to deck" to send it || Оптимизация включена — нажмите «Синхронизировать с декой», чтобы отправить || التحسين مُفعّل - اضغط "مزامنة مع الجهاز" لإرساله
+Optimize off - press "Sync to deck" to send every page || Оптимизация выключена — нажмите «Синхронизировать с декой», чтобы отправить все страницы || التحسين متوقف - اضغط "مزامنة مع الجهاز" لإرسال كل الصفحات
+On the deck (Optimize) || На деке (оптимизация) || على الجهاز (التحسين)
+No pages yet. Add one with + or import the built-in keys (Device tab). || Страниц пока нет. Добавьте с помощью + или импортируйте встроенные клавиши (вкладка «Устройство»). || لا توجد صفحات بعد. أضف صفحة بـ + أو استورد المفاتيح المدمجة (تبويب الجهاز).
+Choose a wallpaper for the keys to see it through them. || Выберите обои для клавиш, чтобы видеть их сквозь клавиши. || اختر خلفية للمفاتيح لتراها من خلالها.
+Icons, text and a running macro key stay solid. || Значки, текст и клавиша выполняющегося макроса остаются непрозрачными. || تبقى الأيقونات والنصوص ومفتاح الماكرو قيد التشغيل معتمة.
+Off: solid keys. || Выключено: непрозрачные клавиши. || متوقف: مفاتيح معتمة.
+Shown on the deck || Показано на деке || معروض على الجهاز
+Empty key: click to set it up || Пустая клавиша: нажмите, чтобы настроить || مفتاح فارغ: انقر لإعداده
+Add a page first || Сначала добавьте страницу || أضف صفحة أولًا
+This page is full: there is no free slot to swap through || Эта страница заполнена: нет свободной ячейки для обмена || هذه الصفحة ممتلئة: لا توجد خانة فارغة للتبديل عبرها
+Shows the clock, weather and stocks screen on the deck. Tap the deck to come back. || Показывает на деке экран часов, погоды и акций. Коснитесь деки, чтобы вернуться. || يعرض شاشة الساعة والطقس والأسهم على الجهاز. المس الجهاز للعودة.
+Opens the audio player on the deck: cover, song, artist and album of what plays on the PC (Spotify, Deezer, Apple Music, a browser…), with play / pause, next, previous and volume. Tap "< Deck" to come back. || Открывает на деке аудиоплеер: обложка, песня, исполнитель и альбом того, что играет на ПК (Spotify, Deezer, Apple Music, браузер…), с воспроизведением / паузой, следующей, предыдущей и громкостью. Коснитесь «< Deck», чтобы вернуться. || يفتح مشغّل الصوت على الجهاز: الغلاف والأغنية والفنان والألبوم لما يُشغَّل على الكمبيوتر (Spotify أو Deezer أو Apple Music أو متصفح…)، مع التشغيل / الإيقاف المؤقت والتالي والسابق والصوت. المس "< Deck" للعودة.
+Opens the Claude Code view on the deck: tokens today, this week and this month with the change, gauges counting down to the 5-hour, daily and weekly resets, your plan and the model in use. Tap "< NDeck" to come back. || Открывает на деке экран Claude Code: токены за сегодня, эту неделю и этот месяц с изменением, шкалы с отсчётом до 5-часового, дневного и недельного сброса, ваш тариф и используемая модель. Коснитесь «< NDeck», чтобы вернуться. || يفتح عرض Claude Code على الجهاز: الرموز اليوم وهذا الأسبوع وهذا الشهر مع التغيّر، ومؤشرات تعدّ تنازليًا حتى إعادة الضبط كل 5 ساعات ويوميًا وأسبوعيًا، وخطتك والنموذج المستخدم. المس "< NDeck" للعودة.
+Only reports the press over USB serial (for the optional PC companion script). || Только сообщает о нажатии через USB serial (для необязательного скрипта-компаньона на ПК). || يُبلغ عن الضغطة فقط عبر USB التسلسلي (لنص رفيق الكمبيوتر الاختياري).
+Just a label: nothing happens when it is touched. || Просто надпись: при касании ничего не происходит. || مجرد تسمية: لا يحدث شيء عند لمسها.
+(new) || (новая) || (جديد)
+Picture: {1} || Изображение: {1} || الصورة: {1}
+choose a macro || выберите макрос || اختر ماكرو
+{1} ({2} steps · {3}) || {1} ({2} шагов · {3}) || {1} ({2} خطوات · {3})
+Press the keys now… (click to cancel) || Нажмите клавиши сейчас… (щёлкните для отмены) || اضغط المفاتيح الآن… (انقر للإلغاء)
+Shortcut: {1} || Сочетание: {1} || الاختصار: {1}
+This program has no icon to use || У этой программы нет значка || لا توجد أيقونة لهذا البرنامج
+Key saved || Клавиша сохранена || تم حفظ المفتاح
+Clear the key "{1}"? || Очистить клавишу «{1}»? || مسح المفتاح "{1}"؟
+Deck: || Дека: || الجهاز:
+(it runs the synced version of this key) || (выполняется синхронизированная версия этой клавиши) || (يشغّل النسخة المتزامنة من هذا المفتاح)
+Scanning this PC… || Сканирование этого ПК… || جارٍ فحص هذا الكمبيوتر…
+Loading programs… || Загрузка программ… || جارٍ تحميل البرامج…
+No program found. Type a path or URL in "Target". || Программа не найдена. Введите путь или URL в поле «Цель». || لم يُعثر على برنامج. اكتب مسارًا أو رابطًا في "الهدف".
+Syncing… || Синхронизация… || جارٍ المزامنة…
+Synced {1} pages, {2} icons ({3} new, {4}) || Синхронизировано страниц: {1}, значков: {2} (новых {3}, {4}) || تمت مزامنة {1} صفحات و{2} أيقونات ({3} جديدة، {4})
+Synced {1} pages, {2} icons (icons unchanged) || Синхронизировано страниц: {1}, значков: {2} (значки не изменились) || تمت مزامنة {1} صفحات و{2} أيقونات (الأيقونات لم تتغيّر)
+Profile {1} || Профиль {1} || الملف الشخصي {1}
+The profile you are editing || Профиль, который вы редактируете || الملف الشخصي الذي تعدّله
+Firmware on the deck - click for the version tracker || Прошивка на деке — нажмите для трекера версий || البرنامج الثابت على الجهاز - انقر لمتتبّع الإصدارات

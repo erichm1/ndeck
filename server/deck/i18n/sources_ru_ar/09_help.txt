@@ -1,0 +1,146 @@
+# Russian and Arabic for sources/09_help.txt
+# en || ru || ar
+Help center || Центр помощи || مركز المساعدة
+Start the guided tour || Начать обзорный тур || بدء الجولة الإرشادية
+Search help… || Поиск по справке… || البحث في المساعدة…
+Search help || Поиск по справке || البحث في المساعدة
+Home || Главная || الرئيسية
+Show me in the app || Показать в приложении || أرني في التطبيق
+How can we help? || Чем мы можем помочь? || كيف يمكننا المساعدة؟
+Short tutorials with pictures of the app. New here? Take the guided tour (about one minute). || Короткие уроки с картинками приложения. Впервые здесь? Пройдите обзорный тур (около минуты). || دروس قصيرة مع صور للتطبيق. جديد هنا؟ خذ الجولة الإرشادية (نحو دقيقة).
+Getting started || Начало работы || البدء
+Profile → keys → Sync to deck, in 3 steps. || Профиль → клавиши → синхронизация с декой, за 3 шага. || الملف الشخصي ← المفاتيح ← المزامنة مع الجهاز، في 3 خطوات.
+The manager edits what your NDeck shows. Changes go to the deck when you press || Менеджер редактирует то, что показывает ваш NDeck. Изменения уходят на деку, когда вы нажимаете || يعدّل المدير ما يعرضه جهاز NDeck. تصل التغييرات إلى الجهاز عند الضغط على
+in the || на вкладке || في تبويب
+tab, or in the profile menu in the top bar. A profile holds its own pages, keys, theme, clock screen and music settings. || или в меню профиля в верхней панели. Профиль хранит свои страницы, клавиши, тему, экран часов и настройки музыки. || ، أو في قائمة الملف الشخصي في الشريط العلوي. يحتفظ الملف الشخصي بصفحاته ومفاتيحه وسمته وشاشة ساعته وإعدادات موسيقاه.
+Set up the keys || Настройте клавиши || أعدّ المفاتيح
+tab. Pick a page on the left, click a key on the deck, then choose what it does in the editor on the right. || вкладка. Выберите страницу слева, нажмите клавишу на деке, затем выберите её действие в редакторе справа. || التبويب. اختر صفحة على اليسار، وانقر مفتاحًا على الجهاز، ثم اختر ما يفعله في المحرر على اليمين.
+Press Sync to deck. || Нажмите «Синхронизировать с декой». || اضغط مزامنة مع الجهاز.
+An orange dot on the button means there are changes the deck doesn't have yet. || Оранжевая точка на кнопке означает, что есть изменения, которых ещё нет на деке. || النقطة البرتقالية على الزر تعني وجود تغييرات لم تصل إلى الجهاز بعد.
+Profiles tab: one card per profile. Use this profile switches to it. || Вкладка «Профили»: по карточке на профиль. «Использовать этот профиль» переключает на него. || تبويب الملفات الشخصية: بطاقة لكل ملف. "استخدام هذا الملف الشخصي" ينتقل إليه.
+The deck and this PC must be on the same WiFi. The Bluetooth keyboard ("NDeck") only needs to be paired once in Windows settings. || Дека и этот ПК должны быть в одной сети WiFi. Bluetooth-клавиатуру («NDeck») достаточно один раз сопрячь в настройках Windows. || يجب أن يكون الجهاز وهذا الكمبيوتر على شبكة WiFi نفسها. تحتاج لوحة مفاتيح Bluetooth ("NDeck") إلى الاقتران مرة واحدة فقط في إعدادات Windows.
+Set up a key || Настройка клавиши || إعداد مفتاح
+Shortcuts, hold keys, text, media, programs. || Сочетания, удерживаемые клавиши, текст, медиа, программы. || اختصارات، مفاتيح ضغط مستمر، نص، وسائط، برامج.
+Keys tab: pages on the left, the deck in the middle, the key editor on the right. || Вкладка «Клавиши»: страницы слева, дека посередине, редактор клавиш справа. || تبويب المفاتيح: الصفحات على اليسار، والجهاز في الوسط، ومحرر المفاتيح على اليمين.
+Drag a key onto another slot to move it, or onto another key to swap them. || Перетащите клавишу на другое место, чтобы переместить, или на другую клавишу, чтобы поменять их местами. || اسحب مفتاحًا إلى خانة أخرى لنقله، أو إلى مفتاح آخر لتبديلهما.
+Each page has 12 keys. Click a key on the deck to edit it. || На каждой странице 12 клавиш. Нажмите клавишу на деке, чтобы изменить её. || في كل صفحة 12 مفتاحًا. انقر مفتاحًا على الجهاز لتعديله.
+What it does: || Что она делает: || ما يفعله:
+a keyboard shortcut (for example || сочетание клавиш (например || اختصار لوحة مفاتيح (مثل
+), a hold key (stays down while you touch it), a macro, a program, a media key, typed text, the clock screen or the audio player. || ), удерживаемая клавиша (нажата, пока вы её касаетесь), макрос, программа, медиаклавиша, вводимый текст, экран часов или аудиопроигрыватель. || )، مفتاح ضغط مستمر (يبقى مضغوطًا ما دمت تلمسه)، ماكرو، برنامج، مفتاح وسائط، نص مكتوب، شاشة الساعة أو مشغل الصوت.
+How it looks: || Как она выглядит: || كيف يبدو:
+label, small text, colour, and a Material icon or your own picture. || подпись, мелкий текст, цвет и значок Material или ваша картинка. || التسمية، والنص الصغير، واللون، وأيقونة Material أو صورتك الخاصة.
+, then || , затем || ، ثم
+Game pages & copy / paste || Игровые страницы и копирование / вставка || صفحات الألعاب والنسخ / اللصق
+Tibia, LoL, Dota 2, CS2, Valorant… ready to use. || Tibia, LoL, Dota 2, CS2, Valorant… готовы к использованию. || Tibia وLoL وDota 2 وCS2 وValorant… جاهزة للاستخدام.
+Add a page: game templates with each game’s default keys. || Добавление страницы: шаблоны игр со стандартными клавишами каждой игры. || إضافة صفحة: قوالب ألعاب بالمفاتيح الافتراضية لكل لعبة.
+The deck holds up to 10 pages per profile. || Дека вмещает до 10 страниц на профиль. || يتسع الجهاز حتى 10 صفحات لكل ملف شخصي.
+The || Кнопка || الزر
+next to || рядом с || بجانب
+adds a page from a game template, from another profile, from a page you copied, or a blank one. || добавляет страницу из игрового шаблона, из другого профиля, из скопированной страницы или пустую. || يضيف صفحة من قالب لعبة، أو من ملف شخصي آخر، أو من صفحة نسختها، أو صفحة فارغة.
+and press || и нажмите || واضغط
+next to Pages. || рядом со «Страницами». || بجانب الصفحات.
+Pick a game. Double-click adds it right away. || Выберите игру. Двойной щелчок добавляет её сразу. || اختر لعبة. النقر المزدوج يضيفها فورًا.
+Change any key whose binding differs in your game, then || Измените клавиши, привязки которых в вашей игре отличаются, затем || غيّر أي مفتاح يختلف اختصاره في لعبتك، ثم
+Copy a page into another profile: || Копирование страницы в другой профиль: || نسخ صفحة إلى ملف شخصي آخر:
+select the page, press || выберите страницу, нажмите || حدد الصفحة، اضغط
+under it, switch profile, then press || под ней, переключите профиль, затем нажмите || أسفلها، بدّل الملف الشخصي، ثم اضغط
+Record a macro || Запись макроса || تسجيل ماكرو
+Record keys once, play them with one touch. || Запишите клавиши один раз, воспроизводите одним касанием. || سجّل المفاتيح مرة واحدة، وشغّلها بلمسة واحدة.
+Macros tab: record, edit the steps, then play it on the PC to test it. || Вкладка «Макросы»: запишите, отредактируйте шаги, затем воспроизведите на ПК для проверки. || تبويب الماكرو: سجّل، وعدّل الخطوات، ثم شغّله على الكمبيوتر لاختباره.
+Windows keeps some keys for itself (Win+L, Ctrl+Alt+Del): the browser can’t record those. || Windows оставляет некоторые клавиши себе (Win+L, Ctrl+Alt+Del): браузер не может их записать. || يحتفظ Windows ببعض المفاتيح لنفسه (Win+L، Ctrl+Alt+Del): لا يستطيع المتصفح تسجيلها.
+Press the red || Нажмите красную кнопку || اضغط زر
+record || записи || التسجيل
+button and type your sequence. Press it again to stop. || и введите последовательность. Нажмите снова, чтобы остановить. || الأحمر واكتب تسلسلك. اضغطه مرة أخرى للإيقاف.
+Choose how delays are kept, edit the steps, set || Выберите, как сохраняются паузы, отредактируйте шаги, задайте || اختر طريقة حفظ التأخيرات، وعدّل الخطوات، واضبط
+tests it. To use it, give a key the || проверяет его. Чтобы использовать, назначьте клавише действие || يختبره. لاستخدامه، أعطِ مفتاحًا الإجراء
+action in || в || في
+Music & audio player || Музыка и аудиопроигрыватель || الموسيقى ومشغل الصوت
+Song, artist and cover from any player. || Песня, исполнитель и обложка из любого проигрывателя. || الأغنية والفنان والغلاف من أي مشغل.
+Music tab: control the player here and choose when the deck shows it. || Вкладка «Музыка»: управляйте проигрывателем здесь и выберите, когда дека его показывает. || تبويب الموسيقى: تحكّم بالمشغل هنا واختر متى يعرضه الجهاز.
+The deck shows what your PC is playing in Spotify, Deezer, Apple Music, a browser or any other player, with the album cover. || Дека показывает, что играет на вашем ПК в Spotify, Deezer, Apple Music, браузере или любом другом проигрывателе, с обложкой альбома. || يعرض الجهاز ما يشغّله الكمبيوتر في Spotify أو Deezer أو Apple Music أو المتصفح أو أي مشغل آخر، مع غلاف الألبوم.
+action to open it on the deck. || чтобы открыть его на деке. || لفتحه على الجهاز.
+When music plays and nobody touches the deck for a while, the player opens by itself. When nothing plays, the clock & weather come back. || Когда играет музыка и деки какое-то время никто не касается, проигрыватель открывается сам. Когда ничего не играет, возвращаются часы и погода. || عند تشغيل الموسيقى وعدم لمس أحد للجهاز لفترة، يُفتح المشغل تلقائيًا. وعندما لا يُشغَّل شيء، تعود الساعة والطقس.
+The mini player in the top bar works from any tab. || Мини-проигрыватель в верхней панели работает с любой вкладки. || يعمل المشغل المصغّر في الشريط العلوي من أي تبويب.
+Clock, weather & stocks || Часы, погода и акции || الساعة والطقس والأسهم
+The screen the deck shows when idle. || Экран, который дека показывает в простое. || الشاشة التي يعرضها الجهاز عند الخمول.
+Clock screen tab: city for the weather, the delay before it shows, and stocks. || Вкладка «Экран часов»: город для погоды, задержка перед показом и акции. || تبويب شاشة الساعة: المدينة لحالة الطقس، والمهلة قبل ظهورها، والأسهم.
+Tap the clock screen to come back to the keys. The moon icon on the deck shows it right away. || Коснитесь экрана часов, чтобы вернуться к клавишам. Значок луны на деке показывает его сразу. || المس شاشة الساعة للعودة إلى المفاتيح. أيقونة القمر على الجهاز تعرضها فورًا.
+Type your city and press || Введите город и нажмите || اكتب مدينتك واضغط
+Find || Найти || بحث
+Choose after how many minutes the clock screen shows (0 = never). || Выберите, через сколько минут показывается экран часов (0 = никогда). || اختر بعد كم دقيقة تظهر شاشة الساعة (0 = أبدًا).
+Add stocks or crypto to follow, if you like. Then || При желании добавьте акции или криптовалюты для отслеживания. Затем || أضف أسهمًا أو عملات مشفرة لمتابعتها إن شئت. ثم
+Themes & E-ink || Темы и E-ink || السمات وE-ink
+Classic, Neon, Glossy, Light and E-ink. || Classic, Neon, Glossy, Light и E-ink. || Classic وNeon وGlossy وLight وE-ink.
+Button theme, icons only and brightness, under the deck preview. || Тема кнопок, только значки и яркость — под предпросмотром деки. || سمة الأزرار، والأيقونات فقط، والسطوع، أسفل معاينة الجهاز.
+Under the deck in || Под декой на вкладке || أسفل الجهاز في
+, choose how the keys look. The preview shows exactly what the deck draws. || выберите вид клавиш. Предпросмотр показывает ровно то, что рисует дека. || ، اختر شكل المفاتيح. تعرض المعاينة ما يرسمه الجهاز تمامًا.
+: black and white only, like a paper screen. Keys invert when touched, and pictures turn grey. || : только чёрное и белое, как бумажный экран. Клавиши инвертируются при касании, а картинки становятся серыми. || : أبيض وأسود فقط، مثل شاشة ورقية. تنعكس ألوان المفاتيح عند اللمس، وتصبح الصور رمادية.
+hides the text of every key that has an icon. || скрывает текст каждой клавиши, у которой есть значок. || يخفي نص كل مفتاح له أيقونة.
+On the deck: the gear opens Settings, and tapping the || На деке: шестерёнка открывает настройки, а касание строки || على الجهاز: يفتح الترس الإعدادات، ولمس صف
+Theme || Тема || السمة
+row cycles through the themes. || перебирает темы. || يتنقل بين السمات.
+Device, WiFi & firmware || Устройство, WiFi и прошивка || الجهاز وWiFi والبرنامج الثابت
+Connection, deck status, updates. || Подключение, состояние деки, обновления. || الاتصال، حالة الجهاز، التحديثات.
+Device tab: live status, connection settings and maintenance. || Вкладка «Устройство»: текущее состояние, настройки подключения и обслуживание. || تبويب الجهاز: الحالة المباشرة، وإعدادات الاتصال، والصيانة.
+Host || Хост || المضيف
+is || — это || هو
+or the deck's IP address. The API key must match the firmware's key. || или IP-адрес деки. Ключ API должен совпадать с ключом прошивки. || أو عنوان IP للجهاز. يجب أن يطابق مفتاح API مفتاح البرنامج الثابت.
+badge in the top bar shows the deck's firmware. It is green when it is the latest in this project, and amber when the deck needs flashing ( || в верхней панели показывает прошивку деки. Он зелёный, если это последняя версия в проекте, и жёлтый, если деку нужно прошить ( || في الشريط العلوي يعرض البرنامج الثابت للجهاز. يكون أخضر عندما يكون الأحدث في هذا المشروع، وكهرمانيًا عندما يحتاج الجهاز إلى تثبيت (
+On the deck, Settings (gear icon) shows the same version under || На деке «Настройки» (значок шестерёнки) показывают ту же версию в разделе || على الجهاز، تعرض الإعدادات (أيقونة الترس) الإصدار نفسه ضمن
+(bottom of the Device tab) lists every service of the firmware: the function that runs it, whether it uses WiFi, Bluetooth, USB or only the board, when it runs, how many times it ran since the last restart, and how the last run went. The two cards on top sum up what WiFi and Bluetooth are used for. || (внизу вкладки «Устройство») перечисляет все службы прошивки: функцию, которая её выполняет, использует ли она WiFi, Bluetooth, USB или только плату, когда она работает, сколько раз запускалась с последнего перезапуска и как прошёл последний запуск. Две карточки сверху подытоживают, для чего используются WiFi и Bluetooth. || (أسفل تبويب الجهاز) يسرد كل خدمة في البرنامج الثابت: الدالة التي تشغّلها، وهل تستخدم WiFi أو Bluetooth أو USB أو اللوحة فقط، ومتى تعمل، وكم مرة عملت منذ آخر إعادة تشغيل، وكيف جرى آخر تشغيل. البطاقتان في الأعلى تلخصان استخدامات WiFi وBluetooth.
+Sync logs & search || Журналы синхронизации и поиск || سجلات المزامنة والبحث
+What happened on every sync. || Что происходило при каждой синхронизации. || ما حدث في كل مزامنة.
+Logs tab: every sync, with each request to the deck. Click a row for its details. || Вкладка «Журналы»: каждая синхронизация с каждым запросом к деке. Нажмите строку для подробностей. || تبويب السجلات: كل مزامنة، مع كل طلب إلى الجهاز. انقر صفًا لتفاصيله.
+Search with || Ищите с помощью || ابحث باستخدام
+, for example || , например || ، مثلًا
+, or plain words. || или простыми словами. || ، أو بكلمات عادية.
+Troubleshooting || Устранение неполадок || استكشاف الأخطاء وإصلاحها
+The deck can’t be reached, keys do nothing… || Дека недоступна, клавиши ничего не делают… || تعذّر الوصول إلى الجهاز، المفاتيح لا تفعل شيئًا…
+: check the deck is on and on the same WiFi. Try its IP address as the Host in || : проверьте, что дека включена и в той же сети WiFi. Попробуйте указать её IP-адрес как хост в || : تحقق من أن الجهاز يعمل وعلى شبكة WiFi نفسها. جرّب عنوان IP الخاص به كمضيف في
+Keys do nothing on the PC || Клавиши ничего не делают на ПК || المفاتيح لا تفعل شيئًا على الكمبيوتر
+: pair "NDeck" in Windows Bluetooth settings. The Bluetooth dot in the top bar turns green when it is connected. || : сопрягите «NDeck» в настройках Bluetooth Windows. Точка Bluetooth в верхней панели становится зелёной при подключении. || : اقرن "NDeck" في إعدادات Bluetooth في Windows. تصبح نقطة Bluetooth في الشريط العلوي خضراء عند الاتصال.
+Program keys don't open anything || Клавиши программ ничего не открывают || مفاتيح البرامج لا تفتح شيئًا
+: start the manager with || : запустите менеджер командой || : شغّل المدير باستخدام
+and allow Python on private networks in the Windows firewall. || и разрешите Python в частных сетях в брандмауэре Windows. || واسمح لـ Python على الشبكات الخاصة في جدار حماية Windows.
+The sync is slow or fails || Синхронизация медленная или не проходит || المزامنة بطيئة أو تفشل
+: open || : откройте || : افتح
+to see which request failed and why. || чтобы увидеть, какой запрос не удался и почему. || لترى أي طلب فشل ولماذا.
+Colours on the deck look inverted || Цвета на деке выглядят инвертированными || تبدو الألوان على الجهاز معكوسة
+(black shows white, green shows purple): send || (чёрный выглядит белым, зелёный — фиолетовым): отправьте || (الأسود يظهر أبيض، والأخضر يظهر بنفسجيًا): أرسل
+or || или || أو
+to the deck over the USB serial monitor. The deck keeps the setting. || на деку через последовательный монитор USB. Дека запоминает настройку. || إلى الجهاز عبر شاشة USB التسلسلية. يحتفظ الجهاز بالإعداد.
+The deck shows the built-in keys || Дека показывает встроенные клавиши || يعرض الجهاز المفاتيح المدمجة
+: press || : нажмите || : اضغط
+again. || снова. || مرة أخرى.
+Welcome to NDeck 👋 || Добро пожаловать в NDeck 👋 || مرحبًا بك في NDeck 👋
+A quick tour of the manager: where everything is and how a change reaches your deck. Use the arrow keys or the buttons; Esc skips it. || Краткий тур по менеджеру: где что находится и как изменения попадают на деку. Используйте стрелки или кнопки; Esc — пропустить. || جولة سريعة في المدير: أين يوجد كل شيء وكيف يصل التغيير إلى جهازك. استخدم مفاتيح الأسهم أو الأزرار؛ Esc يتخطاها.
+Your deck || Ваша дека || جهازك
+The deck you are editing. Its connection settings are in the Device tab. || Дека, которую вы редактируете. Её настройки подключения — на вкладке «Устройство». || الجهاز الذي تعدّله. إعدادات اتصاله في تبويب الجهاز.
+Firmware version || Версия прошивки || إصدار البرنامج الثابت
+The firmware your deck runs, like v2.4. Green: up to date. Amber: this project has a newer one: click it, then Update now (or let it update by itself). || Прошивка вашей деки, например v2.4. Зелёный: актуальна. Жёлтый: в проекте есть новее — нажмите, затем «Обновить сейчас» (или пусть обновится сама). || البرنامج الثابت الذي يشغّله جهازك، مثل v2.4. أخضر: محدّث. كهرماني: في هذا المشروع إصدار أحدث: انقره، ثم تحديث الآن (أو دعه يتحدث تلقائيًا).
+Start with a profile || Начните с профиля || ابدأ بملف شخصي
+Each profile has its own pages, keys, theme, clock screen and music settings. Switch or create profiles from here. || У каждого профиля свои страницы, клавиши, тема, экран часов и настройки музыки. Переключайте или создавайте профили отсюда. || لكل ملف شخصي صفحاته ومفاتيحه وسمته وشاشة ساعته وإعدادات موسيقاه. بدّل الملفات أو أنشئها من هنا.
+Three steps || Три шага || ثلاث خطوات
+1. choose a profile, 2. set up its keys and screens, 3. Sync to deck. The steps light up as you go. || 1. выберите профиль, 2. настройте клавиши и экраны, 3. синхронизируйте с декой. Шаги подсвечиваются по мере выполнения. || 1. اختر ملفًا شخصيًا، 2. أعدّ مفاتيحه وشاشاته، 3. زامن مع الجهاز. تضيء الخطوات أثناء تقدمك.
+Up to 10 pages of 12 keys. Copy a page here and paste it into another profile. || До 10 страниц по 12 клавиш. Скопируйте страницу здесь и вставьте в другой профиль. || حتى 10 صفحات من 12 مفتاحًا. انسخ صفحة هنا والصقها في ملف شخصي آخر.
+Start from a game template (Tibia, LoL, Dota 2, CS2, Valorant…), from another profile, from a page you copied, or blank. || Начните с игрового шаблона (Tibia, LoL, Dota 2, CS2, Valorant…), с другого профиля, со скопированной страницы или с пустой. || ابدأ من قالب لعبة (Tibia وLoL وDota 2 وCS2 وValorant…)، أو من ملف شخصي آخر، أو من صفحة نسختها، أو فارغة.
+Your deck, live || Ваша дека вживую || جهازك، مباشرةً
+Click a key to edit it, or drag it onto another slot. Under the deck: theme (including E-ink), icons only and brightness. || Нажмите клавишу, чтобы изменить, или перетащите на другое место. Под декой: тема (включая E-ink), только значки и яркость. || انقر مفتاحًا لتعديله، أو اسحبه إلى خانة أخرى. أسفل الجهاز: السمة (بما فيها E-ink)، والأيقونات فقط، والسطوع.
+Button themes || Темы кнопок || سمات الأزرار
+Classic, Neon, Glossy, Light and E-ink (black and white, like paper). The preview shows exactly what the deck draws. || Classic, Neon, Glossy, Light и E-ink (чёрно-белая, как бумага). Предпросмотр показывает ровно то, что рисует дека. || Classic وNeon وGlossy وLight وE-ink (أبيض وأسود، مثل الورق). تعرض المعاينة ما يرسمه الجهاز تمامًا.
+Key editor || Редактор клавиш || محرر المفاتيح
+Choose what the key does (shortcut, hold, macro, program, media, text, clock, player), then its label, colour and icon. || Выберите действие клавиши (сочетание, удержание, макрос, программа, медиа, текст, часы, проигрыватель), затем подпись, цвет и значок. || اختر ما يفعله المفتاح (اختصار، ضغط مستمر، ماكرو، برنامج، وسائط، نص، ساعة، مشغل)، ثم تسميته ولونه وأيقونته.
+Sends everything to the deck over WiFi. An orange dot means there are changes the deck doesn’t have yet. || Отправляет всё на деку по WiFi. Оранжевая точка означает, что есть изменения, которых на деке ещё нет. || يرسل كل شيء إلى الجهاز عبر WiFi. النقطة البرتقالية تعني وجود تغييرات لم تصل إلى الجهاز بعد.
+Record a key sequence once, then play it with one touch. || Запишите последовательность клавиш один раз и воспроизводите одним касанием. || سجّل تسلسل مفاتيح مرة واحدة، ثم شغّله بلمسة واحدة.
+What your PC is playing, with the cover. The deck opens the player by itself while music plays, and shows the clock when nothing plays. || Что играет на вашем ПК, с обложкой. Дека сама открывает проигрыватель, пока играет музыка, и показывает часы, когда ничего не играет. || ما يشغّله الكمبيوتر، مع الغلاف. يفتح الجهاز المشغل تلقائيًا أثناء تشغيل الموسيقى، ويعرض الساعة عندما لا يُشغَّل شيء.
+Clock, weather and stocks, shown when the deck is idle. || Часы, погода и акции, показываемые в простое деки. || الساعة والطقس والأسهم، تُعرض عند خمول الجهاز.
+Claude Code usage on this PC: today, this week and this month, gauges to the next resets, your plan and model. Show it on the deck from here. || Использование Claude Code на этом ПК: сегодня, на этой неделе и в этом месяце, шкалы до следующих сбросов, ваш тариф и модель. Покажите это на деке отсюда. || استخدام Claude Code على هذا الكمبيوتر: اليوم وهذا الأسبوع وهذا الشهر، ومؤشرات حتى إعادة التعيين التالية، وخطتك ونموذجك. اعرضه على الجهاز من هنا.
+Device status || Состояние устройства || حالة الجهاز
+Live CPU, memory, storage, WiFi and Bluetooth of the deck. Further down, What the deck runs lists every service and what WiFi and Bluetooth are used for. || ЦП, память, хранилище, WiFi и Bluetooth деки в реальном времени. Ниже «Что работает на деке» перечисляет все службы и для чего используются WiFi и Bluetooth. || المعالج والذاكرة والتخزين وWiFi وBluetooth للجهاز مباشرةً. وفي الأسفل، يسرد "ما يشغّله الجهاز" كل خدمة واستخدامات WiFi وBluetooth.
+Every call to the deck (syncs, key presses, pages, brightness) with the app that made it: web panel or phone. Search it with field:value, like client:phone. || Каждое обращение к деке (синхронизации, нажатия клавиш, страницы, яркость) с приложением, которое его сделало: веб-панель или телефон. Ищите по field:value, например client:phone. || كل طلب إلى الجهاز (المزامنات، ضغطات المفاتيح، الصفحات، السطوع) مع التطبيق الذي أرسله: لوحة الويب أو الهاتف. ابحث باستخدام field:value، مثل client:phone.
+Help is always here || Помощь всегда здесь || المساعدة متاحة دائمًا هنا
+Tutorials with pictures and this tour, any time. Press ? to open it. Have fun! 🎮 || Уроки с картинками и этот тур — в любое время. Нажмите ?, чтобы открыть. Удачи! 🎮 || دروس مصوّرة وهذه الجولة، في أي وقت. اضغط ? لفتحها. استمتع! 🎮
+Skip || Пропустить || تخطٍّ
+Done || Готово || تم
+Back || Назад || رجوع
+Tour done: the Help button has tutorials whenever you need them || Тур завершён: в кнопке «Помощь» есть уроки, когда понадобятся || انتهت الجولة: يحتوي زر المساعدة على دروس متى احتجتها

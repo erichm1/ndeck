@@ -1,0 +1,21 @@
+# Russian and Arabic for sources/16_icons_photo.txt
+# en || ru || ar
+Suggested for this key || Предложено для этой клавиши || مقترحة لهذا المفتاح
+from its label and action || по её подписи и действию || من تسميته وإجرائه
+Browse icons || Обзор значков || تصفح الأيقونات
+Media & sound || Медиа и звук || الوسائط والصوت
+Stream & record || Стрим и запись || البث والتسجيل
+Apps & web || Приложения и веб || التطبيقات والويب
+Edit & text || Правка и текст || التحرير والنص
+Games & fun || Игры и развлечения || الألعاب والمرح
+Arrows & keys || Стрелки и клавиши || الأسهم والمفاتيح
+Profile photo || Фото профиля || صورة الملف الشخصي
+Upload a photo || Загрузить фото || رفع صورة
+Remove the photo || Удалить фото || إزالة الصورة
+JPG, PNG, WebP or GIF, up to 8 MB. It is cropped to a square. Without a photo, your initial shows on the avatar colour. || JPG, PNG, WebP или GIF, до 8 МБ. Обрезается до квадрата. Без фото на цвете аватара показывается ваша инициала. || JPG أو PNG أو WebP أو GIF، حتى 8 ميغابايت. تُقص إلى مربع. دون صورة، يظهر حرفك الأول على لون الصورة الرمزية.
+That picture is too big (8 MB at most) || Изображение слишком большое (не более 8 МБ) || هذه الصورة كبيرة جدًا (8 ميغابايت كحد أقصى)
+That picture is too big || Изображение слишком большое || هذه الصورة كبيرة جدًا
+That file isn't a picture (JPG, PNG, WebP or GIF) || Этот файл не изображение (JPG, PNG, WebP или GIF) || هذا الملف ليس صورة (JPG أو PNG أو WebP أو GIF)
+Choose a picture first || Сначала выберите изображение || اختر صورة أولًا
+Profile photo saved || Фото профиля сохранено || تم حفظ صورة الملف الشخصي
+Profile photo removed || Фото профиля удалено || تمت إزالة صورة الملف الشخصي

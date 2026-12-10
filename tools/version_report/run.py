@@ -1,11 +1,13 @@
 """The version & UI report: every release of NDeck compiled, its web panel photographed, in one PDF.
 
-    env\\Scripts\\python tools\\version_report\\run.py          (the web panel's Version tracker runs it too)
+    env\\Scripts\\python tools\\version_report\\run.py [--lang ru]   (the web panel's Version tracker runs it too)
 
 It only ever adds to the report. Each release (git tag) is processed once and kept in
 reports/cache/<tag>/ (sizes, code figures, screenshots); a later run handles only the tags that are
 not there yet, then rebuilds the one PDF, reports/NDeck-versions-UI-report.pdf (replaced, never
-duplicated). For a new release it:
+duplicated), or reports/NDeck-versions-UI-report.<lang>.pdf in another language (--lang, LANGS below:
+the web panel asks for its own). When releases are added, every language that already has a PDF gets
+it rebuilt too; a language with no PDF yet only needs the PDF step. For a new release it:
 
   1. extracts the release's files from git (git archive) into reports/work/<tag>: the working copy
      and the branches are never touched;
@@ -39,6 +41,7 @@ CACHE = REPORTS / "cache"
 WORK = REPORTS / "work"
 PROGRESS = REPORTS / "progress.json"
 PDF = REPORTS / "NDeck-versions-UI-report.pdf"
+LANGS = ["en", "pt-BR", "es", "fr", "de", "it", "ja", "zh", "ru", "ar"]     # i18n/<lang>.json, but English
 PY = sys.executable
 HEARTBEAT_S = 3
 STALE_S = 30                    # a progress file not touched for this long: its run is gone
@@ -86,6 +89,17 @@ def done(tag):
 
 def pending():
     return [t for t in tags() if not done(t)]
+
+
+def pdf_path(lang="en"):
+    """The report's PDF in `lang` (English keeps the plain name)."""
+    return PDF if lang == "en" else PDF.with_name(f"{PDF.stem}.{lang}.pdf")
+
+
+def pdf_langs(lang, adding):
+    """The PDFs a run builds: the language asked for and, when it adds releases, every other language
+    that has a PDF already, so none is left without them."""
+    return [lang] + ([l for l in LANGS if l != lang and pdf_path(l).is_file()] if adding else [])
 
 
 def child_env():
@@ -267,7 +281,12 @@ def process(tag, prev, prog, chrome):
     shutil.rmtree(work, ignore_errors=True)
 
 
-def main():
+def main(argv=None):
+    argv = sys.argv[1:] if argv is None else argv
+    lang = argv[argv.index("--lang") + 1] if "--lang" in argv[:-1] else "en"
+    if lang not in LANGS:
+        print(f"Unknown language {lang!r}: one of {', '.join(LANGS)}")
+        return 2
     REPORTS.mkdir(parents=True, exist_ok=True)
     CACHE.mkdir(exist_ok=True)
     other = running()
@@ -276,7 +295,8 @@ def main():
         return 2
     todo = pending()
     all_tags = tags()
-    prog = Progress(total=4 * len(todo) + 1, versions=todo)
+    langs = pdf_langs(lang, bool(todo))
+    prog = Progress(total=4 * len(todo) + len(langs), versions=todo)
     try:
         chrome = chrome_path()
         if not chrome:
@@ -289,12 +309,14 @@ def main():
             i = all_tags.index(tag)
             process(tag, all_tags[i - 1] if i else None, prog, chrome)
             prog.state["done_versions"].append(tag)
-        prog.step("", "Building the PDF")
-        r = subprocess.run([PY, str(HERE / "pdf.py"), str(PDF), chrome], capture_output=True, text=True,
-                           encoding="utf-8", errors="replace", env=child_env(), creationflags=NOFLAGS, timeout=1800)
-        (REPORTS / "pdf.log").write_text(r.stdout + r.stderr, encoding="utf-8")
-        if r.returncode or not PDF.is_file():
-            raise RuntimeError("The PDF could not be built (see reports/pdf.log)")
+        for l in langs:
+            prog.step(l if len(langs) > 1 else "", "Building the PDF")
+            out = pdf_path(l)
+            r = subprocess.run([PY, str(HERE / "pdf.py"), str(out), chrome, l], capture_output=True, text=True,
+                               encoding="utf-8", errors="replace", env=child_env(), creationflags=NOFLAGS, timeout=1800)
+            (REPORTS / "pdf.log").write_text(r.stdout + r.stderr, encoding="utf-8")
+            if r.returncode or not out.is_file():
+                raise RuntimeError("The PDF could not be built (see reports/pdf.log)")
         prog.finish()
         return 0
     except Exception as e:                            # shown in the web panel; the cache keeps what is done

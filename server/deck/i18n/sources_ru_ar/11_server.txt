@@ -1,0 +1,70 @@
+# Russian and Arabic for sources/11_server.txt
+# en || ru || ar
+{1}: {2} || {1}: {2} || {1}: {2}
+this device has no pages yet || у этого устройства пока нет страниц || لا توجد صفحات لهذا الجهاز بعد
+that page is not on the deck: Optimize is on and the page is not in its list || этой страницы нет на деке: включена оптимизация, и страницы нет в её списке || هذه الصفحة ليست على الجهاز: التحسين مفعّل والصفحة ليست في قائمته
+board answered {1}: {2} || плата ответила {1}: {2} || أجابت اللوحة {1}: {2}
+cannot reach {1}: {2} || не удаётся связаться с {1}: {2} || تعذّر الوصول إلى {1}: {2}
+the firmware ({1} bytes) is bigger than the update slot ({2}) || прошивка ({1} байт) больше слота обновления ({2}) || البرنامج الثابت ({1} بايت) أكبر من خانة التحديث ({2})
+the deck did not come back with the new version (it runs the old one if the new one failed) || дека не вернулась с новой версией (если новая не удалась, работает старая) || لم يعد الجهاز بالإصدار الجديد (يعمل بالقديم إذا فشل الجديد)
+could not run PlatformIO ({1}) || не удалось запустить PlatformIO ({1}) || تعذّر تشغيل PlatformIO ({1})
+the deck runs v{1}, newer than this project (v{2}) || на деке v{1}, новее, чем в этом проекте (v{2}) || يعمل الجهاز بـ v{1}، وهو أحدث من هذا المشروع (v{2})
+the deck has no second firmware slot yet: flash it once over USB (env\Scripts\python tools\flash.py) || у деки ещё нет второго слота прошивки: прошейте её один раз по USB (env\Scripts\python tools\flash.py) || لا توجد خانة برنامج ثابت ثانية في الجهاز بعد: ثبّته مرة واحدة عبر USB (env\Scripts\python tools\flash.py)
+the download made no progress for 2 minutes (WiFi?) || загрузка не продвигалась 2 минуты (WiFi?) || لم يتقدم التنزيل لمدة دقيقتين (WiFi؟)
+the deck stopped the download: {1} || дека остановила загрузку: {1} || أوقف الجهاز التنزيل: {1}
+unknown icon '{1}' || неизвестный значок '{1}' || أيقونة غير معروفة '{1}'
+unknown Material icon '{1}' || неизвестный значок Material '{1}' || أيقونة Material غير معروفة '{1}'
+unsupported key {1} || неподдерживаемая клавиша {1} || مفتاح غير مدعوم {1}
+unknown key '{1}' || неизвестная клавиша '{1}' || مفتاح غير معروف '{1}'
+key is required || требуется клавиша || المفتاح مطلوب
+the Deck Manager only accepts this from the PC it runs on || менеджер деки принимает это только с ПК, на котором работает || لا يقبل مدير الجهاز هذا إلا من الكمبيوتر الذي يعمل عليه
+log in to the NDeck Manager first || сначала войдите в менеджер NDeck || سجّل الدخول إلى مدير NDeck أولًا
+refused: reload the page and try again (CSRF) || отказано: перезагрузите страницу и попробуйте снова (CSRF) || مرفوض: أعد تحميل الصفحة وحاول مجددًا (CSRF)
+the macro is empty || макрос пуст || الماكرو فارغ
+the deck holds at most {1} pages: delete one first || дека вмещает не более {1} страниц: сначала удалите одну || يتسع الجهاز لـ {1} صفحات كحد أقصى: احذف واحدة أولًا
+pick a page of the same deck || выберите страницу той же деки || اختر صفحة من الجهاز نفسه
+"{1}" is already in the list || «{1}» уже в списке || "{1}" موجود في القائمة بالفعل
+Optimize sends at most {1} pages: remove one from the list first || оптимизация отправляет не более {1} страниц: сначала уберите одну из списка || يرسل التحسين {1} صفحات كحد أقصى: أزل واحدة من القائمة أولًا
+use http://<this PC's IP>:<port>, e.g. http://192.168.1.20:8000 || используйте http://<IP этого ПК>:<порт>, напр. http://192.168.1.20:8000 || استخدم http://<عنوان IP لهذا الكمبيوتر>:<المنفذ>، مثل http://192.168.1.20:8000
+choose the pages for Optimize first (up to {1}): it sends only those to the deck || сначала выберите страницы для оптимизации (до {1}): на деку отправляются только они || اختر صفحات التحسين أولًا (حتى {1}): يرسل تلك فقط إلى الجهاز
+choose the pages for Optimize first (Keys tab) || сначала выберите страницы для оптимизации (вкладка «Клавиши») || اختر صفحات التحسين أولًا (تبويب المفاتيح)
+Optimize is on: keep at least one page in its list, or turn Optimize off first || оптимизация включена: оставьте в списке хотя бы одну страницу или сначала выключите оптимизацию || التحسين مفعّل: أبقِ صفحة واحدة على الأقل في قائمته، أو أوقف التحسين أولًا
+give the profile a name || дайте профилю название || أعطِ الملف الشخصي اسمًا
+give it a name || дайте название || أعطه اسمًا
+the picture is larger than {1} MB || изображение больше {1} МБ || الصورة أكبر من {1} ميغابايت
+can't read the picture: {1} || не удаётся прочитать изображение: {1} || تعذّرت قراءة الصورة: {1}
+No code is waiting: send a new one to the deck || Нет ожидающего кода: отправьте новый на деку || لا يوجد رمز في الانتظار: أرسل رمزًا جديدًا إلى الجهاز
+No code is waiting: start in the Vault tab on your PC || Нет ожидающего кода: начните на вкладке «Хранилище» на ПК || لا يوجد رمز في الانتظار: ابدأ من تبويب الخزنة على الكمبيوتر
+Wrong code || Неверный код || رمز خاطئ
+That login has ended: start again on your PC || Этот вход завершён: начните заново на ПК || انتهى تسجيل الدخول هذا: ابدأ من جديد على الكمبيوتر
+Wrong code 5 times: ask for a new code || Неверный код 5 раз: запросите новый код || رمز خاطئ 5 مرات: اطلب رمزًا جديدًا
+DECK_VAULT_KEY is not set in .env || DECK_VAULT_KEY не задан в .env || لم يُضبط DECK_VAULT_KEY في .env
+DECK_VAULT_KEY in .env is not a valid vault key || DECK_VAULT_KEY в .env не является допустимым ключом хранилища || DECK_VAULT_KEY في .env ليس مفتاح خزنة صالحًا
+This entry can't be read: DECK_VAULT_KEY in .env is not the key it was saved with || Эту запись нельзя прочитать: DECK_VAULT_KEY в .env — не тот ключ, с которым она сохранена || تعذّرت قراءة هذا الإدخال: DECK_VAULT_KEY في .env ليس المفتاح الذي حُفظ به
+give the entry a name || дайте записи название || أعطِ الإدخال اسمًا
+A code is on your deck's screen || Код на экране вашей деки || يوجد رمز على شاشة جهازك
+The Vault is a premium feature: only admins can use it for now || Хранилище — премиум-функция: пока им могут пользоваться только администраторы || الخزنة ميزة مميزة: يمكن للمسؤولين فقط استخدامها حاليًا
+Plug in your NDeck: the Vault opens only while the deck is online || Подключите NDeck: хранилище открывается, только пока дека в сети || صِل جهاز NDeck: تُفتح الخزنة فقط أثناء اتصال الجهاز
+The Vault is locked: send a code to the deck and type it here || Хранилище заблокировано: отправьте код на деку и введите его здесь || الخزنة مقفلة: أرسل رمزًا إلى الجهاز واكتبه هنا
+Type this code on your deck's keypad || Введите этот код на клавиатуре деки || اكتب هذا الرمز على لوحة أرقام جهازك
+Wrong code: look at the deck and try again || Неверный код: посмотрите на деку и попробуйте снова || رمز خاطئ: انظر إلى الجهاز وحاول مجددًا
+No such entry || Такой записи нет || لا يوجد إدخال كهذا
+the deck is not online || дека не в сети || الجهاز غير متصل
+The Vault answers only the NDeck web panel || Хранилище отвечает только веб-панели NDeck || لا تستجيب الخزنة إلا للوحة ويب NDeck
+opened {1} || открыто {1} || تم فتح {1}
+the player refused || проигрыватель отказал || رفض المشغل
+sent; the board reboots and joins the new network || отправлено; плата перезагружается и подключается к новой сети || تم الإرسال؛ تُعاد تشغيل اللوحة وتنضم إلى الشبكة الجديدة
+no program button with this id - sync the deck again || нет кнопки программы с таким id — синхронизируйте деку снова || لا يوجد زر برنامج بهذا المعرّف - زامن الجهاز مجددًا
+unknown profile || неизвестный профиль || ملف شخصي غير معروف
+choose a device and keys, clock or both || выберите устройство и клавиши, часы или оба || اختر جهازًا والمفاتيح أو الساعة أو كليهما
+choose a profile first || сначала выберите профиль || اختر ملفًا شخصيًا أولًا
+choose a device and a name || выберите устройство и название || اختر جهازًا واسمًا
+a profile called '{1}' already exists || профиль '{1}' уже существует || يوجد ملف شخصي باسم '{1}' بالفعل
+this profile is in use: switch to another one first || этот профиль используется: сначала переключитесь на другой || هذا الملف الشخصي قيد الاستخدام: بدّل إلى غيره أولًا
+unknown device || неизвестное устройство || جهاز غير معروف
+could not open {1}: {2} || не удалось открыть {1}: {2} || تعذّر فتح {1}: {2}
+unknown template || неизвестный шаблон || قالب غير معروف
+the profile to copy is gone || копируемый профиль больше не существует || الملف الشخصي المراد نسخه لم يعد موجودًا
+that page is not in the profile || этой страницы нет в профиле || هذه الصفحة ليست في الملف الشخصي
+the clipboard does not hold a copied page || в буфере нет скопированной страницы || لا تحتوي الحافظة على صفحة منسوخة
+unknown source || неизвестный источник || مصدر غير معروف

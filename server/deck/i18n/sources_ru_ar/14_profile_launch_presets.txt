@@ -1,0 +1,117 @@
+# Russian and Arabic for sources/14_profile_launch_presets.txt
+# en || ru || ar
+Matrix screen saver on the clock screen || Заставка «Матрица» на экране часов || شاشة توقف المصفوفة على شاشة الساعة
+Green falling characters take the whole screen for this long after the last card || Зелёные падающие символы занимают весь экран столько времени после последней карточки || تملأ الأحرف الخضراء المتساقطة الشاشة كلها لهذه المدة بعد آخر بطاقة
+Disabled || Отключено || معطّل
+Presets || Готовые || جاهزة
+Wallpaper presets || Готовые обои || خلفيات جاهزة
+nature, gradients and solid colours || природа, градиенты и сплошные цвета || الطبيعة والتدرجات والألوان الصلبة
+Pick one to add it to your wallpapers. Then format it and choose where the deck shows it, like a picture you upload. || Выберите, чтобы добавить к своим обоям. Затем оформите и выберите, где дека их показывает, как с загруженной картинкой. || اختر واحدة لإضافتها إلى خلفياتك. ثم نسّقها واختر أين يعرضها الجهاز، مثل صورة ترفعها.
+Nature || Природа || الطبيعة
+Gradients || Градиенты || التدرجات
+Solid colours || Сплошные цвета || ألوان صلبة
+Dandelion || Одуванчик || الهندباء
+Roses || Розы || الورود
+Sky || Небо || السماء
+Mountains || Горы || الجبال
+Snow || Снег || الثلج
+Bubbles || Пузыри || الفقاعات
+Aurora || Северное сияние || الشفق القطبي
+Ocean || Океан || المحيط
+Starry night || Звёздная ночь || ليلة مرصعة بالنجوم
+Forest || Лес || الغابة
+Sunset || Закат || الغروب
+NDeck green || Зелёный NDeck || أخضر NDeck
+Deep sea || Глубокое море || أعماق البحر
+Sunrise || Рассвет || الشروق
+Violet || Фиолетовый || بنفسجي
+Steel || Сталь || فولاذي
+Black || Чёрный || أسود
+Graphite || Графит || غرافيت
+Navy || Тёмно-синий || كحلي
+Forest green || Лесной зелёный || أخضر الغابة
+Wine || Винный || نبيذي
+Purple || Пурпурный || أرجواني
+Teal || Бирюзовый || أزرق مخضر
+Sand || Песочный || رملي
+White || Белый || أبيض
+unknown preset || неизвестный набор || إعداد جاهز غير معروف
+Launch || Запуск || تشغيل
+Launch: open the site and log in with this username and password || Запуск: открыть сайт и войти с этим именем пользователя и паролем || تشغيل: فتح الموقع وتسجيل الدخول باسم المستخدم وكلمة المرور هذين
+Save the entry first, then launch it || Сначала сохраните запись, затем запустите || احفظ الإدخال أولًا، ثم شغّله
+Opening the site: leave the keyboard and mouse alone for a few seconds || Открытие сайта: не трогайте клавиатуру и мышь несколько секунд || جارٍ فتح الموقع: لا تلمس لوحة المفاتيح والفأرة لبضع ثوانٍ
+The launch is taking too long: check the browser || Запуск занимает слишком много времени: проверьте браузер || يستغرق التشغيل وقتًا طويلًا: تحقق من المتصفح
+Logged in: {1} || Вход выполнен: {1} || تم تسجيل الدخول: {1}
+typed the login || логин введён || تمت كتابة بيانات الدخول
+typed the login and pressed Enter || логин введён и нажат Enter || تمت كتابة بيانات الدخول والضغط على Enter
+this entry has no address: add its website first || у этой записи нет адреса: сначала добавьте сайт || لا يوجد عنوان لهذا الإدخال: أضف موقعه أولًا
+only http:// and https:// addresses can be launched || запускать можно только адреса http:// и https:// || يمكن تشغيل عناوين http:// وhttps:// فقط
+Launch types the login with Windows' keyboard input: it works only on Windows || Запуск вводит логин через клавиатурный ввод Windows: работает только в Windows || يكتب التشغيل بيانات الدخول عبر إدخال لوحة مفاتيح Windows: يعمل على Windows فقط
+this entry has no username or password to type || в этой записи нет имени пользователя или пароля для ввода || لا يحتوي هذا الإدخال على اسم مستخدم أو كلمة مرور لكتابتها
+waiting for the page to open in the browser || ожидание открытия страницы в браузере || في انتظار فتح الصفحة في المتصفح
+no browser page came to the front: nothing was typed. Click the login page and try again || ни одна страница браузера не вышла на передний план: ничего не введено. Нажмите на страницу входа и попробуйте снова || لم تظهر أي صفحة متصفح في المقدمة: لم يُكتب شيء. انقر صفحة تسجيل الدخول وحاول مجددًا
+could not type the login: {1} || не удалось ввести логин: {1} || تعذّرت كتابة بيانات الدخول: {1}
+Windows refused the key presses (is an admin window in front?) || Windows отклонила нажатия клавиш (на переднем плане окно администратора?) || رفض Windows ضغطات المفاتيح (هل توجد نافذة مسؤول في المقدمة؟)
+Account || Учётная запись || الحساب
+Preferences || Предпочтения || التفضيلات
+Security || Безопасность || الأمان
+Notifications || Уведомления || الإشعارات
+Avatar colour || Цвет аватара || لون الصورة الرمزية
+Another colour || Другой цвет || لون آخر
+Account since {1} || Учётная запись с {1} || الحساب منذ {1}
+Account since {1} · admin || Учётная запись с {1} · администратор || الحساب منذ {1} · مسؤول
+Change password || Сменить пароль || تغيير كلمة المرور
+Current password || Текущий пароль || كلمة المرور الحالية
+New password again || Новый пароль ещё раз || كلمة المرور الجديدة مرة أخرى
+Type the current and the new password || Введите текущий и новый пароль || اكتب كلمة المرور الحالية والجديدة
+The two new passwords are different || Новые пароли не совпадают || كلمتا المرور الجديدتان مختلفتان
+The current password is wrong || Текущий пароль неверен || كلمة المرور الحالية خاطئة
+Password changed. Other browsers and the phone must log in again. || Пароль изменён. Другим браузерам и телефону нужно войти снова. || تم تغيير كلمة المرور. يجب على المتصفحات الأخرى والهاتف تسجيل الدخول مجددًا.
+email: that doesn't look like an email address || email: это не похоже на адрес электронной почты || البريد الإلكتروني: لا يبدو هذا عنوان بريد إلكتروني
+The same on every browser you log in from. || Одинаково во всех браузерах, из которых вы входите. || متماثل في كل متصفح تسجّل الدخول منه.
+Start in || Начинать с || البدء في
+Time format || Формат времени || تنسيق الوقت
+As the language does || Как принято в языке || حسب اللغة
+12-hour (2:30 PM) || 12-часовой (2:30 PM) || 12 ساعة (2:30 م)
+24-hour (14:30) || 24-часовой (14:30) || 24 ساعة (14:30)
+Vault locks after || Хранилище блокируется через || تُقفل الخزنة بعد
+Minutes without using it. It also locks when the deck goes offline. || Минут без использования. Также блокируется, когда дека выходит из сети. || دقائق دون استخدام. وتُقفل أيضًا عند انقطاع اتصال الجهاز.
+Vault Launch waits || Запуск из хранилища ждёт || ينتظر التشغيل من الخزنة
+Press Enter after the password (log in at once) || Нажимать Enter после пароля (входить сразу) || الضغط على Enter بعد كلمة المرور (تسجيل الدخول فورًا)
+Sessions || Сеансы || الجلسات
+Only this one || Только этот || هذه فقط
+1 other session signed in || 1 другой активный сеанс || جلسة أخرى واحدة مسجّلة الدخول
+{1} other sessions signed in || других активных сеансов: {1} || {1} جلسات أخرى مسجّلة الدخول
+Sign out other sessions || Завершить другие сеансы || تسجيل الخروج من الجلسات الأخرى
+Signed out 1 other session || Завершён 1 другой сеанс || تم تسجيل الخروج من جلسة أخرى واحدة
+Signed out {1} other sessions || Завершено других сеансов: {1} || تم تسجيل الخروج من {1} جلسات أخرى
+Recent logins || Недавние входы || عمليات الدخول الأخيرة
+No logins recorded yet. || Входов пока не записано. || لم تُسجّل أي عمليات دخول بعد.
+A browser || Браузер || متصفح
+Errors always show. Choose which other messages pop up in the corner. || Ошибки показываются всегда. Выберите, какие ещё сообщения всплывают в углу. || تظهر الأخطاء دائمًا. اختر الرسائل الأخرى التي تنبثق في الزاوية.
+Sync done || Синхронизация завершена || اكتملت المزامنة
+pages and icons sent to the deck || страницы и значки отправлены на деку || أُرسلت الصفحات والأيقونات إلى الجهاز
+Deck offline or back || Дека не в сети или вернулась || الجهاز غير متصل أو عاد
+when the deck stops answering, and when it is back || когда дека перестаёт отвечать и когда возвращается || عندما يتوقف الجهاز عن الاستجابة، وعندما يعود
+Firmware updates || Обновления прошивки || تحديثات البرنامج الثابت
+an update finished on the deck || на деке завершилось обновление || اكتمل تحديث على الجهاز
+The deck is offline: it stopped calling this manager || Дека не в сети: она перестала обращаться к менеджеру || الجهاز غير متصل: توقف عن الاتصال بهذا المدير
+The deck is back online || Дека снова в сети || عاد الجهاز للاتصال
+Profile saved || Профиль сохранён || تم حفظ الملف الشخصي
+{1} s || {1} с || {1} ث
+{1} min || {1} мин || {1} د
+Profile & settings || Профиль и настройки || الملف الشخصي والإعدادات
+Streaming & media || Стриминг и медиа || البث والوسائط
+This browser's choice || Выбор этого браузера || اختيار هذا المتصفح
+The manager's default ({1} min) || По умолчанию менеджера ({1} мин) || افتراضي المدير ({1} د)
+Sign out every other browser and the phone? || Выйти из всех других браузеров и на телефоне? || تسجيل الخروج من كل المتصفحات الأخرى والهاتف؟
+They must log in again. || Им нужно будет войти снова. || سيتعين عليها تسجيل الدخول مجددًا.
+OK || ОК || موافق
+Continue || Продолжить || متابعة
+Reset || Сбросить || إعادة تعيين
+Load || Загрузить || تحميل
+Sign out || Выйти || تسجيل الخروج
+Phone remote || Пульт на телефоне || التحكم بالهاتف
+Full panel || Полная панель || اللوحة الكاملة
+Full panel: profiles, keys, macros, screens, the deck's settings || Полная панель: профили, клавиши, макросы, экраны, настройки деки || اللوحة الكاملة: الملفات الشخصية، والمفاتيح، والماكرو، والشاشات، وإعدادات الجهاز
+You logged out. Another account is still logged in, so the deck stays unlocked. || Вы вышли. Другая учётная запись ещё в системе, поэтому дека остаётся разблокированной. || سجّلت الخروج. لا يزال حساب آخر مسجّلًا الدخول، لذا يبقى الجهاز مفتوحًا.

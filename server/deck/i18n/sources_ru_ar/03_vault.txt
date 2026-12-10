@@ -1,0 +1,22 @@
+# Russian and Arabic for sources/03_vault.txt
+# en || ru || ar
+Logins, passwords, cards and notes, encrypted on this PC. It opens with a code shown on your deck. || Логины, пароли, карты и заметки, зашифрованные на этом ПК. Открывается кодом, показанным на деке. || بيانات الدخول وكلمات المرور والبطاقات والملاحظات، مشفّرة على هذا الكمبيوتر. تُفتح برمز يظهر على جهازك.
+Close the Vault now || Закрыть хранилище сейчас || إغلاق الخزنة الآن
+Lock || Заблокировать || قفل
+The Vault is locked || Хранилище заблокировано || الخزنة مقفلة
+Open it with a code, either way: || Откройте его кодом одним из способов: || افتحها برمز بإحدى الطريقتين:
+Code on the deck || Код на деке || رمز على الجهاز
+The deck shows 6 digits: type them here || Дека показывает 6 цифр: введите их здесь || يعرض الجهاز 6 أرقام: اكتبها هنا
+Code on this PC || Код на этом ПК || رمز على هذا الكمبيوتر
+Type the 6 digits on the deck's keypad || Введите 6 цифр на клавиатуре деки || اكتب الأرقام الستة على لوحة أرقام الجهاز
+New code (opens the keypad again) || Новый код (снова открывает клавиатуру) || رمز جديد (يفتح لوحة الأرقام مرة أخرى)
+The 6-digit code on the deck || 6-значный код на деке || الرمز المكوّن من 6 أرقام على الجهاز
+Open the Vault || Открыть хранилище || فتح الخزنة
+Entries || Записи || الإدخالات
+New entry || Новая запись || إدخال جديد
+Search title, username, address, folder… || Поиск по названию, имени пользователя, адресу, папке… || ابحث في العنوان واسم المستخدم والرابط والمجلد…
+Search the Vault || Поиск в хранилище || البحث في الخزنة
+Kind || Тип || النوع
+Send a code to your deck, then type the 6 digits it shows. The Vault opens for this login only. || Отправьте код на деку и введите 6 цифр, которые она покажет. Хранилище откроется только для этого входа. || أرسل رمزًا إلى جهازك، ثم اكتب الأرقام الستة التي يعرضها. تُفتح الخزنة لهذا الحساب فقط.
+The Vault opens only while your deck is online: connect it to the WiFi and wait for its next check. || Хранилище открывается, только пока дека в сети: подключите её к Wi‑Fi и дождитесь следующей проверки. || لا تُفتح الخزنة إلا والجهاز متصل: وصّله بشبكة WiFi وانتظر فحصه التالي.
+Vault open - unlocked on the deck || Хранилище открыто — разблокировано на деке || الخزنة مفتوحة - فُتحت على الجهاز

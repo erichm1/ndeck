@@ -1,0 +1,157 @@
+# Russian and Arabic for sources/06_screens.txt
+# en || ru || ar
+Clock & weather || Часы и погода || الساعة والطقس
+City for the weather || Город для погоды || المدينة لحالة الطقس
+e.g. Curitiba or Paris, France || напр. Куритиба или Париж, Франция || مثل كوريتيبا أو باريس، فرنسا
+Show it after || Показывать через || إظهارها بعد
+min without a touch || мин без касаний || دقيقة دون لمس
+0 = never (the deck just dims) || 0 = никогда (дека просто тускнеет) || 0 = أبدًا (يخفت الجهاز فقط)
+Units || Единицы || الوحدات
+°F and mph || °F и миль/ч || °F وميل/س
+Tap the moon on the deck's top bar, or use a key with the || Коснитесь луны в верхней панели деки или используйте клавишу с действием || المس القمر في الشريط العلوي للجهاز، أو استخدم مفتاحًا بالإجراء
+action, to show it right away. || чтобы показать его сразу. || لإظهارها فورًا.
+Stocks || Акции || الأسهم
+Up to 3 stocks (line charts on the clock screen) || До 3 акций (линейные графики на экране часов) || حتى 3 أسهم (مخططات خطية على شاشة الساعة)
+Not in the list? Search || Нет в списке? Поиск || ليست في القائمة؟ ابحث
+Petrobras, Nu Holdings, Siemens, gold… || Petrobras, Nu Holdings, Siemens, золото… || Petrobras، Nu Holdings، Siemens، الذهب…
+Chart span || Период графика || مدى المخطط
+1 day || 1 день || يوم واحد
+5 days || 5 дней || 5 أيام
+1 month || 1 месяц || شهر واحد
+6 months || 6 месяцев || 6 أشهر
+1 year || 1 год || سنة واحدة
+Prices come through this manager (the deck has no HTTPS), so keep it running. || Цены приходят через этот менеджер (у деки нет HTTPS), поэтому держите его запущенным. || تصل الأسعار عبر هذا المدير (لا يدعم الجهاز HTTPS)، لذا أبقه قيد التشغيل.
+Show Claude Code usage on the || Показывать использование Claude Code на || إظهار استخدام Claude Code على
+clock screen || экране часов || شاشة الساعة
+tokens in the current 5-hour block, when it resets, and today's totals, in turn with the forecast, stocks and music || токены в текущем 5-часовом блоке, время сброса и итоги за сегодня — по очереди с прогнозом, акциями и музыкой || الرموز في فترة الخمس ساعات الحالية، وموعد إعادة تعيينها، وإجماليات اليوم، بالتناوب مع التوقعات والأسهم والموسيقى
+Matrix || Матрица || المصفوفة
+screen saver over the clock screen || заставка поверх экрана часов || شاشة توقف فوق شاشة الساعة
+green falling characters take the whole screen for 20 s after the last card (after Claude Code), then the clock comes back; a tap brings the deck back || зелёные падающие символы занимают весь экран на 20 с после последней карточки (после Claude Code), затем возвращаются часы; касание возвращает деку || تملأ الأحرف الخضراء المتساقطة الشاشة كلها لمدة 20 ث بعد آخر بطاقة (بعد Claude Code)، ثم تعود الساعة؛ لمسة تعيد الجهاز
+Loading… || Загрузка… || جارٍ التحميل…
+Full Claude view || Полный экран Claude || عرض Claude الكامل
+This manager reads Claude Code's logs on this PC (~/.claude/projects). Only the totals go to the deck, on your network; nothing is sent anywhere else. || Этот менеджер читает журналы Claude Code на этом ПК (~/.claude/projects). На деку по вашей сети уходят только итоги; больше ничего никуда не отправляется. || يقرأ هذا المدير سجلات Claude Code على هذا الكمبيوتر (~/.claude/projects). تذهب الإجماليات فقط إلى الجهاز عبر شبكتك؛ ولا يُرسل شيء إلى أي مكان آخر.
+Show it on the deck now || Показать на деке сейчас || إظهارها على الجهاز الآن
+Clock screen saved - press "Sync to deck" to send it || Экран часов сохранён — нажмите «Синхронизировать с декой», чтобы отправить || تم حفظ شاشة الساعة - اضغط "مزامنة مع الجهاز" لإرسالها
+No city: the clock screen shows only the time (and stocks). || Город не задан: экран часов показывает только время (и акции). || لا توجد مدينة: تعرض شاشة الساعة الوقت فقط (والأسهم).
+Clock screen shown - tap the deck to go back || Экран часов показан — коснитесь деки, чтобы вернуться || تُعرض شاشة الساعة - المس الجهاز للعودة
+Searching… || Поиск… || جارٍ البحث…
+Add || Добавить || إضافة
+Nothing found. || Ничего не найдено. || لم يُعثر على شيء.
+Up to 3 stocks: set one of them to "- none -" first || Не более 3 акций: сначала установите одну из них в «- нет -» || حتى 3 أسهم: اضبط أحدها على "- لا شيء -" أولًا
+{1} added - press Save || {1} добавлено — нажмите «Сохранить» || تمت إضافة {1} - اضغط حفظ
+Choose one || Выберите || اختر واحدًا
+Nothing playing || Ничего не играет || لا شيء قيد التشغيل
+Shuffle || Перемешать || ترتيب عشوائي
+Play / pause (space) || Воспроизведение / пауза (пробел) || تشغيل / إيقاف مؤقت (مسافة)
+Mute || Без звука || كتم الصوت
+Volume down || Тише || خفض الصوت
+Volume up || Громче || رفع الصوت
+Reads whatever plays on this PC: Spotify, Deezer, Apple Music, iTunes, TIDAL, VLC, YouTube or SoundCloud in a browser… (the players Windows shows in its volume pop-up). || Читает всё, что играет на этом ПК: Spotify, Deezer, Apple Music, iTunes, TIDAL, VLC, YouTube или SoundCloud в браузере… (проигрыватели, которые Windows показывает во всплывающем окне громкости). || يقرأ كل ما يُشغَّل على هذا الكمبيوتر: Spotify وDeezer وApple Music وiTunes وTIDAL وVLC وYouTube أو SoundCloud في المتصفح… (المشغلات التي يعرضها Windows في نافذة الصوت المنبثقة).
+On the deck || На деке || على الجهاز
+Show the song on the || Показывать песню на || إظهار الأغنية على
+cover, title and artist, in turn with the forecast and stocks || обложка, название и исполнитель — по очереди с прогнозом и акциями || الغلاف والعنوان والفنان، بالتناوب مع التوقعات والأسهم
+Open the player by itself || Открывать проигрыватель самостоятельно || فتح المشغل تلقائيًا
+While music plays and nobody uses the deck, the player takes the screen (also over the clock screen). When nothing plays for 20 seconds, the clock and weather come back. 0 = never. || Пока играет музыка и декой никто не пользуется, проигрыватель занимает экран (и поверх экрана часов). Если 20 секунд ничего не играет, возвращаются часы и погода. 0 = никогда. || أثناء تشغيل الموسيقى وعدم استخدام أحد للجهاز، يشغل المشغل الشاشة (وفوق شاشة الساعة أيضًا). عندما لا يُشغَّل شيء لمدة 20 ثانية، تعود الساعة والطقس. 0 = أبدًا.
+Show the player on the deck || Показать проигрыватель на деке || إظهار المشغل على الجهاز
+Tips || Советы || نصائح
+Add a key with the || Добавьте клавишу с действием || أضف مفتاحًا بالإجراء
+action (Keys tab) to open the player on the deck with one touch. Tap || (вкладка «Клавиши»), чтобы открывать проигрыватель на деке одним касанием. Коснитесь || (تبويب المفاتيح) لفتح المشغل على الجهاز بلمسة واحدة. المس
+on it to go back. || на нём, чтобы вернуться. || عليه للعودة.
+The deck's buttons use Bluetooth media keys, so they work with any player. Without Bluetooth, play / next / previous go through this manager. || Кнопки деки используют медиаклавиши Bluetooth, поэтому работают с любым проигрывателем. Без Bluetooth воспроизведение / следующий / предыдущий идут через этот менеджер. || تستخدم أزرار الجهاز مفاتيح الوسائط عبر Bluetooth، لذا تعمل مع أي مشغل. دون Bluetooth، يمر التشغيل / التالي / السابق عبر هذا المدير.
+Keyboard here: || Клавиатура здесь: || لوحة المفاتيح هنا:
+play / pause, || воспроизведение / пауза, || تشغيل / إيقاف مؤقت،
+10 s back / forward. || 10 с назад / вперёд. || 10 ث للخلف / للأمام.
+(no title) || (без названия) || (بلا عنوان)
+Play something in Spotify, Deezer, Apple Music or a browser. || Включите что-нибудь в Spotify, Deezer, Apple Music или в браузере. || شغّل شيئًا في Spotify أو Deezer أو Apple Music أو المتصفح.
+The deck shows the player || Дека показывает проигрыватель || يعرض الجهاز المشغل
+Saved - press "Sync to deck" to send it || Сохранено — нажмите «Синхронизировать с декой», чтобы отправить || تم الحفظ - اضغط "مزامنة مع الجهاز" لإرساله
+The model of the last reply || Модель последнего ответа || نموذج آخر رد
+Your Claude plan (read from Claude Code's sign-in on this PC) || Ваш тариф Claude (из входа Claude Code на этом ПК) || خطة Claude الخاصة بك (مقروءة من تسجيل دخول Claude Code على هذا الكمبيوتر)
+Refresh || Обновить || تحديث
+Show on the deck || Показать на деке || إظهار على الجهاز
+Claude Code was not found on this PC (no || Claude Code не найден на этом ПК (нет папки || لم يُعثر على Claude Code على هذا الكمبيوتر (لا يوجد مجلد
+folder). Use Claude Code once, then refresh. || ). Воспользуйтесь Claude Code хотя бы раз, затем обновите. || ). استخدم Claude Code مرة واحدة، ثم حدّث.
+Claude Code was not found on this PC (no ~/.claude/projects folder). || Claude Code не найден на этом ПК (нет папки ~/.claude/projects). || لم يُعثر على Claude Code على هذا الكمبيوتر (لا يوجد مجلد ~/.claude/projects).
+Tokens per day || Токены за день || الرموز يوميًا
+Days shown || Показано дней || الأيام المعروضة
+Models || Модели || النماذج
+Claude Code card on the || Карточка Claude Code на || بطاقة Claude Code على
+5-hour block and today's totals, in turn with the forecast, stocks and music || 5-часовой блок и итоги за сегодня — по очереди с прогнозом, акциями и музыкой || فترة الخمس ساعات وإجماليات اليوم، بالتناوب مع التوقعات والأسهم والموسيقى
+Claude view: || Экран Claude: || عرض Claude:
+press || нажмите || اضغط
+, or add a key with the || или добавьте клавишу с действием || ، أو أضف مفتاحًا بالإجراء
+action (Keys tab) to open it with one touch. Tap || (вкладка «Клавиши»), чтобы открывать его одним касанием. Коснитесь || (تبويب المفاتيح) لفتحه بلمسة واحدة. المس
+on it to go back; a tap anywhere else refreshes it. || на нём, чтобы вернуться; касание в любом другом месте обновляет его. || عليه للعودة؛ ولمسة في أي مكان آخر تحدّثه.
+Everything is read on this PC from Claude Code's logs and sign-in file (only the plan, never the login token or e-mail). Only the totals go to the deck on your network; nothing is asked from or sent to anyone else. So the gauges compare with || Всё читается на этом ПК из журналов Claude Code и файла входа (только тариф, никогда токен входа или e-mail). На деку по вашей сети уходят только итоги; ничего не запрашивается и не отправляется кому-либо ещё. Поэтому шкалы сравниваются с || يُقرأ كل شيء على هذا الكمبيوتر من سجلات Claude Code وملف تسجيل الدخول (الخطة فقط، وليس رمز الدخول أو البريد الإلكتروني أبدًا). تذهب الإجماليات فقط إلى الجهاز عبر شبكتك؛ ولا يُطلب شيء من أحد ولا يُرسل إليه. لذا تُقارن المؤشرات مع
+your own busiest || вашими собственными самыми загруженными || أكثر فتراتك انشغالًا
+block, day and week, not your plan's real limits. || блоком, днём и неделей, а не с реальными лимитами тарифа. || من حيث الفترة واليوم والأسبوع، لا مع الحدود الفعلية لخطتك.
+{1}h {2}m left || осталось {1} ч {2} мин || متبقٍ {1} س {2} د
+no 5-hour block running || 5-часовой блок не идёт || لا توجد فترة خمس ساعات جارية
+last reply || последний ответ || آخر رد
+5h block || 5-ч блок || فترة 5 س
+Today || Сегодня || اليوم
+Output || Вывод || المخرجات
+5-hour block || 5-часовой блок || فترة الخمس ساعات
+7-day window || 7-дневное окно || نافذة 7 أيام
+same time yesterday || в это же время вчера || الوقت نفسه أمس
+This week || Эта неделя || هذا الأسبوع
+same point last week || тот же момент прошлой недели || النقطة نفسها الأسبوع الماضي
+This month || Этот месяц || هذا الشهر
+same point last month || тот же момент прошлого месяца || النقطة نفسها الشهر الماضي
+no earlier data || нет более ранних данных || لا توجد بيانات سابقة
+first one: nothing to compare yet || первый: пока не с чем сравнить || الأول: لا شيء للمقارنة بعد
+{1}× your busiest || {1}× вашего максимума || {1}× أكثر فتراتك انشغالًا
+{1}% of your busiest || {1}% вашего максимума || {1}% من أكثر فتراتك انشغالًا
+tokens, resets || токенов, сброс || رموز، إعادة التعيين
+{1} left ({2}% gone) || осталось {1} (прошло {2}%) || متبقٍ {1} (انقضى {2}%)
+no block running || блок не идёт || لا توجد فترة جارية
+no use yet || пока не использовалось || لا استخدام بعد
+avg {1}/day || в среднем {1}/день || المتوسط {1}/يوم
+no use || не использовалось || لا استخدام
+no model yet || модели пока нет || لا يوجد نموذج بعد
+paid until {1} || оплачено до {1} || مدفوع حتى {1}
+No plan found || Тариф не найден || لم يُعثر على خطة
+paid until = next monthly renewal (estimated from the start date) || оплачено до = следующее ежемесячное продление (оценка по дате начала) || مدفوع حتى = التجديد الشهري التالي (مقدّر من تاريخ البدء)
+updated {1} · refreshes every 30 s || обновлено {1} · обновляется каждые 30 с || حُدّث {1} · يتحدث كل 30 ث
+updated {1} · last reply {2} · refreshes every 30 s || обновлено {1} · последний ответ {2} · обновляется каждые 30 с || حُدّث {1} · آخر رد {2} · يتحدث كل 30 ث
+this week || на этой неделе || هذا الأسبوع
+No replies yet. || Ответов пока нет. || لا توجد ردود بعد.
+The deck shows the Claude view || Дека показывает экран Claude || يعرض الجهاز عرض Claude
+(the keys show the wallpaper) || (клавиши показывают обои) || (تعرض المفاتيح الخلفية)
+Any picture works (JPG, PNG, WebP…, up to 15 MB). It's kept as uploaded; the deck gets a 320×240 copy with your formatting. Press || Подойдёт любое изображение (JPG, PNG, WebP…, до 15 МБ). Оно хранится как загружено; дека получает копию 320×240 с вашим оформлением. Нажмите || تصلح أي صورة (JPG وPNG وWebP…، حتى 15 ميغابايت). تُحفظ كما رُفعت؛ ويحصل الجهاز على نسخة 320×240 بتنسيقك. اضغط
+after a change. || после изменения. || بعد أي تغيير.
+Formatting || Оформление || التنسيق
+Preview it behind || Предпросмотр на фоне || معاينتها خلف
+Clock || Часы || الساعة
+Plain || Простой || عادي
+Add a picture, or choose one on the left. || Добавьте изображение или выберите его слева. || أضف صورة، أو اختر واحدة على اليسار.
+Preview of the wallpaper as the deck shows it || Предпросмотр обоев так, как их показывает дека || معاينة الخلفية كما يعرضها الجهاز
+Exactly what the deck shows (its 65,536 colours). || Ровно то, что показывает дека (её 65 536 цветов). || ما يعرضه الجهاز تمامًا (ألوانه الـ 65,536).
+Fit || Вписать || الملاءمة
+Fill (crop) || Заполнить (обрезать) || ملء (قص)
+Fit (bars) || Вписать (полосы) || ملاءمة (أشرطة)
+Stretch || Растянуть || تمديد
+Position || Положение || الموضع
+Center || По центру || الوسط
+Top || Сверху || أعلى
+Bottom || Снизу || أسفل
+Left || Слева || يسار
+Right || Справа || يمين
+Reset formatting || Сбросить оформление || إعادة تعيين التنسيق
+Behind the keys || За клавишами || خلف المفاتيح
+Both || Оба || كلاهما
+Zoom || Масштаб || التكبير
+Brightness || Яркость || السطوع
+Contrast || Контраст || التباين
+Saturation || Насыщенность || التشبع
+Blur || Размытие || التمويه
+Add a picture || Добавить изображение || إضافة صورة
+or drop it here || или перетащите его сюда || أو أفلتها هنا
+No wallpaper here || Здесь нет обоев || لا توجد خلفية هنا
+Delete the wallpaper "{1}"? Decks using it go back to no wallpaper after the next sync. || Удалить обои «{1}»? Деки, которые их используют, останутся без обоев после следующей синхронизации. || حذف الخلفية "{1}"؟ ستعود الأجهزة التي تستخدمها إلى عدم وجود خلفية بعد المزامنة التالية.
+Wallpaper deleted || Обои удалены || تم حذف الخلفية
+Choose a picture (JPG, PNG, WebP…) || Выберите изображение (JPG, PNG, WebP…) || اختر صورة (JPG، PNG، WebP…)
+Wallpaper || Обои || الخلفية
+Added {1}: choose where the deck shows it || Добавлено {1}: выберите, где дека их показывает || تمت إضافة {1}: اختر أين يعرضها الجهاز
+Set. Press Sync to deck to send it || Установлено. Нажмите «Синхронизировать с декой», чтобы отправить || تم الضبط. اضغط مزامنة مع الجهاز لإرسالها
+Removed. Press Sync to deck || Удалено. Нажмите «Синхронизировать с декой» || تمت الإزالة. اضغط مزامنة مع الجهاز

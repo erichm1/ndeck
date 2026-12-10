@@ -9,6 +9,9 @@ is what GET /api/report/ shows.
     GET  /api/report/        what is in the report, what is new, the progress of a run
     POST /api/report/build/  start a run (409 while one runs, 400 when up to date)
     GET  /api/report/pdf/    the PDF (?download=1 to save it)
+
+Each takes ?lang= (the panel sends its own language; run.LANGS, English otherwise): the PDF is made
+per language. A language without a PDF yet is not up to date, and its run only builds the PDF.
 """
 import importlib.util
 import json
@@ -55,20 +58,28 @@ def _last_progress(R):
         return None
 
 
-def status():
+def lang_of(request):
+    """The report language a request asks for (?lang= or a posted "lang"), English when unknown."""
+    lang = request.GET.get("lang") or (request.data.get("lang") if hasattr(request, "data") and hasattr(request.data, "get") else None)
+    return lang if lang in runner().LANGS else "en"
+
+
+def status(lang="en"):
     R = runner()
     tags = R.tags()
     pending = [t for t in tags if not R.done(t)]
     live = R.running()
     last = live or _last_progress(R)
     pdf = None
-    if R.PDF.is_file():
-        st = R.PDF.stat()
-        pdf = {"size": st.st_size, "modified": _iso(st.st_mtime), "url": "/api/report/pdf/"}
+    path = R.pdf_path(lang)
+    if path.is_file():
+        st = path.stat()
+        q = "" if lang == "en" else f"?lang={lang}"
+        pdf = {"size": st.st_size, "modified": _iso(st.st_mtime), "url": f"/api/report/pdf/{q}"}
     if last and last.get("running") and not live:           # its process is gone without saying so
         last = {**last, "running": False, "error": last.get("error") or "The run stopped (the manager or the PC restarted?)"}
     return {"running": bool(live), "progress": last, "releases": len(tags), "in_report": len(tags) - len(pending),
-            "pending": pending, "pdf": pdf, "up_to_date": not pending and pdf is not None}
+            "pending": pending, "pdf": pdf, "lang": lang, "up_to_date": not pending and pdf is not None}
 
 
 class ReportError(Exception):
@@ -77,23 +88,24 @@ class ReportError(Exception):
         self.status_code = status_code
 
 
-def start():
-    """Start tools/version_report/run.py in its own process."""
+def start(lang="en"):
+    """Start tools/version_report/run.py in its own process, for the report in `lang`."""
     R = runner()
     with _lock:
         if R.running():
             raise ReportError("A report is already being built", 409)
-        s = status()
+        s = status(lang)
         if s["up_to_date"]:
             raise ReportError("The report is up to date: there is no new release to add", 400)
         R.REPORTS.mkdir(parents=True, exist_ok=True)
         mark = {"running": True, "starting": True, "pid": None, "started": _iso(time.time()), "beat": time.time(),
-                "step": 0, "total": 4 * len(s["pending"]) + 1, "versions": s["pending"], "version": "",
+                "step": 0, "total": 4 * len(s["pending"]) + len(R.pdf_langs(lang, bool(s["pending"]))),
+                "versions": s["pending"], "version": "", "lang": lang,
                 "doing": "Starting", "done_versions": [], "error": "", "finished": None, "log": []}
         R.PROGRESS.write_text(json.dumps(mark), encoding="utf-8")
         try:
             log = open(R.REPORTS / "run.log", "w", encoding="utf-8")
-            subprocess.Popen([sys.executable, str(tool_dir() / "run.py")], cwd=settings.DECK_ROOT, stdout=log,
+            subprocess.Popen([sys.executable, str(tool_dir() / "run.py"), "--lang", lang], cwd=settings.DECK_ROOT, stdout=log,
                              stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, env=dict(os.environ),
                              creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)
                              | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0))
@@ -117,7 +129,7 @@ def _denied():
 def report_status(request):
     if not _admin(request):
         return _denied()
-    r = Response(status())
+    r = Response(status(lang_of(request)))
     r["Cache-Control"] = "no-store"
     return r
 
@@ -126,19 +138,20 @@ def report_status(request):
 def report_build(request):
     if not _admin(request):
         return _denied()
+    lang = lang_of(request)
     try:
-        start()
+        start(lang)
     except ReportError as e:
         return Response({"error": str(e)}, status=e.status_code)
-    return Response(status(), status=202)
+    return Response(status(lang), status=202)
 
 
 @api_view(["GET"])
 def report_pdf(request):
     if not _admin(request):
         return _denied()
-    R = runner()
-    if not R.PDF.is_file():
+    path = runner().pdf_path(lang_of(request))
+    if not path.is_file():
         return Response({"error": "No report yet: build it first"}, status=404)
-    return FileResponse(open(R.PDF, "rb"), content_type="application/pdf",
-                        as_attachment=request.GET.get("download") == "1", filename=R.PDF.name)
+    return FileResponse(open(path, "rb"), content_type="application/pdf",
+                        as_attachment=request.GET.get("download") == "1", filename=path.name)
