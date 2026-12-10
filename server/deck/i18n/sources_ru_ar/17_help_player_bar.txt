@@ -1,0 +1,27 @@
+# Russian and Arabic for sources/17_help_player_bar.txt
+# en || ru || ar
+Supported players || Поддерживаемые плееры || المشغلات المدعومة
+The badge at the top right of the deck's player shows where the music comes from. || Значок в правом верхнем углу плеера деки показывает, откуда играет музыка. || تُظهر الشارة أعلى يمين مشغل الجهاز مصدر الموسيقى.
+Players that Windows shows in its volume pop-up are read directly, with the cover and the progress. || Плееры, которые Windows показывает во всплывающем окне громкости, читаются напрямую, с обложкой и прогрессом. || المشغلات التي يعرضها Windows في نافذة مستوى الصوت تُقرأ مباشرةً، مع الغلاف والتقدّم.
+VLC is read from its window and its sound: title, play / pause, next and previous, without cover or progress. || VLC читается по его окну и звуку: название, воспроизведение / пауза, следующий и предыдущий, без обложки и прогресса. || يُقرأ VLC من نافذته وصوته: العنوان، والتشغيل / الإيقاف المؤقت، والتالي والسابق، دون غلاف أو تقدّم.
+A browser tab playing YouTube, Spotify, Deezer or SoundCloud shows that site's badge. || Вкладка браузера, где играет YouTube, Spotify, Deezer или SoundCloud, показывает значок этого сайта. || علامة تبويب المتصفح التي تشغّل YouTube أو Spotify أو Deezer أو SoundCloud تُظهر شارة ذلك الموقع.
+Browser || Браузер || المتصفح
+Other players || Другие плееры || مشغلات أخرى
+The deck's top bar || Верхняя панель деки || الشريط العلوي للجهاز
+What each icon in the deck's bar means. || Что означает каждый значок на панели деки. || معنى كل أيقونة في شريط الجهاز.
+The bar at the top of the deck shows its state at a glance. From left to right: || Панель вверху деки показывает её состояние с первого взгляда. Слева направо: || يُظهر الشريط أعلى الجهاز حالته بنظرة واحدة. من اليسار إلى اليمين:
+The NDeck logo. With more than one page, < and > at the ends of the bar change page. || Логотип NDeck. Если страниц больше одной, < и > по краям панели переключают страницы. || شعار NDeck. عند وجود أكثر من صفحة، يغيّر < و > على طرفي الشريط الصفحة.
+The web panel is open on this PC || Веб-панель открыта на этом ПК || لوحة الويب مفتوحة على هذا الكمبيوتر
+The phone remote is open || Пульт на телефоне открыт || التحكم بالهاتف مفتوح
+The web panel and the phone remote are both open || Открыты и веб-панель, и пульт на телефоне || لوحة الويب والتحكم بالهاتف مفتوحان معًا
+A macro is playing (it pulses) || Выполняется макрос (значок пульсирует) || ماكرو قيد التشغيل (ينبض)
+A sync is arriving from the manager || Идёт синхронизация из менеджера || مزامنة واردة من المدير
+Optimize is on: only the pages you chose || Оптимизация включена: только выбранные страницы || التحسين مُفعّل: الصفحات التي اخترتها فقط
+A Vault is open || Хранилище открыто || الخزنة مفتوحة
+Music is playing on the PC || На ПК играет музыка || الموسيقى قيد التشغيل على الكمبيوتر
+Show the clock screen now || Показать экран часов сейчас || عرض شاشة الساعة الآن
+Settings on the deck: theme, brightness, network and About || Настройки на деке: тема, яркость, сеть и «О программе» || الإعدادات على الجهاز: السمة والسطوع والشبكة وحول
+WiFi: the bars show the signal, crossed out with no WiFi || WiFi: полоски показывают сигнал, перечёркнуто без WiFi || WiFi: تُظهر الأشرطة قوة الإشارة، ومشطوبة دون WiFi
+Bluetooth: green when the PC is connected, red when not || Bluetooth: зелёный, когда ПК подключён, красный — когда нет || Bluetooth: أخضر عند اتصال الكمبيوتر، وأحمر عند عدمه
+Page dots: the bright one is the page on screen || Точки страниц: яркая — страница на экране || نقاط الصفحات: النقطة الساطعة هي الصفحة المعروضة
+The badges (P, locker, note) keep their own colours on every theme, E-ink included. || Значки (P, замок, нота) сохраняют свои цвета в любой теме, включая E-ink. || تحتفظ الشارات (P، القفل، النوتة) بألوانها في كل السمات، بما فيها E-ink.

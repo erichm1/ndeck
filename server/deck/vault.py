@@ -31,6 +31,10 @@ from django.utils import timezone
 from .models import Device, VaultCode, VaultEntry
 
 SESSION_KEY = "ndeck_vault_until"          # in the login session: the vault is open until this time
+# Trading (the Markets tab, markets.py) is locked the same way, with its own time in the session:
+# both are premium (admins for now), both open with a code from the deck.
+SESSION_KEYS = {"vault": SESSION_KEY, "trading": "ndeck_trading_until"}
+NAMES = {"vault": "Vault", "trading": "Trading"}
 DECK_ONLINE_S = 60                         # the deck counts as plugged in when it asked this recently
 FIELDS = ("title", "username", "password", "url", "notes", "folder", "fields")
 SECRET_FIELDS = ("password",)              # left out of the list: sent only when an entry is opened
@@ -64,61 +68,60 @@ def minutes(session=None):
     return int(getattr(settings, "DECK_VAULT_MINUTES", 15))
 
 
-def open_until(session):
-    return float(session.get(SESSION_KEY) or 0)
+def open_until(session, purpose="vault"):
+    return float(session.get(SESSION_KEYS[purpose]) or 0)
 
 
-def is_open(session):
-    return open_until(session) > time.time()
+def is_open(session, purpose="vault"):
+    return open_until(session, purpose) > time.time()
 
 
-def open_for(session):
-    session[SESSION_KEY] = time.time() + minutes(session) * 60
+def open_for(session, purpose="vault"):
+    session[SESSION_KEYS[purpose]] = time.time() + minutes(session) * 60
 
 
-def touch(session):
+def touch(session, purpose="vault"):
     """Each use keeps it open for another VAULT_MINUTES."""
-    if is_open(session):
-        open_for(session)
+    if is_open(session, purpose):
+        open_for(session, purpose)
 
 
-def close(session):
-    was = is_open(session)
-    session.pop(SESSION_KEY, None)
+def close(session, purpose="vault"):
+    was = is_open(session, purpose)
+    session.pop(SESSION_KEYS[purpose], None)
     return was
 
 
-def active():
-    """True while any login session has the vault open (the deck shows the green locker)."""
+def active(purpose="vault"):
+    """True while any login session has the vault (or trading) open (the deck shows the green locker)."""
     from .lock import _session_data
     store = import_module(settings.SESSION_ENGINE).SessionStore()
     now = time.time()
     for s in Session.objects.filter(expire_date__gt=timezone.now()).order_by("-expire_date")[:50]:
         data = _session_data(s, store)
-        if data and float(data.get(SESSION_KEY) or 0) > now:
+        if data and float(data.get(SESSION_KEYS[purpose]) or 0) > now:
             return True
     return False
 
 
 # ---------------- the 2FA code on the deck ----------------
-def new_code(user, session_key, via="deck"):
+def new_code(user, session_key, via="deck", purpose="vault"):
     """A new code for this session (older ones stop working). via "deck": shown on the deck at once;
-    via "pc": shown in the web panel, and the deck opens its keypad."""
+    via "pc": shown in the web panel, and the deck opens its keypad. purpose: the lock it opens."""
     from . import lock
     if via not in dict(VaultCode.VIA):
         raise VaultError("via: deck or pc")
     VaultCode.objects.filter(used=False).update(used=True)
-    code = VaultCode.objects.create(user=user, session_key=session_key, via=via,
+    code = VaultCode.objects.create(user=user, session_key=session_key, via=via, purpose=purpose,
                                     code=f"{secrets.randbelow(1_000_000):06d}",
                                     expires_at=timezone.now() + timedelta(minutes=VaultCode.TTL_MINUTES))
     lock.push()
     return code
 
 
-def check_code(user, session_key, typed):
+def check_code(user, session_key, typed, purpose="vault"):
     """True if typed is this session's live code. Each wrong try counts: after 5 the code is gone."""
-    from . import lock
-    code = VaultCode.objects.filter(user=user, session_key=session_key, via="deck", used=False,
+    code = VaultCode.objects.filter(user=user, session_key=session_key, via="deck", purpose=purpose, used=False,
                                     expires_at__gt=timezone.now(), tries__lt=VaultCode.MAX_TRIES).first()
     if not code:
         raise VaultError("No code is waiting: send a new one to the deck", 409)
@@ -126,8 +129,9 @@ def check_code(user, session_key, typed):
 
 
 def check_pad_code(typed):
-    """The deck's keypad: the code shown in the web panel (via "pc"). Right: that login's vault opens.
-    Returns the user's name; raises VaultError when it is wrong (400), too many tries (403), or none (409)."""
+    """The deck's keypad: the code shown in the web panel (via "pc"). Right: that login's vault (or
+    trading) opens. Returns (user's name, purpose); raises VaultError when it is wrong (400), too many
+    tries (403), or none (409)."""
     code = VaultCode.objects.filter(via="pc", used=False, expires_at__gt=timezone.now(),
                                     tries__lt=VaultCode.MAX_TRIES).first()
     if not code:
@@ -137,9 +141,9 @@ def check_pad_code(typed):
     store = import_module(settings.SESSION_ENGINE).SessionStore(session_key=code.session_key)
     if not store.exists(code.session_key):
         raise VaultError("That login has ended: start again on your PC", 409)
-    open_for(store)
+    open_for(store, code.purpose)
     store.save()
-    return code.user.get_username()
+    return code.user.get_username(), code.purpose
 
 
 def _try(code, typed):
@@ -158,11 +162,11 @@ def _try(code, typed):
     return False
 
 
-def pending(session_key):
+def pending(session_key, purpose="vault"):
     """This session's waiting code: {"s": seconds left, "tries": tries left, "via": ..., "code": shown in
     the web panel only when via "pc"}, or None."""
     code = VaultCode.active()
-    if not code or code.session_key != session_key:
+    if not code or code.session_key != session_key or code.purpose != purpose:
         return None
     return {"s": _left(code), "tries": VaultCode.MAX_TRIES - code.tries, "via": code.via,
             "code": code.code if code.via == "pc" else ""}
@@ -170,6 +174,12 @@ def pending(session_key):
 
 def _left(code):
     return max(0, int((code.expires_at - timezone.now()).total_seconds()))
+
+
+def board_purpose():
+    """The lock the deck's code (or keypad) is for: "vault" or "trading" ("vault" when none)."""
+    code = VaultCode.active()
+    return code.purpose if code else "vault"
 
 
 def board_code():

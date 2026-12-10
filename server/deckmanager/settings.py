@@ -11,6 +11,7 @@ https://docs.djangoproject.com/en/6.1/ref/settings/
 """
 
 import os
+import sys
 from pathlib import Path
 
 from . import dotenv
@@ -150,6 +151,8 @@ DECK_ICON_FONT = DECK_ROOT / 'tools' / 'font' / 'MaterialIcons-Regular.ttf'
 DECK_ICON_CODEPOINTS = DECK_ROOT / 'tools' / 'font' / 'MaterialIcons-Regular.codepoints'
 DECK_BUTTONS_H = DECK_ROOT / 'src' / 'buttons.h'
 DECK_HTTP_TIMEOUT = 8                           # seconds, requests to the board
+# keep the deck's address (its .local name is slow on Windows, deck/board.py); tests use the name
+DECK_ADDRESS_CACHE = sys.argv[1:2] != ["test"]
 DECK_API_KEY = dotenv.required('DECK_API_KEY')  # .env: the key flashed into the deck, used for new devices
 DECK_HOSTNAME = os.environ.get('DECK_HOSTNAME', 'ndeck')      # .env: the deck's name on the network
 DECK_ENV_FILE = BASE_DIR.parent / '.env'

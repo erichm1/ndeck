@@ -233,10 +233,11 @@ volatile bool lockBusy = false, lockReady = false;       // a lock check (GET /a
 struct LockInfo { bool l = true; char u[17] = ""; char c[8] = ""; char cu[17] = ""; uint16_t ct = 0; char a = 0;
                   bool v = false; char vc[8] = ""; uint16_t vt = 0;      // v: a Vault is open; vc: its 2FA code to show
                   uint16_t vk = 0; char vu[17] = ""; uint32_t vn = 0;
-                  bool m = false; };                    // m: music is playing on the PC (purple note)  // vk: open the keypad (s left); vu: who asked;
+                  bool m = false; bool vp = false; };   // vp: the code/keypad is for Trading, not the Vault                    // m: music is playing on the PC (purple note)  // vk: open the keypad (s left); vu: who asked;
                                                                           // vn: the request's number
 bool vaultOn = false;                                     // the manager's Vault is open: green locker (bar, clock)
 bool musicOn = false;                                     // a player on the PC is playing: purple note (bar)
+bool vaultTrading = false;                               // the code/keypad asks for Trading (the Markets tab)
 char vaultCode[8] = "";                                   // the Vault's 2FA code to show ("" = none)
 uint32_t vaultCodeUntil = 0;
 bool vaultCodeMode = false;                               // the "Vault code" screen is showing
@@ -734,6 +735,7 @@ bool parseConfigBody(fs::File& input, String& err) {
     strlcpy(in.vu, lk["vu"] | "", sizeof(in.vu));
     in.vn = lk["vn"] | 0;
     in.m = (lk["m"] | 0) != 0;
+    in.vp = (lk["vp"] | 0) != 0;
     lockNew = in;
     lockReady = true;                                  // applied by lockTick (it may redraw the screen)
   }
@@ -969,7 +971,7 @@ struct GlassScope {
   GlassScope(bool on, int x, int w) { glassKey = on && glassOn(); if (glassKey) glassSpan(x, w); }
   ~GlassScope() { glassKey = false; }
 };
-// clock screen text: on a wallpaper it has no background box (the area was just redrawn)
+// clock screen text never has a background box (the area was just redrawn: black or the wallpaper)
 // (over a wallpaper the smooth edges are blended with the wallpaper's own pixels, read row by row)
 static uint16_t wpClockRow[SCR_W];
 static int wpClockY = -1;
@@ -988,7 +990,7 @@ void clockText(uint16_t col) {
     wpClockY = -1;
     tft.setCallback(clockUnder);
   } else {
-    tft.setTextColor(col, TFT_BLACK);
+    tft.setTextColor(col, TFT_BLACK, false);   // no box: the area was just cleared
   }
 }
 
@@ -1643,18 +1645,22 @@ void showToast(const String& msg, uint16_t col) {
 // a black "N" (two bars + a diagonal) and three page dots. x, y = top-left, s = size in pixels.
 static const uint16_t LOGO_GREEN = 0x46A5;   // #44d62c, the manager's accent colour
 static const uint16_t LOGO_INK = 0x0841;     // #0b0b0c
-// Smooth shapes: the square's corners, the diagonal and the dots are anti-aliased; the bars sit
-// on whole pixels, so the N stays crisp even at 20 px.
+// Smooth shapes at the logo's exact proportions (static/deck/logo/ndeck-180.png): nothing is
+// rounded to whole pixels, the edges are anti-aliased instead. (Rounded, the three dots of the
+// 20 px logo fell 2 px apart, unevenly, and ran together into a line under the N.)
 void logoShapes(int x, int y, int s) {
-  auto u = [&](float v) { return (int)(v * s / 64.0f + 0.5f); };
-  scn.box(x, y, s, s, s * 14 / 64.0f, LOGO_GREEN);
-  scn.box(x + u(16), y + u(13), u(9), u(31), 0, LOGO_INK);              // left bar
-  scn.box(x + u(39), y + u(13), u(9), u(31), 0, LOGO_INK);              // right bar
-  const float d[8] = {(float)x + u(16), (float)y + u(13), (float)x + u(25), (float)y + u(13),   // diagonal
-                      (float)x + u(48), (float)y + u(44), (float)x + u(39), (float)y + u(44)};
+  const float k = s / 64.0f;
+  auto X = [&](float v) { return x + v * k; };
+  auto Y = [&](float v) { return y + v * k; };
+  scn.box(x, y, s, s, 14 * k, LOGO_GREEN);
+  scn.box(X(16), Y(13), 9 * k, 31 * k, 0, LOGO_INK);                   // left bar
+  scn.box(X(39), Y(13), 9 * k, 31 * k, 0, LOGO_INK);                   // right bar
+  const float d[8] = {X(16), Y(13), X(25), Y(13), X(48), Y(44), X(39), Y(44)};   // diagonal
   scn.poly(d, 4, LOGO_INK);
-  float r = max(1, u(2.5f)) + 0.5f;
-  for (int i = 0; i < 3; i++) scn.disc(x + u(24 + 8 * i) + 0.5f, y + u(52) + 0.5f, r, LOGO_INK);   // page dots
+  // page dots: on pixel centres, a whole number of pixels apart (3 at least: a gap stays between them)
+  const float r = k < 0.5f ? 0.65f : 2.6f * k, gap = max(3.0f, roundf(8 * k));   // small: one solid pixel each
+  const float dx = floorf(X(32)) + 0.5f, dy = floorf(Y(52)) + 0.5f;
+  for (int i = -1; i <= 1; i++) scn.disc(dx + i * gap, dy, r, LOGO_INK);
 }
 // the logo at x, y, s pixels; around: the colour it sits on (wall: or that wallpaper)
 void drawLogo(int x, int y, int s, uint16_t around = TFT_BLACK, int8_t wall = -1) {
@@ -2813,7 +2819,8 @@ static const int ART = 96, ART_S = 56;
 static const size_t ART_BYTES = ART * ART * 2 + ART_S * ART_S * 2;
 struct Track {
   bool ok = false, playing = false;
-  char t[61] = "", a[41] = "", al[41] = "", app[17] = "", art[11] = "";
+  char t[61] = "", a[41] = "", al[41] = "", app[25] = "", art[11] = "";
+  char src[12] = "";                   // the source's badge: spotify, youtube, vlc, browser... (server: nowplaying.SOURCES)
   int32_t pos = 0, dur = 0;
   uint16_t bg = 0;                     // a dark shade of the cover's colour: the player's background
 };
@@ -2838,6 +2845,7 @@ void trackTask(void*) {
       strlcpy(tr.a, doc["a"] | "", sizeof(tr.a));
       strlcpy(tr.al, doc["al"] | "", sizeof(tr.al));
       strlcpy(tr.app, doc["app"] | "", sizeof(tr.app));
+      strlcpy(tr.src, doc["src"] | "", sizeof(tr.src));
       strlcpy(tr.art, doc["art"] | "", sizeof(tr.art));
       tr.playing = (doc["st"] | 0) == 1;
       tr.pos = doc["pos"] | 0;
@@ -2885,7 +2893,7 @@ void trackTick() {
   if (trackReady && !trackBusy) {      // a download finished
     Track& n = trackNew;
     bool changed = n.ok != track.ok || n.playing != track.playing || strcmp(n.t, track.t) || strcmp(n.a, track.a) ||
-                   strcmp(n.al, track.al) || strcmp(n.art, track.art) || strcmp(n.app, track.app) || n.bg != track.bg;
+                   strcmp(n.al, track.al) || strcmp(n.art, track.art) || strcmp(n.app, track.app) || strcmp(n.src, track.src) || n.bg != track.bg;
     track = trackNew;
     trackAt = millis();
     trackReady = false;
@@ -2988,7 +2996,7 @@ String deg(float v) { return String((int)lroundf(v)); }
 int drawTemp(const String& s, int x, int y, int font, uint16_t col, uint16_t bg, int ring) {
   tft.setTextFont(font);
   tft.setTextDatum(TL_DATUM);
-  tft.setTextColor(col, bg);
+  tft.setTextColor(col, bg, false);
   int w = tft.drawString(s, x, y);
   int cx = x + w + ring + 2, cy = y + ring + 2;
   tft.setCallback(nullptr);
@@ -3003,10 +3011,10 @@ void drawIdleClock() {
   char hm[6];
   if (ok) snprintf(hm, sizeof(hm), "%02d:%02d", t.tm_hour, t.tm_min);
   else    strcpy(hm, "--:--");
-  tft.setTextFont(7);                       // the big time (smooth 64px digits)
+  tft.setTextFont(7);                       // the big time (smooth 48px digits)
   tft.setTextDatum(TL_DATUM);
   clockText(TFT_WHITE);
-  tft.drawString(hm, 10, 18);
+  tft.drawString(hm, 12, 16);
 
   tft.setTextDatum(TR_DATUM);
   if (ok) {
@@ -3038,9 +3046,9 @@ void drawIdleClock() {
 void idleMessage(const char* l1, const char* l2) {
   tft.setTextDatum(MC_DATUM);
   tft.setTextFont(2);
-  tft.setTextColor(TFT_WHITE, CARD_BG);
+  tft.setTextColor(TFT_WHITE, CARD_BG, false);
   tft.drawString(l1, SCR_W / 2, WX_Y + WX_H / 2 - 9);
-  tft.setTextColor(TXT_DIM, CARD_BG);
+  tft.setTextColor(TXT_DIM, CARD_BG, false);
   tft.drawString(l2, SCR_W / 2, WX_Y + WX_H / 2 + 10);
 }
 
@@ -3073,9 +3081,9 @@ void drawIdleWeather() {
   const int rx = 200;
   tft.setTextFont(2);
   tft.setTextDatum(TL_DATUM);
-  tft.setTextColor(TFT_WHITE, CARD_BG);
+  tft.setTextColor(TFT_WHITE, CARD_BG, false);
   tft.drawString(L.text, rx, WX_Y + 4);
-  tft.setTextColor(TXT_DIM, CARD_BG);
+  tft.setTextColor(TXT_DIM, CARD_BG, false);
   tft.drawString("Feels", rx, WX_Y + 20);
   drawTemp(deg(weather.feels), rx + 40, WX_Y + 20, 2, TXT_DIM, CARD_BG, 2);
   tft.drawString("Humidity " + String(weather.hum) + "%", rx, WX_Y + 36);
@@ -3212,13 +3220,13 @@ void drawClaudeSpark(int cx, int cy, int r, uint16_t col) {   // the asterisk-li
 void claudeColumn(int x, const char* label, const String& value, const String& sub, uint16_t valCol) {
   tft.setTextDatum(TL_DATUM);
   tft.setTextFont(1);
-  tft.setTextColor(TXT_DIM, CARD_BG);
+  tft.setTextColor(TXT_DIM, CARD_BG, false);
   tft.drawString(label, x, FC_Y + 23);
   tft.setTextFont(2);
-  tft.setTextColor(valCol, CARD_BG);
+  tft.setTextColor(valCol, CARD_BG, false);
   tft.drawString(value, x, FC_Y + 32);
   tft.setTextFont(1);
-  tft.setTextColor(TXT_DIM, CARD_BG);
+  tft.setTextColor(TXT_DIM, CARD_BG, false);
   tft.drawString(sub, x, FC_Y + 50);
 }
 
@@ -3227,12 +3235,12 @@ void drawClaudeCard() {
   drawClaudeSpark(16, FC_Y + 11, 6, CLAUDE_COL);
   tft.setTextDatum(ML_DATUM);
   tft.setTextFont(2);
-  tft.setTextColor(TFT_WHITE, CARD_BG);
+  tft.setTextColor(TFT_WHITE, CARD_BG, false);
   tft.drawString("Claude Code", 28, FC_Y + 11);
   bool have = claudeHttp == 200 || claude.ok;
   if (!have || !claude.ok) {
     tft.setTextDatum(MC_DATUM);
-    tft.setTextColor(TXT_DIM, CARD_BG);
+    tft.setTextColor(TXT_DIM, CARD_BG, false);
     tft.drawString(claudeHttp == 0 || claudeBusy ? "Loading usage..." :
                    claudeHttp == 200 ? "Claude Code not found on the PC" : "NDeck Manager not reachable",
                    SCR_W / 2, FC_Y + 42);
@@ -3240,7 +3248,7 @@ void drawClaudeCard() {
   }
   tft.setTextDatum(MR_DATUM);
   tft.setTextFont(1);
-  tft.setTextColor(TXT_DIM, CARD_BG);
+  tft.setTextColor(TXT_DIM, CARD_BG, false);
   String right = claude.m;
   if (claude.act) right = String(claude.bl / 60) + "h " + (claude.bl % 60 < 10 ? "0" : "") + String(claude.bl % 60) + "m left  " + right;
   tft.drawString(right, SCR_W - 12, FC_Y + 11);
@@ -3310,7 +3318,7 @@ void drawForecast() {
     WxLook d = wxLook(weather.dCode[i], true);
     tft.setTextFont(2);
     tft.setTextDatum(TC_DATUM);
-    tft.setTextColor(i == 0 ? TFT_WHITE : TXT_DIM, CARD_BG);
+    tft.setTextColor(i == 0 ? TFT_WHITE : TXT_DIM, CARD_BG, false);
     tft.drawString(i == 0 ? "Today" : WDAY3[weather.dWday[i]], cx + cw / 2, FC_Y + 3);
     drawIcon(d.small, cx + (cw - ICON_SIZE) / 2, FC_Y + 20, d.color, CARD_BG);
     String mx = deg(weather.dMax[i]), mn = deg(weather.dMin[i]);
@@ -3340,16 +3348,18 @@ void drawStockCard(const Stock& s, int x, int y, int w, int h) {
   if (dot > 0) sym.remove(dot);
   tft.setTextFont(2);
   tft.setTextDatum(TL_DATUM);
-  tft.setTextColor(TFT_WHITE, CARD_BG);
+  tft.setTextColor(TFT_WHITE, CARD_BG, false);
   tft.drawString(sym, x + 6, y + 2);
+  tft.setTextFont(1);
   tft.setTextDatum(TR_DATUM);
-  tft.setTextColor(col, CARD_BG);
-  tft.drawString(String(up ? "+" : "") + String(s.change, fabsf(s.change) >= 10 ? 1 : 2) + "%", x + w - 5, y + 2);
+  tft.setTextColor(col, CARD_BG, false);
+  tft.drawString(String(up ? "+" : "") + String(s.change, fabsf(s.change) >= 10 ? 1 : 2) + "%", x + w - 5, y + 6);
+  tft.setTextFont(2);
   tft.setTextDatum(TL_DATUM);
-  tft.setTextColor(TFT_WHITE, CARD_BG);
+  tft.setTextColor(TFT_WHITE, CARD_BG, false);
   int pw = tft.drawString(priceText(s.price), x + 6, y + 17);
   tft.setTextFont(1);
-  tft.setTextColor(TXT_DIM, CARD_BG);
+  tft.setTextColor(TXT_DIM, CARD_BG, false);
   tft.drawString(s.cur, x + 6 + pw + 3, y + 22);
 
   // chart
@@ -3377,12 +3387,12 @@ void drawStocks() {
     tft.fillRoundRect(4, FC_Y, SCR_W - 8, FC_H, 8, CARD_BG);
     tft.setTextDatum(MC_DATUM);
     tft.setTextFont(2);
-    tft.setTextColor(TFT_WHITE, CARD_BG);
+    tft.setTextColor(TFT_WHITE, CARD_BG, false);
     bool waiting = stocksHttp == 0 || stocksBusy;
     tft.drawString(waiting ? "Loading stock prices..." :
                    stocksHttp == 200 ? "No prices for these symbols" : "NDeck Manager not reachable",
                    SCR_W / 2, FC_Y + FC_H / 2 - 8);
-    tft.setTextColor(TXT_DIM, CARD_BG);
+    tft.setTextColor(TXT_DIM, CARD_BG, false);
     tft.drawString(stocksHttp == 200 || waiting ? "" : "Stock prices come through the NDeck Manager",
                    SCR_W / 2, FC_Y + FC_H / 2 + 10);
     return;
@@ -3423,7 +3433,7 @@ void drawIdle() {
 // refreshes. Header: model badge. Tiles: today / week / month with the change against the same
 // point of the previous period. Gauges: the ring counts down to the reset (5-hour block, day,
 // 7-day window), tokens in the middle, red when above your busiest such window. Bottom: the plan.
-static const int CV_HDR = 28, CV_TY = 33, CV_TH = 52, CV_GY = 138, CV_GR = 38, CV_GIR = 31, CV_SY = 205, CV_SH = 32;
+static const int CV_HDR = 28, CV_TY = 33, CV_TH = 58, CV_GY = 141, CV_GR = 38, CV_GIR = 31, CV_SY = 205, CV_SH = 32;
 
 uint16_t modelColor(const char* fam) {
   if (!strcmp(fam, "opus")) return CLAUDE_COL;
@@ -3449,7 +3459,7 @@ void drawClaudeHeader() {
   drawLogo(24, (CV_HDR - LOGO_S) / 2, LOGO_S, BAR_BG);
   tft.setTextFont(2);
   tft.setTextDatum(ML_DATUM);
-  tft.setTextColor(TFT_WHITE, BAR_BG);
+  tft.setTextColor(TFT_WHITE, BAR_BG, false);
   tft.drawString("NDeck", 24 + LOGO_S + 6, cy);
   drawClaudeSpark(122, cy, 6, CLAUDE_COL);
   tft.drawString("Claude Code", 133, cy);
@@ -3460,7 +3470,7 @@ void drawClaudeHeader() {
     uint16_t c = modelColor(claude.cf);
     tft.fillRoundRect(x, cy - 8, w, 16, 8, c);
     tft.setTextDatum(MC_DATUM);
-    tft.setTextColor(TFT_WHITE, c);
+    tft.setTextColor(TFT_WHITE, c, false);
     tft.drawString(name, x + w / 2, cy + 1);
   }
 }
@@ -3472,17 +3482,17 @@ void drawClaudeTile(int i) {
   tft.fillRoundRect(x, y, w, CV_TH, 8, CARD_BG);
   tft.setTextFont(1);
   tft.setTextDatum(TL_DATUM);
-  tft.setTextColor(TXT_DIM, CARD_BG);
-  tft.drawString(LBL[i], x + 8, y + 7);
+  tft.setTextColor(TXT_DIM, CARD_BG, false);
+  tft.drawString(LBL[i], x + 8, y + 6);
   String v = fmtTokens(claude.pt[i]);
   tft.setTextFont(tft.textWidth(v, 4) <= w - 14 ? 4 : 2);
-  tft.setTextColor(TFT_WHITE, CARD_BG);
+  tft.setTextColor(TFT_WHITE, CARD_BG, false);
   tft.drawString(v, x + 7, y + 18);
   tft.setTextFont(1);
   int32_t c = claude.pc[i];
-  int ty = y + CV_TH - 11;
+  int ty = y + CV_TH - 15;                       // the smooth 10 px font: clear of the card's rounded bottom
   if (c == NO_CHANGE) {
-    tft.setTextColor(TXT_DIM, CARD_BG);
+    tft.setTextColor(TXT_DIM, CARD_BG, false);
     tft.drawString("no earlier data", x + 8, ty);
     return;
   }
@@ -3493,9 +3503,9 @@ void drawClaudeTile(int i) {
   else tft.fillRect(ax - 4, ay - 1, 9, 3, col);
   int32_t a = c < 0 ? -c : c;
   String s = a >= 1000 ? String((a + 100) / 100.0f, a >= 9900 ? 0 : 1) + "x" : String(a) + "%";
-  tft.setTextColor(col, CARD_BG);
+  tft.setTextColor(col, CARD_BG, false);
   tft.drawString(s, x + 20, ty);
-  tft.setTextColor(TXT_DIM, CARD_BG);
+  tft.setTextColor(TXT_DIM, CARD_BG, false);
   int sx = x + 20 + tft.textWidth(s) + 4;
   if (sx + tft.textWidth(PREV[i] + 3) <= x + w - 4) tft.drawString(PREV[i] + 3, sx, ty);   // "yesterday"... if it fits
 }
@@ -3514,16 +3524,16 @@ void drawClaudeGauge(int i) {
   String v = on ? fmtTokens(claude.gk[i]) : String("-");
   tft.setTextDatum(MC_DATUM);
   tft.setTextFont(tft.textWidth(v, 4) <= 2 * CV_GIR - 8 ? 4 : 2);
-  tft.setTextColor(TFT_WHITE, TFT_BLACK);
-  tft.drawString(v, x, y - 4);
+  tft.setTextColor(TFT_WHITE, TFT_BLACK, false);
+  tft.drawString(v, x, y - 7);
   tft.setTextFont(1);
-  tft.setTextColor(TXT_DIM, TFT_BLACK);
-  tft.drawString(on ? "tokens" : (i == 0 ? "no block" : "idle"), x, y + 14);
-  tft.setTextColor(on ? col : TXT_DIM, TFT_BLACK);
+  tft.setTextColor(TXT_DIM, TFT_BLACK, false);
+  tft.drawString(on ? "tokens" : (i == 0 ? "no block" : "idle"), x, y + 13);
+  tft.setTextColor(on ? col : TXT_DIM, TFT_BLACK, false);
   tft.drawString(LBL[i], x, y + CV_GR - 6);
-  tft.setTextColor(TFT_WHITE, TFT_BLACK);
+  tft.setTextColor(TFT_WHITE, TFT_BLACK, false);
   tft.drawString(on ? String("resets ") + claude.gr[i] : String("-"), x, y + CV_GR + 9);
-  tft.setTextColor(TXT_DIM, TFT_BLACK);
+  tft.setTextColor(TXT_DIM, TFT_BLACK, false);
   tft.drawString(on ? fmtLeft(claude.gl[i]) + " left" : String(""), x, y + CV_GR + 20);
 }
 
@@ -3537,10 +3547,10 @@ void drawClaudePlan() {                    // one tag: "(o) Pro  .  paid until 2
   tft.fillRoundRect(x, y, w, h, h / 2, CARD_BG);
   tft.fillCircle(x + 12, y + h / 2, 3, claude.pa ? OK_COL : 0xFD20);
   tft.setTextDatum(ML_DATUM);
-  tft.setTextColor(TFT_WHITE, CARD_BG);
+  tft.setTextColor(TFT_WHITE, CARD_BG, false);
   tft.drawString(a, x + 22, y + h / 2 + 1);
   tft.fillCircle(x + 22 + wa + 7, y + h / 2, 1, TXT_DIM);
-  tft.setTextColor(TXT_DIM, CARD_BG);
+  tft.setTextColor(TXT_DIM, CARD_BG, false);
   tft.drawString(b, x + 22 + wa + 14, y + h / 2 + 1);
 }
 
@@ -3552,12 +3562,12 @@ void drawClaudeView() {
   if (claudeHttp != 200 || !claude.ok) {
     tft.setTextDatum(MC_DATUM);
     tft.setTextFont(4);
-    tft.setTextColor(TFT_WHITE, TFT_BLACK);
+    tft.setTextColor(TFT_WHITE, TFT_BLACK, false);
     bool loading = claudeHttp == 0 || (claudeBusy && claudeHttp != 200);
     tft.drawString(loading ? "Loading..." : claudeHttp == 200 ? "Claude Code not found" : "Manager not reachable",
                    SCR_W / 2, 118);
     tft.setTextFont(2);
-    tft.setTextColor(TXT_DIM, TFT_BLACK);
+    tft.setTextColor(TXT_DIM, TFT_BLACK, false);
     tft.drawString(loading ? "asking the NDeck Manager" : claudeHttp == 200 ? "no Claude Code logs on the PC"
                    : "start the NDeck Manager on the PC", SCR_W / 2, 148);
     return;
@@ -3762,6 +3772,66 @@ void plClear(int x, int y, int w, int h) {
   for (int r = 0; r < h; r++) tft.drawFastHLine(x, y + r, w, plBg(y + r));
 }
 
+// The player's source as a bar tile (20 x 20, radius 4, like the logo): the source's own colour
+// with its mark in the middle 12 x 12, white or the logo's ink, whichever reads on that colour.
+// Fixed colours on every theme, like the neon badges. x, y: the tile's top-left.
+struct SourceLook { const char* id; uint16_t col; bool darkInk; };
+static const SourceLook SOURCES[] = {
+  {"spotify", 0x1EAC, true},  {"youtube", 0xF800, false}, {"vlc", 0xFC40, false},   {"deezer", 0xA1DF, false},
+  {"apple", 0xF969, false},   {"tidal", 0xFFFF, true},    {"soundcloud", 0xFAA0, false}, {"amazon", 0x269B, true},
+  {"twitch", 0x923F, false},  {"netflix", 0xE042, false}, {"browser", 0x443E, false}, {"media", 0x03DA, false},
+};
+SourceLook sourceLook(const char* id) {
+  for (const SourceLook& l : SOURCES) if (!strcmp(l.id, id)) return l;
+  return {"other", 0x6B4D, false};
+}
+// an arc of a circle (centre cx, cy; radius r) from angle -t to t, 0 = straight up: 5 strokes
+void arcShapes(float cx, float cy, float r, float t, float hw, uint16_t ink) {
+  float px = cx + r * sinf(-t), py = cy - r * cosf(-t);
+  for (int i = 1; i <= 5; i++) {
+    float a = -t + 2 * t * i / 5, nx = cx + r * sinf(a), ny = cy - r * cosf(a);
+    scn.line(px, py, nx, ny, hw, ink);
+    px = nx; py = ny;
+  }
+}
+void sourceShapes(int x, int y, const char* id) {
+  SourceLook L = sourceLook(id);
+  uint16_t ink = L.darkInk ? BAR_INK : TFT_WHITE;
+  scn.box(x, y, BAR_ICON, BAR_ICON, BAR_R, L.col);
+  const float gx = x + 4, gy = y + 4;                     // the 12 x 12 mark
+  const uint8_t* g = nullptr;
+  if (!strcmp(L.id, "spotify")) {                         // three arcs, widest on top
+    arcShapes(gx + 6, gy + 15, 12, 0.43f, 1.0f, ink);
+    arcShapes(gx + 6, gy + 15, 9, 0.47f, 0.9f, ink);
+    arcShapes(gx + 6, gy + 15, 6, 0.52f, 0.8f, ink);
+  } else if (!strcmp(L.id, "youtube")) {                  // the play triangle
+    const float t[6] = {gx + 3.5f, gy + 2, gx + 10.5f, gy + 6, gx + 3.5f, gy + 10};
+    scn.poly(t, 3, ink);
+  } else if (!strcmp(L.id, "vlc")) {                      // the cone: two stripes, on its base
+    const float c[8] = {gx + 4.5f, gy + 0.5f, gx + 7.5f, gy + 0.5f, gx + 10, gy + 9, gx + 2, gy + 9};
+    scn.poly(c, 4, ink);
+    scn.box(gx + 1, gy + 3, 10, 1.5f, 0, L.col);
+    scn.box(gx + 1, gy + 6, 10, 1.5f, 0, L.col);
+    scn.box(gx + 0.5f, gy + 9.5f, 11, 2.5f, 1, ink);
+  } else if (!strcmp(L.id, "deezer")) {                   // equaliser bars
+    const float h[4] = {4, 8, 6, 11};
+    for (int i = 0; i < 4; i++) scn.box(gx + 0.5f + 3 * i, gy + 11.5f - h[i], 2, h[i], 0.5f, ink);
+  } else if (!strcmp(L.id, "tidal")) {                    // four diamonds
+    const float d[4][2] = {{2.5f, 4}, {6, 4}, {9.5f, 4}, {6, 7.5f}};
+    for (auto& c : d) {
+      const float q[8] = {gx + c[0], gy + c[1] - 1.7f, gx + c[0] + 1.7f, gy + c[1], gx + c[0], gy + c[1] + 1.7f,
+                          gx + c[0] - 1.7f, gy + c[1]};
+      scn.poly(q, 4, ink);
+    }
+  } else if (!strcmp(L.id, "soundcloud")) g = IS_cloud;
+  else if (!strcmp(L.id, "twitch"))       g = IS_live_tv;
+  else if (!strcmp(L.id, "netflix"))      g = IS_movie;
+  else if (!strcmp(L.id, "browser"))      g = IS_language;
+  else if (!strcmp(L.id, "media"))        g = IS_play_arrow;
+  else                                    g = IS_music_note;   // apple, amazon, other
+  if (g) scn.glyph(g, ICON_BAR_SIZE, x + 4, y + 4, ink);
+}
+
 void drawPlayerHeader() {
   tft.fillRect(0, 0, SCR_W, PL_HDR, BAR_BG);
   tft.setTextFont(2);
@@ -3775,8 +3845,19 @@ void drawPlayerHeader() {
   drawLogo(24, (PL_HDR - LOGO_S) / 2, LOGO_S, BAR_BG);   // back to NDeck
   tft.drawString("NDeck", 24 + LOGO_S + 6, cy);
   tft.setTextDatum(MR_DATUM);
-  tft.setTextColor(OK_COL, BAR_BG);
-  tft.drawString(track.ok ? String(track.app) : String("Audio player"), SCR_W - 10, cy);
+  if (!track.ok) {
+    tft.setTextColor(TXT_DIM, BAR_BG, false);
+    tft.drawString("Audio player", SCR_W - 10, cy);
+    return;
+  }
+  // right: the source's badge, its name left of it ("VLC", "YouTube - Brave")
+  const int bx = SCR_W - 8 - BAR_ICON, by = (PL_HDR - BAR_ICON) / 2;
+  scn.clear(BAR_BG);
+  sourceShapes(bx, by, track.src);
+  scn.draw(bx, by, BAR_ICON, BAR_ICON);
+  tft.setTextColor(TFT_WHITE, BAR_BG, false);
+  const int nameR = bx - 6, nameL = 24 + LOGO_S + 6 + tft.textWidth("NDeck") + 12;
+  tft.drawString(fitText(track.app, nameR - nameL), nameR, cy);
 }
 
 void drawPlayerButton(int i, bool pressed = false) {
@@ -3980,7 +4061,7 @@ void drawMusicCardProgress() {
   if (track.dur > 0) tft.fillRoundRect(x, y + 4, max(3, (int)((int64_t)bw * p / track.dur)), 3, 1, OK_COL);
   tft.setTextFont(1);
   tft.setTextDatum(TR_DATUM);
-  tft.setTextColor(TXT_DIM, CARD_BG);
+  tft.setTextColor(TXT_DIM, CARD_BG, false);
   tft.drawString(mmss(p) + (track.dur > 0 ? " / " + mmss(track.dur) : String("")), x + w - 4, y + 2);
 }
 void drawMusicCard() {
@@ -3990,9 +4071,9 @@ void drawMusicCard() {
   const int x = ax + MC_ART + 10, w = SCR_W - 8 - x - 6;
   tft.setTextDatum(TL_DATUM);
   tft.setTextFont(2);
-  tft.setTextColor(TFT_WHITE, CARD_BG);
+  tft.setTextColor(TFT_WHITE, CARD_BG, false);
   tft.drawString(fitText(track.t, w), x, FC_Y + 6);
-  tft.setTextColor(TXT_DIM, CARD_BG);
+  tft.setTextColor(TXT_DIM, CARD_BG, false);
   tft.drawString(fitText(String(track.a) + (track.app[0] ? String("  -  ") + track.app : String("")), w), x, FC_Y + 25);
   drawMusicCardProgress();
 }
@@ -4091,6 +4172,20 @@ void serialTick() {
       enterPlayer();
       Serial.printf("PLAYER shown: ok=%d playing=%d pos=%ld dur=%ld http=%d\n", (int)track.ok, (int)track.playing,
                     (long)trackPosNow(), (long)track.dur, (int)trackHttp);
+    } else if (line == "SOURCES") {      // debug: every player source badge, in a row on the header colour
+      tft.fillRect(0, 0, SCR_W, 28, BAR_BG);
+      int i = 0;
+      for (const SourceLook& l : SOURCES) {
+        scn.clear(BAR_BG);
+        sourceShapes(4 + i * 24, 4, l.id);
+        scn.draw(4 + i * 24, 4, BAR_ICON, BAR_ICON);
+        i++;
+      }
+      Serial.println("SOURCES shown");
+    } else if (line == "CLOCK") {        // debug: open the clock screen
+      playerMode = claudeMode = false;
+      enterIdle();
+      Serial.println("CLOCK shown");
     } else if (line.startsWith("PIXELS ")) {   // debug: colours read back from the panel, "PIXELS x y w h"
       int x, y, w, h;
       if (sscanf(line.c_str() + 7, "%d %d %d %d", &x, &y, &w, &h) == 4)
@@ -4950,7 +5045,7 @@ int8_t padPressed = -1;
 void vaultScreenTop(const char* title, const String& line) {     // app bar, shield, box: like the lock screen
   pageOnScreen = false;
   tft.fillScreen(LK_BG);
-  drawSettingsHeader("Vault");
+  drawSettingsHeader(vaultTrading ? "Trading" : "Vault");
   drawShield(SCR_W / 2, LK_BADGE_Y, LK_GREEN, false);
   uint16_t fill = mix(LK_GREEN, LK_BG, 50);
   tft.fillRoundRect(14, LK_BOX_Y, SCR_W - 28, LK_BOX_H, 10, fill);
@@ -4970,7 +5065,7 @@ void drawVaultCodeLeft() {
   uint32_t left = vaultCode[0] && (int32_t)(vaultCodeUntil - millis()) > 0 ? (vaultCodeUntil - millis()) / 1000 : 0;
   vaultShownSec = left;
   char t[48];
-  snprintf(t, sizeof(t), "Vault code%s%s  -  %u:%02u", vaultFor[0] ? " for " : "", vaultFor, (unsigned)(left / 60), (unsigned)(left % 60));
+  snprintf(t, sizeof(t), "%s code%s%s  -  %u:%02u", vaultTrading ? "Trading" : "Vault", vaultFor[0] ? " for " : "", vaultFor, (unsigned)(left / 60), (unsigned)(left % 60));
   tft.setTextFont(2);
   tft.setTextDatum(MC_DATUM);
   tft.setTextPadding(SCR_W - 104);
@@ -5058,7 +5153,7 @@ void padSay(const String& msg, uint16_t col) { padMsg = msg; padMsgCol = col; dr
 void drawVaultPad() {
   pageOnScreen = false;
   tft.fillScreen(LK_BG);
-  drawSettingsHeader("Vault");
+  drawSettingsHeader(vaultTrading ? "Trading" : "Vault");
   drawShield(PAD_CX, BAR_H + 6, LK_GREEN, false);
   tft.setTextDatum(MC_DATUM);
   tft.setTextFont(2);
@@ -5127,7 +5222,7 @@ void padSend() {                                          // the 6 digits go to 
 }
 void vaultPadResult(int r) {                              // the manager's answer (launchFeedback)
   if (!vaultPadMode) return;
-  if (r == 200) { padSay("Vault open", LK_GREEN); padDoneAt = millis(); drawShield(PAD_CX, BAR_H + 6, LK_GREEN, true); return; }
+  if (r == 200) { padSay(vaultTrading ? "Trading open" : "Vault open", LK_GREEN); padDoneAt = millis(); drawShield(PAD_CX, BAR_H + 6, LK_GREEN, true); return; }
   padLen = 0;
   padDigits[0] = 0;
   drawPadSlots();
@@ -5328,6 +5423,7 @@ void lockApply(const LockInfo& in) {
   resetUntil = resetCode[0] ? millis() + (uint32_t)in.ct * 1000UL : 0;
   setLock(in.l, "the manager says nobody is logged in");
   if (codeChanged && lockMode && !unlockPhase) drawLockInfo();
+  vaultTrading = !in.l && in.vp;
   vaultApply(in.l ? false : in.v, in.l ? "" : in.vc, in.vt, in.l ? 0 : in.vk, in.vu, in.l ? 0 : in.vn);
   bool m = !in.l && in.m;
   if (m != musicOn) {
@@ -5356,6 +5452,7 @@ void lockTask(void*) {
       strlcpy(lockNew.vu, doc["vu"] | "", sizeof(lockNew.vu));
       lockNew.vn = doc["vn"] | 0;
       lockNew.m = (doc["m"] | 0) != 0;
+      lockNew.vp = (doc["vp"] | 0) != 0;
       if (lockNew.l != locked) Serial.printf("lock: poll says l=%d u=%s\n", (int)lockNew.l, lockNew.u);
       lockReady = true;
     } else code = -2;
@@ -5449,6 +5546,7 @@ void handleLock() {
   strlcpy(in.vu, server.arg("vu").c_str(), sizeof(in.vu));
   in.vn = server.arg("vn").toInt();
   in.m = server.arg("m") == "1";
+  in.vp = server.arg("vp") == "1";
   Serial.printf("lock: pushed by %s: l=%s u=%s\n", server.client().remoteIP().toString().c_str(), server.arg("l").c_str(), in.u);
   sendOk(in.l ? "locked" : "unlocked");
   lockApply(in);

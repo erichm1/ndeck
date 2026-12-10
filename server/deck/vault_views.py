@@ -57,21 +57,27 @@ def _push(session):
     lock.push()
 
 
-def _guard(request, need_open=True):
+PREMIUM = {"vault": "The Vault is a premium feature: only admins can use it for now",
+           "trading": "Trading is a premium feature: only admins can use it for now"}
+OFFLINE = {"vault": "Plug in your NDeck: the Vault opens only while the deck is online",
+           "trading": "Plug in your NDeck: Trading opens only while the deck is online"}
+LOCKED = {"vault": "The Vault is locked: send a code to the deck and type it here",
+          "trading": "Trading is locked: send a code to the deck and type it here"}
+
+
+def _guard(request, need_open=True, purpose="vault"):
     """(user, session) or a Response saying why not."""
     user, session = _who(request)
     if not vault.is_admin(user):
-        return Response({"error": "The Vault is a premium feature: only admins can use it for now"}, status=403)
+        return Response({"error": PREMIUM[purpose]}, status=403)
     if not vault.deck_online():
-        if vault.close(session):
+        if vault.close(session, purpose):
             _push(session)
-        return Response({"error": "Plug in your NDeck: the Vault opens only while the deck is online",
-                         "deck_online": False}, status=423)
-    if need_open and not vault.is_open(session):
-        return Response({"error": "The Vault is locked: send a code to the deck and type it here",
-                         "open": False}, status=423)
+        return Response({"error": OFFLINE[purpose], "deck_online": False}, status=423)
+    if need_open and not vault.is_open(session, purpose):
+        return Response({"error": LOCKED[purpose], "open": False}, status=423)
     if need_open:
-        vault.touch(session)
+        vault.touch(session, purpose)
     return user, session
 
 
@@ -79,26 +85,27 @@ def _fail(e):
     return Response({"error": str(e)}, status=e.status)
 
 
-@vault_api(["GET"])
-def status(request):
+def _status(request, purpose):
     user, session = _who(request)
     admin, online = vault.is_admin(user), vault.deck_online()
-    if admin and not online and vault.close(session):
+    if admin and not online and vault.close(session, purpose):
         _push(session)
-    is_open = admin and online and vault.is_open(session)
-    waiting = vault.pending(session.session_key) if admin and online and session.session_key and not is_open else None
-    return Response({"admin": admin, "deck_online": online, "open": is_open,
-                     "open_s": max(0, int(vault.open_until(session) - time.time())) if is_open else 0,
-                     "minutes": vault.minutes(session),
-                     "code_s": waiting["s"] if waiting else 0, "code_tries": waiting["tries"] if waiting else 0,
-                     "code_via": waiting["via"] if waiting else "",
-                     "pc_code": waiting["code"] if waiting else "",      # via "pc": the code to type on the deck
-                     "entries": VaultEntry.objects.filter(owner=user).count() if is_open else None})
+    is_open = admin and online and vault.is_open(session, purpose)
+    waiting = (vault.pending(session.session_key, purpose)
+               if admin and online and session.session_key and not is_open else None)
+    out = {"admin": admin, "deck_online": online, "open": is_open,
+           "open_s": max(0, int(vault.open_until(session, purpose) - time.time())) if is_open else 0,
+           "minutes": vault.minutes(session),
+           "code_s": waiting["s"] if waiting else 0, "code_tries": waiting["tries"] if waiting else 0,
+           "code_via": waiting["via"] if waiting else "",
+           "pc_code": waiting["code"] if waiting else ""}      # via "pc": the code to type on the deck
+    if purpose == "vault":
+        out["entries"] = VaultEntry.objects.filter(owner=user).count() if is_open else None
+    return Response(out)
 
 
-@vault_api(["POST"])
-def send_code(request):
-    g = _guard(request, need_open=False)
+def _send_code(request, purpose):
+    g = _guard(request, need_open=False, purpose=purpose)
     if isinstance(g, Response):
         return g
     user, session = g
@@ -106,42 +113,90 @@ def send_code(request):
         session.save()
     via = str(request.data.get("via") or "deck")
     try:
-        code = vault.new_code(user, session.session_key, via)
+        code = vault.new_code(user, session.session_key, via, purpose)
     except vault.VaultError as e:
         return _fail(e)
-    log.info("vault: a code (via %s) for %s", via, user.get_username())
+    log.info("%s: a code (via %s) for %s", purpose, via, user.get_username())
     if via == "pc":
         return Response({"result": "Type this code on your deck's keypad", "via": via, "code": code.code,
                          "code_s": VaultCode.TTL_MINUTES * 60})
     return Response({"result": "A code is on your deck's screen", "via": via, "code_s": VaultCode.TTL_MINUTES * 60})
 
 
-@vault_api(["POST"])
-def unlock(request):
-    g = _guard(request, need_open=False)
+def _unlock(request, purpose):
+    g = _guard(request, need_open=False, purpose=purpose)
     if isinstance(g, Response):
         return g
     user, session = g
     try:
-        ok = vault.check_code(user, session.session_key, request.data.get("code"))
+        ok = vault.check_code(user, session.session_key, request.data.get("code"), purpose)
     except vault.VaultError as e:
         return _fail(e)
     if not ok:
-        left = vault.pending(session.session_key)
+        left = vault.pending(session.session_key, purpose)
         return Response({"error": "Wrong code: look at the deck and try again",
                          "code_tries": left["tries"] if left else 0}, status=400)
-    vault.open_for(session)
+    vault.open_for(session, purpose)
     _push(session)                            # the code leaves the deck, the green locker shows
-    log.info("vault: opened by %s", user.get_username())
-    return Response({"result": "Vault open", "open": True, "open_s": vault.minutes(session) * 60})
+    log.info("%s: opened by %s", purpose, user.get_username())
+    return Response({"result": f"{vault.NAMES[purpose]} open", "open": True, "open_s": vault.minutes(session) * 60})
+
+
+def _lock(request, purpose):
+    session = request._request.session
+    if vault.close(session, purpose):
+        _push(session)
+    return Response({"result": f"{vault.NAMES[purpose]} locked", "open": False})
+
+
+@vault_api(["GET"])
+def status(request):
+    return _status(request, "vault")
+
+
+@vault_api(["POST"])
+def send_code(request):
+    return _send_code(request, "vault")
+
+
+@vault_api(["POST"])
+def unlock(request):
+    return _unlock(request, "vault")
 
 
 @vault_api(["POST"])
 def lock_vault(request):
-    session = request._request.session
-    if vault.close(session):
-        _push(session)
-    return Response({"result": "Vault locked", "open": False})
+    return _lock(request, "vault")
+
+
+# ---- Trading (the Markets tab): the same lock, its own time (markets.py) ----
+@vault_api(["GET"])
+def trading_status(request):
+    return _status(request, "trading")
+
+
+@vault_api(["POST"])
+def trading_code(request):
+    return _send_code(request, "trading")
+
+
+@vault_api(["POST"])
+def trading_unlock(request):
+    return _unlock(request, "trading")
+
+
+@vault_api(["POST"])
+def trading_lock(request):
+    return _lock(request, "trading")
+
+
+def trading_guard(request):
+    """None when this login may use the Markets data now (premium, deck online, Trading open), else
+    the Response saying why not. Used by the candle and Market Watch views."""
+    if request.headers.get(PANEL_HEADER) != "1":
+        return Response({"error": "Trading answers only the NDeck web panel"}, status=403)
+    g = _guard(request, purpose="trading")
+    return g if isinstance(g, Response) else None
 
 
 @vault_api(["GET", "POST"])
@@ -237,9 +292,9 @@ def board_vault(request):
     if not vault.deck_online():
         return Response({"error": "the deck is not online"}, status=423)
     try:
-        who = vault.check_pad_code(request.query_params.get("code") or request.data.get("code"))
+        who, purpose = vault.check_pad_code(request.query_params.get("code") or request.data.get("code"))
     except vault.VaultError as e:
         return _fail(e)
     lock.push()                               # the keypad closes, the green locker shows
-    log.info("vault: opened from the deck's keypad for %s", who)
-    return Response({"result": "Vault open", "user": who})
+    log.info("%s: opened from the deck's keypad for %s", purpose, who)
+    return Response({"result": f"{vault.NAMES[purpose]} open", "user": who})

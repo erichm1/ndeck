@@ -749,7 +749,7 @@ class NowPlayingTests(TestCase):
             bad = self.c.get("/api/board/nowplaying/", REMOTE_ADDR="192.168.1.13", HTTP_X_API_KEY="nope")
         self.assertEqual(bad.status_code, 401)
         self.assertEqual(r.json(), {"ok": 1, "t": "Cafe - Song", "a": "Beyonce", "al": "Album", "app": "Spotify",
-                                    "st": 1, "pos": 61, "dur": 200, "art": "abc123", "bg": 0})
+                                    "src": "spotify", "st": 1, "pos": 61, "dur": 200, "art": "abc123", "bg": 0})
         with mock.patch.object(nowplaying, "now_playing", return_value=None):
             self.assertEqual(self.c.get("/api/board/nowplaying/", HTTP_X_API_KEY="k1").json(), {"ok": 0})
 
@@ -796,6 +796,57 @@ class NowPlayingTests(TestCase):
         self.assertEqual(b.to_board()["type"], 9)
         r = self.c.patch(f"/api/devices/{self.dev.id}/", {"player_after_minutes": 300}, format="json")
         self.assertEqual(r.status_code, 400)
+
+    def test_sources_name_the_badge(self):
+        """The deck's player shows a badge for where the music comes from."""
+        from .nowplaying import source_id
+        self.assertEqual(source_id("Spotify.exe"), "spotify")
+        self.assertEqual(source_id("AppleInc.AppleMusicWin_nzyj5cx40ttey!App"), "apple")
+        self.assertEqual(source_id("vlc.exe", "VLC"), "vlc")
+        self.assertEqual(source_id("Microsoft.ZuneMusic_8wekyb3d8bbwe!Microsoft.ZuneMusic"), "media")
+        self.assertEqual(source_id("Brave"), "browser")
+        self.assertEqual(source_id(r"C:\Tools\mpv.exe", "mpv"), "other")
+
+    def test_a_browser_tab_shows_its_site(self):
+        from . import nowplaying, winaudio
+        self.assertEqual(winaudio.site_in("Lofi beats - YouTube - Brave"), ("YouTube", "youtube"))
+        self.assertEqual(winaudio.site_in("Song | SoundCloud - Google Chrome"), ("SoundCloud", "soundcloud"))
+        self.assertIsNone(winaudio.site_in("Watch Godzilla | Online HD - Brave"))
+        wins = [("brave.exe", "Lofi beats - YouTube - Brave"), ("code.exe", "Lofi beats - notes.txt")]
+        with mock.patch.object(winaudio, "window_titles", return_value=wins), \
+                mock.patch.object(winaudio.sys, "platform", "win32"):
+            d = nowplaying._with_source({**self.TRACK, "app": "Brave", "app_id": "Brave", "title": "Lofi beats"})
+        self.assertEqual((d["src"], d["app"]), ("youtube", "YouTube - Brave"))
+
+    def test_vlc_is_read_from_its_window_and_sound(self):
+        """VLC 3 isn't in Windows' media controls: its window title says what is open, its audio
+        session whether it plays; the deck's buttons press the media keys."""
+        from . import nowplaying, winaudio
+        self.assertEqual(winaudio.vlc_title("Movie.Night.mkv - VLC media player"), "Movie.Night")
+        self.assertEqual(winaudio.vlc_title("Song - Live - Lecteur multimédia VLC"), "Song - Live")
+        self.assertIsNone(winaudio.vlc_title("VLC media player"))               # nothing open
+        self.assertIsNone(winaudio.vlc_title("notes - Notepad"))
+        winaudio._heard.clear()
+        self.assertTrue(winaudio.heard("vlc.exe", [("vlc.exe", True, 0.2)], now=100.0))
+        self.assertTrue(winaudio.heard("vlc.exe", [("vlc.exe", True, 0.0)], now=103.0))   # a quiet moment
+        self.assertFalse(winaudio.heard("vlc.exe", [("vlc.exe", False, 0.0)], now=106.0))  # paused
+        vlc = {**self.TRACK, "app": "VLC", "app_id": "vlc.exe", "title": "Movie", "artist": "", "album": "",
+               "playing": True, "position": 0.0, "duration": 0.0, "fallback": True}
+        with mock.patch.object(winaudio, "vlc_now", return_value=vlc):
+            self.assertIs(nowplaying._with_vlc(None), vlc)
+            self.assertEqual(nowplaying._with_vlc(dict(self.TRACK))["app"], "Spotify")   # Spotify plays: it wins
+            self.assertIs(nowplaying._with_vlc({**self.TRACK, "playing": False}), vlc)
+        with mock.patch.object(nowplaying, "now_playing", return_value=nowplaying._with_source(dict(vlc))):
+            r = self.c.get("/api/board/nowplaying/", HTTP_X_API_KEY="k1").json()
+        self.assertEqual((r["src"], r["app"], r["dur"]), ("vlc", "VLC", 0))
+        nowplaying._cache.update(at=0.0, data=vlc)
+        try:
+            with mock.patch.object(nowplaying, "_volume_key") as key:
+                self.assertTrue(nowplaying.control("next"))
+                key.assert_called_with(0xB0)                                    # the media key, not SMTC
+                self.assertFalse(nowplaying.control("seek", 10))
+        finally:
+            nowplaying._cache.update(at=0.0, data=None)
 
     def test_names(self):
         from .nowplaying import app_name, ascii_text

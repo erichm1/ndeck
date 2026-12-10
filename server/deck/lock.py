@@ -80,6 +80,8 @@ def board_state():
         from . import vault
         code, ttl, pad, who, n = vault.board_code()
         out.update(v=int(vault.active()), vc=code, vt=ttl, vk=pad, vu=who[:16], vn=n)   # vk: open the keypad
+        if (code or pad) and vault.board_purpose() == "trading":
+            out["vp"] = 1                      # the deck says "Trading code" (and "Trading open" on its keypad)
         from . import nowplaying              # music playing on this PC: the purple note in the deck's bar
         out["m"] = int(nowplaying.is_playing())
         nowplaying.watch(push)                # from now on, a change is pushed at once (not in 15 s)

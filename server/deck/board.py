@@ -2,7 +2,9 @@
 import hashlib
 import json
 import logging
+import ipaddress
 import socket
+import threading
 import time
 
 import requests
@@ -19,6 +21,54 @@ class BoardError(Exception):
     pass
 
 
+# The deck's address, looked up once and kept. Windows answers a ".local" name (mDNS) from its
+# cache only for a few seconds and then waits ~2.7 s for a fresh answer: every few seconds a
+# request to the deck (the lock push that shows the phone tile, a key press) waited that long.
+# Now a request uses the address found last; an old one is looked up again in the background,
+# and one that can't be reached is forgotten (the deck may have a new address).
+ADDR_FRESH_S = 60
+_addrs = {}                      # host -> (ip, monotonic time looked up)
+_addr_lock = threading.Lock()
+
+
+def _lookup(host):
+    try:
+        ip = socket.gethostbyname(host)
+    except OSError:
+        return None
+    with _addr_lock:
+        _addrs[host] = (ip, time.monotonic())
+    return ip
+
+
+def deck_address(hostport: str) -> str:
+    """'ndeck.local' -> '192.168.1.13' (a port is kept). An IP, or a name not found, stays as it is."""
+    host, sep, port = (hostport or "").partition(":")
+    if not getattr(settings, "DECK_ADDRESS_CACHE", True):
+        return hostport
+    try:
+        ipaddress.ip_address(host)
+        return hostport
+    except ValueError:
+        pass
+    with _addr_lock:
+        known = _addrs.get(host)
+    if known is None:
+        ip = _lookup(host)
+    else:
+        ip = known[0]
+        if time.monotonic() - known[1] > ADDR_FRESH_S:
+            with _addr_lock:
+                _addrs[host] = (ip, time.monotonic())        # one refresh at a time
+            threading.Thread(target=_lookup, args=(host,), daemon=True).start()
+    return (ip or host) + sep + port
+
+
+def forget_address(hostport: str):
+    with _addr_lock:
+        _addrs.pop((hostport or "").partition(":")[0], None)
+
+
 class BoardClient:
     retries = 0                # connection retries per request: only during a sync (see sync())
     SYNC_RETRIES = 2
@@ -26,10 +76,13 @@ class BoardClient:
 
     def __init__(self, device):
         self.device = device
-        self.base = f"http://{device.host}"
         self.headers = {"X-Api-Key": device.api_key}
         self.timeout = settings.DECK_HTTP_TIMEOUT
         self.steps = None             # a list while a call is being logged (logged)
+
+    @property
+    def base(self):
+        return f"http://{deck_address(self.device.host)}"
 
     def _request(self, method, path, headers=None, timeout=None, **kw):
         step = {"method": method, "path": path, "status": None, "ms": 0, "bytes": _body_size(kw)}
@@ -47,6 +100,8 @@ class BoardClient:
                     # A dropped connection on a lossy WiFi: during a sync, ask again (a streamed body
                     # can only be sent again if it never left: a connect timeout)
                     again = attempt < self.retries and (isinstance(e, requests.ConnectTimeout) or not _streamed(kw))
+                    if isinstance(e, requests.ConnectionError):
+                        forget_address(self.device.host)     # look it up again next time
                     if not again:
                         raise BoardError(f"cannot reach {self.device.host}: {e}{self._restart_hint(e)}") from e
                     attempt += 1

@@ -1,0 +1,113 @@
+# Russian and Arabic for sources/19_trading.txt
+# en || ru || ar
+Markets: charts, live prices, signals and a trading simulator (admins) || Рынки: графики, цены в реальном времени, сигналы и торговый симулятор (администраторы) || الأسواق: رسوم بيانية وأسعار مباشرة وإشارات ومحاكي تداول (للمسؤولين)
+Charts, live prices, signals and a trading simulator. It opens with a code shown on your deck. || Графики, цены в реальном времени, сигналы и торговый симулятор. Открывается кодом, который показывает ваш deck. || رسوم بيانية وأسعار مباشرة وإشارات ومحاكي تداول. يُفتح برمز يظهر على جهاز deck.
+Close Trading now || Закрыть трейдинг сейчас || أغلق التداول الآن
+Trading is locked || Трейдинг заблокирован || التداول مقفل
+Open Trading || Открыть трейдинг || افتح التداول
+Send a code to your deck, then type the 6 digits it shows. Trading opens for this login only. || Отправьте код на deck и введите 6 цифр, которые он покажет. Трейдинг откроется только для этого входа. || أرسل رمزًا إلى جهاز deck ثم اكتب الأرقام الستة التي يعرضها. يُفتح التداول لهذا الدخول فقط.
+Trading opens only while your deck is online: connect it to the WiFi and wait for its next check. || Трейдинг открывается, только пока deck в сети: подключите его к WiFi и дождитесь следующей проверки. || لا يُفتح التداول إلا وجهاز deck متصل: وصّله بشبكة WiFi وانتظر فحصه التالي.
+Trading open - unlocked on the deck || Трейдинг открыт - разблокирован на deck || التداول مفتوح - فُتح على جهاز deck
+Trading open || Трейдинг открыт || التداول مفتوح
+Trading locked || Трейдинг заблокирован || تم قفل التداول
+Trading is a premium feature: only admins can use it for now || Трейдинг - премиум-функция: пока ею могут пользоваться только администраторы || التداول ميزة مميزة: يستخدمها المسؤولون فقط حاليًا
+Plug in your NDeck: Trading opens only while the deck is online || Подключите NDeck: трейдинг открывается, только пока deck в сети || وصّل جهاز NDeck: لا يُفتح التداول إلا والجهاز متصل
+Trading is locked: send a code to the deck and type it here || Трейдинг заблокирован: отправьте код на deck и введите его здесь || التداول مقفل: أرسل رمزًا إلى جهاز deck واكتبه هنا
+Trading answers only the NDeck web panel || Трейдинг отвечает только веб-панели NDeck || التداول لا يستجيب إلا للوحة ويب NDeck
+Move the chart || Двигать график || حرّك الرسم البياني
+Select a range || Выделить диапазон || حدد نطاقًا
+Compare two ranges || Сравнить два диапазона || قارن نطاقين
+Find similar shapes || Найти похожие формы || ابحث عن أشكال مشابهة
+Replay history || Воспроизвести историю || أعد تشغيل السجل
+Drag across the chart to select a range || Проведите по графику, чтобы выделить диапазон || اسحب على الرسم البياني لتحديد نطاق
+Drag range A, then range B || Выделите диапазон A, затем диапазон B || اسحب النطاق A ثم النطاق B
+Drag across a shape to find others like it || Проведите по форме, чтобы найти похожие || اسحب على شكل للعثور على أشكال مشابهة له
+Click the bar to start the replay from || Нажмите на бар, с которого начнётся воспроизведение || انقر على الشمعة التي يبدأ منها التشغيل
+Mark the candle patterns on the chart || Отметить свечные паттерны на графике || حدد أنماط الشموع على الرسم البياني
+Patterns || Паттерны || الأنماط
+Play / pause || Пуск / пауза || تشغيل / إيقاف مؤقت
+Next bar || Следующий бар || الشمعة التالية
+End the replay || Завершить воспроизведение || أنهِ إعادة التشغيل
+End || Завершить || إنهاء
+Trade || Торговля || التداول
+History || История || السجل
+Analysis || Анализ || التحليل
+Stop loss || Стоп-лосс || وقف الخسارة
+Take profit || Тейк-профит || جني الربح
+none || нет || لا شيء
+Sell at the price shown (paper money) || Продать по показанной цене (виртуальные деньги) || بِع بالسعر المعروض (أموال افتراضية)
+Buy at the price shown (paper money) || Купить по показанной цене (виртуальные деньги) || اشترِ بالسعر المعروض (أموال افتراضية)
+Close all || Закрыть все || أغلق الكل
+Exit every open trade at its price now || Закрыть все открытые сделки по текущей цене || اخرج من كل صفقة مفتوحة بسعرها الحالي
+Start again with 10,000 of paper money || Начать заново с 10 000 виртуальных денег || ابدأ من جديد بـ 10,000 من الأموال الافتراضية
+Type || Тип || النوع
+Entry price || Цена входа || سعر الدخول
+S/L || S/L || S/L
+T/P || T/P || T/P
+Price || Цена || السعر
+Profit || Прибыль || الربح
+Exit || Выход || خروج
+Closed || Закрыта || أُغلقت
+Not enough bars to replay || Недостаточно баров для воспроизведения || لا توجد شموع كافية لإعادة التشغيل
+The replay reached the latest bar || Воспроизведение дошло до последнего бара || وصلت إعادة التشغيل إلى آخر شمعة
+The replay ended: its trades were closed || Воспроизведение завершено: его сделки закрыты || انتهت إعادة التشغيل: أُغلقت صفقاتها
+Replay || Воспроизведение || إعادة تشغيل
+Replay ended || Воспроизведение завершено || انتهت إعادة التشغيل
+No price yet || Цены пока нет || لا يوجد سعر بعد
+Enter a volume || Укажите объём || أدخل حجمًا
+A buy needs its stop loss below the price and its take profit above it || Для покупки стоп-лосс должен быть ниже цены, а тейк-профит выше || الشراء يحتاج وقف الخسارة تحت السعر وجني الربح فوقه
+A sell needs its stop loss above the price and its take profit below it || Для продажи стоп-лосс должен быть выше цены, а тейк-профит ниже || البيع يحتاج وقف الخسارة فوق السعر وجني الربح تحته
+Bought {1} {2} @ {3} || Куплено {1} {2} @ {3} || تم شراء {1} {2} @ {3}
+Sold {1} {2} @ {3} || Продано {1} {2} @ {3} || تم بيع {1} {2} @ {3}
+Stop loss: {1} || Стоп-лосс: {1} || وقف الخسارة: {1}
+Take profit: {1} || Тейк-профит: {1} || جني الربح: {1}
+Every trade was closed || Все сделки закрыты || أُغلقت كل الصفقات
+Start again with 10,000 of paper money? Open trades and the history are cleared. || Начать заново с 10 000 виртуальных денег? Открытые сделки и история будут удалены. || هل تبدأ من جديد بـ 10,000 من الأموال الافتراضية؟ ستُمسح الصفقات المفتوحة والسجل.
+Exit this trade at the price now || Закрыть эту сделку по текущей цене || اخرج من هذه الصفقة بالسعر الحالي
+No open trades. Buy or Sell at the price shown: it is paper money, nothing is really traded. || Открытых сделок нет. Покупайте или продавайте по показанной цене: это виртуальные деньги, ничего реально не торгуется. || لا صفقات مفتوحة. اشترِ أو بِع بالسعر المعروض: إنها أموال افتراضية، ولا يُتداول شيء فعليًا.
+No closed trades yet. || Закрытых сделок пока нет. || لا صفقات مغلقة بعد.
+Balance || Баланс || الرصيد
+Equity || Средства || حقوق الملكية
+Won || Прибыльных || الرابحة
+Pick a tool above the chart: select a range to read its numbers, compare two ranges, find similar shapes, mark the candle patterns or replay the history bar by bar. || Выберите инструмент над графиком: выделите диапазон, чтобы увидеть его цифры, сравните два диапазона, найдите похожие формы, отметьте свечные паттерны или воспроизведите историю бар за баром. || اختر أداة فوق الرسم البياني: حدد نطاقًا لقراءة أرقامه، أو قارن نطاقين، أو ابحث عن أشكال مشابهة، أو حدد أنماط الشموع، أو أعد تشغيل السجل شمعة بشمعة.
+Selected range || Выделенный диапазон || النطاق المحدد
+From || С || من
+To || По || إلى
+High to low || От максимума до минимума || من الأعلى إلى الأدنى
+Volatility per bar || Волатильность за бар || التقلب لكل شمعة
+Biggest drop || Наибольшее падение || أكبر هبوط
+Up / down bars || Растущие / падающие бары || شموع صاعدة / هابطة
+Average volume || Средний объём || متوسط الحجم
+Compare ranges || Сравнение диапазонов || مقارنة النطاقات
+Shape similarity || Сходство формы || تشابه الشكل
+Now drag range B || Теперь выделите диапазон B || الآن اسحب النطاق B
+Shapes like the selection || Формы, похожие на выделение || أشكال تشبه التحديد
+Afterwards, on average || Затем в среднем || بعدها في المتوسط
+Similarity || Сходство || التشابه
+Next bars || Следующие бары || الشموع التالية
+What happened after a similar shape is not a forecast. || То, что было после похожей формы, - не прогноз. || ما حدث بعد شكل مشابه ليس توقعًا.
+No earlier stretch looks like it. Try a longer selection or a longer timeframe. || Похожих участков раньше нет. Попробуйте выделить больше или взять больший таймфрейм. || لا يوجد مقطع سابق يشبهه. جرّب تحديدًا أطول أو إطارًا زمنيًا أطول.
+Candle patterns || Свечные паттерны || أنماط الشموع
+Bullish {1} || Бычьи {1} || صاعدة {1}
+Bearish {1} || Медвежьи {1} || هابطة {1}
+Doji {1} || Доджи {1} || دوجي {1}
+Bar || Бар || الشمعة
+Pattern || Паттерн || النمط
+Reads || Значение || القراءة
+Bullish || Бычий || صاعد
+Bearish || Медвежий || هابط
+Indecision || Неопределённость || تردد
+No patterns in these bars. || В этих барах нет паттернов. || لا أنماط في هذه الشموع.
+Morning star || Утренняя звезда || نجمة الصباح
+Evening star || Вечерняя звезда || نجمة المساء
+Three white soldiers || Три белых солдата || الجنود الثلاثة البيض
+Three black crows || Три чёрные вороны || الغربان الثلاثة السود
+Bullish engulfing || Бычье поглощение || الابتلاع الصاعد
+Bearish engulfing || Медвежье поглощение || الابتلاع الهابط
+Doji || Доджи || دوجي
+Hammer || Молот || المطرقة
+Shooting star || Падающая звезда || الشهاب
+Range A and range B, both starting at 100 || Диапазон A и диапазон B, оба от 100 || النطاق A والنطاق B، وكلاهما يبدأ من 100
+Premium, like the Vault: Markets opens with a code from your deck, while the deck is online, and locks again after a while without use. || Премиум, как Хранилище: Рынки открываются кодом с вашего deck, пока он в сети, и снова блокируются после простоя. || ميزة مميزة مثل الخزنة: تُفتح الأسواق برمز من جهاز deck ما دام متصلًا، وتُقفل مجددًا بعد فترة دون استخدام.
+Tools under the indicators: select a range to read its numbers, compare two ranges, find similar shapes, mark the candle patterns, or replay the history bar by bar. || Инструменты под индикаторами: выделите диапазон, чтобы увидеть его цифры, сравните два диапазона, найдите похожие формы, отметьте свечные паттерны или воспроизведите историю бар за баром. || أدوات تحت المؤشرات: حدد نطاقًا لقراءة أرقامه، أو قارن نطاقين، أو ابحث عن أشكال مشابهة، أو حدد أنماط الشموع، أو أعد تشغيل السجل شمعة بشمعة.
+Trade with paper money: Buy or Sell at the price shown, with an optional stop loss and take profit. The terminal under the chart lists open trades, the history and the analysis. || Торгуйте виртуальными деньгами: покупайте или продавайте по показанной цене, с необязательными стоп-лоссом и тейк-профитом. Терминал под графиком показывает открытые сделки, историю и анализ. || تداول بأموال افتراضية: اشترِ أو بِع بالسعر المعروض، مع وقف خسارة وجني ربح اختياريين. تعرض الطرفية تحت الرسم البياني الصفقات المفتوحة والسجل والتحليل.

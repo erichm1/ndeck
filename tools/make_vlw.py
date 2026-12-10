@@ -27,7 +27,7 @@ FONTS = [
     ("HD_BIG", 22, 700, "text-only keys, titles (was font 4)", None),
     ("UI_TEXT", 15, 500, "screen text (was font 2)", None),
     ("UI_SMALL", 10, 500, "small screen text (was font 1)", None),
-    ("UI_CLOCK", 64, 600, "the clock's time (was the 7-segment font 7)", CLOCK_CHARS),
+    ("UI_CLOCK", 48, 600, "the clock's time and the temperature (was the 7-segment font 7)", CLOCK_CHARS),
 ]
 
 

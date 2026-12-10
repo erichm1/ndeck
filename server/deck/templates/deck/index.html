@@ -483,6 +483,109 @@
   .help-art .lead { font-size: 15px; color: #b8b8bf; }
   .help-art ol { padding-left: 1.2rem; } .help-art li { margin-bottom: 6px; }
   .help-art kbd { background: var(--bg3); border: 1px solid var(--line); color: #fff; }
+  /* ---- Markets: a trading platform's chart window ---- */
+  .mkt { display: grid; grid-template-columns: 250px minmax(0, 1fr) 270px; gap: 10px; height: calc(100vh - 200px); min-height: 720px; }
+  .mkt > aside, .mkt > section { background: var(--bg2); border: 1px solid var(--line); border-radius: 10px; min-height: 0; display: flex; flex-direction: column; }
+  .mkt-h { display: flex; justify-content: space-between; align-items: center; font-weight: 700; font-size: 13px; padding: 9px 10px 6px; }
+  .mkt-live { font-size: 11px; color: #5fd39a; font-weight: 600; } .mkt-live i { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #26c281; margin-right: 5px; animation: mktPulse 1.6s infinite; }
+  @keyframes mktPulse { 50% { opacity: .25; } }
+  .mkt-add { display: flex; gap: 4px; padding: 0 8px 6px; }
+  #mktHits { padding: 0 8px; } .mkt-hit { display: grid; grid-template-columns: auto 1fr; gap: 0 6px; width: 100%; text-align: left; background: var(--bg3); border: 1px solid var(--line); border-radius: 6px; padding: 4px 6px; margin-bottom: 4px; color: inherit; font-size: 12px; }
+  .mkt-hit span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .mkt-hit em { grid-column: 2; font-style: normal; color: #8b8b93; font-size: 11px; }
+  .mkt-tbl { width: 100%; font-size: 12px; font-variant-numeric: tabular-nums; } .mkt-watch { overflow: auto; }
+  .mkt-tbl th { color: #8b8b93; font-weight: 600; padding: 4px 8px; border-bottom: 1px solid var(--line); position: sticky; top: 0; background: var(--bg2); }
+  .mkt-tbl td { padding: 5px 8px; border-bottom: 1px solid #1c1c20; cursor: pointer; white-space: nowrap; }
+  .mkt-tbl tr:hover td { background: #17171b; } .mkt-tbl tr.on td { background: #1b2230; }
+  .mkt .r { text-align: right; } .mkt .up { color: #26c281; } .mkt .down { color: #ef5350; }
+  .mkt-x { border: 0; background: none; color: #6b6b74; padding: 0 0 0 4px; visibility: hidden; } .mkt-tbl tr:hover .mkt-x { visibility: visible; }
+  .tick-up { animation: tickUp .8s; } .tick-down { animation: tickDown .8s; }
+  @keyframes tickUp { from { background: rgba(38,194,129,.45); } } @keyframes tickDown { from { background: rgba(239,83,80,.45); } }
+  .mkt-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 8px 10px 4px; }
+  .mkt-title b { font-size: 16px; margin-right: 8px; } .mkt-title span { font-size: 12px; }
+  .mkt-px { font-variant-numeric: tabular-nums; } .mkt-px b { font-size: 16px; margin-right: 6px; }
+  .mkt-grp { display: inline-flex; border: 1px solid var(--line); border-radius: 7px; overflow: hidden; margin-left: auto; }
+  .mkt-grp + .mkt-grp { margin-left: 0; }
+  .mkt-grp button, .mkt-inds button { background: none; border: 0; color: #a9a9b2; font-size: 12px; font-weight: 600; padding: 4px 8px; }
+  .mkt-grp button + button { border-left: 1px solid var(--line); }
+  .mkt-grp button.on { background: var(--acc); color: #0b0b0c; }
+  .mkt-inds { display: flex; flex-wrap: wrap; gap: 4px; padding: 2px 10px 6px; }
+  .mkt-inds button { border: 1px solid var(--line); border-radius: 20px; padding: 2px 9px; font-size: 11px; }
+  .mkt-inds button.on { border-color: var(--acc); color: #fff; background: rgba(68,214,44,.12); }
+  .mkt-chart-wrap { position: relative; flex: 1; min-height: 0; margin: 0 6px 6px; border-radius: 8px; overflow: hidden; }
+  .mkt-chart { position: absolute; inset: 0; }
+  .mkt-ohlc { position: absolute; left: 8px; top: 6px; z-index: 3; font-size: 11px; color: #8b8b93; pointer-events: none; font-variant-numeric: tabular-nums; }
+  .mkt-ohlc b { color: #d6d6dc; margin-right: 6px; } .mkt-ohlc span { color: #d6d6dc; margin-right: 6px; }
+  .mkt-msg { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #8b8b93; background: rgba(11,11,12,.6); z-index: 4; }
+  .mkt-msg[hidden] { display: none; }
+  .mkt-side { overflow: auto; gap: 10px; background: none !important; border: 0 !important; }
+  .mkt-card { background: var(--bg2); border: 1px solid var(--line); border-radius: 10px; padding-bottom: 8px; }
+  .mkt-gauge { padding: 4px 12px 0; }
+  .mkt-gauge-bar { position: relative; height: 8px; border-radius: 4px; background: linear-gradient(90deg, #ef5350, #f07a78 30%, #55555e 50%, #5fd39a 70%, #26c281); }
+  .mkt-gauge-bar i { position: absolute; top: -4px; width: 4px; height: 16px; margin-left: -2px; border-radius: 2px; background: #fff; box-shadow: 0 0 4px #000; transition: left .4s; }
+  .mkt-gauge-lbl { display: flex; justify-content: space-between; font-size: 10px; color: #8b8b93; margin-top: 3px; }
+  .mkt-rating { text-align: center; font-size: 22px; font-weight: 800; margin: 6px 0 2px; }
+  .mkt-counts { display: flex; justify-content: center; gap: 12px; font-size: 12px; color: #8b8b93; margin-bottom: 6px; }
+  .mkt-votes, .mkt-data { width: calc(100% - 16px); margin: 0 8px; font-size: 12px; font-variant-numeric: tabular-nums; }
+  .mkt-votes td, .mkt-data td { padding: 4px 4px; border-top: 1px solid #1c1c20; vertical-align: top; } .mkt-votes .muted { font-size: 11px; }
+  .mkt-note { font-size: 11px; color: #8b8b93; padding: 8px 12px 0; }
+  /* simulation tools, the terminal (trades, history, analysis), the overlays on the chart */
+  .mkt-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding: 0 10px 6px; }
+  .mkt-grp.mkt-grp-l { margin-left: 0; }
+  .mkt-chip { border: 1px solid var(--line); border-radius: 20px; background: none; color: #a9a9b2; font-size: 11px; font-weight: 600; padding: 3px 10px; }
+  .mkt-chip.on { border-color: #c77dff; color: #fff; background: rgba(199,125,255,.14); }
+  .mkt-replay { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; background: rgba(78,161,255,.1); border: 1px solid #2b4a70; border-radius: 8px; padding: 2px 6px; }
+  .mkt-replay[hidden] { display: none; }
+  .mkt-replay > button { background: none; border: 0; color: #d6d6dc; font-size: 13px; padding: 2px 5px; }
+  .mkt-hint { font-size: 11px; color: #8bb8ff; }
+  .mkt-chart.drawing { cursor: crosshair; }
+  .mkt-bands { position: absolute; left: 0; right: 0; top: 0; height: 100%; pointer-events: none; z-index: 2; overflow: hidden; }
+  .mkt-band { position: absolute; top: 0; bottom: 0; border-left: 1px solid; border-right: 1px solid; }
+  .mkt-band span { position: absolute; top: 22px; left: 4px; font-size: 11px; font-weight: 700; }
+  .b-A { background: rgba(78,161,255,.13); border-color: #4ea1ff; color: #8bb8ff; }
+  .b-B { background: rgba(255,138,61,.13); border-color: #ff8a3d; color: #ffb27f; }
+  .b-S { background: rgba(199,125,255,.12); border-color: #c77dff; color: #d9b3ff; border-style: dashed; }
+  .mkt-key { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 4px; border: 1px solid; }
+  .mkt-pulse { position: absolute; left: -5px; top: -5px; width: 10px; height: 10px; border-radius: 50%; background: #26c281; z-index: 3; pointer-events: none; }
+  .mkt-pulse::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: inherit; animation: mktRing 1.4s ease-out infinite; }
+  .mkt-pulse.down { background: #ef5350; } .mkt-pulse[hidden] { display: none; }
+  @keyframes mktRing { from { transform: scale(1); opacity: .7; } to { transform: scale(3.2); opacity: 0; } }
+  .mkt-loading { position: absolute; right: 70px; top: 6px; z-index: 4; font-size: 11px; color: #d6d6dc; background: rgba(38,38,43,.9); border-radius: 10px; padding: 2px 9px; }
+  .mkt-loading[hidden] { display: none; }
+  .mkt-term { height: 210px; flex: none; display: flex; flex-direction: column; border-top: 1px solid var(--line); margin: 0 6px 6px; }
+  .mkt-tabs { display: flex; align-items: center; gap: 2px; padding: 4px 2px; flex-wrap: wrap; }
+  .mkt-tabs [data-term] { background: none; border: 0; border-bottom: 2px solid transparent; color: #8b8b93; font-size: 12px; font-weight: 700; padding: 3px 10px; }
+  .mkt-tabs [data-term].on { color: #fff; border-color: var(--acc); }
+  .mkt-acct { margin-left: auto; display: flex; gap: 14px; font-size: 12px; color: #8b8b93; font-variant-numeric: tabular-nums; } .mkt-acct b { color: #d6d6dc; }
+  .mkt-pane { flex: 1; min-height: 0; overflow: auto; } .mkt-pane[hidden] { display: none; }
+  .mkt-order { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 4px 4px 6px; font-size: 12px; color: #8b8b93; }
+  .mkt-order input { width: 86px; margin-left: 4px; background: var(--bg3); border: 1px solid var(--line); border-radius: 6px; color: #e6e6ea; padding: 2px 6px; font-size: 12px; }
+  .mkt-buy, .mkt-sell { border: 0; border-radius: 6px; color: #fff; font-size: 12px; font-weight: 700; padding: 4px 12px; font-variant-numeric: tabular-nums; }
+  .mkt-buy { background: #1f8f84; } .mkt-sell { background: #c9403d; } .mkt-buy:hover { background: #26a69a; } .mkt-sell:hover { background: #ef5350; }
+  .mkt-pos, .mkt-stats { width: 100%; font-size: 12px; font-variant-numeric: tabular-nums; }
+  .mkt-pos th, .mkt-stats th { color: #8b8b93; font-weight: 600; padding: 3px 6px; border-bottom: 1px solid var(--line); position: sticky; top: 0; background: var(--bg2); }
+  .mkt-pos td, .mkt-stats td { padding: 3px 6px; border-bottom: 1px solid #1c1c20; white-space: nowrap; }
+  .mkt-x.on { visibility: visible; }
+  .mkt-tag { font-size: 10px; font-weight: 700; color: #8bb8ff; background: rgba(78,161,255,.14); border-radius: 4px; padding: 0 5px; margin-left: 4px; }
+  .mkt-ana-h { display: flex; align-items: center; gap: 12px; font-size: 12px; padding: 4px 6px; color: #8b8b93; } .mkt-ana-h b { color: #e6e6ea; }
+  .mkt-ana-h .btn { margin-left: auto; }
+  .mkt-cmp { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; align-items: start; }
+  .mkt-spark { width: 100%; height: 140px; background: #0b0b0c; border-radius: 6px; }
+  .mkt-click tr[data-go], .mkt-click tr[data-bar] { cursor: pointer; } .mkt-click tr:hover td { background: #17171b; }
+  @media (max-width: 1200px) { .mkt { grid-template-columns: 220px minmax(0, 1fr); } .mkt-side { grid-column: 1 / -1; flex-direction: row !important; flex-wrap: wrap; } .mkt-card { flex: 1 1 260px; } .mkt { height: auto; } .mkt-main { height: 90vh; } }
+  @media (max-width: 760px) { .mkt { grid-template-columns: 1fr; } .mkt-cmp { grid-template-columns: 1fr; } .mkt-watch { max-height: 260px; } }
+  /* the deck's own tiles in the help: 20 px, radius 4, filled, dark or white mark (like src/main.cpp) */
+  .dk-tile { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 26px; height: 26px;
+             border-radius: 5px; font-size: 15px; font-weight: 800; color: #0b0b0c; line-height: 1; }
+  .dk-tile.w { color: #fff; }
+  .dk-tile.neon { background: #181418; border: 1.5px solid currentColor; box-shadow: 0 0 6px currentColor; }
+  .dk-tile img { width: 26px; height: 26px; }
+  .dk-src { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin: 10px 0 14px; }
+  .dk-src > div { display: flex; align-items: center; gap: 9px; background: var(--bg2); border: 1px solid var(--line);
+                  border-radius: 8px; padding: 7px 9px; font-weight: 600; font-size: 13px; }
+  .dk-bar { list-style: none; padding-left: 0 !important; }
+  .dk-bar li { display: flex; align-items: center; gap: 12px; margin-bottom: 8px !important; }
+  .dk-bar .dk-dots { display: inline-flex; gap: 4px; width: 26px; justify-content: center; }
+  .dk-bar .dk-dots i { width: 5px; height: 5px; border-radius: 50%; background: #444; } .dk-bar .dk-dots i.on { background: #fff; }
   .help-shot { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: #000; margin: 14px 0; }
   .help-shot img { width: 100%; display: block; }
   .help-shot figcaption { font-size: 12px; color: var(--bs-secondary-color); padding: 6px 10px; background: var(--bg2); }
@@ -732,6 +835,8 @@
       <li class="nav-group" role="presentation" aria-hidden="true">System</li>
       <li class="nav-item" role="presentation"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabDevice" type="button" role="tab" title="Device  (Alt+8)" aria-keyshortcuts="Alt+8"><i class="bi bi-cpu"></i><span class="lbl">Device</span></button></li>
       <li class="nav-item" role="presentation"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabLogs" type="button" role="tab" title="Logs  (Alt+9)" aria-keyshortcuts="Alt+9"><i class="bi bi-journal-text"></i><span class="lbl">Logs</span></button></li>
+      <li class="nav-group" role="presentation" aria-hidden="true">Tools</li>
+      {% if user.is_staff and on_pc %}<li class="nav-item" role="presentation"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabMarkets" type="button" role="tab" title="Markets: charts, live prices, signals and a trading simulator (admins)"><i class="bi bi-graph-up-arrow"></i><span class="lbl">Markets</span></button></li>{% endif %}
       {% if user.is_staff and on_pc %}<li class="nav-item d-none" role="presentation" id="vaultNav"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabVault" type="button" role="tab" title="Vault: passwords, opened with a code from your deck (admins)"><i class="bi bi-shield-lock"></i><span class="lbl">Vault</span></button></li>{% endif %}
       <li class="nav-ink" id="navInk" aria-hidden="true"></li>
     </ul>
@@ -1223,6 +1328,40 @@
 </div>
 
 <!-- ================= DEVICE ================= -->
+<!-- ================= MARKETS ================= -->
+{% if user.is_staff and on_pc %}<div class="tab-pane fade" id="tabMarkets">
+  <div class="d-flex align-items-center mb-2 gap-2 flex-wrap">
+    <div><h5 class="mb-0 text-uppercase" style="letter-spacing:.12em">Markets <span class="vault-premium">PREMIUM</span></h5>
+      <div class="muted">Charts, live prices, signals and a trading simulator. It opens with a code shown on your deck.</div></div>
+    <div class="ms-auto d-flex align-items-center gap-2 d-none" id="tradeOpenBar">
+      <span class="muted small" id="tradeTimer"></span>
+      <button class="btn btn-ghost" id="tradeLockBtn" title="Close Trading now"><i class="bi bi-lock me-1"></i>Lock</button>
+    </div>
+  </div>
+  <div class="panel vault-gate" id="tradeGate"><div class="panel-b py-4">
+    <div class="vault-badge mb-3" id="tradeGateBadge"><i class="bi bi-lock-fill"></i></div>
+    <h5 id="tradeGateTitle">Trading is locked</h5>
+    <p class="muted" id="tradeGateText">Open it with a code, either way:</p>
+    <div class="vault-ways">
+      <button type="button" class="vault-way trade-way" data-tway="deck"><i class="bi bi-display"></i><b>Code on the deck</b>
+        <small>The deck shows 6 digits: type them here</small></button>
+      <button type="button" class="vault-way trade-way" data-tway="pc"><i class="bi bi-grid-3x3-gap"></i><b>Code on this PC</b>
+        <small>Type the 6 digits on the deck's keypad</small></button>
+    </div>
+    <div id="tradePcWay" class="d-none mt-3">
+      <div class="vault-pc-code" id="tradePcCode">--- ---</div>
+      <div class="muted small mt-2" id="tradePcNote"></div>
+      <button type="button" class="btn btn-sm btn-ghost mt-1" data-tway="pc"><i class="bi bi-arrow-repeat me-1"></i>New code (opens the keypad again)</button>
+    </div>
+    <form id="tradeCodeForm" class="d-none mt-3" autocomplete="off">
+      <input id="tradeCodeIn" class="form-control vault-code" inputmode="numeric" maxlength="7" placeholder="······" aria-label="The 6-digit code on the deck">
+      <div class="muted small mt-2" id="tradeCodeNote"></div>
+      <button class="btn btn-acc mt-2"><i class="bi bi-unlock me-1"></i>Open Trading</button>
+    </form>
+  </div></div>
+  <div class="mkt d-none" id="mkt"></div>
+</div>{% endif %}
+
 <!-- ================= WALLPAPERS ================= -->
 <div class="tab-pane fade" id="tabWallpapers">
   <div class="row g-3">
@@ -3702,6 +3841,7 @@ async function lockPoll() {
   const state = !st.deck_online ? 'offline' : st.locked ? 'locked' : 'unlocked';
   if (deckLive.apps !== (st.apps || '') || deckLive.vault !== !!st.vault) { deckLive.apps = st.apps || ''; deckLive.vault = !!st.vault; renderScreenBar(); }
   vaultDeck(!!st.deck_online);
+  tradeDeck(!!st.deck_online);
   renderPhone(st.phone);
   if (lockPoll.online != null && lockPoll.online !== !!st.deck_online && notify('deck'))
     toast(st.deck_online ? 'The deck is back online' : 'The deck is offline: it stopped calling this manager', !st.deck_online);
@@ -4343,7 +4483,103 @@ $$('[data-bs-toggle="tab"]').forEach(t => t.addEventListener('shown.bs.tab', e =
   if (id === '#tabLogs') loadLogs();
   if (id === '#tabWallpapers') loadWallpapers();
   if (id === '#tabMusic') pollNow();
+  if (id === '#tabMarkets') openMarkets();
 }));
+// ---------- Markets (admins, this PC only): opened like the Vault, with a code from the deck ----------
+// Trading is its own lock (deck/vault.py, purpose "trading"): the charts and Market Watch answer only
+// while it is open, and it closes after a while unused, with Lock, or when the deck goes offline.
+let markets = null, tradeSt = null, tradeLeft = 0, tradeCodeLeft = 0;
+const hasTrading = () => !!$('#tabMarkets');
+const tradeShown = () => hasTrading() && $('#tabMarkets').classList.contains('active');
+const tapi = (path, opts = {}) => api('/api/trading/' + path, {...opts, headers: {...(opts.headers || {}), 'X-NDeck-Panel': '1'}});
+async function marketsApi(path, opts = {}) {          // what markets.js calls: the panel header, and a lock shows the gate
+  try { const r = await api(path, {...opts, headers: {...(opts.headers || {}), 'X-NDeck-Panel': '1'}});
+        if (tradeSt && tradeSt.open) tradeLeft = tradeSt.minutes * 60; return r; }
+  catch (e) { if (/locked|Plug in|premium/.test(e.message)) tradeRefresh(); throw e; }
+}
+function openMarkets() {
+  if (!hasTrading()) return;
+  if (!tradeSt || !tradeSt.open) { tradeRefresh(); return; }
+  if (markets) { markets.resume(); return; }
+  if (!window.Markets) { const s = document.createElement('script'); s.src = '/static/deck/markets.js'; s.onload = openMarkets; document.head.appendChild(s); return; }
+  markets = Markets.mount($('#mkt'), {api: marketsApi, esc, toast, defaults: (device?.stocks || '').split(',').map(x => x.trim()).filter(Boolean)});
+}
+let tradeOnline = null;
+function tradeDeck(online) {                         // from the lock poll: offline closes Trading (the server says so)
+  if (!hasTrading() || online === tradeOnline) return;
+  tradeOnline = online;
+  if (tradeShown() || !online) tradeRefresh();
+}
+async function tradeRefresh() {
+  if (!hasTrading()) return;
+  try { tradeSt = await tapi(''); } catch (e) { return; }
+  const st = tradeSt, open = st.open;
+  $('#tradeGate').classList.toggle('d-none', open);
+  $('#mkt').classList.toggle('d-none', !open);
+  $('#tradeOpenBar').classList.toggle('d-none', !open);
+  if (open) { tradeLeft = st.open_s; if (tradeShown()) openMarkets(); return; }
+  if (markets) markets.pause();
+  $('#tradeGateBadge').classList.toggle('is-off', !st.deck_online);
+  $('#tradeGateTitle').textContent = st.deck_online ? 'Trading is locked' : 'Plug in your NDeck';
+  $('#tradeGateText').textContent = st.deck_online
+    ? 'Send a code to your deck, then type the 6 digits it shows. Trading opens for this login only.'
+    : 'Trading opens only while your deck is online: connect it to the WiFi and wait for its next check.';
+  $$('[data-tway]').forEach(b => b.disabled = !st.deck_online);
+  tradeCodeLeft = st.code_s;
+  tradeWay(st.code_s ? st.code_via : '', st.pc_code);
+}
+function tradeWay(via, pcCode = '') {
+  $('#tradeCodeForm').classList.toggle('d-none', via !== 'deck');
+  $('#tradePcWay').classList.toggle('d-none', via !== 'pc');
+  $$('.trade-way').forEach(b => b.classList.toggle('d-none', !!via && tradeCodeLeft > 0));
+  if (via === 'pc') $('#tradePcCode').textContent = pcCode.slice(0, 3) + ' ' + pcCode.slice(3);
+  tradeCodeNote();
+}
+function tradeCodeNote() {
+  const tries = tradeSt && tradeSt.code_tries < 5 ? ` · ${tradeSt.code_tries} tries left` : '';
+  $('#tradeCodeNote').textContent = tradeCodeLeft > 0
+    ? `On your deck's screen now · expires in ${mmss(tradeCodeLeft)}${tries}` : 'The code expired: ask for a new one.';
+  $('#tradePcNote').textContent = tradeCodeLeft > 0
+    ? `Type it on your deck: its keypad opened by itself · expires in ${mmss(tradeCodeLeft)}${tries}` : 'The code expired: ask for a new one.';
+  if (tradeCodeLeft <= 0) $$('.trade-way').forEach(b => b.classList.remove('d-none'));
+}
+if (hasTrading()) {
+  setInterval(() => {                                 // the two countdowns
+    if (tradeSt && tradeSt.open) {
+      tradeLeft = Math.max(0, tradeLeft - 1);
+      $('#tradeTimer').textContent = `Locks in ${mmss(tradeLeft)} without use`;
+      if (!tradeLeft) tradeRefresh();
+    } else if (tradeCodeLeft > 0) {
+      tradeCodeLeft--; tradeCodeNote();
+      if (tradeSt && tradeSt.code_via === 'pc' && tradeCodeLeft % 2 === 0 && tradeShown())
+        tradeRefresh().then(() => { if (tradeSt && tradeSt.open) { toast('Trading open - unlocked on the deck'); lockPoll(); } });
+    }
+  }, 1000);
+  $$('[data-tway]').forEach(b => b.addEventListener('click', async () => {
+    const via = b.dataset.tway;
+    try { const r = await tapi('code/', {method: 'POST', json: {via}}); toast(r.result);
+          tradeCodeLeft = r.code_s; if (tradeSt) { tradeSt.code_tries = 5; tradeSt.code_via = via; }
+          tradeWay(via, r.code || '');
+          if (via === 'deck') { $('#tradeCodeIn').value = ''; $('#tradeCodeIn').focus(); } }
+    catch (e) { toast(e.message, true); tradeRefresh(); }
+  }));
+  $('#tradeCodeIn').addEventListener('input', e => {
+    const d = e.target.value.replace(/\D/g, '').slice(0, 6);
+    e.target.value = d.length > 3 ? d.slice(0, 3) + ' ' + d.slice(3) : d;
+    if (d.length === 6) $('#tradeCodeForm').requestSubmit();
+  });
+  $('#tradeCodeForm').addEventListener('submit', async e => {
+    e.preventDefault();
+    try { await tapi('unlock/', {method: 'POST', json: {code: $('#tradeCodeIn').value}});
+          toast('Trading open'); await tradeRefresh(); lockPoll(); }
+    catch (err) { toast(err.message, true); $('#tradeCodeIn').value = ''; tradeRefresh(); }
+  });
+  $('#tradeLockBtn').addEventListener('click', async () => {
+    try { await tapi('lock/', {method: 'POST'}); } catch (e) {}
+    toast('Trading locked'); await tradeRefresh(); lockPoll();
+  });
+  document.querySelector('[data-bs-target="#tabMarkets"]').addEventListener('hidden.bs.tab', () => markets && markets.pause());
+}
 
 // ---------- start ----------
 
@@ -4396,6 +4632,32 @@ $$('#svcFilter [data-l]').forEach(b => b.onclick = () => {
 const SHOT = n => `/static/deck/help/${n}.png`;
 const fig = (n, cap) => `<figure class="help-shot"><img src="${SHOT(n)}" alt="${esc(cap)}" loading="lazy"><figcaption>${cap}</figcaption></figure>`;
 const tip = t => `<div class="help-tip"><i class="bi bi-lightbulb me-1" style="color:var(--acc)"></i>${t}</div>`;
+// the player's source badges, as the deck draws them (src/main.cpp SOURCES): name, colour, mark, white mark
+const DECK_SOURCES = [
+  ['Spotify', '#1ed760', 'bi-spotify'], ['YouTube', '#ff0000', 'bi-play-fill', 1], ['VLC', '#ff8800', 'bi-cone-striped', 1],
+  ['Deezer', '#a238ff', 'bi-bar-chart-fill', 1], ['Apple Music', '#fa2d48', 'bi-music-note', 1], ['TIDAL', '#ffffff', 'bi-suit-diamond-fill'],
+  ['SoundCloud', '#ff5500', 'bi-cloud-fill', 1], ['Amazon Music', '#25d1da', 'bi-music-note'], ['Twitch', '#9146ff', 'bi-tv', 1],
+  ['Netflix', '#e50914', 'bi-film', 1], ['Browser', '#4285f4', 'bi-globe2', 1], ['Media Player', '#0078d4', 'bi-play-fill', 1],
+  ['Other players', '#6b6b6b', 'bi-music-note', 1]];
+// the deck's top bar, left to right (src/main.cpp barShapes)
+const dkTile = (col, inner, white) => `<span class="dk-tile ${white ? 'w' : ''}" style="background:${col}">${inner}</span>`;
+const dkNeon = (col, inner) => `<span class="dk-tile neon" style="color:${col}">${inner}</span>`;
+const DECK_BAR = [
+  ['<span class="dk-tile"><img src="/static/deck/logo/ndeck-180.png" alt=""></span>', 'The NDeck logo. With more than one page, &lt; and &gt; at the ends of the bar change page.'],
+  [dkTile('#38b0f8', '<i class="bi bi-display"></i>'), 'The web panel is open on this PC'],
+  [dkTile('#44d62c', '<i class="bi bi-phone"></i>'), 'The phone remote is open'],
+  [dkTile('#f8a400', '<i class="bi bi-power"></i>'), 'The web panel and the phone remote are both open'],
+  [dkTile('#e5484d', 'M', 1), 'A macro is playing (it pulses)'],
+  [dkTile('#ffd400', '<i class="bi bi-arrow-repeat"></i>'), 'A sync is arriving from the manager'],
+  [dkNeon('#ff2bd6', 'P'), 'Optimize is on: only the pages you chose'],
+  [dkNeon('#39ff6a', '<i class="bi bi-lock-fill"></i>'), 'A Vault is open'],
+  [dkNeon('#b14dff', '<i class="bi bi-music-note"></i>'), 'Music is playing on the PC'],
+  [dkTile('#b8bcf8', '<i class="bi bi-moon-fill"></i>'), 'Show the clock screen now'],
+  [dkTile('#8c8c8c', '<i class="bi bi-gear-fill"></i>'), 'Settings on the deck: theme, brightness, network and About'],
+  [dkTile('#28fc30', '<i class="bi bi-wifi"></i>'), 'WiFi: the bars show the signal, crossed out with no WiFi'],
+  [dkTile('#28fc30', '<i class="bi bi-bluetooth"></i>'), 'Bluetooth: green when the PC is connected, red when not'],
+  ['<span class="dk-dots"><i></i><i class="on"></i><i></i></span>', 'Page dots: the bright one is the page on screen'],
+];
 const HELP = [
   {id:'start', icon:'bi-rocket-takeoff', title:'Getting started', sum:'Profile → keys → Sync to deck, in 3 steps.', tour:'start', body: `
     <p class="lead">The manager edits what your NDeck shows. Changes go to the deck when you press <b>Sync to deck</b>.</p>
@@ -4430,7 +4692,26 @@ const HELP = [
     ${fig('music', 'Music tab: control the player here and choose when the deck shows it.')}
     <ul><li>Add a key with the <b>Audio player</b> action to open it on the deck.</li>
     <li>When music plays and nobody touches the deck for a while, the player opens by itself. When nothing plays, the clock & weather come back.</li>
-    <li>The mini player in the top bar works from any tab.</li></ul>`},
+    <li>The mini player in the top bar works from any tab.</li></ul>
+    <h5 class="mt-3">Supported players</h5>
+    <p>The badge at the top right of the deck's player shows where the music comes from.</p>
+    <div class="dk-src">${DECK_SOURCES.map(([name, col, ic, white]) => `<div><span class="dk-tile ${white ? 'w' : ''}" style="background:${col}"><i class="bi ${ic}"></i></span><span>${name}</span></div>`).join('')}</div>
+    <ul><li>Players that Windows shows in its volume pop-up are read directly, with the cover and the progress.</li>
+    <li>VLC is read from its window and its sound: title, play / pause, next and previous, without cover or progress.</li>
+    <li>A browser tab playing YouTube, Spotify, Deezer or SoundCloud shows that site's badge.</li></ul>`},
+  {id:'bar', icon:'bi-segmented-nav', title:'The deck\'s top bar', sum:'What each icon in the deck\'s bar means.', body: `
+    <p class="lead">The bar at the top of the deck shows its state at a glance. From left to right:</p>
+    <ul class="dk-bar">${DECK_BAR.map(([tile, text]) => `<li>${tile}<span>${text}</span></li>`).join('')}</ul>
+    ${tip('The badges (P, locker, note) keep their own colours on every theme, E-ink included.')}`},
+  {id:'markets', icon:'bi-graph-up-arrow', title:'Markets & trading signals', sum:'Candles, live prices and a buy / sell signal.', body: `
+    <p class="lead">A chart window like a trading platform's, for any stock, index, currency or crypto.</p>
+    <ul><li>Market Watch on the left: prices refresh every few seconds. Search to add a symbol, click one to chart it.</li>
+    <li>Choose the timeframe (M1 to MN), candles, bars or a line, and the indicators to draw: moving averages, Bollinger bands, volume, RSI and MACD.</li>
+    <li>The signal on the right is a vote of eight classic indicators on the last bar: Strong buy, Buy, Neutral, Sell or Strong sell.</li>
+    <li>Premium, like the Vault: Markets opens with a code from your deck, while the deck is online, and locks again after a while without use.</li>
+    <li>Tools under the indicators: select a range to read its numbers, compare two ranges, find similar shapes, mark the candle patterns, or replay the history bar by bar.</li>
+    <li>Trade with paper money: Buy or Sell at the price shown, with an optional stop loss and take profit. The terminal under the chart lists open trades, the history and the analysis.</li></ul>
+    ${tip('Technical indicators only, not financial advice. Prices from Yahoo Finance, some markets are delayed.')}`},
   {id:'clock', icon:'bi-clock', title:'Clock, weather & stocks', sum:'The screen the deck shows when idle.', tour:'clock', body: `
     ${fig('clock', 'Clock screen tab: city for the weather, the delay before it shows, and stocks.')}
     <ol><li>Type your city and press <b>Find</b>.</li><li>Choose after how many minutes the clock screen shows (0 = never).</li>
@@ -4594,9 +4875,9 @@ addEventListener('resize', () => { if (tour) tourGo(tour.i); });
   await loadDevices();
   await refreshProfiles();
   renderMacroList(); openMacro(null);
-  const tab = {'#keys':'#tabKeys', '#claude':'#tabClaude', '#wallpapers':'#tabWallpapers', '#macros':'#tabMacros', '#music':'#tabMusic', '#profiles':'#tabProfiles', '#clock':'#tabClock', '#device':'#tabDevice', '#logs':'#tabLogs'}[location.hash.split('?')[0]];
+  const tab = {'#keys':'#tabKeys', '#claude':'#tabClaude', '#wallpapers':'#tabWallpapers', '#macros':'#tabMacros', '#music':'#tabMusic', '#profiles':'#tabProfiles', '#clock':'#tabClock', '#device':'#tabDevice', '#logs':'#tabLogs', '#markets':'#tabMarkets'}[location.hash.split('?')[0]];
   if (!hasProfile()) showTab('#tabProfiles');        // 1. choose a profile, 2. keys and settings
-  else if (tab) showTab(tab);
+  else if (tab && document.querySelector(`[data-bs-target="${tab}"]`)) showTab(tab);   // Markets: admins only
   else if (window.ndeckProfile && ndeckProfile.start_tab && ndeckProfile.start_tab !== 'keys')
     showTab('#tab' + ndeckProfile.start_tab[0].toUpperCase() + ndeckProfile.start_tab.slice(1));
   const k = location.hash.match(/^#key-(\d+)$/);   // #key-3 opens key 4 of the first page

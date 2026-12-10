@@ -10,7 +10,8 @@ PHONE = ("/m/", "/api/remote/", "/api/nowplaying/", "/login/", "/logout/", "/sta
 LAN_ALLOWED = DECK_ONLY + PHONE
 # the web panel on the phone (all of it needs a login too); off with DECK_PHONE_PANEL=0
 PANEL = ("/api/", "/media/", "/favicon.ico")
-PC_ONLY = ("/api/vault/", "/api/me/", "/api/report/")   # the Vault, Profile & settings, the version report: never from the network
+PC_ONLY = ("/api/vault/", "/api/me/", "/api/report/",   # the Vault, Profile & settings, the version report: never from the network
+           "/api/trading/", "/api/stocks/candles/", "/api/stocks/watch/")   # Trading (the Markets tab), like the Vault
 
 
 def lan_allowed(path, phone, panel):

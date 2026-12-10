@@ -569,6 +569,8 @@ class VaultCode(models.Model):
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="vault_codes")
     session_key = models.CharField(max_length=40)
     via = models.CharField(max_length=4, choices=VIA, default="deck")
+    PURPOSES = [("vault", "The Vault"), ("trading", "Trading (the Markets tab)")]
+    purpose = models.CharField(max_length=8, choices=PURPOSES, default="vault")   # which lock it opens
     code = models.CharField(max_length=6)
     created_at = models.DateTimeField(auto_now_add=True)
     expires_at = models.DateTimeField()

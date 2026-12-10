@@ -54,6 +54,11 @@ urlpatterns = [
     path("api/vault/entries/<int:pk>/launch/", vault_views.launch),       # open the site and type the login
     path("api/vault/launch/<str:job>/", vault_views.launch_state),
     path("api/board/vault/", vault_views.board_vault),       # the deck's keypad (X-Api-Key)
+    # Trading (the Markets tab): locked like the Vault, its own time (vault.py, markets.py)
+    path("api/trading/", vault_views.trading_status),
+    path("api/trading/code/", vault_views.trading_code),
+    path("api/trading/unlock/", vault_views.trading_unlock),
+    path("api/trading/lock/", vault_views.trading_lock),
     path("api/board/lock/", views.board_lock),
     path("api/board/firmware/", views.board_firmware),
     path("api/board/optimize/", views.board_optimize),
@@ -80,6 +85,8 @@ urlpatterns = [
     path("api/nowplaying/control/", views.now_playing_control),
     path("api/stocks/", views.stock_quote),
     path("api/stocks/catalog/", views.stock_catalog),
+    path("api/stocks/candles/", views.stock_candles),
+    path("api/stocks/watch/", views.stock_watch),
     path("api/stocks/search/", views.stock_search),
     path("api/sync-logs/", views.sync_logs),
     path("api/page-templates/", views.page_template_list),

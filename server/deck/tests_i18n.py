@@ -37,7 +37,7 @@ class SourceTests(SimpleTestCase):
         """A row whose English is on no page and in no server message is dead weight (or a typo).
         Text the JavaScript assembles ('Macro saved' + ' - press …') is found by its words."""
         from django.contrib.auth import password_validation
-        files = list((HERE / "templates").rglob("*.html")) + [HERE / "static" / "deck" / "i18n.js"]
+        files = list((HERE / "templates").rglob("*.html")) + [HERE / "static" / "deck" / "i18n.js", HERE / "static" / "deck" / "markets.js"]
         files += [f for f in HERE.glob("*.py") if not f.name.startswith("tests")]
         files.append(pathlib.Path(password_validation.__file__))          # Django's password messages
         files.append(HERE.parent.parent / "tools" / "version_report" / "run.py")   # the report's steps, shown in the panel

@@ -67,6 +67,7 @@ Both are released together under one version. See [Releases and versions](#relea
   [open programs](#open-programs-on-your-pc-vs-code-discord-steam) ·
   [clock & weather](#clock--weather-screen) ·
   [audio player](#audio-player-spotify-deezer-apple-music-any-player) ·
+  [markets](#markets-charts-live-prices-and-signals) ·
   [settings on the deck](#settings-on-the-deck) ·
   [USB companion](#optional-pc-companion-over-usb-older-alternative-to-program-buttons)
 - [REST API](#rest-api)
@@ -90,7 +91,8 @@ Both are released together under one version. See [Releases and versions](#relea
 | **6 themes** | Classic, Neon, Glossy, Light, E-ink and HD. All are anti-aliased: smooth key corners, icons, text (Noto Sans) and top bar, drawn without flicker. |
 | **Open programs** | Any Start-menu app, Store app, Steam game, file, folder or URL, with its own icon on the key. |
 | **Clock & weather** | Time, date, weather and a 4-day forecast from Open-Meteo, with no API key. Rotating cards for up to 3 stocks, the song playing and Claude Code usage, plus a Matrix screen saver (30 s, 1 or 3 min). |
-| **Audio player** | Cover, song, artist and progress from any Windows player (Spotify, Deezer, Apple Music, browsers…), with media controls on the deck and in the web page. A purple neon note in the deck's top bar while music plays. |
+| **Audio player** | Cover, song, artist and progress from any Windows player (Spotify, Deezer, Apple Music, VLC, browsers…), with media controls on the deck and in the web page. A badge in the player shows the source; a purple neon note in the deck's top bar while music plays. |
+| **Markets** (premium) | A chart window like a trading platform's in the web panel, opened with a code from the deck like the Vault: Market Watch with live prices, candles / bars / line on M1 to MN that move with the price, moving averages, Bollinger bands, volume, RSI, MACD, cross arrows, a buy / sell rating from eight indicators, and a trading simulator (paper trades, history replay, range select and compare, candle patterns, similar shapes). |
 | **Claude Code view** | Tokens today, this week and this month, 5-hour, daily and weekly gauges, your plan and the model in use, read locally from Claude Code's logs. |
 | **Version tracker** | A firmware badge that turns amber when the deck needs flashing, and every release's notes, read from [CHANGELOG.md](CHANGELOG.md). |
 | **Version & UI report** | One PDF comparing every release: each one's firmware compiled (flash and RAM), its web panel run and photographed, and what changed. Built from the version tracker, in the panel's language; it only ever adds the new releases. |
@@ -667,7 +669,34 @@ The deck shows what plays on your PC: the cover, song, artist, album and progres
 - **Sync tile:** while a sync arrives (from the web panel, the phone or the API), a **yellow tile with a black sync icon** shows in the deck's top bar, right of the app tile (right of the **M** while a macro plays). It goes as soon as the new pages are in, or 8 s after the last sync request. The web panel's preview shows it while its own sync runs.
 - **Music badge:** while any of these players is playing, a **purple neon note** shows in the deck's top bar, left of the other badges (the pink **P**, the green locker), in the same style. Paused music doesn't count. The manager checks every 2 s and tells the deck at once, so the note comes and goes within about 2 s. With many pages there may be no room left in the bar: then the note is left out.
 
+- **Source badge:** the player's header shows where the music comes from: a 20 × 20 tile in the source's colour with its mark, like the other tiles of the top bar, and its name. Spotify, YouTube, VLC, Deezer, Apple Music, TIDAL, SoundCloud, Amazon Music, Twitch, Netflix, a browser, the Windows Media Player, or a music note for any other player. A browser tab playing YouTube, Spotify, Deezer or SoundCloud gets that site's badge (from the browser's window title, for example "YouTube - Brave").
+- **VLC:** VLC 3 doesn't tell Windows what it plays, so the manager reads its window title (the file or stream name) and its audio session (playing = it made a sound in the last 5 s). There is no cover or progress; the deck's play/pause, next and previous press the keyboard's media keys. When another player is playing, that one is shown.
+
 The deck's fonts have no accents, so "Beyoncé" is shown as "Beyonce". Titles in non-Latin scripts (for example Japanese) show as "?".
+
+---
+
+## Markets (charts, live prices, signals and a trading simulator)
+
+The web panel's **Markets** tab (under *Tools*) is a chart window in the style of MetaTrader 4/5, for any Yahoo Finance symbol: stocks (`NVDA`, `PETR4.SA`), indexes (`^GSPC`), currencies (`EURUSD=X`), commodities (`GC=F`) and crypto (`BTC-USD`).
+
+**Trading lock (premium, like the Vault).** Markets is for admins, on this PC only. It opens with a 6-digit code, either way: **Code on the deck** (the deck shows *Trading code for …*, type it in the panel) or **Code on this PC** (type it on the deck's keypad, which opens by itself and says *Trading open*). The deck must be online. Trading is a lock of its own: opening it does not open the Vault, and the other way round. It closes after the Vault's idle minutes without use, with **Lock**, at logout, or when the deck goes offline; until then the candles and Market Watch answer `423`.
+
+- **Market Watch** (left): last price and change since yesterday's close, refreshed every 4 s; a price that moves flashes green or red. Search to add a symbol, click one to chart it, hover a row to remove it. It starts with the deck's clock-screen stocks.
+- **Chart** (middle): timeframes **M1, M5, M15, M30, H1, H4, D1, W1, MN**; candles, bars or a line. The last bars refresh every 2 s while the tab is open, so the forming candle moves with the price. Indicators to switch on and off: SMA 20, SMA 50, EMA 9 / 21, Bollinger bands (20, 2), volume, RSI (14) and MACD (12, 26, 9) in their own panes, and **cross signals**: Buy / Sell arrows where SMA 20 crosses SMA 50. Times are the PC's local time.
+- **Signal** (right): eight classic indicators vote on the last bar (SMA 20/50, EMA 9/21, SMA 200, RSI, MACD, Bollinger, Stochastic, Momentum); the balance gives **Strong buy, Buy, Neutral, Sell or Strong sell**, with each vote and why. It is a technical rating, **not financial advice**.
+- **Data window** (right): date, opening, high, low, closing, volume and change of the bar under the cursor.
+- **The chart changes in place.** A timeframe, chart type or indicator changes only what it must: the old chart stays (with a small *Loading…*) until the new bars arrive, then the series draws itself in from left to right. Live prices **move**: the forming candle glides to its new values, a new bar grows from its opening price, and a pulsing dot (green up, red down) marks the last price.
+
+**Simulation tools** (the row under the indicators; results in the *Analysis* tab of the terminal under the chart):
+- **Select a range**: drag across the chart. You get from / to, bars, opening and closing, change, high, low, high-to-low, volatility per bar, the biggest drop, up / down bars and average volume.
+- **Compare two ranges**: drag range A, then range B. Their numbers side by side, both lines indexed to 100 at their start, and how alike their shapes are (correlation).
+- **Find similar shapes**: drag across a stretch. The browser finds the three earlier stretches most like it, how alike each one is, and what the price did in the bars after each one. Click a row to see it on the chart. What happened before is not a forecast.
+- **Patterns**: marks classic candle patterns on the chart (doji, hammer, shooting star, bullish / bearish engulfing, morning / evening star, three white soldiers, three black crows) and lists them, bullish, bearish or indecision.
+- **Replay history**: click a bar; the chart goes back to it and plays the following bars one by one (1x, 2x, 5x, 10x, pause, next bar, End). The indicators and the signal follow the replay. Trades made during a replay use its prices and close when it ends.
+- **Trade** (paper money): set a volume and, if you like, a stop loss and a take profit, then **Buy** or **Sell** at the price shown. Open trades show their entry, S/L and T/P as lines on the chart, arrows where they were opened and closed, and their profit live; × exits one, **Close all** exits every one. A stop loss or take profit closes the trade by itself. **History** lists the closed trades; the account (balance, equity, profit, trades won) starts at 10,000 and **Reset** starts it again. Nothing is really traded, and the account stays in this browser.
+
+Prices come from Yahoo Finance through the manager (no API key). Some exchanges are delayed (15 min on many). The chart is drawn with TradingView's [Lightweight Charts](https://github.com/tradingview/lightweight-charts) (Apache 2.0), loaded from a CDN the first time the tab opens. The tab remembers the list, symbol, timeframe and indicators in the browser.
 
 ---
 
@@ -745,6 +774,8 @@ The manager's API lives at `/api/` (Django REST Framework). The Django admin is 
 | `/api/programs/` | Programs, Store apps and Steam games found on this PC |
 | `/api/icons/` | Material icon search and PNGs; `/api/icons/suggest/` the key editor's icon helper |
 | `/api/stocks/` · `/api/nowplaying/` · `/api/claude/usage/` | Data shown on the clock screen and in the web page |
+| `/api/stocks/candles/?symbol=NVDA&tf=H1` (`&live=1`) · `/api/stocks/watch/?symbols=NVDA,BTC-USD` | Markets tab: candles per timeframe (or the last few, seconds old) and Market Watch prices (admins, this PC, open Trading, `X-NDeck-Panel: 1`) |
+| `/api/trading/` · `code/` · `unlock/` · `lock/` | The Trading lock of the Markets tab: state, a code on the deck or for its keypad, open, close (like `/api/vault/`) |
 | `/api/board/…` · `/api/launch/<id>/` | Endpoints the deck calls. They need the deck's API key |
 | `/api/remote/…` · `/m/` | The phone remote: state, key pictures, press, page, brightness (login) |
 

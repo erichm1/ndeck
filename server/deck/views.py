@@ -6,7 +6,7 @@ from rest_framework.decorators import action, api_view
 from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.response import Response
 
-from . import claude_usage, keymap, lock, vault, nowplaying, page_templates, programs, services, stocks, wallpapers
+from . import claude_usage, keymap, lock, markets, vault, nowplaying, page_templates, programs, services, stocks, wallpapers
 from .middleware import LOCAL
 from .board import BoardClient, BoardError, build_payload
 from .icons import button_preview_png, codepoints, material_preview_png
@@ -594,6 +594,28 @@ def stock_quote(request):
                                      request.query_params.get("range", "1d")))
     except stocks.StockError as e:
         return Response({"error": str(e)}, status=404)
+
+
+@api_view(["GET"])
+def stock_candles(request):
+    """Markets tab: /api/stocks/candles/?symbol=AAPL&tf=H1 (&live=1: only the last bars, seconds old)"""
+    from .vault_views import trading_guard
+    if (no := trading_guard(request)) is not None:
+        return no
+    q = request.query_params
+    try:
+        return Response(markets.candles(q.get("symbol", ""), q.get("tf", "H1"), q.get("live") == "1"))
+    except stocks.StockError as e:
+        return Response({"error": str(e)}, status=404)
+
+
+@api_view(["GET"])
+def stock_watch(request):
+    """Market Watch: /api/stocks/watch/?symbols=AAPL,PETR4.SA -> [{symbol, price, change_pct, ...}]"""
+    from .vault_views import trading_guard
+    if (no := trading_guard(request)) is not None:
+        return no
+    return Response(markets.watch(request.query_params.get("symbols", "").split(",")))
 
 
 @api_view(["GET"])

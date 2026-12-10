@@ -16,6 +16,8 @@ import unicodedata
 
 from PIL import Image, ImageOps
 
+from . import winaudio
+
 ART_SIZE = 96                 # the deck's player shows the cover at 96 x 96 (RGB565 = 18 KB)
 CACHE_SECONDS = 1.0
 
@@ -59,6 +61,48 @@ def app_name(aumid: str) -> str:
     base = re.split(r"[!\\/]", aumid or "")[-1] or aumid or ""
     base = re.sub(r"\.exe$", "", base, flags=re.I)
     return base[:16] or "Player"
+
+
+# The source shown as a badge on the deck's player (its colour and mark): by app id, then name.
+SOURCES = [("spotify", "spotify"), ("youtube", "youtube"), ("vlc", "vlc"), ("deezer", "deezer"),
+           ("applemusic", "apple"), ("apple music", "apple"), ("itunes", "apple"), ("tidal", "tidal"),
+           ("soundcloud", "soundcloud"), ("amazon", "amazon"), ("twitch", "twitch"), ("netflix", "netflix"),
+           ("zune", "media"), ("microsoft.media", "media"), ("media player", "media"), ("movies & tv", "media"),
+           ("chrome", "browser"), ("msedge", "browser"), ("firefox", "browser"), ("opera", "browser"),
+           ("brave", "browser"), ("vivaldi", "browser")]
+SOURCE_IDS = sorted({src for _, src in SOURCES} | {"other"})
+
+
+def source_id(app_id: str, app: str = "") -> str:
+    """'spotify', 'youtube', 'vlc', ... 'browser', 'media' or 'other': which badge the deck shows."""
+    for text in ((app_id or "").lower(), (app or "").lower()):
+        for key, src in SOURCES:
+            if key in text:
+                return src
+    return "other"
+
+
+def _with_source(data):
+    """data with 'src' set; a browser playing a known site (its window title says it, e.g.
+    'Lofi - YouTube - Brave') is shown as that site, the browser named after it."""
+    src = source_id(data["app_id"], data["app"])
+    if src == "browser":
+        site = winaudio.browser_site(data["title"])
+        if site:
+            data["app"], src = f"{site[0]} - {data['app']}", site[1]
+    data["src"] = src
+    return data
+
+
+def _with_vlc(data):
+    """VLC doesn't tell Windows' media controls what it plays: when they show nothing playing,
+    VLC's window title and audio session may (see winaudio.py)."""
+    if data and data["playing"]:
+        return data
+    v = winaudio.vlc_now()
+    if v and (v["playing"] or not data):
+        return v
+    return data
 
 
 def ascii_text(s: str, limit: int = 60) -> str:
@@ -171,11 +215,16 @@ def now_playing() -> dict | None:
             return _cache["data"]
         key_before = _art["key"]
         data, _ = _run(_query(False))
+        data = _with_vlc(data)
         if data and _track_key(data) != key_before:      # new track: fetch its cover once
-            data, thumb = _run(_query(True))
-            if data:
-                _set_art(_track_key(data), thumb)
+            if data.get("fallback"):                     # VLC: no cover to fetch
+                _set_art(_track_key(data), None)
+            else:
+                data, thumb = _run(_query(True))
+                if data:
+                    _set_art(_track_key(data), thumb)
         if data:
+            data = _with_source(data)
             data["art"] = hashlib.sha1(_art["png"]).hexdigest()[:10] if _art["png"] else ""
         _cache.update(at=time.monotonic(), data=data)
         return data
@@ -322,7 +371,8 @@ def board_summary() -> dict:
     if not d or not (d["title"] or d["artist"]):
         return {"ok": 0}
     return {"ok": 1, "t": ascii_text(d["title"]), "a": ascii_text(d["artist"], 40),
-            "al": ascii_text(d["album"], 40), "app": ascii_text(d["app"], 16),
+            "al": ascii_text(d["album"], 40), "app": ascii_text(d["app"], 24),
+            "src": d.get("src") or source_id(d.get("app_id", ""), d.get("app", "")),
             "st": 1 if d["playing"] else 0, "pos": int(d["position"]), "dur": int(d["duration"]),
             "art": d["art"], "bg": art_tint() if d["art"] else 0}
 
@@ -330,11 +380,13 @@ def board_summary() -> dict:
 COMMANDS = {"play_pause": "try_toggle_play_pause_async", "next": "try_skip_next_async",
             "previous": "try_skip_previous_async", "play": "try_play_async", "pause": "try_pause_async"}
 VOLUME_KEYS = {"volume_up": 0xAF, "volume_down": 0xAE, "mute": 0xAD}   # Windows virtual keys
+# players outside the media controls (VLC) take the keyboard's media keys
+MEDIA_KEYS = {"play_pause": 0xB3, "play": 0xB3, "pause": 0xB3, "next": 0xB0, "previous": 0xB1}
 ALL_COMMANDS = [*COMMANDS, "seek", "shuffle", "repeat", *VOLUME_KEYS]
 
 
 def _volume_key(vk):
-    """Press a volume key on this PC (works whatever the player)."""
+    """Press a volume or media key on this PC (works whatever the player)."""
     import ctypes
     user32 = ctypes.windll.user32
     user32.keybd_event(vk, 0, 0, 0)
@@ -351,6 +403,16 @@ def control(command: str, value=None) -> bool:
             _volume_key(VOLUME_KEYS[command])
         except (AttributeError, OSError) as e:
             raise MediaError("volume keys need Windows") from e
+        return True
+    shown = _cache["data"]
+    if shown and shown.get("fallback"):              # VLC: media keys (no seek, shuffle or repeat)
+        if command not in MEDIA_KEYS:
+            return False
+        try:
+            _volume_key(MEDIA_KEYS[command])
+        except (AttributeError, OSError) as e:
+            raise MediaError("media keys need Windows") from e
+        _cache["at"] = 0.0
         return True
     Manager, Status = _winrt()
 

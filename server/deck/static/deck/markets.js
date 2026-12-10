@@ -1,0 +1,1026 @@
+/* Markets tab of the web panel: a chart window like MetaTrader's (Market Watch on the left, the
+   chart with its timeframes and indicators in the middle, the signal and data window on the right).
+   Candles come from the manager (deck/markets.py, Yahoo Finance); the chart is TradingView's
+   Lightweight Charts (Apache 2.0), loaded the first time the tab opens.
+
+   The indicators and the buy / sell summary are plain functions (MarketsMath), tested under node
+   (deck/i18n/js_harness/markets_check.js). The summary is a vote of classic technical indicators,
+   like a trading platform's "technical rating": not advice. */
+(function (root) {
+'use strict';
+
+// ---------------- indicators: arrays as long as the input, null where there is not enough data ----------------
+function sma(v, n) {
+  const out = new Array(v.length).fill(null);
+  let sum = 0;
+  for (let i = 0; i < v.length; i++) {
+    sum += v[i];
+    if (i >= n) sum -= v[i - n];
+    if (i >= n - 1) out[i] = sum / n;
+  }
+  return out;
+}
+function ema(v, n) {
+  const out = new Array(v.length).fill(null);
+  if (v.length < n) return out;
+  const k = 2 / (n + 1);
+  let e = v.slice(0, n).reduce((a, b) => a + b, 0) / n;     // starts at the first n values' average
+  out[n - 1] = e;
+  for (let i = n; i < v.length; i++) { e = v[i] * k + e * (1 - k); out[i] = e; }
+  return out;
+}
+function rsi(c, n = 14) {                                    // Wilder's smoothing
+  const out = new Array(c.length).fill(null);
+  if (c.length <= n) return out;
+  let gain = 0, loss = 0;
+  for (let i = 1; i <= n; i++) { const d = c[i] - c[i - 1]; if (d > 0) gain += d; else loss -= d; }
+  gain /= n; loss /= n;
+  out[n] = loss === 0 ? 100 : 100 - 100 / (1 + gain / loss);
+  for (let i = n + 1; i < c.length; i++) {
+    const d = c[i] - c[i - 1];
+    gain = (gain * (n - 1) + Math.max(d, 0)) / n;
+    loss = (loss * (n - 1) + Math.max(-d, 0)) / n;
+    out[i] = loss === 0 ? 100 : 100 - 100 / (1 + gain / loss);
+  }
+  return out;
+}
+function macd(c, fast = 12, slow = 26, sig = 9) {
+  const f = ema(c, fast), s = ema(c, slow);
+  const line = c.map((_, i) => f[i] == null || s[i] == null ? null : f[i] - s[i]);
+  const first = line.findIndex(x => x != null);
+  const signal = new Array(c.length).fill(null);
+  if (first >= 0) ema(line.slice(first), sig).forEach((x, j) => { signal[first + j] = x; });
+  const hist = line.map((x, i) => x == null || signal[i] == null ? null : x - signal[i]);
+  return {macd: line, signal, hist};
+}
+function bollinger(c, n = 20, k = 2) {
+  const mid = sma(c, n), upper = new Array(c.length).fill(null), lower = new Array(c.length).fill(null);
+  for (let i = n - 1; i < c.length; i++) {
+    let sq = 0;
+    for (let j = i - n + 1; j <= i; j++) sq += (c[j] - mid[i]) ** 2;
+    const sd = Math.sqrt(sq / n);
+    upper[i] = mid[i] + k * sd; lower[i] = mid[i] - k * sd;
+  }
+  return {mid, upper, lower};
+}
+function stochastic(bars, n = 14, smoothK = 3, smoothD = 3) {
+  const raw = bars.map((b, i) => {
+    if (i < n - 1) return null;
+    let hi = -Infinity, lo = Infinity;
+    for (let j = i - n + 1; j <= i; j++) { hi = Math.max(hi, bars[j].h); lo = Math.min(lo, bars[j].l); }
+    return hi === lo ? 50 : (b.c - lo) / (hi - lo) * 100;
+  });
+  const smooth = (v, m) => {
+    const first = v.findIndex(x => x != null), out = new Array(v.length).fill(null);
+    if (first >= 0) sma(v.slice(first), m).forEach((x, j) => { out[first + j] = x; });
+    return out;
+  };
+  const k = smooth(raw, smoothK);
+  return {k, d: smooth(k, smoothD)};
+}
+// where a crosses b: [{i, dir: 1 (up) | -1 (down)}]
+function crosses(a, b) {
+  const out = [];
+  for (let i = 1; i < a.length; i++) {
+    if ([a[i], b[i], a[i - 1], b[i - 1]].some(x => x == null)) continue;
+    if (a[i - 1] <= b[i - 1] && a[i] > b[i]) out.push({i, dir: 1});
+    else if (a[i - 1] >= b[i - 1] && a[i] < b[i]) out.push({i, dir: -1});
+  }
+  return out;
+}
+
+// ---------------- the summary: each indicator votes buy (1), sell (-1) or neutral (0) on the last bar ----------------
+// the same distance from 0 gives the same strength either way: |score| >= 0.5 strong, >= 0.1 buy / sell
+function rating(score) {
+  const a = Math.abs(score), side = score > 0 ? 'buy' : 'sell';
+  return a >= 0.5 ? 'Strong ' + side : a >= 0.1 ? side[0].toUpperCase() + side.slice(1) : 'Neutral';
+}
+function summary(bars) {
+  const c = bars.map(b => b.c), i = c.length - 1, last = c[i];
+  const at = v => (v && v[i] != null ? v[i] : null);
+  const votes = [];
+  const add = (name, value, vote, why) => votes.push({name, value, vote, why});
+  const s20 = at(sma(c, 20)), s50 = at(sma(c, 50)), s200 = at(sma(c, 200));
+  if (s20 != null && s50 != null)
+    add('SMA 20 / 50', s20, s20 > s50 && last > s20 ? 1 : s20 < s50 && last < s20 ? -1 : 0,
+        s20 > s50 ? 'fast above slow' : 'fast below slow');
+  const e9 = at(ema(c, 9)), e21 = at(ema(c, 21));
+  if (e9 != null && e21 != null) add('EMA 9 / 21', e9, e9 > e21 ? 1 : e9 < e21 ? -1 : 0, e9 > e21 ? 'fast above slow' : 'fast below slow');
+  if (s200 != null) add('SMA 200', s200, last > s200 ? 1 : -1, last > s200 ? 'price above' : 'price below');
+  const r = at(rsi(c));
+  if (r != null) add('RSI (14)', r, r < 30 ? 1 : r > 70 ? -1 : 0, r < 30 ? 'oversold' : r > 70 ? 'overbought' : 'between 30 and 70');
+  const m = macd(c), ml = at(m.macd), ms = at(m.signal);
+  if (ml != null && ms != null) add('MACD (12, 26, 9)', ml, ml > ms ? 1 : ml < ms ? -1 : 0, ml > ms ? 'above its signal' : 'below its signal');
+  const bb = bollinger(c), up = at(bb.upper), lo = at(bb.lower);
+  if (up != null) add('Bollinger (20, 2)', last, last < lo ? 1 : last > up ? -1 : 0,
+                      last < lo ? 'under the lower band' : last > up ? 'over the upper band' : 'inside the bands');
+  const st = stochastic(bars), k = at(st.k), d = at(st.d);
+  if (k != null && d != null) add('Stochastic (14, 3, 3)', k, k < 20 && k > d ? 1 : k > 80 && k < d ? -1 : 0,
+                                  k < 20 ? 'oversold' : k > 80 ? 'overbought' : 'between 20 and 80');
+  if (c.length > 10) {
+    const mo = last - c[i - 10];
+    add('Momentum (10)', mo, mo > 0 ? 1 : mo < 0 ? -1 : 0, mo > 0 ? 'rising' : mo < 0 ? 'falling' : 'flat');
+  }
+  const buy = votes.filter(v => v.vote > 0).length, sell = votes.filter(v => v.vote < 0).length;
+  const score = votes.length ? (buy - sell) / votes.length : 0;
+  return {score, rating: votes.length ? rating(score) : 'Neutral', buy, sell, neutral: votes.length - buy - sell, votes};
+}
+
+// ---------------- simulation tools: candle patterns, a range's numbers, look-alike shapes ----------------
+// Classic candlestick patterns; i is the pattern's last bar, dir +1 bullish, -1 bearish, 0 indecision.
+function patterns(bars) {
+  const out = [];
+  const body = b => Math.abs(b.c - b.o), span = b => b.h - b.l, green = b => b.c > b.o, red = b => b.c < b.o;
+  const upper = b => b.h - Math.max(b.o, b.c), lower = b => Math.min(b.o, b.c) - b.l;
+  const trend = i => i >= 5 ? Math.sign(bars[i - 1].c - bars[i - 5].c) : 0;     // the 4 bars before
+  for (let i = 0; i < bars.length; i++) {
+    const b = bars[i], p = bars[i - 1], q = bars[i - 2];
+    const add = (name, dir) => out.push({i, name, dir});
+    if (q && p && red(q) && body(q) > 0.6 * span(q) && body(p) < 0.3 * body(q) && green(b) && b.c > (q.o + q.c) / 2) { add('Morning star', 1); continue; }
+    if (q && p && green(q) && body(q) > 0.6 * span(q) && body(p) < 0.3 * body(q) && red(b) && b.c < (q.o + q.c) / 2) { add('Evening star', -1); continue; }
+    if (q && p && [q, p, b].every(green) && p.c > q.c && b.c > p.c && p.o >= q.o && p.o <= q.c && b.o >= p.o && b.o <= p.c
+        && [q, p, b].every(x => body(x) > 0.5 * span(x))) { add('Three white soldiers', 1); continue; }
+    if (q && p && [q, p, b].every(red) && p.c < q.c && b.c < p.c && p.o <= q.o && p.o >= q.c && b.o <= p.o && b.o >= p.c
+        && [q, p, b].every(x => body(x) > 0.5 * span(x))) { add('Three black crows', -1); continue; }
+    if (p && red(p) && green(b) && b.o <= p.c && b.c >= p.o && body(b) > body(p)) { add('Bullish engulfing', 1); continue; }
+    if (p && green(p) && red(b) && b.o >= p.c && b.c <= p.o && body(b) > body(p)) { add('Bearish engulfing', -1); continue; }
+    if (!span(b)) continue;
+    if (body(b) <= 0.1 * span(b)) { add('Doji', 0); continue; }
+    if (lower(b) >= 2 * body(b) && upper(b) <= body(b) * 0.5 && trend(i) < 0) { add('Hammer', 1); continue; }
+    if (upper(b) >= 2 * body(b) && lower(b) <= body(b) * 0.5 && trend(i) > 0) { add('Shooting star', -1); continue; }
+  }
+  return out;
+}
+// The numbers of bars a..b (inclusive): what a trader reads off a selected stretch of chart.
+function rangeStats(bars, a, b) {
+  if (a > b) [a, b] = [b, a];
+  a = Math.max(0, a); b = Math.min(bars.length - 1, b);
+  const s = bars.slice(a, b + 1);
+  if (!s.length) return null;
+  const high = Math.max(...s.map(x => x.h)), low = Math.min(...s.map(x => x.l));
+  const open = s[0].o, close = s[s.length - 1].c;
+  const rets = s.slice(1).map((x, i) => (x.c - s[i].c) / s[i].c);
+  const mean = rets.length ? rets.reduce((x, y) => x + y, 0) / rets.length : 0;
+  const vol = rets.length > 1 ? Math.sqrt(rets.reduce((x, r) => x + (r - mean) ** 2, 0) / (rets.length - 1)) : 0;
+  let peak = s[0].c, dd = 0;
+  for (const x of s) { peak = Math.max(peak, x.c); dd = Math.min(dd, (x.c - peak) / peak); }
+  return {a, b, n: s.length, from: s[0].t, to: s[s.length - 1].t, open, close, change: close - open,
+          changePct: open ? (close - open) / open * 100 : 0, high, low, rangePct: low ? (high - low) / low * 100 : 0,
+          avgVol: s.reduce((x, y) => x + (y.v || 0), 0) / s.length, volatility: vol * 100, drawdown: dd * 100,
+          up: s.filter(x => x.c > x.o).length, down: s.filter(x => x.c < x.o).length};
+}
+function correlation(x, y) {                    // Pearson; 0 when one of them is flat
+  const n = Math.min(x.length, y.length);
+  if (n < 2) return 0;
+  const mx = x.slice(0, n).reduce((a, b) => a + b, 0) / n, my = y.slice(0, n).reduce((a, b) => a + b, 0) / n;
+  let sxy = 0, sxx = 0, syy = 0;
+  for (let i = 0; i < n; i++) { const dx = x[i] - mx, dy = y[i] - my; sxy += dx * dy; sxx += dx * dx; syy += dy * dy; }
+  return sxx && syy ? sxy / Math.sqrt(sxx * syy) : 0;
+}
+function resample(v, m) {                       // m points along v (linear): two ranges of different lengths, side by side
+  if (!v.length) return [];
+  if (v.length === 1) return new Array(m).fill(v[0]);
+  return Array.from({length: m}, (_, k) => {
+    const x = k * (v.length - 1) / (m - 1), i = Math.floor(x), f = x - i;
+    return i + 1 < v.length ? v[i] * (1 - f) + v[i + 1] * f : v[i];
+  });
+}
+// Two selected ranges: each one's numbers, both indexed to 100 at their start, and how alike their shapes are.
+function compareRanges(bars, A, B, points = 60) {
+  const sa = rangeStats(bars, A[0], A[1]), sb = rangeStats(bars, B[0], B[1]);
+  if (!sa || !sb) return null;
+  const idx = s => bars.slice(s.a, s.b + 1).map(x => x.c / bars[s.a].c * 100);
+  const la = resample(idx(sa), points), lb = resample(idx(sb), points);
+  return {a: sa, b: sb, lineA: la, lineB: lb, similarity: correlation(la, lb)};
+}
+// Earlier stretches shaped like bars a..b (closing prices, correlation), not overlapping it or each
+// other, best first, and what the price did in the `ahead` bars after each one.
+function similar(bars, a, b, {top = 3, ahead = 0, min = 0.6} = {}) {
+  if (a > b) [a, b] = [b, a];
+  const n = b - a + 1, c = bars.map(x => x.c);
+  if (n < 5) return [];
+  ahead = ahead || Math.max(3, Math.round(n / 2));
+  const shape = c.slice(a, b + 1), hits = [];
+  for (let s = 0; s + n <= c.length; s++) {
+    if (s + n > a && s < b + 1) continue;                     // overlaps the selection
+    const r = correlation(shape, c.slice(s, s + n));
+    if (r >= min) hits.push({a: s, b: s + n - 1, corr: r});
+  }
+  hits.sort((x, y) => y.corr - x.corr);
+  const picked = [];
+  for (const h of hits) {
+    if (picked.some(p => h.a <= p.b && h.b >= p.a)) continue;
+    const end = Math.min(c.length - 1, h.b + ahead);
+    picked.push({...h, ahead: end - h.b, next: end > h.b ? (c[end] - c[h.b]) / c[h.b] * 100 : null});
+    if (picked.length >= top) break;
+  }
+  return picked;
+}
+// A paper trade's profit at a price: side +1 buy, -1 sell.
+const profit = (pos, price) => (price - pos.entry) * pos.side * pos.qty;
+// Stop loss / take profit inside a bar's low..high: the price it closes at, or null.
+function hitExit(pos, lo, hi) {
+  if (pos.side > 0) { if (pos.sl && lo <= pos.sl) return pos.sl; if (pos.tp && hi >= pos.tp) return pos.tp; }
+  else { if (pos.sl && hi >= pos.sl) return pos.sl; if (pos.tp && lo <= pos.tp) return pos.tp; }
+  return null;
+}
+
+const MarketsMath = {sma, ema, rsi, macd, bollinger, stochastic, crosses, summary, rating,
+                     patterns, rangeStats, correlation, resample, compareRanges, similar, profit, hitExit};
+root.MarketsMath = MarketsMath;
+if (typeof module !== 'undefined' && module.exports) { module.exports = MarketsMath; return; }
+
+// ---------------- the screen ----------------
+const LWC_URL = 'https://cdn.jsdelivr.net/npm/lightweight-charts@5.0.9/dist/lightweight-charts.standalone.production.js';
+const TFS = ['M1', 'M5', 'M15', 'M30', 'H1', 'H4', 'D1', 'W1', 'MN'];
+const TYPES = [['candles', 'bi-bar-chart-steps', 'Candles'], ['bars', 'bi-distribute-vertical', 'Bars'], ['line', 'bi-graph-up', 'Line']];
+const INDICATORS = [['sma20', 'SMA 20'], ['sma50', 'SMA 50'], ['ema', 'EMA 9 / 21'], ['bb', 'Bollinger'], ['vol', 'Volume'],
+                    ['rsi', 'RSI'], ['macd', 'MACD'], ['marks', 'Cross signals']];
+// the simulation tools: one drawing tool at a time; patterns is a switch of its own
+const TOOLS = [['cursor', 'bi-cursor', 'Move the chart'], ['select', 'bi-bounding-box', 'Select a range'],
+               ['compare', 'bi-layout-split', 'Compare two ranges'], ['similar', 'bi-intersect', 'Find similar shapes'],
+               ['replay', 'bi-play-btn', 'Replay history']];
+const DRAWING = ['select', 'compare', 'similar', 'replay'];
+const HINTS = {select: 'Drag across the chart to select a range', compare: 'Drag range A, then range B',
+               similar: 'Drag across a shape to find others like it', replay: 'Click the bar to start the replay from'};
+const SPEEDS = [1, 2, 5, 10];
+const UP = '#26a69a', DOWN = '#ef5350', LIVE_MS = 2000, WATCH_MS = 4000, REPLAY_MS = 900;
+const STORE = 'ndeck-markets', SIM_STORE = 'ndeck-markets-sim', START_BALANCE = 10000;
+const RATING_COL = {'Strong buy': '#26c281', 'Buy': '#5fd39a', 'Neutral': '#9a9aa3', 'Sell': '#f07a78', 'Strong sell': '#ef5350'};
+const ease = x => 1 - (1 - x) ** 3;
+const calm = () => root.matchMedia && root.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const tr = s => (root.ndeckI18n ? root.ndeckI18n.t(s) : s);       // text drawn on the canvas (the page translates the rest)
+
+function loadLib() {
+  if (root.LightweightCharts) return Promise.resolve(root.LightweightCharts);
+  return new Promise((ok, fail) => {
+    const s = document.createElement('script');
+    s.src = LWC_URL; s.onload = () => ok(root.LightweightCharts);
+    s.onerror = () => fail(new Error('The chart library could not be loaded (no internet?)'));
+    document.head.appendChild(s);
+  });
+}
+function decimals(p, symbol) {
+  if (/=X$/.test(symbol)) return p < 10 ? 5 : 3;               // currencies: pips
+  return p >= 1 ? 2 : p >= 0.01 ? 4 : 6;
+}
+const tzShift = t => t - new Date(t * 1000).getTimezoneOffset() * 60;   // the chart shows the PC's local time
+
+function mount(el, {api, esc, toast, defaults = []}) {
+  const saved = JSON.parse(localStorage.getItem(STORE) || '{}');
+  const st = {
+    watch: saved.watch || [...new Set([...defaults, 'BTC-USD', 'EURUSD=X', 'GC=F'])].slice(0, 12),
+    symbol: saved.symbol || defaults[0] || 'AAPL', tf: saved.tf || 'H1', type: saved.type || 'candles',
+    ind: saved.ind || {sma20: 1, sma50: 1, vol: 1, rsi: 1, macd: 1, marks: 1}, pat: !!saved.pat,
+  };
+  const save = () => localStorage.setItem(STORE, JSON.stringify({watch: st.watch, symbol: st.symbol, tf: st.tf, type: st.type, ind: st.ind, pat: st.pat}));
+  // the paper account: kept in this browser; a replay's trades end with the replay
+  const sim = (() => {
+    try { const s = JSON.parse(localStorage.getItem(SIM_STORE) || 'null');
+          if (s && Array.isArray(s.positions)) { s.positions = s.positions.filter(p => !p.replay); return s; } } catch (e) { /* a new one */ }
+    return {balance: START_BALANCE, positions: [], history: [], seq: 1};
+  })();
+  const saveSim = () => localStorage.setItem(SIM_STORE, JSON.stringify(sim));
+
+  let L = null, chart = null, main = null, mainType = '', subSig = null, series = {}, bars = [], quote = null;
+  let liveT = null, watchT = null, loading = 0, markersApi = null, plines = [];
+  let tool = 'cursor', sel = {A: null, B: null, S: []}, drag = null, cmpNext = 'A', pats = [], ana = null;
+  let rp = null;                                  // the replay: {i, playing, speed, timer}
+  let shown = null, anim = 0, animTo = null, introT = 0, lastDir = 1;
+  const lastPx = {};
+
+  el.innerHTML = `
+    <aside class="mkt-watch">
+      <div class="mkt-h"><span>Market Watch</span><span class="mkt-live" title="Prices refresh every few seconds while this tab is open"><i></i>Live</span></div>
+      <div class="mkt-add"><input class="form-control form-control-sm" id="mktQ" placeholder="Add a symbol" aria-label="Add a symbol">
+        <button class="btn btn-sm btn-ghost" id="mktGo" title="Search"><i class="bi bi-search"></i></button></div>
+      <div id="mktHits"></div>
+      <table class="mkt-tbl"><thead><tr><th>Symbol</th><th class="r">Last</th><th class="r">Change</th></tr></thead><tbody id="mktRows"></tbody></table>
+    </aside>
+    <section class="mkt-main">
+      <div class="mkt-bar">
+        <div class="mkt-title"><b id="mktSym"></b><span id="mktName" class="muted"></span></div>
+        <div class="mkt-px"><b id="mktPx">-</b><span id="mktChg"></span></div>
+        <div class="mkt-grp" id="mktTf">${TFS.map(t => `<button type="button" data-tf="${t}">${t}</button>`).join('')}</div>
+        <div class="mkt-grp" id="mktType">${TYPES.map(([id, ic, name]) => `<button type="button" data-type="${id}" title="${name}"><i class="bi ${ic}"></i></button>`).join('')}</div>
+      </div>
+      <div class="mkt-inds" id="mktInds">${INDICATORS.map(([id, name]) => `<button type="button" data-ind="${id}">${name}</button>`).join('')}</div>
+      <div class="mkt-tools">
+        <div class="mkt-grp mkt-grp-l" id="mktToolGrp">${TOOLS.map(([id, ic, name]) => `<button type="button" data-tool="${id}" title="${name}"><i class="bi ${ic}"></i></button>`).join('')}</div>
+        <button type="button" class="mkt-chip" id="mktPat" title="Mark the candle patterns on the chart"><i class="bi bi-stars me-1"></i>Patterns</button>
+        <div class="mkt-replay" id="mktReplay" hidden>
+          <button type="button" data-rp="play" title="Play / pause"><i class="bi bi-pause-fill"></i></button>
+          <button type="button" data-rp="step" title="Next bar"><i class="bi bi-skip-end-fill"></i></button>
+          <span class="mkt-grp mkt-grp-l">${SPEEDS.map(s => `<button type="button" data-speed="${s}">${s}x</button>`).join('')}</span>
+          <span class="muted" id="mktRpAt"></span>
+          <button type="button" data-rp="stop" title="End the replay"><i class="bi bi-stop-fill me-1"></i>End</button>
+        </div>
+        <span class="mkt-hint" id="mktHint"></span>
+      </div>
+      <div class="mkt-chart-wrap"><div class="mkt-chart" id="mktChart"></div>
+        <div class="mkt-bands" id="mktBands"></div><div class="mkt-pulse" id="mktPulse" hidden></div>
+        <div class="mkt-ohlc" id="mktOhlc"></div><div class="mkt-loading" id="mktLoading" hidden>Loading…</div>
+        <div class="mkt-msg" id="mktMsg" hidden></div></div>
+      <div class="mkt-term">
+        <div class="mkt-tabs">
+          <button type="button" data-term="trade" class="on">Trade</button><button type="button" data-term="history">History</button>
+          <button type="button" data-term="analysis">Analysis</button>
+          <span class="mkt-acct" id="mktAcct"></span>
+        </div>
+        <div class="mkt-pane" data-pane="trade">
+          <div class="mkt-order">
+            <label>Volume <input id="mktQty" type="number" min="0.01" step="0.01" value="1"></label>
+            <label>Stop loss <input id="mktSl" type="number" step="any" placeholder="none"></label>
+            <label>Take profit <input id="mktTp" type="number" step="any" placeholder="none"></label>
+            <button type="button" class="mkt-sell" id="mktSell" title="Sell at the price shown (paper money)">Sell <b id="mktSellPx">-</b></button>
+            <button type="button" class="mkt-buy" id="mktBuy" title="Buy at the price shown (paper money)">Buy <b id="mktBuyPx">-</b></button>
+            <span class="ms-auto"></span>
+            <button type="button" class="btn btn-sm btn-ghost" id="mktCloseAll" title="Exit every open trade at its price now">Close all</button>
+            <button type="button" class="btn btn-sm btn-ghost" id="mktReset" title="Start again with 10,000 of paper money">Reset</button>
+          </div>
+          <table class="mkt-pos"><thead><tr><th>Symbol</th><th>Type</th><th class="r">Volume</th><th class="r">Entry price</th><th class="r">S/L</th>
+            <th class="r">T/P</th><th class="r">Price</th><th class="r">Profit</th><th></th></tr></thead><tbody id="mktPos"></tbody></table>
+        </div>
+        <div class="mkt-pane" data-pane="history" hidden>
+          <table class="mkt-pos"><thead><tr><th>Symbol</th><th>Type</th><th class="r">Volume</th><th class="r">Entry price</th><th class="r">Exit</th>
+            <th>Closed</th><th class="r">Profit</th></tr></thead><tbody id="mktHist"></tbody></table>
+        </div>
+        <div class="mkt-pane" data-pane="analysis" hidden><div id="mktAna"></div></div>
+      </div>
+    </section>
+    <aside class="mkt-side">
+      <div class="mkt-card">
+        <div class="mkt-h"><span>Signal</span><span class="muted" id="mktSigTf"></span></div>
+        <div class="mkt-gauge"><div class="mkt-gauge-bar"><i id="mktNeedle"></i></div>
+          <div class="mkt-gauge-lbl"><span>Strong sell</span><span>Neutral</span><span>Strong buy</span></div></div>
+        <div class="mkt-rating" id="mktRating">-</div>
+        <div class="mkt-counts" id="mktCounts"></div>
+        <table class="mkt-votes" id="mktVotes"></table>
+        <div class="mkt-note">Technical indicators only, not financial advice. Prices from Yahoo Finance, some markets are delayed.</div>
+      </div>
+      <div class="mkt-card">
+        <div class="mkt-h"><span>Data window</span></div>
+        <table class="mkt-data" id="mktData"></table>
+      </div>
+    </aside>`;
+  const $ = s => el.querySelector(s), $$ = s => [...el.querySelectorAll(s)];
+  const fmt = (p, sym = st.symbol) => p == null ? '-' : Number(p).toLocaleString(undefined, {minimumFractionDigits: decimals(p, sym), maximumFractionDigits: decimals(p, sym)});
+  const fmtVol = v => !v ? '-' : v >= 1e9 ? (v / 1e9).toFixed(2) + 'B' : v >= 1e6 ? (v / 1e6).toFixed(2) + 'M' : v >= 1e3 ? (v / 1e3).toFixed(1) + 'K' : String(Math.round(v));
+  const pct = c => c == null ? '' : (c >= 0 ? '+' : '') + c.toFixed(2) + '%';
+  const money = v => v == null ? '-' : (v > 0 ? '+' : v < 0 ? '-' : '') + Math.abs(v).toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2});
+  const cash = v => v.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2});
+  const cls = v => v > 0 ? 'up' : v < 0 ? 'down' : '';
+  const daily = () => /^(D1|W1|MN)$/.test(st.tf);
+  const when = t => new Date(t * 1000).toLocaleString(undefined, daily() ? {dateStyle: 'medium'} : {dateStyle: 'short', timeStyle: 'short'});
+  const view = () => rp ? bars.slice(0, rp.i + 1) : bars;       // what the chart shows (a replay: up to its bar)
+
+  // ---- Market Watch ----
+  function renderWatch() {
+    $('#mktRows').innerHTML = st.watch.map(s => `<tr data-sym="${esc(s)}" class="${s === st.symbol ? 'on' : ''}">
+      <td><b>${esc(s)}</b><button type="button" class="mkt-x" data-del="${esc(s)}" title="Remove"><i class="bi bi-x"></i></button></td>
+      <td class="r" data-px></td><td class="r" data-chg></td></tr>`).join('');
+    $$('#mktRows tr').forEach(tr => tr.onclick = e => {
+      if (e.target.closest('[data-del]')) {
+        st.watch = st.watch.filter(s => s !== tr.dataset.sym); save(); renderWatch(); return;
+      }
+      open(tr.dataset.sym);
+    });
+    pollWatch();
+  }
+  async function pollWatch() {
+    clearTimeout(watchT);
+    if (!visible()) return;
+    const syms = [...new Set([...st.watch, ...sim.positions.map(p => p.symbol)])];   // open trades keep their price
+    try {
+      const rows = await api('/api/stocks/watch/?symbols=' + encodeURIComponent(syms.join(',')));
+      rows.forEach(q => {
+        if (q.error) return;
+        const before = lastPx[q.symbol];
+        lastPx[q.symbol] = q.price;
+        const tr = $(`#mktRows tr[data-sym="${CSS.escape(q.symbol)}"]`);
+        if (!tr) return;
+        const pxEl = tr.querySelector('[data-px]'), chEl = tr.querySelector('[data-chg]');
+        pxEl.textContent = fmt(q.price, q.symbol);
+        chEl.textContent = pct(q.change_pct);
+        chEl.className = 'r ' + cls(q.change_pct);
+        tr.title = q.name + (q.exchange ? ' · ' + q.exchange : '');
+        if (before != null && before !== q.price) flash(pxEl, q.price > before);   // a tick: flash like a trading platform
+      });
+      sim.positions.filter(p => p.symbol !== st.symbol && !p.replay && lastPx[p.symbol] != null)
+        .forEach(p => { const x = hitExit(p, lastPx[p.symbol], lastPx[p.symbol]); if (x != null) closePos(p, x, x === p.sl ? 'Stop loss' : 'Take profit'); });
+      renderTerminal();
+    } catch (e) { /* the next round tries again */ }
+    watchT = setTimeout(pollWatch, WATCH_MS);
+  }
+  function flash(node, up) {
+    node.classList.remove('tick-up', 'tick-down'); void node.offsetWidth;
+    node.classList.add(up ? 'tick-up' : 'tick-down');
+  }
+  async function search() {
+    const q = $('#mktQ').value.trim(); if (!q) return;
+    $('#mktHits').innerHTML = '<div class="muted small p-1">Searching…</div>';
+    try {
+      const hits = await api('/api/stocks/search/?q=' + encodeURIComponent(q));
+      $('#mktHits').innerHTML = hits.length ? hits.map(h => `<button type="button" class="mkt-hit" data-sym="${esc(h.symbol)}">
+        <b>${esc(h.symbol)}</b><span>${esc(h.name)}</span><em>${esc(h.exchange)}</em></button>`).join('')
+        : '<div class="muted small p-1">Nothing found.</div>';
+      $$('#mktHits [data-sym]').forEach(b => b.onclick = () => {
+        if (!st.watch.includes(b.dataset.sym)) st.watch.unshift(b.dataset.sym);
+        st.watch = st.watch.slice(0, 20); save();
+        $('#mktHits').innerHTML = ''; $('#mktQ').value = '';
+        renderWatch(); open(b.dataset.sym);
+      });
+    } catch (e) { $('#mktHits').innerHTML = ''; toast(e.message, true); }
+  }
+  $('#mktGo').onclick = search;
+  $('#mktQ').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); search(); } };
+
+  // ---- toolbar: every filter changes the chart in place (no new chart, no blink) ----
+  function renderBar() {
+    $$('#mktTf [data-tf]').forEach(b => b.classList.toggle('on', b.dataset.tf === st.tf));
+    $$('#mktType [data-type]').forEach(b => b.classList.toggle('on', b.dataset.type === st.type));
+    $$('#mktInds [data-ind]').forEach(b => b.classList.toggle('on', !!st.ind[b.dataset.ind]));
+    $$('#mktToolGrp [data-tool]').forEach(b => b.classList.toggle('on', b.dataset.tool === tool || (b.dataset.tool === 'replay' && !!rp)));
+    $('#mktPat').classList.toggle('on', st.pat);
+    $('#mktSigTf').textContent = st.tf;
+    $('#mktHint').textContent = HINTS[tool] || '';
+  }
+  $$('#mktTf [data-tf]').forEach(b => b.onclick = () => { if (st.tf === b.dataset.tf) return; st.tf = b.dataset.tf; save(); renderBar(); load(); });
+  $$('#mktType [data-type]').forEach(b => b.onclick = () => {
+    st.type = b.dataset.type; save(); renderBar();
+    if (chart) { syncSeries(); draw(); finishDraw(); }
+  });
+  $$('#mktInds [data-ind]').forEach(b => b.onclick = () => {
+    st.ind[b.dataset.ind] = st.ind[b.dataset.ind] ? 0 : 1; save(); renderBar();
+    if (chart) { syncSeries(); draw(); refreshMarkers(); placeOverlays(); }
+  });
+  $$('#mktToolGrp [data-tool]').forEach(b => b.onclick = () => setTool(b.dataset.tool));
+  $('#mktPat').onclick = () => {
+    st.pat = !st.pat; save(); renderBar();
+    pats = st.pat ? patterns(view()) : [];
+    refreshMarkers();
+    if (st.pat) showAnalysis('patterns'); else if (ana === 'patterns') showAnalysis(null);
+  };
+
+  // ---- the chart ----
+  const visible = () => !document.hidden && el.offsetParent !== null;
+  function msg(text) { $('#mktMsg').textContent = text || ''; $('#mktMsg').hidden = !text; }
+  async function open(symbol) {
+    st.symbol = symbol; save();
+    $$('#mktRows tr').forEach(tr => tr.classList.toggle('on', tr.dataset.sym === symbol));
+    load();
+  }
+  async function load() {
+    const my = ++loading;
+    clearTimeout(liveT);
+    if (rp) stopReplay(true);                          // another symbol or timeframe ends the replay
+    $('#mktSym').textContent = st.symbol;
+    $('#mktLoading').hidden = false;                   // the old chart stays until the new one is here
+    try {
+      L = L || await loadLib();
+      const d = await api(`/api/stocks/candles/?symbol=${encodeURIComponent(st.symbol)}&tf=${st.tf}`);
+      if (my !== loading) return;                      // another symbol / timeframe was chosen meanwhile
+      quote = d; bars = d.bars;
+      sel = {A: null, B: null, S: []}; cmpNext = 'A';
+      if (ana && ana !== 'patterns') ana = null;
+      msg(bars.length ? '' : 'No data for this timeframe');
+      syncSeries();
+      chart.timeScale().resetTimeScale();
+      intro();
+      liveT = setTimeout(live, LIVE_MS);
+    } catch (e) {
+      if (my !== loading) return;
+      bars = []; if (chart) { syncSeries(); draw(); finishDraw(); }
+      msg(e.message);
+    } finally { if (my === loading) $('#mktLoading').hidden = true; }
+  }
+  async function live() {
+    const my = loading;
+    if (!visible()) { liveT = setTimeout(live, LIVE_MS); return; }
+    try {
+      const d = await api(`/api/stocks/candles/?symbol=${encodeURIComponent(st.symbol)}&tf=${st.tf}&live=1`);
+      if (my !== loading || !main) return;
+      const before = quote && quote.price;
+      quote = {...quote, ...d, bars: undefined};
+      let redraw = false, added = 0;
+      for (const b of d.bars) {
+        const k = bars.findIndex(x => x.t === b.t);
+        if (k >= 0) { if (k < bars.length - 1 && JSON.stringify(bars[k]) !== JSON.stringify(b)) redraw = true; bars[k] = b; }
+        else if (!bars.length || b.t > bars[bars.length - 1].t) { bars.push(b); added++; }
+      }
+      if (before != null && quote.price !== before) { lastDir = quote.price > before ? 1 : -1; if (!rp) flash($('#mktPx'), lastDir > 0); }
+      if (!rp) {                                       // a replay shows the past: the new bars wait for it
+        if (redraw || added > 1) { draw(); finishDraw(); }
+        else {
+          const b = bars[bars.length - 1];
+          if (b) { tween(b, 600); if (series.vol) series.vol.update(volPoint(b)); }
+          drawIndicators(view());
+          if (st.pat) { pats = patterns(view()); if (added) refreshMarkers(); }
+          analyse(); dataWindow(null);
+        }
+        const px = curPrice(st.symbol);
+        sim.positions.filter(p => p.symbol === st.symbol && !p.replay)
+          .forEach(p => { const x = hitExit(p, px, px); if (x != null) closePos(p, x, x === p.sl ? 'Stop loss' : 'Take profit'); });
+      }
+      header(); renderTerminal();
+    } catch (e) { /* keep the chart; try again */ }
+    if (my === loading) liveT = setTimeout(live, LIVE_MS);
+  }
+  const point = b => st.type === 'line' ? {time: tzShift(b.t), value: b.c}
+                                        : {time: tzShift(b.t), open: b.o, high: b.h, low: b.l, close: b.c};
+  const volPoint = b => ({time: tzShift(b.t), value: b.v, color: b.c >= b.o ? 'rgba(38,166,154,.45)' : 'rgba(239,83,80,.45)'});
+  const line = (pane, color, width = 1, extra = {}) => chart.addSeries(L.LineSeries, {color, lineWidth: width, priceLineVisible: false,
+    lastValueVisible: false, crosshairMarkerVisible: false, ...extra}, pane);
+  const precOf = () => bars.length ? decimals(bars[bars.length - 1].c, st.symbol) : 2;
+
+  function ensureChart() {
+    if (chart) return;
+    chart = L.createChart($('#mktChart'), {
+      autoSize: true,
+      layout: {background: {type: 'solid', color: '#0b0b0c'}, textColor: '#a9a9b2', fontSize: 11,
+               panes: {separatorColor: '#26262b', separatorHoverColor: '#3a3a41'}},
+      grid: {vertLines: {color: '#16161a'}, horzLines: {color: '#16161a'}},
+      crosshair: {mode: L.CrosshairMode.Normal},
+      rightPriceScale: {borderColor: '#26262b'},
+      timeScale: {borderColor: '#26262b', secondsVisible: false, rightOffset: 6},
+    });
+    chart.subscribeCrosshairMove(p => dataWindow(p.time != null ? p.time : null));
+    chart.timeScale().subscribeVisibleLogicalRangeChange(placeOverlays);
+    chart.timeScale().subscribeSizeChange(placeOverlays);
+  }
+  // the chart's series follow the filters: only what changed is added or taken away
+  function syncSeries() {
+    ensureChart();
+    const prec = precOf(), priceFormat = {type: 'price', precision: prec, minMove: 1 / 10 ** prec};
+    if (!main || mainType !== st.type) {                // a new main series first, then the old one goes (pane 0 never empties)
+      const old = main;
+      if (st.type === 'line') main = chart.addSeries(L.AreaSeries, {lineColor: '#4ea1ff', topColor: 'rgba(78,161,255,.25)', bottomColor: 'rgba(78,161,255,0)', lineWidth: 2, priceFormat}, 0);
+      else if (st.type === 'bars') main = chart.addSeries(L.BarSeries, {upColor: UP, downColor: DOWN, thinBars: false, priceFormat}, 0);
+      else main = chart.addSeries(L.CandlestickSeries, {upColor: UP, downColor: DOWN, borderVisible: false, wickUpColor: UP, wickDownColor: DOWN, priceFormat}, 0);
+      if (old) { if (markersApi) markersApi.detach(); chart.removeSeries(old); }
+      markersApi = null; plines = []; mainType = st.type; shown = null;
+    }
+    main.applyOptions({priceFormat});
+    chart.applyOptions({timeScale: {timeVisible: !daily()}});
+    const make = {
+      vol: () => { const s = chart.addSeries(L.HistogramSeries, {priceFormat: {type: 'volume'}, priceScaleId: 'vol', lastValueVisible: false, priceLineVisible: false}, 0);
+                   s.priceScale().applyOptions({scaleMargins: {top: 0.82, bottom: 0}}); return s; },
+      sma20: () => line(0, '#f5c542'), sma50: () => line(0, '#4ea1ff'), ema9: () => line(0, '#ff8a3d'), ema21: () => line(0, '#c77dff'),
+      bbU: () => line(0, 'rgba(150,150,170,.8)', 1, {lineStyle: 2}), bbM: () => line(0, 'rgba(150,150,170,.5)'),
+      bbL: () => line(0, 'rgba(150,150,170,.8)', 1, {lineStyle: 2}),
+    };
+    const want = {vol: st.ind.vol, sma20: st.ind.sma20, sma50: st.ind.sma50, ema9: st.ind.ema, ema21: st.ind.ema, bbU: st.ind.bb, bbM: st.ind.bb, bbL: st.ind.bb};
+    for (const k in want) {
+      if (want[k] && !series[k]) series[k] = make[k]();
+      else if (!want[k] && series[k]) { chart.removeSeries(series[k]); delete series[k]; }
+    }
+    // RSI and MACD have their own panes under the price: set up again when that pair changes
+    const sig = (st.ind.rsi ? 'r' : '') + (st.ind.macd ? 'm' : '');
+    if (sig !== subSig) {
+      ['rsi', 'macdH', 'macdL', 'macdS'].forEach(k => { if (series[k]) { chart.removeSeries(series[k]); delete series[k]; } });
+      while (chart.panes().length > 1) chart.removePane(chart.panes().length - 1);
+      let pane = 1;
+      if (st.ind.rsi) {
+        series.rsi = line(pane, '#b388ff', 1.5, {lastValueVisible: true, priceFormat: {type: 'price', precision: 1, minMove: 0.1}});
+        [70, 30].forEach(p => series.rsi.createPriceLine({price: p, color: '#55555e', lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: ''}));
+        pane++;
+      }
+      if (st.ind.macd) {
+        series.macdH = chart.addSeries(L.HistogramSeries, {priceLineVisible: false, lastValueVisible: false, priceFormat: {type: 'price', precision: prec + 1, minMove: 1 / 10 ** (prec + 1)}}, pane);
+        series.macdL = line(pane, '#4ea1ff'); series.macdS = line(pane, '#ff8a3d');
+      }
+      subSig = sig;
+    }
+    chart.panes().forEach((p, i) => p.setStretchFactor(i ? 1 : 4));    // the price takes ~2/3, RSI and MACD share the rest
+    syncPriceLines();
+  }
+  // all the data, or its first k bars (the opening animation)
+  function draw(k) {
+    if (!main) return;
+    const v = view(), s = k == null ? v : v.slice(0, k);
+    cancelAnimationFrame(anim); anim = 0; animTo = null;
+    main.setData(s.map(point));
+    if (series.vol) series.vol.setData(s.map(volPoint));
+    drawIndicators(s);
+    shown = s.length ? {...s[s.length - 1]} : null;
+  }
+  function finishDraw() {
+    pats = st.pat ? patterns(view()) : [];
+    refreshMarkers(); placeOverlays(); header(); analyse(); dataWindow(null); renderTerminal(); renderAnalysis();
+  }
+  // a new symbol or timeframe: the series is drawn from left to right
+  function intro() {
+    cancelAnimationFrame(introT);
+    draw();
+    const n = view().length, range = chart.timeScale().getVisibleLogicalRange();
+    if (n < 3 || calm() || !range) { finishDraw(); return; }
+    const from = Math.max(1, Math.min(n - 1, Math.floor(range.from))), t0 = performance.now(), D = 700;
+    const step = now => {
+      const x = Math.min(1, (now - t0) / D);
+      draw(from + Math.round((n - from) * ease(x)));
+      chart.timeScale().setVisibleLogicalRange(range);
+      placePulse();
+      if (x < 1) introT = requestAnimationFrame(step); else finishDraw();
+    };
+    introT = requestAnimationFrame(step);
+  }
+  // the last bar moves to its new values instead of jumping (a new bar grows from its opening price)
+  function tween(to, D) {
+    if (!main) return;
+    if (anim) { cancelAnimationFrame(anim); if (animTo && animTo.t !== to.t) main.update(point(animTo)); }
+    const from = shown && shown.t === to.t ? {...shown} : {t: to.t, o: to.o, h: to.o, l: to.o, c: to.o, v: 0};
+    if (to.c !== from.c) lastDir = to.c > from.c ? 1 : -1;
+    animTo = to;
+    if (calm() || D < 60) { main.update(point(to)); shown = {...to}; anim = 0; placePulse(); return; }
+    const t0 = performance.now();
+    const step = now => {
+      const x = ease(Math.min(1, (now - t0) / D)), m = k => from[k] + (to[k] - from[k]) * x;
+      const b = {t: to.t, o: to.o, c: m('c'), v: to.v};
+      b.h = Math.max(m('h'), b.c, b.o); b.l = Math.min(m('l'), b.c, b.o);
+      main.update(point(x < 1 ? b : to)); shown = x < 1 ? b : {...to};
+      placePulse();
+      anim = x < 1 ? requestAnimationFrame(step) : 0;
+      if (!anim) animTo = null;
+    };
+    anim = requestAnimationFrame(step);
+  }
+  function drawIndicators(s) {
+    if (!chart) return;
+    const c = s.map(b => b.c), t = s.map(b => tzShift(b.t));
+    const set = (ser, v) => ser && ser.setData(v.map((x, i) => x == null ? {time: t[i]} : {time: t[i], value: x}));
+    if (series.sma20) set(series.sma20, sma(c, 20));
+    if (series.sma50) set(series.sma50, sma(c, 50));
+    if (series.ema9) { set(series.ema9, ema(c, 9)); set(series.ema21, ema(c, 21)); }
+    if (series.bbU) { const b = bollinger(c); set(series.bbU, b.upper); set(series.bbM, b.mid); set(series.bbL, b.lower); }
+    if (series.rsi) set(series.rsi, rsi(c));
+    if (series.macdL) {
+      const m = macd(c);
+      set(series.macdL, m.macd); set(series.macdS, m.signal);
+      series.macdH.setData(m.hist.map((x, i) => x == null ? {time: t[i]} : {time: t[i], value: x, color: x >= 0 ? 'rgba(38,166,154,.6)' : 'rgba(239,83,80,.6)'}));
+    }
+  }
+  // the bar a moment falls in (a trade made on another timeframe still gets its arrow)
+  function barAt(v, t) {
+    let lo = 0, hi = v.length - 1, at = -1;
+    while (lo <= hi) { const m = (lo + hi) >> 1; if (v[m].t <= t) { at = m; lo = m + 1; } else hi = m - 1; }
+    return at;
+  }
+  function refreshMarkers() {
+    if (!main) return;
+    const v = view(), list = [];
+    if (v.length) {
+      const c = v.map(b => b.c), t = v.map(b => tzShift(b.t));
+      if (st.ind.marks)                                // where the fast average crosses the slow one: an expert advisor's arrows
+        crosses(sma(c, 20), sma(c, 50)).forEach(({i, dir}) => list.push(dir > 0
+          ? {time: t[i], position: 'belowBar', color: UP, shape: 'arrowUp', text: tr('Buy')}
+          : {time: t[i], position: 'aboveBar', color: DOWN, shape: 'arrowDown', text: tr('Sell')}));
+      pats.forEach(p => list.push({time: t[p.i], position: p.dir < 0 ? 'aboveBar' : 'belowBar', shape: 'circle', size: 0.5,
+        color: p.dir > 0 ? '#5fd39a' : p.dir < 0 ? '#f07a78' : '#9a9aa3', text: p.name === 'Doji' ? '' : tr(p.name)}));
+      const end = v[v.length - 1].t;                    // a replay hides what was traded after its bar
+      const mine = [...sim.positions, ...sim.history].filter(p => p.symbol === st.symbol && p.t <= end);
+      for (const p of mine) {
+        const i = barAt(v, p.t);
+        if (i >= 0 && !(p.exit == null && v[i].t < p.t - 86400 * 40))
+          list.push({time: t[i], position: p.side > 0 ? 'belowBar' : 'aboveBar', color: p.side > 0 ? '#4ea1ff' : '#ff8a3d',
+                     shape: p.side > 0 ? 'arrowUp' : 'arrowDown', text: `${tr(p.side > 0 ? 'Buy' : 'Sell')} ${p.qty}`});
+        if (p.exit != null && p.tExit && p.tExit <= end) {
+          const j = barAt(v, p.tExit);
+          if (j >= 0) list.push({time: t[j], position: 'aboveBar', color: p.profit >= 0 ? UP : DOWN, shape: 'square', size: 0.7,
+                                 text: `${tr('Exit')} ${money(p.profit)}`});
+        }
+      }
+    }
+    list.sort((a, b) => a.time - b.time);
+    if (markersApi) markersApi.setMarkers(list); else markersApi = L.createSeriesMarkers(main, list);
+  }
+  function syncPriceLines() {                          // the open trades of this symbol: entry, stop loss, take profit
+    if (!main) return;
+    plines.forEach(l => main.removePriceLine(l)); plines = [];
+    for (const p of sim.positions.filter(x => x.symbol === st.symbol && (!x.replay || rp))) {
+      const col = p.side > 0 ? '#4ea1ff' : '#ff8a3d';
+      plines.push(main.createPriceLine({price: p.entry, color: col, lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: `${tr(p.side > 0 ? 'Buy' : 'Sell')} ${p.qty}`}));
+      if (p.sl) plines.push(main.createPriceLine({price: p.sl, color: DOWN, lineWidth: 1, lineStyle: 1, axisLabelVisible: true, title: 'SL'}));
+      if (p.tp) plines.push(main.createPriceLine({price: p.tp, color: UP, lineWidth: 1, lineStyle: 1, axisLabelVisible: true, title: 'TP'}));
+    }
+  }
+
+  // ---- overlays: the pulse on the last price, the selected ranges ----
+  function placePulse() {
+    const p = $('#mktPulse');
+    if (!chart || !main || !shown) { p.hidden = true; return; }
+    const x = chart.timeScale().timeToCoordinate(tzShift(shown.t)), y = main.priceToCoordinate(shown.c);
+    if (x == null || y == null) { p.hidden = true; return; }
+    p.hidden = false;
+    p.style.transform = `translate(${x}px, ${y}px)`;
+    p.classList.toggle('down', lastDir < 0);
+  }
+  function placeOverlays() {
+    placePulse();
+    const box = $('#mktBands');
+    if (!chart) { box.innerHTML = ''; return; }
+    try { box.style.height = chart.panes()[0].getHeight() + 'px'; } catch (e) { /* the whole chart */ }
+    const ts = chart.timeScale(), list = [];
+    // whole bars only: the library answers 0 for a fractional logical index; the edges are half a bar out
+    const half = Math.max(1, ((ts.logicalToCoordinate(1) ?? 0) - (ts.logicalToCoordinate(0) ?? 0)) / 2);
+    const add = (a, b, kind, label) => {
+      let x1 = ts.logicalToCoordinate(Math.min(a, b)), x2 = ts.logicalToCoordinate(Math.max(a, b));
+      if (x1 == null || x2 == null) return;
+      x1 -= half; x2 += half;
+      list.push(`<div class="mkt-band b-${kind}" style="left:${x1}px;width:${Math.max(2, x2 - x1)}px"><span>${label}</span></div>`);
+    };
+    if (sel.A) add(sel.A[0], sel.A[1], 'A', sel.B || tool === 'compare' ? 'A' : '');
+    if (sel.B) add(sel.B[0], sel.B[1], 'B', 'B');
+    sel.S.forEach(h => add(h.a, h.b, 'S', `≈ ${Math.round(h.corr * 100)}%`));
+    if (drag) add(drag.a, drag.b, drag.key, '');
+    box.innerHTML = list.join('');
+  }
+
+  // ---- the tools: select, compare, similar shapes, replay ----
+  const chartEl = $('#mktChart');
+  function setTool(t) {
+    if (t === 'replay' && rp) { stopReplay(); t = 'cursor'; }
+    if (t !== tool && DRAWING.includes(t)) {            // another tool starts afresh
+      sel = {A: null, B: null, S: []};
+      if (ana && ana !== 'patterns') showAnalysis(null);
+    }
+    tool = t;
+    const drawing = DRAWING.includes(t);
+    if (chart) chart.applyOptions({handleScroll: !drawing, handleScale: !drawing});
+    chartEl.classList.toggle('drawing', drawing);
+    if (t === 'compare') cmpNext = 'A';
+    renderBar(); placeOverlays();
+  }
+  function logicalAt(e) {
+    const r = chartEl.getBoundingClientRect(), l = chart.timeScale().coordinateToLogical(e.clientX - r.left), n = view().length;
+    return l == null || !n ? null : Math.max(0, Math.min(n - 1, Math.round(l)));
+  }
+  chartEl.addEventListener('pointerdown', e => {
+    if (!chart || !DRAWING.includes(tool) || e.button !== 0) return;
+    const i = logicalAt(e); if (i == null) return;
+    if (tool === 'replay') { startReplay(i); return; }
+    drag = {key: tool === 'compare' ? cmpNext : 'A', a: i, b: i};
+    chartEl.setPointerCapture(e.pointerId);
+    placeOverlays();
+  }, true);
+  chartEl.addEventListener('pointermove', e => {
+    if (!drag) return;
+    const i = logicalAt(e); if (i != null && i !== drag.b) { drag.b = i; placeOverlays(); }
+  });
+  chartEl.addEventListener('pointerup', () => {
+    if (!drag) return;
+    const d = drag; drag = null;
+    const r = [Math.min(d.a, d.b), Math.max(d.a, d.b)];
+    if (r[1] - r[0] < 1) { placeOverlays(); return; }                   // a click, not a range
+    if (tool === 'compare') {
+      sel[d.key] = r; sel.S = [];
+      if (d.key === 'A') sel.B = null;
+      cmpNext = d.key === 'A' ? 'B' : 'A';
+      showAnalysis('compare');
+    } else if (tool === 'similar') {
+      sel = {A: r, B: null, S: similar(view(), r[0], r[1])};
+      showAnalysis('similar');
+    } else {
+      sel = {A: r, B: null, S: []};
+      showAnalysis('select');
+    }
+    placeOverlays();
+  });
+
+  function startReplay(i) {
+    const n = bars.length;
+    if (n < 10) { toast('Not enough bars to replay', true); return; }
+    i = Math.max(5, Math.min(n - 2, i));
+    rp = {i, playing: true, speed: rp ? rp.speed : 1, timer: 0};
+    sel = {A: null, B: null, S: []};
+    tool = 'cursor';
+    if (chart) chart.applyOptions({handleScroll: true, handleScale: true});
+    chartEl.classList.remove('drawing');
+    $('#mktReplay').hidden = false;
+    draw(); finishDraw(); syncPriceLines();
+    chart.timeScale().setVisibleLogicalRange({from: i - 90, to: i + 12});
+    renderBar(); rpSchedule();
+  }
+  function rpSchedule() {
+    if (!rp) return;
+    clearTimeout(rp.timer);
+    if (rp.playing && visible()) rp.timer = setTimeout(rpStep, REPLAY_MS / rp.speed);
+    renderReplay();
+  }
+  function rpStep() {
+    if (!rp) return;
+    if (rp.i >= bars.length - 1) { rp.playing = false; renderReplay(); toast('The replay reached the latest bar'); return; }
+    rp.i++;
+    const b = bars[rp.i];
+    tween(b, Math.min(600, REPLAY_MS / rp.speed * 0.8));           // the new bar grows into place
+    if (series.vol) series.vol.update(volPoint(b));
+    const v = view();
+    drawIndicators(v);
+    sim.positions.filter(p => p.replay && p.symbol === st.symbol)
+      .forEach(p => { const x = hitExit(p, b.l, b.h); if (x != null) closePos(p, x, x === p.sl ? 'Stop loss' : 'Take profit'); });
+    if (st.pat) pats = patterns(v);
+    refreshMarkers(); header(); analyse(); dataWindow(null); renderTerminal();
+    const r = chart.timeScale().getVisibleLogicalRange();            // keep the new bar in sight
+    if (r && rp.i > r.to - 3) chart.timeScale().setVisibleLogicalRange({from: r.from + 1, to: r.to + 1});
+    rpSchedule();
+  }
+  function stopReplay(quiet) {
+    if (!rp) return;
+    clearTimeout(rp.timer);
+    const px = bars[rp.i] ? bars[rp.i].c : null;
+    const open = sim.positions.filter(p => p.replay);
+    open.forEach(p => closePos(p, p.symbol === st.symbol && px != null ? px : p.entry, 'Replay ended'));
+    rp = null;
+    $('#mktReplay').hidden = true;
+    if (!quiet) { draw(); finishDraw(); syncPriceLines(); chart.timeScale().scrollToRealTime(); renderBar(); }
+    if (open.length && !quiet) toast('The replay ended: its trades were closed');
+  }
+  function renderReplay() {
+    if (!rp) return;
+    $('[data-rp="play"] i').className = 'bi ' + (rp.playing ? 'bi-pause-fill' : 'bi-play-fill');
+    $$('#mktReplay [data-speed]').forEach(b => b.classList.toggle('on', +b.dataset.speed === rp.speed));
+    $('#mktRpAt').textContent = `${when(bars[rp.i].t)} · ${rp.i + 1} / ${bars.length}`;
+  }
+  $$('#mktReplay [data-rp]').forEach(b => b.onclick = () => {
+    if (!rp) return;
+    const a = b.dataset.rp;
+    if (a === 'stop') { stopReplay(); return; }
+    if (a === 'play') { rp.playing = !rp.playing; if (rp.playing && rp.i >= bars.length - 1) rp.playing = false; rpSchedule(); }
+    if (a === 'step') { rp.playing = false; clearTimeout(rp.timer); rpStep(); }
+  });
+  $$('#mktReplay [data-speed]').forEach(b => b.onclick = () => { if (rp) { rp.speed = +b.dataset.speed; rpSchedule(); } });
+
+  // ---- the terminal: trades (paper money), history, analysis ----
+  function showTerm(id) {
+    $$('.mkt-tabs [data-term]').forEach(b => b.classList.toggle('on', b.dataset.term === id));
+    $$('.mkt-term [data-pane]').forEach(p => p.hidden = p.dataset.pane !== id);
+  }
+  $$('.mkt-tabs [data-term]').forEach(b => b.onclick = () => showTerm(b.dataset.term));
+  function curPrice(sym, replay = !!rp) {           // a replay's trades use its bar, the others the live price
+    if (sym === st.symbol) {
+      if (replay) return rp && bars[rp.i] ? bars[rp.i].c : null;
+      return quote && quote.price != null ? quote.price : bars.length ? bars[bars.length - 1].c : null;
+    }
+    return replay ? null : lastPx[sym] != null ? lastPx[sym] : null;
+  }
+  const priceFor = p => curPrice(p.symbol, !!p.replay);
+  function order(side) {
+    const px = curPrice(st.symbol);
+    if (px == null) { toast('No price yet', true); return; }
+    const qty = +$('#mktQty').value, sl = +$('#mktSl').value || 0, tp = +$('#mktTp').value || 0;
+    if (!(qty > 0)) { toast('Enter a volume', true); return; }
+    if (side > 0 ? (sl && sl >= px) || (tp && tp <= px) : (sl && sl <= px) || (tp && tp >= px)) {
+      toast(side > 0 ? 'A buy needs its stop loss below the price and its take profit above it'
+                     : 'A sell needs its stop loss above the price and its take profit below it', true);
+      return;
+    }
+    const t = rp ? bars[rp.i].t : bars.length ? bars[bars.length - 1].t : Math.floor(Date.now() / 1000);
+    sim.positions.push({id: sim.seq++, symbol: st.symbol, side, qty, entry: px, sl, tp, t, opened: Date.now(), replay: !!rp});
+    saveSim(); syncPriceLines(); refreshMarkers(); renderTerminal(); showTerm('trade');
+    toast(`${side > 0 ? 'Bought' : 'Sold'} ${qty} ${st.symbol} @ ${fmt(px)}`);
+  }
+  function closePos(pos, price, why) {
+    const p = profit(pos, price);
+    sim.positions = sim.positions.filter(x => x.id !== pos.id);
+    sim.balance += p;
+    const tExit = pos.symbol === st.symbol ? (rp ? bars[rp.i].t : bars.length ? bars[bars.length - 1].t : null) : null;
+    sim.history.unshift({...pos, exit: price, closed: Date.now(), tExit, profit: p, why});
+    sim.history = sim.history.slice(0, 200);
+    saveSim(); syncPriceLines(); refreshMarkers(); renderTerminal();
+    if (why === 'Stop loss' || why === 'Take profit') toast(`${why}: ${pos.symbol} ${money(p)}`, p < 0);
+  }
+  $('#mktBuy').onclick = () => order(1);
+  $('#mktSell').onclick = () => order(-1);
+  $('#mktCloseAll').onclick = () => {
+    if (!sim.positions.length) return;
+    [...sim.positions].forEach(p => { const px = priceFor(p); closePos(p, px != null ? px : p.entry, 'Closed'); });
+    toast('Every trade was closed');
+  };
+  $('#mktReset').onclick = () => {
+    if (!confirm(tr('Start again with 10,000 of paper money? Open trades and the history are cleared.'))) return;
+    Object.assign(sim, {balance: START_BALANCE, positions: [], history: [], seq: 1});
+    saveSim(); syncPriceLines(); refreshMarkers(); renderTerminal();
+  };
+  $('#mktPos').onclick = e => {
+    const b = e.target.closest('[data-close]'); if (!b) return;
+    const p = sim.positions.find(x => x.id === +b.dataset.close); if (!p) return;
+    const px = priceFor(p);
+    closePos(p, px != null ? px : p.entry, 'Closed');
+  };
+  function renderTerminal() {
+    let float = 0;
+    $('#mktPos').innerHTML = sim.positions.map(p => {
+      const px = priceFor(p), pr = px == null ? null : profit(p, px);
+      float += pr || 0;
+      return `<tr><td><b>${esc(p.symbol)}</b>${p.replay ? ' <span class="mkt-tag">Replay</span>' : ''}</td>
+        <td class="${p.side > 0 ? 'up' : 'down'}">${p.side > 0 ? 'Buy' : 'Sell'}</td><td class="r">${p.qty}</td>
+        <td class="r">${fmt(p.entry, p.symbol)}</td><td class="r">${p.sl ? fmt(p.sl, p.symbol) : '-'}</td><td class="r">${p.tp ? fmt(p.tp, p.symbol) : '-'}</td>
+        <td class="r">${fmt(px, p.symbol)}</td><td class="r ${cls(pr)}">${money(pr)}</td>
+        <td class="r"><button type="button" class="mkt-x on" data-close="${p.id}" title="Exit this trade at the price now"><i class="bi bi-x-lg"></i></button></td></tr>`;
+    }).join('') || '<tr><td colspan="9" class="muted">No open trades. Buy or Sell at the price shown: it is paper money, nothing is really traded.</td></tr>';
+    $('#mktHist').innerHTML = sim.history.map(p => `<tr><td><b>${esc(p.symbol)}</b>${p.why && p.why !== 'Closed' ? ` <span class="mkt-tag">${p.why}</span>` : ''}</td>
+        <td class="${p.side > 0 ? 'up' : 'down'}">${p.side > 0 ? 'Buy' : 'Sell'}</td><td class="r">${p.qty}</td>
+        <td class="r">${fmt(p.entry, p.symbol)}</td><td class="r">${fmt(p.exit, p.symbol)}</td>
+        <td>${new Date(p.closed).toLocaleString(undefined, {dateStyle: 'short', timeStyle: 'short'})}</td>
+        <td class="r ${cls(p.profit)}">${money(p.profit)}</td></tr>`).join('')
+      || '<tr><td colspan="7" class="muted">No closed trades yet.</td></tr>';
+    const won = sim.history.filter(p => p.profit > 0).length;
+    $('#mktAcct').innerHTML = `<span>Balance <b>${cash(sim.balance)}</b></span><span>Equity <b>${cash(sim.balance + float)}</b></span>
+      <span>Profit <b class="${cls(float)}">${money(float)}</b></span>${sim.history.length ? `<span>Won <b>${won} / ${sim.history.length}</b></span>` : ''}`;
+    const px = curPrice(st.symbol);
+    $('#mktBuyPx').textContent = fmt(px); $('#mktSellPx').textContent = fmt(px);
+  }
+
+  // ---- analysis: what the tools found ----
+  function showAnalysis(kind) { ana = kind; renderAnalysis(); if (kind) showTerm('analysis'); }
+  const statRows = s => [['From', when(s.from)], ['To', when(s.to)], ['Bars', s.n], ['Opening', fmt(s.open)], ['Closing', fmt(s.close)],
+    ['Change', `<span class="${cls(s.change)}">${pct(s.changePct)}</span>`], ['High', fmt(s.high)], ['Low', fmt(s.low)],
+    ['High to low', s.rangePct.toFixed(2) + '%'], ['Volatility per bar', s.volatility.toFixed(2) + '%'],
+    ['Biggest drop', `<span class="${s.drawdown < 0 ? 'down' : ''}">${s.drawdown.toFixed(2)}%</span>`],
+    ['Up / down bars', `${s.up} / ${s.down}`], ['Average volume', fmtVol(s.avgVol)]];
+  function spark(a, b) {                              // both ranges indexed to 100 at their start
+    const all = [...a, ...b, 100], lo = Math.min(...all), hi = Math.max(...all), W = 300, H = 90;
+    const y = v => (H - 6 - (v - lo) / ((hi - lo) || 1) * (H - 12)).toFixed(1);
+    const pts = v => v.map((x, i) => `${(i / (v.length - 1) * W).toFixed(1)},${y(x)}`).join(' ');
+    return `<svg class="mkt-spark" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Range A and range B, both starting at 100">
+      <line x1="0" x2="${W}" y1="${y(100)}" y2="${y(100)}" stroke="#3a3a41" stroke-dasharray="3 3"/>
+      <polyline points="${pts(a)}" fill="none" stroke="#4ea1ff" stroke-width="2"/>
+      <polyline points="${pts(b)}" fill="none" stroke="#ff8a3d" stroke-width="2"/></svg>`;
+  }
+  function renderAnalysis() {
+    const box = $('#mktAna'), v = view();
+    const empty = '<div class="muted p-2">Pick a tool above the chart: select a range to read its numbers, compare two ranges, find similar shapes, mark the candle patterns or replay the history bar by bar.</div>';
+    if (ana === 'select' && sel.A) {
+      const s = rangeStats(v, sel.A[0], sel.A[1]);
+      box.innerHTML = s ? `<div class="mkt-ana-h"><b>Selected range</b><button type="button" class="btn btn-sm btn-ghost" data-clear>Clear</button></div>
+        <table class="mkt-stats">${statRows(s).map(([k, x]) => `<tr><td>${k}</td><td class="r">${x}</td></tr>`).join('')}</table>` : empty;
+    } else if (ana === 'compare' && sel.A) {
+      const c = sel.B ? compareRanges(v, sel.A, sel.B) : null;
+      const a = c ? c.a : rangeStats(v, sel.A[0], sel.A[1]);
+      const rows = statRows(a).map(([k], i) => `<tr><td>${k}</td><td class="r">${statRows(a)[i][1]}</td><td class="r">${c ? statRows(c.b)[i][1] : '-'}</td></tr>`).join('');
+      box.innerHTML = `<div class="mkt-ana-h"><b>Compare ranges</b>${c ? `<span>Shape similarity <b>${Math.round(c.similarity * 100)}%</b></span>` : '<span class="muted">Now drag range B</span>'}
+          <button type="button" class="btn btn-sm btn-ghost" data-clear>Clear</button></div>
+        <div class="mkt-cmp"><table class="mkt-stats"><thead><tr><th></th><th class="r"><i class="mkt-key b-A"></i>A</th><th class="r"><i class="mkt-key b-B"></i>B</th></tr></thead>${rows}</table>
+        ${c ? spark(c.lineA, c.lineB) : ''}</div>`;
+    } else if (ana === 'similar' && sel.A) {
+      const hits = sel.S, ok = hits.filter(h => h.next != null);
+      const avg = ok.length ? ok.reduce((x, h) => x + h.next, 0) / ok.length : null;
+      box.innerHTML = `<div class="mkt-ana-h"><b>Shapes like the selection</b>${avg != null ? `<span>Afterwards, on average <b class="${cls(avg)}">${pct(avg)}</b></span>` : ''}
+          <button type="button" class="btn btn-sm btn-ghost" data-clear>Clear</button></div>
+        ${hits.length ? `<table class="mkt-stats mkt-click"><thead><tr><th>From</th><th>To</th><th class="r">Similarity</th><th class="r">Next bars</th></tr></thead>
+          ${hits.map((h, k) => `<tr data-go="${k}"><td>${when(v[h.a].t)}</td><td>${when(v[h.b].t)}</td><td class="r">${Math.round(h.corr * 100)}%</td>
+            <td class="r ${cls(h.next)}">${h.next == null ? '-' : `${pct(h.next)} (${h.ahead})`}</td></tr>`).join('')}</table>
+          <div class="mkt-note px-1">What happened after a similar shape is not a forecast.</div>`
+          : '<div class="muted p-2">No earlier stretch looks like it. Try a longer selection or a longer timeframe.</div>'}`;
+    } else if (ana === 'patterns' && st.pat) {
+      const bull = pats.filter(p => p.dir > 0).length, bear = pats.filter(p => p.dir < 0).length;
+      const recent = pats.slice(-60).reverse();
+      box.innerHTML = `<div class="mkt-ana-h"><b>Candle patterns</b><span><span class="up">Bullish ${bull}</span> · <span class="down">Bearish ${bear}</span> · Doji ${pats.length - bull - bear}</span></div>
+        ${recent.length ? `<table class="mkt-stats mkt-click"><thead><tr><th>Bar</th><th>Pattern</th><th class="r">Reads</th></tr></thead>
+          ${recent.map(p => `<tr data-bar="${p.i}"><td>${when(v[p.i].t)}</td><td>${p.name}</td>
+            <td class="r ${cls(p.dir)}">${p.dir > 0 ? 'Bullish' : p.dir < 0 ? 'Bearish' : 'Indecision'}</td></tr>`).join('')}</table>`
+          : '<div class="muted p-2">No patterns in these bars.</div>'}`;
+    } else box.innerHTML = empty;
+  }
+  $('#mktAna').onclick = e => {
+    if (e.target.closest('[data-clear]')) { sel = {A: null, B: null, S: []}; cmpNext = 'A'; showAnalysis(null); placeOverlays(); return; }
+    const go = e.target.closest('[data-go]'), at = e.target.closest('[data-bar]');
+    if (go) { const h = sel.S[+go.dataset.go]; chart.timeScale().setVisibleLogicalRange({from: h.a - 30, to: h.b + h.ahead + 30}); }
+    if (at) { const i = +at.dataset.bar; chart.timeScale().setVisibleLogicalRange({from: i - 50, to: i + 20}); }
+  };
+
+  function header() {
+    if (!quote) return;
+    $('#mktSym').textContent = quote.symbol || st.symbol;
+    $('#mktName').textContent = [quote.name, quote.exchange, quote.currency].filter(Boolean).join(' · ');
+    $('#mktPx').textContent = fmt(curPrice(st.symbol));
+    if (rp) { $('#mktChg').textContent = tr('Replay'); $('#mktChg').className = 'mkt-tag'; return; }
+    $('#mktChg').textContent = pct(quote.change_pct);
+    $('#mktChg').className = cls(quote.change_pct);
+  }
+  function analyse() {
+    const v = view(), s = v.length >= 30 ? summary(v) : null;
+    const col = s ? RATING_COL[s.rating] : '#9a9aa3';
+    $('#mktRating').textContent = s ? s.rating : 'Not enough data';
+    $('#mktRating').style.color = col;
+    $('#mktNeedle').style.left = ((s ? s.score : 0) + 1) * 50 + '%';
+    $('#mktCounts').innerHTML = s ? `<span class="up">Buy ${s.buy}</span><span>Neutral ${s.neutral}</span><span class="down">Sell ${s.sell}</span>` : '';
+    $('#mktVotes').innerHTML = s ? s.votes.map(x => `<tr><td>${x.name}<div class="muted">${x.why}</div></td>
+      <td class="r ${cls(x.vote)}">${x.vote > 0 ? 'Buy' : x.vote < 0 ? 'Sell' : 'Neutral'}</td></tr>`).join('') : '';
+  }
+  function dataWindow(time) {
+    const v = view(), raw = time != null ? v.find(x => tzShift(x.t) === time) : v[v.length - 1];
+    if (!raw) { $('#mktData').innerHTML = ''; $('#mktOhlc').innerHTML = ''; return; }
+    const rows = [['Date', when(raw.t)], ['Opening', fmt(raw.o)], ['High', fmt(raw.h)], ['Low', fmt(raw.l)], ['Closing', fmt(raw.c)],
+                  ['Volume', fmtVol(raw.v)], ['Change', pct(raw.o ? (raw.c - raw.o) / raw.o * 100 : null)]];
+    $('#mktData').innerHTML = rows.map(([k, x]) => `<tr><td>${k}</td><td class="r">${x}</td></tr>`).join('');
+    $('#mktOhlc').innerHTML = `<b>${esc(st.symbol)}, ${st.tf}</b> O <span>${fmt(raw.o)}</span> H <span>${fmt(raw.h)}</span> L <span>${fmt(raw.l)}</span> C <span class="${raw.c >= raw.o ? 'up' : 'down'}">${fmt(raw.c)}</span>`;
+  }
+
+  renderBar(); renderWatch(); renderTerminal(); renderAnalysis(); load();
+  return {
+    resume() { pollWatch(); clearTimeout(liveT); if (main) liveT = setTimeout(live, 100); else load(); if (rp) rpSchedule(); },
+    pause() { clearTimeout(liveT); clearTimeout(watchT); if (rp) clearTimeout(rp.timer); },
+  };
+}
+root.Markets = {mount};
+})(typeof window !== 'undefined' ? window : globalThis);
