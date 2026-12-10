@@ -211,6 +211,26 @@ class IndicatorTests(SimpleTestCase):
         self.assertEqual(p["engulf_up"], [[1, "Bullish engulfing", 1]])
         self.assertEqual(p["engulf_down"], [[1, "Bearish engulfing", -1]])
         self.assertEqual((p["hammer"], p["morning"], p["soldiers"]), (["Hammer"], ["Morning star"], ["Three white soldiers"]))
+        m = d["more_patterns"]
+        for key, name, way in [("dragonfly", "Dragonfly doji", 1), ("gravestone", "Gravestone doji", -1),
+                               ("hanging", "Hanging man", -1), ("inv_hammer", "Inverted hammer", 1),
+                               ("maru_up", "Bullish marubozu", 1), ("maru_down", "Bearish marubozu", -1),
+                               ("harami_up", "Bullish harami", 1), ("harami_down", "Bearish harami", -1),
+                               ("inside_up", "Three inside up", 1), ("inside_down", "Three inside down", -1),
+                               ("piercing", "Piercing line", 1), ("dark_cloud", "Dark cloud cover", -1),
+                               ("tweezer_bottom", "Tweezer bottom", 1), ("tweezer_top", "Tweezer top", -1)]:
+            self.assertEqual(m[key], [[name, way, "candle"]], key)
+        # chart patterns: [bar that confirms it, name, direction, first bar]
+        self.assertEqual(m["double_bottom"], [[34, "Double bottom", 1, 10]])
+        self.assertEqual(m["double_top"], [[34, "Double top", -1, 10]])
+        self.assertEqual(m["hs"], [[53, "Head and shoulders", -1, 10]])
+        self.assertEqual(m["inverse_hs"], [[53, "Inverse head and shoulders", 1, 10]])
+        self.assertEqual(m["breakout"], [[25, "Breakout", 1, 5]])
+        self.assertEqual(m["breakout_quiet"], [])             # no volume behind it: not a breakout
+        self.assertEqual(m["breakdown"], [[25, "Breakdown", -1, 5]])
+        self.assertEqual(m["gaps"], [[1, "Gap up", 1, 0], [3, "Gap down", -1, 2]])
+        self.assertEqual(m["no_peek"], [])                    # before the breakout bar, the double bottom is not there yet
+        self.assertTrue(m["sorted"])
         s = d["stats"]                                         # bars 2..0: the order of a drag does not matter
         self.assertEqual((s["a"], s["b"], s["n"], s["open"], s["close"], s["high"], s["low"]), (0, 2, 3, 10, 9.68, 13, 8))
         self.assertAlmostEqual(s["changePct"], -3.2)

@@ -127,27 +127,137 @@ function summary(bars) {
 }
 
 // ---------------- simulation tools: candle patterns, a range's numbers, look-alike shapes ----------------
-// Classic candlestick patterns; i is the pattern's last bar, dir +1 bullish, -1 bearish, 0 indecision.
+// Candle patterns: i is the last bar of the pattern; dir is +1 bullish, -1 bearish, 0 indecision. Chart patterns
+// (kind "chart") also give `from`, their first bar; i is the bar that confirms them.
 function patterns(bars) {
+  // candle patterns (one to three bars) and chart patterns (many bars), in bar order; each one is found
+  // with the bars up to it only, so a replay sees what a trader would have seen then
+  const out = [...candlePatterns(bars), ...chartPatterns(bars)];
+  return out.sort((a, b) => a.i - b.i);
+}
+function candlePatterns(bars) {
   const out = [];
   const body = b => Math.abs(b.c - b.o), span = b => b.h - b.l, green = b => b.c > b.o, red = b => b.c < b.o;
-  const upper = b => b.h - Math.max(b.o, b.c), lower = b => Math.min(b.o, b.c) - b.l;
+  const upper = b => b.h - Math.max(b.o, b.c), lower = b => Math.min(b.o, b.c) - b.l, mid = b => (b.o + b.c) / 2;
   const trend = i => i >= 5 ? Math.sign(bars[i - 1].c - bars[i - 5].c) : 0;     // the 4 bars before
+  const big = b => span(b) > 0 && body(b) > 0.6 * span(b);
   for (let i = 0; i < bars.length; i++) {
     const b = bars[i], p = bars[i - 1], q = bars[i - 2];
-    const add = (name, dir) => out.push({i, name, dir});
+    const add = (name, dir) => out.push({i, name, dir, kind: 'candle'});
+    // three bars
     if (q && p && red(q) && body(q) > 0.6 * span(q) && body(p) < 0.3 * body(q) && green(b) && b.c > (q.o + q.c) / 2) { add('Morning star', 1); continue; }
     if (q && p && green(q) && body(q) > 0.6 * span(q) && body(p) < 0.3 * body(q) && red(b) && b.c < (q.o + q.c) / 2) { add('Evening star', -1); continue; }
     if (q && p && [q, p, b].every(green) && p.c > q.c && b.c > p.c && p.o >= q.o && p.o <= q.c && b.o >= p.o && b.o <= p.c
         && [q, p, b].every(x => body(x) > 0.5 * span(x))) { add('Three white soldiers', 1); continue; }
     if (q && p && [q, p, b].every(red) && p.c < q.c && b.c < p.c && p.o <= q.o && p.o >= q.c && b.o <= p.o && b.o >= p.c
         && [q, p, b].every(x => body(x) > 0.5 * span(x))) { add('Three black crows', -1); continue; }
+    // a harami, then a bar that closes beyond the first bar's opening: confirmed
+    if (q && p && big(q) && red(q) && green(p) && p.o >= q.c && p.c <= q.o && body(p) < 0.6 * body(q) && green(b) && b.c > q.o) { add('Three inside up', 1); continue; }
+    if (q && p && big(q) && green(q) && red(p) && p.o <= q.c && p.c >= q.o && body(p) < 0.6 * body(q) && red(b) && b.c < q.o) { add('Three inside down', -1); continue; }
+    // two bars
     if (p && red(p) && green(b) && b.o <= p.c && b.c >= p.o && body(b) > body(p)) { add('Bullish engulfing', 1); continue; }
     if (p && green(p) && red(b) && b.o >= p.c && b.c <= p.o && body(b) > body(p)) { add('Bearish engulfing', -1); continue; }
+    if (p && big(p) && red(p) && green(b) && b.o < p.c && b.c > mid(p) && b.c < p.o && trend(i) < 0) { add('Piercing line', 1); continue; }
+    if (p && big(p) && green(p) && red(b) && b.o > p.c && b.c < mid(p) && b.c > p.o && trend(i) > 0) { add('Dark cloud cover', -1); continue; }
+    if (p && big(p) && red(p) && green(b) && b.o > p.c && b.c < p.o && body(b) < 0.6 * body(p) && trend(i) < 0) { add('Bullish harami', 1); continue; }
+    if (p && big(p) && green(p) && red(b) && b.o < p.c && b.c > p.o && body(b) < 0.6 * body(p) && trend(i) > 0) { add('Bearish harami', -1); continue; }
+    const same = (x, y) => Math.abs(x - y) <= 0.002 * Math.max(Math.abs(x), Math.abs(y));
+    if (p && red(p) && green(b) && same(p.l, b.l) && trend(i) < 0) { add('Tweezer bottom', 1); continue; }
+    if (p && green(p) && red(b) && same(p.h, b.h) && trend(i) > 0) { add('Tweezer top', -1); continue; }
+    // one bar
     if (!span(b)) continue;
-    if (body(b) <= 0.1 * span(b)) { add('Doji', 0); continue; }
-    if (lower(b) >= 2 * body(b) && upper(b) <= body(b) * 0.5 && trend(i) < 0) { add('Hammer', 1); continue; }
-    if (upper(b) >= 2 * body(b) && lower(b) <= body(b) * 0.5 && trend(i) > 0) { add('Shooting star', -1); continue; }
+    if (body(b) <= 0.1 * span(b)) {
+      if (upper(b) <= 0.1 * span(b) && lower(b) >= 0.6 * span(b)) { add('Dragonfly doji', 1); continue; }
+      if (lower(b) <= 0.1 * span(b) && upper(b) >= 0.6 * span(b)) { add('Gravestone doji', -1); continue; }
+      add('Doji', 0); continue;
+    }
+    if (body(b) >= 0.95 * span(b) && i >= 10) {           // a big bar with almost no wicks
+      const avg = bars.slice(i - 10, i).reduce((s, x) => s + body(x), 0) / 10;
+      if (body(b) > 1.5 * avg) { add(green(b) ? 'Bullish marubozu' : 'Bearish marubozu', green(b) ? 1 : -1); continue; }
+    }
+    if (lower(b) >= 2 * body(b) && upper(b) <= body(b) * 0.5) {
+      if (trend(i) < 0) { add('Hammer', 1); continue; }
+      if (trend(i) > 0) { add('Hanging man', -1); continue; }
+    }
+    if (upper(b) >= 2 * body(b) && lower(b) <= body(b) * 0.5) {
+      if (trend(i) > 0) { add('Shooting star', -1); continue; }
+      if (trend(i) < 0) { add('Inverted hammer', 1); continue; }
+    }
+  }
+  return out;
+}
+// Swing highs and lows: a bar higher (lower) than the k bars on each side. A swing is known k bars later.
+function swings(bars, k = 3) {
+  const hi = [], lo = [];
+  for (let j = k; j < bars.length - k; j++) {
+    let isHi = true, isLo = true;
+    for (let d = 1; d <= k; d++) {
+      if (!(bars[j].h > bars[j - d].h && bars[j].h >= bars[j + d].h)) isHi = false;
+      if (!(bars[j].l < bars[j - d].l && bars[j].l <= bars[j + d].l)) isLo = false;
+    }
+    if (isHi) hi.push(j);
+    if (isLo) lo.push(j);
+  }
+  return {hi, lo};
+}
+function chartPatterns(bars, k = 3) {
+  const out = [], n = bars.length, WAIT = 30;          // a pattern counts once the price breaks out, within 30 bars
+  const add = (i, name, dir, from) => out.push({i, name, dir, kind: 'chart', from});
+  const {hi, lo} = swings(bars, k);
+  const maxH = (a, b) => { let m = -Infinity; for (let j = a; j <= b; j++) m = Math.max(m, bars[j].h); return m; };
+  const minL = (a, b) => { let m = Infinity; for (let j = a; j <= b; j++) m = Math.min(m, bars[j].l); return m; };
+  const breakAt = (from, test) => { for (let i = from; i < Math.min(n, from + WAIT); i++) if (test(i)) return i; return -1; };
+  // double bottom / top: two swings at about the same price, then a close beyond the price between them
+  for (let m = 1; m < lo.length; m++) {
+    const a = lo[m - 1], b = lo[m], la = bars[a].l, lb = bars[b].l;
+    if (b - a < 5 || Math.abs(la - lb) > 0.015 * Math.min(la, lb)) continue;
+    const neck = maxH(a, b);
+    if (neck < 1.03 * Math.max(la, lb)) continue;
+    const i = breakAt(b + k, j => bars[j].c > neck && minL(b + 1, j) >= Math.min(la, lb));
+    if (i >= 0) add(i, 'Double bottom', 1, a);
+  }
+  for (let m = 1; m < hi.length; m++) {
+    const a = hi[m - 1], b = hi[m], ha = bars[a].h, hb = bars[b].h;
+    if (b - a < 5 || Math.abs(ha - hb) > 0.015 * Math.min(ha, hb)) continue;
+    const neck = minL(a, b);
+    if (neck > 0.97 * Math.min(ha, hb)) continue;
+    const i = breakAt(b + k, j => bars[j].c < neck && maxH(b + 1, j) <= Math.max(ha, hb));
+    if (i >= 0) add(i, 'Double top', -1, a);
+  }
+  // head and shoulders: three swing highs, the middle one the highest, the shoulders alike; then a close
+  // under the neckline (the line through the two lows between them). Upside down for the inverse.
+  for (let m = 2; m < hi.length; m++) {
+    const [l, h, r] = [hi[m - 2], hi[m - 1], hi[m]], [L, H, R] = [bars[l].h, bars[h].h, bars[r].h];
+    if (!(H > 1.02 * L && H > 1.02 * R) || Math.abs(L - R) > 0.03 * Math.min(L, R)) continue;
+    const t1 = minL(l, h), t2 = minL(h, r);
+    const j1 = bars.findIndex((x, j) => j >= l && j <= h && x.l === t1), j2 = bars.findIndex((x, j) => j >= h && j <= r && x.l === t2);
+    const neck = j => t1 + (t2 - t1) * (j - j1) / ((j2 - j1) || 1);
+    const i = breakAt(r + k, j => bars[j].c < neck(j) && maxH(r + 1, j) < H);
+    if (i >= 0) add(i, 'Head and shoulders', -1, l);
+  }
+  for (let m = 2; m < lo.length; m++) {
+    const [l, h, r] = [lo[m - 2], lo[m - 1], lo[m]], [L, H, R] = [bars[l].l, bars[h].l, bars[r].l];
+    if (!(H < 0.98 * L && H < 0.98 * R) || Math.abs(L - R) > 0.03 * Math.min(L, R)) continue;
+    const t1 = maxH(l, h), t2 = maxH(h, r);
+    const j1 = bars.findIndex((x, j) => j >= l && j <= h && x.h === t1), j2 = bars.findIndex((x, j) => j >= h && j <= r && x.h === t2);
+    const neck = j => t1 + (t2 - t1) * (j - j1) / ((j2 - j1) || 1);
+    const i = breakAt(r + k, j => bars[j].c > neck(j) && minL(r + 1, j) > H);
+    if (i >= 0) add(i, 'Inverse head and shoulders', 1, l);
+  }
+  // a close beyond the last 20 bars' range on at least 1.5 times their volume (the first bar of a run)
+  for (let i = 21; i < n; i++) {
+    const b = bars[i], prev = bars.slice(i - 20, i), avgV = prev.reduce((s, x) => s + (x.v || 0), 0) / 20;
+    if (!avgV || (b.v || 0) < 1.5 * avgV) continue;
+    const top = Math.max(...prev.map(x => x.h)), bottom = Math.min(...prev.map(x => x.l));
+    const before = bars.slice(i - 21, i - 1), pc = bars[i - 1].c;
+    if (b.c > top && pc <= Math.max(...before.map(x => x.h))) add(i, 'Breakout', 1, i - 20);
+    else if (b.c < bottom && pc >= Math.min(...before.map(x => x.l))) add(i, 'Breakdown', -1, i - 20);
+  }
+  // a gap: the bar trades wholly above (below) the bar before, by 1% or more
+  for (let i = 1; i < n; i++) {
+    const b = bars[i], p = bars[i - 1];
+    if (b.l > p.h && b.l - p.h >= 0.01 * p.h) add(i, 'Gap up', 1, i - 1);
+    else if (b.h < p.l && p.l - b.h >= 0.01 * p.l) add(i, 'Gap down', -1, i - 1);
   }
   return out;
 }
@@ -226,7 +336,7 @@ function hitExit(pos, lo, hi) {
 }
 
 const MarketsMath = {sma, ema, rsi, macd, bollinger, stochastic, crosses, summary, rating,
-                     patterns, rangeStats, correlation, resample, compareRanges, similar, profit, hitExit};
+                     patterns, swings, rangeStats, correlation, resample, compareRanges, similar, profit, hitExit};
 root.MarketsMath = MarketsMath;
 if (typeof module !== 'undefined' && module.exports) { module.exports = MarketsMath; return; }
 
@@ -302,6 +412,73 @@ const PAT_INFO = {
   'Three black crows': {what: 'Three strong falling bars in a row, each opening inside the previous body and closing lower.',
                         means: 'Steady selling over three sessions: often the start of a downtrend.',
                         refs: [['Investopedia: three black crows', INV + 't/three_black_crows.asp'], ['Wikipedia: three black crows', WIKI + 'Three_black_crows']]},
+  'Dragonfly doji': {what: 'A doji whose open and close sit at the top of the bar, with a long lower wick and almost no upper one.',
+                     means: 'Sellers drove the price down, but buyers took it all back by the close. After a fall it can mark a bottom.',
+                     refs: [['Investopedia: dragonfly doji', INV + 'd/dragonfly-doji.asp'], ['Wikipedia: doji', WIKI + 'Doji']]},
+  'Gravestone doji': {what: 'A doji whose open and close sit at the bottom of the bar, with a long upper wick and almost no lower one.',
+                      means: 'Buyers drove the price up, but sellers took it all back by the close. After a rise it can mark a top.',
+                      refs: [['Investopedia: gravestone doji', INV + 'g/gravestone-doji.asp'], ['Wikipedia: doji', WIKI + 'Doji']]},
+  'Hanging man': {what: 'After a rise: the shape of a hammer, a small body at the top and a long lower wick.',
+                  means: 'Sellers managed a deep drop during the bar: buyers are losing their grip. A possible top, stronger if the next bar closes lower.',
+                  refs: [['Investopedia: hanging man', INV + 'h/hangingman.asp'], ['Wikipedia: hanging man', WIKI + 'Hanging_man_(candlestick_pattern)']]},
+  'Inverted hammer': {what: 'After a fall: a small body at the bottom and a long upper wick, at least twice the body.',
+                      means: 'Buyers tried to push up for the first time in a while. A possible bottom, but only if the next bar closes higher.',
+                      refs: [CANDLE_REF, ['Wikipedia: candlestick pattern', WIKI + 'Candlestick_pattern']]},
+  'Bullish marubozu': {what: 'A big rising bar with almost no wicks: it opened at its low and closed at its high.',
+                       means: 'Buyers were in control from the first trade to the last. Often the start or the continuation of a rise.',
+                       refs: [['Investopedia: marubozu', INV + 'm/marubozo.asp'], ['Wikipedia: marubozu', WIKI + 'Marubozu']]},
+  'Bearish marubozu': {what: 'A big falling bar with almost no wicks: it opened at its high and closed at its low.',
+                       means: 'Sellers were in control from the first trade to the last. Often the start or the continuation of a fall.',
+                       refs: [['Investopedia: marubozu', INV + 'm/marubozo.asp'], ['Wikipedia: marubozu', WIKI + 'Marubozu']]},
+  'Bullish harami': {what: 'After a fall: a big falling bar, then a small rising bar whose body fits inside the first one.',
+                     means: 'The selling lost its strength. A possible turn up, weaker than an engulfing: wait for a higher close.',
+                     refs: [['Investopedia: bullish harami', INV + 'b/bullishharami.asp'], ['Wikipedia: harami', WIKI + 'Harami_(candlestick_pattern)']]},
+  'Bearish harami': {what: 'After a rise: a big rising bar, then a small falling bar whose body fits inside the first one.',
+                     means: 'The buying lost its strength. A possible turn down, weaker than an engulfing: wait for a lower close.',
+                     refs: [['Investopedia: bearish harami', INV + 'b/bearishharami.asp'], ['Wikipedia: harami', WIKI + 'Harami_(candlestick_pattern)']]},
+  'Piercing line': {what: 'After a fall: a big falling bar, then a rising bar that opens below its close and closes above its middle.',
+                    means: 'Buyers erased more than half of the day before: a possible bottom.',
+                    refs: [CANDLE_REF, ['Wikipedia: candlestick pattern', WIKI + 'Candlestick_pattern']]},
+  'Dark cloud cover': {what: 'After a rise: a big rising bar, then a falling bar that opens above its close and closes below its middle.',
+                       means: 'Sellers erased more than half of the day before: a possible top.',
+                       refs: [['Investopedia: dark cloud cover', INV + 'd/darkcloud.asp'], CANDLE_REF]},
+  'Tweezer bottom': {what: 'After a fall: a falling bar and a rising bar with the same low.',
+                     means: 'The price was turned back at the same level twice: buyers defend it. A possible bottom.',
+                     refs: [['Investopedia: tweezers', INV + 't/tweezer.asp'], CANDLE_REF]},
+  'Tweezer top': {what: 'After a rise: a rising bar and a falling bar with the same high.',
+                  means: 'The price was turned back at the same level twice: sellers defend it. A possible top.',
+                  refs: [['Investopedia: tweezers', INV + 't/tweezer.asp'], CANDLE_REF]},
+  'Three inside up': {what: 'A bullish harami (a big falling bar, then a small rising bar inside it), then a third bar that closes above the first one.',
+                      means: 'The harami was confirmed: buyers took over. A turn up, more reliable than the harami alone.',
+                      refs: [['Investopedia: three inside up/down', INV + 't/three-inside-updown.asp'], CANDLE_REF]},
+  'Three inside down': {what: 'A bearish harami (a big rising bar, then a small falling bar inside it), then a third bar that closes below the first one.',
+                        means: 'The harami was confirmed: sellers took over. A turn down, more reliable than the harami alone.',
+                        refs: [['Investopedia: three inside up/down', INV + 't/three-inside-updown.asp'], CANDLE_REF]},
+  // chart patterns: many bars, marked on the bar that confirms them
+  'Double bottom': {what: 'Two lows at about the same price with a rise between them (the shape of a W), then a close above the top of that rise.',
+                    means: 'Sellers failed twice at the same level and buyers broke through: a turn up. A common target is the height of the W, added above the breakout.',
+                    refs: [['Investopedia: double bottom', INV + 'd/doublebottom.asp'], ['Wikipedia: double top and double bottom', WIKI + 'Double_top_and_double_bottom']]},
+  'Double top': {what: 'Two highs at about the same price with a dip between them (the shape of an M), then a close below the bottom of that dip.',
+                 means: 'Buyers failed twice at the same level and sellers broke through: a turn down. A common target is the height of the M, below the break.',
+                 refs: [['Investopedia: double top', INV + 'd/doubletop.asp'], ['Wikipedia: double top and double bottom', WIKI + 'Double_top_and_double_bottom']]},
+  'Head and shoulders': {what: 'Three highs, the middle one (the head) higher than the two around it (the shoulders), then a close below the neckline: the line through the two lows between them.',
+                         means: 'The uptrend failed to make a new high and broke its support: one of the best-known top patterns.',
+                         refs: [['Investopedia: head and shoulders', INV + 'h/head-shoulders.asp'], ['Wikipedia: head and shoulders', WIKI + 'Head_and_shoulders_(chart_pattern)']]},
+  'Inverse head and shoulders': {what: 'Three lows, the middle one (the head) lower than the two around it (the shoulders), then a close above the neckline: the line through the two highs between them.',
+                                 means: 'The downtrend failed to make a new low and broke its resistance: one of the best-known bottom patterns.',
+                                 refs: [['Investopedia: inverse head and shoulders', INV + 'i/inverseheadandshoulders.asp'], ['Wikipedia: head and shoulders', WIKI + 'Head_and_shoulders_(chart_pattern)']]},
+  'Breakout': {what: 'A close above the highest price of the last 20 bars, on at least 1.5 times their average volume.',
+               means: 'The price left its recent range with strong buying behind it: often the start of a new leg up. Without the volume, many breakouts fail.',
+               refs: [['Investopedia: breakout', INV + 'b/breakout.asp'], ['Wikipedia: breakout', WIKI + 'Breakout_(technical_analysis)']]},
+  'Breakdown': {what: 'A close below the lowest price of the last 20 bars, on at least 1.5 times their average volume.',
+                means: 'The price left its recent range with strong selling behind it: often the start of a new leg down.',
+                refs: [['Investopedia: breakdown', INV + 'b/breakdown.asp'], ['Wikipedia: breakout', WIKI + 'Breakout_(technical_analysis)']]},
+  'Gap up': {what: 'The whole bar traded above the high of the bar before, by 1% or more: no trades in between.',
+             means: 'Surprise buying, often on news. Gaps sometimes fill (the price comes back to close them), but a gap on high volume at the start of a move often holds.',
+             refs: [['Investopedia: gap', INV + 'g/gap.asp'], ['Wikipedia: gap', WIKI + 'Gap_(chart_pattern)']]},
+  'Gap down': {what: 'The whole bar traded below the low of the bar before, by 1% or more: no trades in between.',
+               means: 'Surprise selling, often on news. Gaps sometimes fill (the price comes back to close them), but a gap on high volume at the start of a move often holds.',
+               refs: [['Investopedia: gap', INV + 'g/gap.asp'], ['Wikipedia: gap', WIKI + 'Gap_(chart_pattern)']]},
 };
 const PAT_NOTE = 'Patterns are clues, not signals: on their own they are right only a little more often than a coin. Look at the trend, the volume and the news.';
 // the simulation tools: one drawing tool at a time; patterns is a switch of its own
@@ -791,7 +968,8 @@ function mount(el, {api, esc, toast, defaults = [], forecast = null, wallet = nu
   function patAt(time) {
     if (!pats.length || time == null) return null;
     const v = view();
-    return pats.find(p => v[p.i] && tzShift(v[p.i].t) === time) || null;
+    const at = pats.filter(p => v[p.i] && tzShift(v[p.i].t) === time);   // a chart pattern says more than a candle
+    return at.find(p => p.kind === 'chart') || at[0] || null;
   }
   function unpin() { pin = null; const t = $('#mktPTip'); if (t) t.hidden = true; }
   function patTip(p) {
@@ -823,6 +1001,7 @@ function mount(el, {api, esc, toast, defaults = [], forecast = null, wallet = nu
     tip.dataset.key = key;
     tip.innerHTML = `<div class="mkt-ptip-h"><b class="${cls(hit.dir)}">${tr(hit.name)}</b><span class="muted">${when(b.t)}</span>
         ${pin ? '<button type="button" class="mkt-ptip-x" data-x aria-label="Close">&times;</button>' : ''}</div>
+      ${hit.kind === 'chart' ? `<p class="muted">${`Formed over ${hit.i - hit.from + 1} bars, from ${when(v[hit.from].t)}`}</p>` : ''}
       <p>${info.what || ''}</p><div class="mkt-ptip-k">What it can mean</div><p>${info.means || ''}</p>
       ${next != null ? `<p class="${cls(next)}">${`What came next: ${pct(next)} in ${n} bars`}</p>` : ''}
       <div class="mkt-ptip-k">The market and the news</div><div id="mktPCtx">${ctxHtml(ctxCache.get(key))}</div>
@@ -859,7 +1038,8 @@ function mount(el, {api, esc, toast, defaults = [], forecast = null, wallet = nu
     b.onmouseleave = hideCard;
   });
   $('#mktPat').onmouseenter = () => showCard($('#mktPat'), `<h6>${esc(tr('Patterns'))}</h6><p>Candle patterns are shapes of one to three bars that traders read as a hint of what buyers and sellers are doing. Hover a marked bar to see the pattern explained, what came next, and the market and the news of that day.</p>
-    <p class="muted">${PAT_NOTE}</p>${refsHtml([CANDLE_REF, ['Wikipedia: candlestick pattern', WIKI + 'Candlestick_pattern']])}`);
+    <p>Chart patterns (square marks) take many bars: double tops and bottoms, head and shoulders, breakouts and gaps. They are marked on the bar that confirms them, once the price breaks out.</p>
+    <p class="muted">${PAT_NOTE}</p>${refsHtml([CANDLE_REF, ['Wikipedia: candlestick pattern', WIKI + 'Candlestick_pattern'], ['Wikipedia: chart pattern', WIKI + 'Chart_pattern']])}`);
   $('#mktPat').onmouseleave = hideCard;
 
   function ensureChart() {
@@ -1008,7 +1188,8 @@ function mount(el, {api, esc, toast, defaults = [], forecast = null, wallet = nu
         crosses(sma(c, 20), sma(c, 50)).forEach(({i, dir}) => list.push(dir > 0
           ? {time: t[i], position: 'belowBar', color: UP, shape: 'arrowUp', text: tr('Buy')}
           : {time: t[i], position: 'aboveBar', color: DOWN, shape: 'arrowDown', text: tr('Sell')}));
-      pats.forEach(p => list.push({time: t[p.i], position: p.dir < 0 ? 'aboveBar' : 'belowBar', shape: 'circle', size: 0.5,
+      pats.forEach(p => list.push({time: t[p.i], position: p.dir < 0 ? 'aboveBar' : 'belowBar', shape: p.kind === 'chart' ? 'square' : 'circle',
+        size: p.kind === 'chart' ? 0.8 : 0.5,
         color: p.dir > 0 ? '#5fd39a' : p.dir < 0 ? '#f07a78' : '#9a9aa3', text: p.name === 'Doji' ? '' : tr(p.name)}));
       const end = v[v.length - 1].t;                    // a replay hides what was traded after its bar
       const mine = watching() ? [] : [...openTrades(), ...rpSim.history, ...(acct ? acct.history : [])].filter(p => p.symbol === st.symbol && p.t <= end);
@@ -1393,10 +1574,10 @@ function mount(el, {api, esc, toast, defaults = [], forecast = null, wallet = nu
           : '<div class="muted p-2">No earlier stretch looks like it. Try a longer selection or a longer timeframe.</div>'}`;
     } else if (ana === 'patterns' && st.pat) {
       const bull = pats.filter(p => p.dir > 0).length, bear = pats.filter(p => p.dir < 0).length;
-      const recent = pats.slice(-60).reverse();
-      box.innerHTML = `<div class="mkt-ana-h"><b>Candle patterns</b><span><span class="up">Bullish ${bull}</span> · <span class="down">Bearish ${bear}</span> · Doji ${pats.length - bull - bear}</span></div>
-        ${recent.length ? `<table class="mkt-stats mkt-click"><thead><tr><th>Bar</th><th>Pattern</th><th class="r">Reads</th></tr></thead>
-          ${recent.map(p => `<tr data-bar="${p.i}"><td>${when(v[p.i].t)}</td><td>${p.name}</td>
+      const charts = pats.filter(p => p.kind === 'chart').length, recent = pats.slice(-60).reverse();
+      box.innerHTML = `<div class="mkt-ana-h"><b>Patterns</b><span><span class="up">Bullish ${bull}</span> · <span class="down">Bearish ${bear}</span> · <span>Doji ${pats.length - bull - bear}</span> · <span>Chart patterns ${charts}</span></span></div>
+        ${recent.length ? `<table class="mkt-stats mkt-click"><thead><tr><th>Bar</th><th>Pattern</th><th>Type</th><th class="r">Reads</th></tr></thead>
+          ${recent.map(p => `<tr data-bar="${p.i}"><td>${when(v[p.i].t)}</td><td>${p.name}</td><td class="muted">${p.kind === 'chart' ? 'Chart' : 'Candle'}</td>
             <td class="r ${cls(p.dir)}">${p.dir > 0 ? 'Bullish' : p.dir < 0 ? 'Bearish' : 'Indecision'}</td></tr>`).join('')}</table>`
           : '<div class="muted p-2">No patterns in these bars.</div>'}`;
     } else box.innerHTML = empty;
