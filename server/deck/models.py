@@ -252,6 +252,7 @@ class Button(models.Model):
         ("sleep", "Sleep: show the clock & weather screen"),
         ("player", "Audio player: what is playing on the PC"),
         ("claude", "Claude Code: usage view on the deck"),
+        ("markets", "Markets: a stock's chart and paper trades on the deck"),
         ("pc", "PC companion only (serial)"),
         ("none", "Label only"),
     ]
@@ -649,6 +650,52 @@ class LoginEvent(models.Model):
     ip = models.CharField(max_length=45, blank=True)
     client = models.CharField(max_length=10, blank=True)      # "desktop" (this PC) or "phone"
     agent = models.CharField(max_length=160, blank=True)
+
+    class Meta:
+        ordering = ["-at"]
+
+
+class PaperAccount(models.Model):
+    """The Markets tab's practice account (deck/paper.py): paper money in US dollars, one per login.
+    balance = money put in + closed trades' profit; the open trades are valued live."""
+    START = 10_000
+    user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="paper_account")
+    balance = models.FloatField(default=START)
+    deposited = models.FloatField(default=START)          # all the money put in (start + deposits)
+    created = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f"Paper account of {self.user}"
+
+
+class PaperTrade(models.Model):
+    """One paper trade. Prices are in the symbol's currency; fx is US dollars per unit of it."""
+    account = models.ForeignKey(PaperAccount, on_delete=models.CASCADE, related_name="trades")
+    symbol = models.CharField(max_length=20)
+    side = models.SmallIntegerField()                     # +1 buy (long), -1 sell (short)
+    qty = models.FloatField()
+    entry = models.FloatField()
+    sl = models.FloatField(null=True, blank=True)         # stop loss
+    tp = models.FloatField(null=True, blank=True)         # take profit
+    currency = models.CharField(max_length=8, default="USD")
+    fx_entry = models.FloatField(default=1)
+    opened = models.DateTimeField(auto_now_add=True)
+    via = models.CharField(max_length=8, default="panel")  # "panel" or "deck"
+    closed = models.DateTimeField(null=True, blank=True)
+    exit = models.FloatField(null=True, blank=True)
+    profit = models.FloatField(null=True, blank=True)     # in US dollars, when closed
+    why = models.CharField(max_length=16, blank=True)     # Closed, Stop loss, Take profit, Stop out, Reset
+
+    class Meta:
+        ordering = ["-opened"]
+
+
+class PaperDeposit(models.Model):
+    """Money put into a paper account (the start, an admin's test deposit, a reset)."""
+    account = models.ForeignKey(PaperAccount, on_delete=models.CASCADE, related_name="deposits")
+    amount = models.FloatField()
+    kind = models.CharField(max_length=8, default="deposit")   # start, deposit, reset
+    at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
         ordering = ["-at"]

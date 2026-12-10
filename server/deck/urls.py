@@ -1,7 +1,7 @@
 from django.urls import include, path
 from rest_framework.routers import DefaultRouter
 
-from . import auth_views, icon_helper, remote, user_profile, vault_views, version_report, views
+from . import auth_views, icon_helper, remote, user_profile, vault_views, version_report, views, trading_views
 
 router = DefaultRouter()
 router.register("devices", views.DeviceViewSet)
@@ -59,6 +59,14 @@ urlpatterns = [
     path("api/trading/code/", vault_views.trading_code),
     path("api/trading/unlock/", vault_views.trading_unlock),
     path("api/trading/lock/", vault_views.trading_lock),
+    path("api/trading/account/", trading_views.account),
+    path("api/trading/order/", trading_views.order),
+    path("api/trading/close/", trading_views.close),
+    path("api/trading/deposit/", trading_views.deposit),
+    path("api/trading/reset/", trading_views.reset),
+    path("api/board/markets/", trading_views.board_markets),
+    path("api/board/markets/order/", trading_views.board_order),
+    path("api/board/markets/close/", trading_views.board_close),
     path("api/board/lock/", views.board_lock),
     path("api/board/firmware/", views.board_firmware),
     path("api/board/optimize/", views.board_optimize),

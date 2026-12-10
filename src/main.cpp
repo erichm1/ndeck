@@ -18,6 +18,9 @@
 #include <DNSServer.h>
 #include <ESPmDNS.h>
 #include <LittleFS.h>
+#include <SD.h>             // the microSD (TF) card: sd_diskio + FatFs, used directly (see microSD)
+#include "sd_diskio.h"
+#include "ff.h"
 #include <ArduinoJson.h>
 #include <Preferences.h>
 #include <esp_ota_ops.h>
@@ -267,7 +270,8 @@ bool   matrixOn = false;     // clock screen: Matrix screen saver after the last
 uint8_t matrixSlots = 2;     // ... for this many card turns of 10 s (the manager's 30 s, 1 min, 3 min)
 bool   matrixShowing = false;  // ...and it is on screen now
 bool   playerMode = false;   // the full-screen audio player is showing
-bool   claudeMode = false;   // the full-screen Claude Code usage view is showing
+bool   claudeMode = false;
+extern bool mktMode;                                   // the Markets view (a stock and paper trades)   // the full-screen Claude Code usage view is showing
 uint8_t autoPlayerMin = 4;   // music playing and no touch for N minutes: show the player (0 = never)
 bool   playerAuto = false;   // the player was opened by that timer (it closes when the music stops)
 volatile bool trackBusy = false;   // a now-playing download is running (see Audio player)
@@ -275,7 +279,7 @@ bool netMode = false;         // Network screen (Settings > WiFi / Bluetooth row
 bool aboutMode = false;       // About NDeck screen (Settings > About)
 bool lockMode = false;        // the lock screen shows (nobody is logged in to the manager)
 bool flashScreenOn = false;   // "Updating firmware" / "Update complete" fills the screen (drawFlashScreen)
-bool deckHidden() { return idleMode || playerMode || netMode || aboutMode || claudeMode || lockMode || flashScreenOn || vaultCodeMode || vaultPadMode || pwMode; }   // the deck's top bar is not on screen
+bool deckHidden() { return idleMode || playerMode || netMode || aboutMode || claudeMode || mktMode || lockMode || flashScreenOn || vaultCodeMode || vaultPadMode || pwMode; }   // the deck's top bar is not on screen
 bool   iconsOnly = false;    // hide the text of every button that has an icon
 uint8_t keyAlpha = 255;      // key faces over the keys wallpaper: 255 solid, less shows the wallpaper through
 enum : uint8_t { TH_CLASSIC, TH_NEON, TH_GLOSSY, TH_LIGHT, TH_EINK, TH_HD, TH_COUNT };
@@ -661,7 +665,7 @@ void readPage(JsonObject p, RtPage& rp) {
       r.mmode = constrain((int)(b["mode"] | 0), 0, 4);
       if (r.macro.empty()) r.type = ACT_NONE;
     }
-    if (r.type > ACT_CLAUDE) r.type = ACT_NONE;
+    if (r.type > ACT_MARKETS) r.type = ACT_NONE;
   }
 }
 
@@ -1419,7 +1423,9 @@ int barMoonX() { return barGearX() - BAR_GAP - BAR_ICON; }
 // the neon badges glow 2 px around their tile: they sit 2 px further out, so the gap you see
 // (glow to glow, glow to the moon) is the same 4 px as between the other tiles
 static const int NEON_GLOW = 2;
-int barOptX()  { return barMoonX() - BAR_GAP - NEON_GLOW - BAR_ICON; }
+extern bool sdTileOn();
+int barSdX()   { return barMoonX() - BAR_GAP - BAR_ICON; }   // the orange SD card tile (a card is in)
+int barOptX()  { return (sdTileOn() ? barSdX() : barMoonX()) - BAR_GAP - NEON_GLOW - BAR_ICON; }
 
 int rssiToLevel(int rssi) {
   if (rssi > -55) return 4;
@@ -1547,6 +1553,163 @@ int syncX = -1;                                 // where the tile is drawn (-1: 
 void logoShapes(int x, int y, int s);
 
 // Everything in the deck's bar (or, locked, the lock screen's bar: the logo)
+// ---------------- microSD (TF) card ----------------
+// The CYD's card slot is wired to the VSPI pins (CS 5, SCK 18, MISO 19, MOSI 23) and the touch panel
+// uses the same VSPI peripheral on its own pins. The card borrows the bus only while it is read
+// (a probe: is a card there, how big, how full) or formatted, then the touch panel gets it back.
+// Nothing stays mounted: the figures below are what the last probe found.
+static const int SD_CS = 5, SD_SCK = 18, SD_MISO = 19, SD_MOSI = 23;
+struct SdCard {
+  bool present = false;      // a card answered
+  bool mounted = false;      // it has a FAT file system the deck can read
+  bool ndeck = false;        // formatted by the deck (its NDECK folder is there)
+  uint8_t type = 0;          // CARD_MMC / CARD_SD / CARD_SDHC
+  uint8_t fat = 0;           // FS_FAT12 / 16 / 32
+  uint64_t size = 0;         // the card's raw capacity
+  uint64_t total = 0, used = 0;   // the file system's space
+  uint32_t checked = 0;      // millis() of the last probe
+  uint8_t job = 0;           // SDJ_*: a format asked for by the web panel / serial
+  char err[40] = "";
+} sdCard;
+enum : uint8_t { SDJ_IDLE, SDJ_FORMAT, SDJ_FORMATTING, SDJ_DONE, SDJ_FAILED };
+uint32_t sdNextProbe = 0;
+void showToast(const String& msg, uint16_t col);
+void drawBadges();
+bool barShown();
+static const uint16_t SD_COL = 0xFD20;                 // orange: the SD tile and the card's colour everywhere
+
+const char* sdTypeName(uint8_t t) { return t == CARD_SDHC ? "SDHC" : t == CARD_SD ? "SD" : t == CARD_MMC ? "MMC" : "-"; }
+const char* sdFatName(uint8_t f) { return f == FS_FAT32 ? "FAT32" : f == FS_FAT16 ? "FAT16" : f == FS_FAT12 ? "FAT12" : "-"; }
+
+// "512 KB", "14.2 MB", "29.72 GB"
+String fmtSize(uint64_t b) {
+  char t[16];
+  if (b >= 1000ULL * 1024 * 1024) snprintf(t, sizeof(t), "%.2f GB", b / 1073741824.0);
+  else if (b >= 1024ULL * 1024) snprintf(t, sizeof(t), "%.1f MB", b / 1048576.0);
+  else if (b >= 1024) snprintf(t, sizeof(t), "%u KB", (unsigned)(b / 1024));
+  else snprintf(t, sizeof(t), "%u B", (unsigned)b);
+  return t;
+}
+
+void sdBusToCard() { touchSPI.end(); touchSPI.begin(SD_SCK, SD_MISO, SD_MOSI, SD_CS); }
+void sdBusToTouch() { touchSPI.end(); touchSPI.begin(XPT_CLK, XPT_MISO, XPT_MOSI, XPT_CS); }
+
+// Reads the card's figures while it is open on drive pdrv (mounted: its FAT is readable).
+void sdReadFigures(uint8_t pdrv) {
+  char drv[3] = {(char)('0' + pdrv), ':', 0};
+  FATFS* fs = nullptr;
+  DWORD freeClust = 0;
+  sdCard.total = sdCard.used = 0;
+  sdCard.fat = 0;
+  if (f_getfree(drv, &freeClust, &fs) == FR_OK && fs) {
+    uint64_t clust = (uint64_t)fs->csize * 512;
+    sdCard.total = (uint64_t)(fs->n_fatent - 2) * clust;
+    uint64_t freeB = (uint64_t)freeClust * clust;
+    sdCard.used = sdCard.total > freeB ? sdCard.total - freeB : 0;
+    sdCard.fat = fs->fs_type;
+  }
+  char dir[9] = {drv[0], ':', '/', 'N', 'D', 'E', 'C', 'K', 0};
+  FILINFO fi;
+  sdCard.ndeck = f_stat(dir, &fi) == FR_OK && (fi.fattrib & AM_DIR);
+}
+
+// Looks for a card and reads its figures. Returns true when what the deck knows changed
+// (a card came or went, or it was formatted).
+bool sdProbe() {
+  bool wasPresent = sdCard.present, wasMounted = sdCard.mounted;
+  sdBusToCard();
+  uint8_t pdrv = sdcard_init(SD_CS, &touchSPI, 20000000);
+  sdCard.present = sdCard.mounted = false;
+  if (pdrv != 0xFF) {
+    sdCard.mounted = sdcard_mount(pdrv, "/sd", 1, false);
+    sdCard.type = sdcard_type(pdrv);                    // set when the card answered, even without a FAT
+    sdCard.present = sdCard.type != CARD_NONE;
+    sdCard.size = sdCard.present ? (uint64_t)sdcard_num_sectors(pdrv) * 512 : 0;
+    if (sdCard.mounted) sdReadFigures(pdrv);
+    else { sdCard.total = sdCard.used = 0; sdCard.fat = 0; sdCard.ndeck = false; }
+    sdcard_unmount(pdrv);
+    sdcard_uninit(pdrv);
+  }
+  sdBusToTouch();
+  sdCard.checked = millis();
+  return sdCard.present != wasPresent || sdCard.mounted != wasMounted;
+}
+
+// Formats the card FAT32 (FAT12/16 only on very small cards) and makes its NDECK folder. Every file
+// on the card is lost. Runs from the loop (it takes a few seconds on a big card).
+bool sdFormat() {
+  sdCard.err[0] = 0;
+  sdBusToCard();
+  uint8_t pdrv = sdcard_init(SD_CS, &touchSPI, 20000000);
+  bool ok = false;
+  if (pdrv == 0xFF) {
+    strlcpy(sdCard.err, "no drive free", sizeof(sdCard.err));
+  } else {
+    char drv[3] = {(char)('0' + pdrv), ':', 0};
+    bool mounted = sdcard_mount(pdrv, "/sd", 1, false);     // wakes the card up (and tells if it is there)
+    if (sdcard_type(pdrv) == CARD_NONE) {
+      strlcpy(sdCard.err, "no SD card", sizeof(sdCard.err));
+    } else {
+      if (mounted) f_mount(NULL, drv, 0);                    // the old file system goes
+      const UINT WORK = 16384;                               // a bigger buffer writes the FAT faster
+      BYTE* work = (BYTE*)malloc(WORK);
+      if (!work) strlcpy(sdCard.err, "out of memory", sizeof(sdCard.err));
+      else {
+        FRESULT r = f_mkfs(drv, FM_ANY, 0, work, WORK);
+        free(work);
+        if (r != FR_OK) snprintf(sdCard.err, sizeof(sdCard.err), "format failed (%d)", (int)r);
+        else ok = true;
+      }
+    }
+    sdcard_unmount(pdrv);
+    sdcard_uninit(pdrv);
+  }
+  if (ok) {                                                  // mount the new FAT and mark it as the deck's
+    pdrv = sdcard_init(SD_CS, &touchSPI, 20000000);
+    if (pdrv != 0xFF) {
+      char dir[9] = {(char)('0' + pdrv), ':', '/', 'N', 'D', 'E', 'C', 'K', 0};
+      if (sdcard_mount(pdrv, "/sd", 1, false)) f_mkdir(dir);
+      else { ok = false; strlcpy(sdCard.err, "no file system after format", sizeof(sdCard.err)); }
+      sdcard_unmount(pdrv);
+      sdcard_uninit(pdrv);
+    }
+  }
+  sdBusToTouch();
+  sdProbe();
+  Serial.printf("SD format: %s %s\n", ok ? "ok" : "FAILED", sdCard.err);
+  return ok;
+}
+
+// The loop's part: a format asked for, then a probe now and then while nobody touches the deck
+// (every 5 s on the Storage screen, else every 30 s). A card that comes or goes is told once.
+void drawAbout();
+extern bool aboutMode;
+extern uint8_t aboutPage;
+void sdTick(uint32_t idleMs) {
+  if (sdCard.job == SDJ_FORMAT) {
+    sdCard.job = SDJ_FORMATTING;
+    showToast("Formatting the SD card...", SD_COL);
+    bool ok = sdFormat();
+    sdCard.job = ok ? SDJ_DONE : SDJ_FAILED;
+    showToast(ok ? String("SD card formatted (") + sdFatName(sdCard.fat) + ")" : String("SD card: ") + sdCard.err, ok ? SD_COL : BAD_COL);
+    if (barShown()) drawBadges();
+    if (aboutMode) drawAbout();
+    sdNextProbe = millis() + 30000;
+    return;
+  }
+  if ((int32_t)(millis() - sdNextProbe) < 0 || idleMs < 3000) return;
+  bool storageOpen = aboutMode && aboutPage;
+  sdNextProbe = millis() + (storageOpen ? 5000 : 30000);
+  if (!sdProbe()) return;
+  Serial.printf("SD card: %s %s %s\n", sdCard.present ? "in" : "out", sdTypeName(sdCard.type), fmtSize(sdCard.size).c_str());
+  if (sdCard.present) showToast(sdCard.mounted ? "SD card " + fmtSize(sdCard.size) : String("SD card not formatted"), SD_COL);
+  else showToast("SD card removed", TXT_DIM);
+  if (barShown()) drawBadges();
+  if (aboutMode) drawAbout();
+}
+
+bool sdTileOn() { return sdCard.present; }
+
 void barShapes() {
   uint16_t fg = barFg();
   if (theme == TH_EINK) scn.box(0, BAR_H - 1, SCR_W, 1, 0, TFT_BLACK);
@@ -1572,6 +1735,7 @@ void barShapes() {
   logoShapes(LOGO_X, BAR_ICON_Y, BAR_ICON);          // NDeck logo; right of it the apps tile, the M, the sync tile
   glyphTile(barGearX(), GEAR_COL, IS_settings);
   glyphTile(barMoonX(), 0xBDFF, IS_bedtime);        // clock screen now
+  if (sdCard.present) glyphTile(barSdX(), SD_COL, IS_sd_card);   // a microSD card is in (tap: Storage)
   // which apps use the deck (the manager says, with the lock check): a desktop for the web panel
   // on the PC, a phone for the phone remote, a plug for both. Nothing when none is open.
   if (appsOn == 'D' || appsOn == 'P' || appsOn == 'B')
@@ -1721,7 +1885,7 @@ void drawFlashScreen(const char* title, const String& sub, uint16_t col) {
 
 // "Updating firmware" with the sliding amber bar, for ms milliseconds
 void updatingScreen(uint32_t ms) {
-  idleMode = playerMode = inSettings = netMode = aboutMode = claudeMode = false;
+  idleMode = playerMode = inSettings = netMode = aboutMode = claudeMode = mktMode = false;
   dimmed = false;
   setBacklight(255);
   drawFlashScreen("Updating firmware", "Do not unplug NDeck", FLASH_COL);
@@ -1866,18 +2030,22 @@ void drawCardValues() {
   drawProgress(cardX(1) + 7, CARD_Y + 102, CARD_W - 14, 7, usedPct,
                usedPct > 85 ? BAD_COL : 0x0596);
 
-  // Storage: the deck's own files (pages, icons, wallpapers) - used, free, and the bar
-  if (fsOk) {
-    uint32_t total = LittleFS.totalBytes(), used = LittleFS.usedBytes(), freeB = total > used ? total - used : 0;
-    int fsPct = total ? (int)((uint64_t)used * 100 / total) : 0;
-    cardLine(2, 0, "used " + fmtKB(used));
-    cardLine(2, 1, "free " + fmtKB(freeB), fsPct > 90 ? BAD_COL : OK_COL);
-    cardLine(2, 2, "of " + fmtKB(total) + "  " + String(fsPct) + "%", TXT_DIM);
-    drawProgress(cardX(2) + 7, CARD_Y + 102, CARD_W - 14, 7, fsPct, fsPct > 90 ? BAD_COL : 0x8A3F);
-  } else {
-    cardLine(2, 0, "storage error", BAD_COL);
-    cardLine(2, 1, "", TXT_DIM);
-    cardLine(2, 2, "", TXT_DIM);
+  // Storage: internal flash and the SD card, each a line and a bar (tap the card: the Storage screen)
+  {
+    uint64_t flash = ESP.getFlashChipSize(), fsT = fsOk ? LittleFS.totalBytes() : 0, fsU = fsOk ? LittleFS.usedBytes() : 0;
+    uint64_t usedI = (flash > fsT ? flash - fsT : 0) + fsU;
+    int pI = flash ? (int)(usedI * 100 / flash) : 0;
+    cardLine(2, 0, "Internal " + String(pI) + "%");
+    drawProgress(cardX(2) + 7, CARD_Y + 54, CARD_W - 14, 5, pI, pI > 90 ? BAD_COL : 0x3D9F);
+    if (sdCard.present && sdCard.mounted) {
+      int pS = sdCard.total ? (int)(sdCard.used * 100 / sdCard.total) : 0;
+      cardLine(2, 2, "SD " + fmtSize(sdCard.total), SD_COL);
+      drawProgress(cardX(2) + 7, CARD_Y + 86, CARD_W - 14, 5, pS, SD_COL);
+    } else {
+      cardLine(2, 2, sdCard.present ? "SD: format it" : "no SD card", sdCard.present ? SD_COL : TXT_DIM);
+      tft.fillRect(cardX(2) + 7, CARD_Y + 86, CARD_W - 14, 6, CARD_BG);
+    }
+    cardLine(2, 3, "details", TXT_DIM, 1);
   }
 }
 
@@ -2028,13 +2196,16 @@ void drawSettings() {
 }
 
 // About NDeck: the system cards, then firmware / address
+void drawStorage();
 void drawAbout() {
+  if (aboutPage) { drawStorage(); return; }
   pageOnScreen = false;
   tft.fillScreen(ST_BG);
   drawSettingsHeader("About NDeck");
   drawCardFrame(0, I_memory, "CPU", 0xFC60);
   drawCardFrame(1, I_developer_board, "Memory", 0x0596);
   drawCardFrame(2, I_sd_storage, "Storage", 0x8A3F);
+  drawChevron(cardX(2) + CARD_W - 13, CARD_Y + 19, TXT_DIM);
   drawCardValues();
   int y = CARD_Y + CARD_H + 4;
   tft.fillRoundRect(4, y, SCR_W - 8, SCR_H - y - 4, 8, CARD_BG);
@@ -2053,6 +2224,170 @@ void drawAbout() {
   tft.setTextDatum(MR_DATUM);                          // the firmware's own space (the Storage card shows the files)
   tft.drawString("app " + fmtKB(appUsed) + " of " + fmtKB(appTotal), SCR_W - 14, y + 54);
   tft.setTextDatum(ML_DATUM);
+}
+
+// ---------------- Storage (About > Storage card, or the SD tile in the bar) ----------------
+//  <- Storage                                   [logo]
+//  ( Internal )  ( SD card )                         the two tabs, the chosen one filled
+//  1.24 MB used                              31%     how full, in big type
+//  of 4.00 MB  -  2.75 MB free
+//  [=====|==|=======|---------------------]          one bar, a colour per kind, 2 px apart
+//  o Firmware                             1.42 MB    what fills it, largest first
+//  o ...
+uint8_t aboutPage = 0;                           // 0 About, 1 Storage: internal, 2 Storage: SD card
+static const int STO_TAB_Y = 36, STO_TAB_H = 24, STO_SUM_Y = 70, STO_BAR_Y = 104, STO_BAR_H = 12, STO_ROW_Y = 124, STO_ROW_H = 22;
+struct StoPart { const char* name; uint64_t bytes; uint16_t col; };
+
+// the deck's flash: firmware, the rest of the partitions (update slot, settings), and LittleFS by kind
+int internalParts(StoPart* p, uint64_t& total, uint64_t& used) {
+  uint64_t flash = ESP.getFlashChipSize(), fsTotal = fsOk ? LittleFS.totalBytes() : 0, fsUsed = fsOk ? LittleFS.usedBytes() : 0;
+  uint64_t icons = 0, walls = 0;
+  if (fsOk) {
+    fs::File root = LittleFS.open("/");
+    std::vector<String> dirs;
+    for (fs::File f = root.openNextFile(); f; f = root.openNextFile()) {
+      String n = f.name();
+      if (f.isDirectory()) { dirs.push_back("/" + n); continue; }
+      if (n.startsWith("icons")) icons += f.size();
+      else if (n.startsWith("wp_") || n.startsWith("art")) walls += f.size();
+    }
+    for (auto& d : dirs) {
+      fs::File dir = LittleFS.open(d);
+      for (fs::File f = dir.openNextFile(); f; f = dir.openNextFile())
+        if (d == "/icons") icons += f.size();
+    }
+  }
+  uint64_t files = fsUsed > icons + walls ? fsUsed - icons - walls : 0;
+  uint64_t sys = flash > fsTotal + appUsed ? flash - fsTotal - appUsed : 0;
+  int n = 0;
+  p[n++] = {"Firmware", appUsed, 0x3D9F};
+  p[n++] = {"System and update space", sys, 0x8410};
+  p[n++] = {"Icons", icons, 0x2E8B};
+  p[n++] = {"Wallpapers and covers", walls, 0xA25F};
+  p[n++] = {"Pages and settings", files, 0xFE60};
+  total = flash;
+  used = appUsed + sys + fsUsed;
+  return n;
+}
+
+void stoTab(int x, int w, const char* label, bool on, bool dot) {
+  uint16_t bg = on ? 0x2A69 : ST_BG, ink = on ? TFT_WHITE : TXT_DIM;
+  tft.fillRoundRect(x, STO_TAB_Y, w, STO_TAB_H, STO_TAB_H / 2, bg);
+  if (!on) tft.drawRoundRect(x, STO_TAB_Y, w, STO_TAB_H, STO_TAB_H / 2, 0x39E7);
+  tft.setTextFont(2);
+  tft.setTextDatum(MC_DATUM);
+  tft.setTextColor(ink, bg);
+  tft.drawString(label, x + w / 2 + (dot ? 5 : 0), STO_TAB_Y + STO_TAB_H / 2);
+  if (dot) tft.fillCircle(x + w / 2 - tft.textWidth(label) / 2 - 4, STO_TAB_Y + STO_TAB_H / 2, 4, SD_COL);
+}
+
+// the big "used" figure and the bar of parts (n parts, then free space as the track)
+void stoSummary(uint64_t used, uint64_t total, const StoPart* p, int n, uint16_t pctCol) {
+  tft.setTextDatum(BL_DATUM);
+  tft.setTextFont(4);
+  tft.setTextColor(TFT_WHITE, ST_BG);
+  String u = fmtSize(used);
+  tft.drawString(u, 12, STO_SUM_Y + 20);
+  int w = tft.textWidth(u);
+  tft.setTextFont(2);
+  tft.setTextColor(TXT_DIM, ST_BG);
+  tft.drawString(" used", 12 + w, STO_SUM_Y + 18);
+  int pct = total ? (int)(used * 100 / total) : 0;
+  tft.setTextDatum(BR_DATUM);
+  tft.setTextFont(4);
+  tft.setTextColor(pctCol, ST_BG);
+  tft.drawString(String(pct) + "%", SCR_W - 12, STO_SUM_Y + 20);
+  tft.setTextDatum(ML_DATUM);
+  tft.setTextFont(1);
+  tft.setTextColor(TXT_DIM, ST_BG);
+  tft.drawString("of " + fmtSize(total) + "  -  " + fmtSize(total > used ? total - used : 0) + " free", 12, STO_SUM_Y + 28);
+  // the bar: a rounded track, each part a segment, 2 px of background between them
+  const int bx = 12, bw = SCR_W - 24;
+  tft.fillRoundRect(bx, STO_BAR_Y, bw, STO_BAR_H, STO_BAR_H / 2, 0x2945);
+  int x = bx;
+  for (int i = 0; i < n; i++) {
+    if (!p[i].bytes || !total) continue;
+    int sw = max(3, (int)(p[i].bytes * bw / total));
+    if (x + sw > bx + bw) sw = bx + bw - x;
+    if (sw <= 0) break;
+    tft.fillRect(x, STO_BAR_Y, sw, STO_BAR_H, p[i].col);
+    x += sw;
+    tft.fillRect(x, STO_BAR_Y, 2, STO_BAR_H, ST_BG);
+    x += 2;
+  }
+  // round the two ends again over the segments
+  for (int e = 0; e < 2; e++) {
+    int cx = e ? bx + bw - 1 : bx, dir = e ? -1 : 1;
+    for (int k = 0; k < 3; k++) tft.drawFastVLine(cx + dir * k, STO_BAR_Y, 3 - k, ST_BG), tft.drawFastVLine(cx + dir * k, STO_BAR_Y + STO_BAR_H - 3 + k, 3 - k, ST_BG);
+  }
+}
+
+void stoRow(int i, uint16_t col, const String& name, const String& value) {
+  int y = STO_ROW_Y + i * STO_ROW_H, cy = y + STO_ROW_H / 2;
+  tft.fillCircle(18, cy, 5, col);
+  tft.setTextFont(2);
+  tft.setTextDatum(ML_DATUM);
+  tft.setTextColor(TFT_WHITE, ST_BG);
+  tft.drawString(name, 32, cy);
+  tft.setTextDatum(MR_DATUM);
+  tft.setTextColor(TXT_DIM, ST_BG);
+  tft.drawString(value, SCR_W - 12, cy);
+  if (i) tft.drawFastHLine(32, y, SCR_W - 44, ST_DIVIDER);
+}
+
+void drawStorage() {
+  pageOnScreen = false;
+  tft.fillScreen(ST_BG);
+  drawSettingsHeader("Storage");
+  stoTab(12, 140, "Internal", aboutPage == 1, false);
+  stoTab(SCR_W - 152, 140, "SD card", aboutPage == 2, sdCard.present);
+  if (aboutPage == 1) {
+    StoPart p[6];
+    uint64_t total, used;
+    int n = internalParts(p, total, used);
+    stoSummary(used, total, p, n, 0x3D9F);
+    for (int i = 0; i < n; i++) stoRow(i, p[i].col, p[i].name, fmtSize(p[i].bytes));
+    return;
+  }
+  // the SD card
+  if (!sdCard.present || !sdCard.mounted || sdCard.job == SDJ_FORMATTING) {
+    int cy = 150;
+    tft.fillRoundRect(SCR_W / 2 - 22, cy - 62, 44, 44, 10, sdCard.present ? SD_COL : 0x4208);
+    drawIcon(I_sd_card, SCR_W / 2 - 14, cy - 54, TFT_WHITE, sdCard.present ? SD_COL : 0x4208);
+    tft.setTextDatum(MC_DATUM);
+    tft.setTextFont(4);
+    tft.setTextColor(TFT_WHITE, ST_BG);
+    tft.drawString(sdCard.job == SDJ_FORMATTING ? "Formatting..." : sdCard.present ? "Not formatted" : "No SD card", SCR_W / 2, cy);
+    tft.setTextFont(2);
+    tft.setTextColor(TXT_DIM, ST_BG);
+    if (sdCard.job == SDJ_FORMATTING) tft.drawString("Every file on the card is erased", SCR_W / 2, cy + 26);
+    else if (sdCard.present) {
+      tft.drawString(String(sdTypeName(sdCard.type)) + " card, " + fmtSize(sdCard.size), SCR_W / 2, cy + 26);
+      tft.drawString("Format it in the web panel: Device tab", SCR_W / 2, cy + 46);
+    } else {
+      tft.drawString("Put a microSD card in the slot", SCR_W / 2, cy + 26);
+      tft.drawString("The deck finds it in a few seconds", SCR_W / 2, cy + 46);
+    }
+    return;
+  }
+  StoPart p[1] = {{"Used", sdCard.used, SD_COL}};
+  stoSummary(sdCard.used, sdCard.total, p, 1, SD_COL);
+  stoRow(0, SD_COL, "Used", fmtSize(sdCard.used));
+  stoRow(1, 0x2945, "Free", fmtSize(sdCard.total > sdCard.used ? sdCard.total - sdCard.used : 0));
+  stoRow(2, 0x8410, "Card", String(sdTypeName(sdCard.type)) + "  -  " + fmtSize(sdCard.size));
+  stoRow(3, sdCard.ndeck ? OK_COL : 0x8410, "File system", String(sdFatName(sdCard.fat)) + (sdCard.ndeck ? "  -  NDeck" : ""));
+}
+
+void storageTouch(int x, int y) {
+  if (y < BAR_H) { if (x < 160) { aboutPage = 0; drawAbout(); } return; }
+  if (y >= STO_TAB_Y - 4 && y < STO_TAB_Y + STO_TAB_H + 6) {
+    uint8_t want = x < SCR_W / 2 ? 1 : 2;
+    if (want != aboutPage) {
+      aboutPage = want;
+      if (want == 2) { sdProbe(); sdNextProbe = millis() + 5000; }
+      drawStorage();
+    }
+  }
 }
 
 void enterNet();
@@ -2089,7 +2424,7 @@ void settingsTouch(int x, int y) {
       drawSettingsRow(i, true); delay(70); enterNet(); break;
     case SR_ABOUT:
       drawSettingsRow(i, true); delay(70);
-      inSettings = false; aboutMode = true; drawAbout(); break;
+      inSettings = false; aboutMode = true; aboutPage = 0; drawAbout(); break;
     case SR_BRI:
       briDrag = true; setBrightnessAt(x, false); break;
     case SR_OPT:
@@ -2312,10 +2647,14 @@ void drawPlayer();
 void enterPlayer();
 void enterClaude();
 void drawClaudeView();
+void drawMktView();
+void enterMarkets(int idx);
+void setMktWatch(bool on);
 void redraw() {
   if (idleMode) drawIdle();
   else if (playerMode) drawPlayer();
   else if (claudeMode) drawClaudeView();
+  else if (mktMode) drawMktView();
   else if (netMode) drawNetScreen();
   else if (aboutMode) drawAbout();
   else if (inSettings) drawSettings();
@@ -2595,6 +2934,7 @@ bool runAction(int pg, int idx, bool holdKeys = true) {
   if (b.type == ACT_SLEEP) { enterIdle(); return true; }
   if (b.type == ACT_PLAYER) { enterPlayer(); return true; }
   if (b.type == ACT_CLAUDE) { enterClaude(); return true; }
+  if (b.type == ACT_MARKETS) { enterMarkets(-1); return true; }
   if (!ble.isConnected()) {
     setLed(true, false, false);  // red flash = not paired
     delay(80);
@@ -3580,7 +3920,7 @@ void drawClaudeView() {
 void enterClaude() {
   if (lockMode) return;
   claudeMode = true;
-  playerMode = idleMode = netMode = aboutMode = inSettings = false;
+  playerMode = idleMode = netMode = aboutMode = inSettings = mktMode = false;
   toastUntil = 0;
   dimmed = false;
   setBacklight(fullBacklight());
@@ -3590,15 +3930,495 @@ void enterClaude() {
 }
 
 void exitClaude() {
-  claudeMode = false;
+  claudeMode = mktMode = false;
   lastActivity = millis();
   drawPage();
+}
+
+// ---------------- Markets view: one of the clock screen's stocks, and paper trades ----------------
+// A tap on a stock card of the clock screen (or a "Markets" key) opens it. The manager answers
+//   GET  <pcUrl>/api/board/markets/?s=NVDA&tf=H1   -> {s, n, p, c, cu, d, b: [[o,h,l,c] x 48], q, e, pl, eq, fr}
+//   POST <pcUrl>/api/board/markets/order/?s=NVDA&side=1&q=10    POST .../close/?s=NVDA
+// for the admin logged in on the deck (deck/trading_views.py), with the deck's X-Api-Key. The account
+// is the one the web panel's Markets tab shows. BUY, SELL and CLOSE ask for a second tap within 3 s.
+static const int MK_HDR = 28, MK_IY = 30, MK_CX = 4, MK_CY = 62, MK_CW = 262, MK_CH = 102, MK_PY = 168, MK_BY = 196, MK_BH = 40;
+static const int MKB_X[6] = {4, 72, 104, 154, 186, 254}, MKB_W[6] = {64, 28, 46, 28, 64, 62};   // SELL - qty + BUY CLOSE
+static const char* MKT_TFS[] = {"M1", "M5", "M15", "M30", "H1", "H4", "D1", "W1", "MN"};   // the web panel's timeframes
+static const int MKT_NTF = sizeof(MKT_TFS) / sizeof(MKT_TFS[0]);
+bool mktTfPick = false;                // the row of timeframes is open over the chart (tap the H1 chip)
+void drawMktTfPick();
+static const float MKT_QTYS[] = {1, 2, 5, 10, 25, 50, 100, 250, 500, 1000, 5000, 10000};
+static const int MKT_NQ = sizeof(MKT_QTYS) / sizeof(MKT_QTYS[0]);
+static const int MKT_BARS = 48;
+bool mktWatch = false;                 // Watch: only the chart, full height, no position and no order buttons
+int mkCH() { return mktWatch ? SCR_H - MK_CY - 6 : MK_CH; }   // the chart's height in this mode
+static const int MKW_X = 206, MKW_W = 40;                     // the WATCH / TRADE chip
+struct MktData {
+  bool ok = false;
+  char s[11] = "", n[25] = "", cu[5] = "", err[72] = "";
+  float p = 0, c = 0, q = 0, e = 0, pl = 0, eq = 0, fr = 0;
+  bool hasC = false;
+  uint8_t d = 2, nb = 0;
+  float b[MKT_BARS][4];
+};
+bool mktMode = false;
+int8_t mktSel = 0;
+uint8_t mktTf = 4, mktQi = 3;          // H1, 10
+bool mktLine = false;
+MktData mkt, mktNew;
+volatile bool mktBusy = false, mktReady = false, mktOrdBusy = false, mktOrdDone = false;
+volatile int mktHttp = 0, mktOrdHttp = 0;
+uint32_t mktLast = 0, mktArmAt = 0, mktMsgUntil = 0;
+bool mktDue = false;
+int8_t mktArm = 0;                                       // 1 buy, -1 sell, 2 close: waits for the second tap
+String mktUrl, mktOrdUrl;
+char mktOrdMsg[72] = "", mktMsg[72] = "";
+uint16_t mktMsgCol = TFT_WHITE;
+
+String urlEnc(const char* s) {
+  String o;
+  for (; *s; s++) {
+    char ch = *s;
+    if (isalnum((unsigned char)ch) || ch == '-' || ch == '_' || ch == '.' || ch == '~') o += ch;
+    else { char h[4]; snprintf(h, sizeof(h), "%%%02X", (unsigned char)ch); o += h; }
+  }
+  return o;
+}
+static uint16_t mkUp() { return tft.color565(38, 166, 154); }
+static uint16_t mkDown() { return tft.color565(239, 83, 80); }
+static uint16_t mkBlue() { return tft.color565(78, 161, 255); }
+static uint16_t mkOrange() { return tft.color565(255, 138, 61); }
+
+String fmtMoney(float v) {                                // 9,950.20  25.01M  1.2B (the account, in USD)
+  float a = fabsf(v);
+  String s = a >= 1e9f ? String(a / 1e9f, 2) + "B" : a >= 1e6f ? String(a / 1e6f, 2) + "M" : a >= 1e5f ? String(a / 1e3f, 1) + "K" : String(a, 2);
+  return (v < 0 ? "-" : "") + s;
+}
+String fmtQty(float q) {
+  q = fabsf(q);
+  return q == (int32_t)q ? String((int32_t)q) : String(q, 2);
+}
+
+void mktTask(void*) {
+  WiFiClient c;
+  int code = httpOpen(c, "GET", mktUrl, 8000, true);
+  if (code > 0) {
+    JsonDocument doc;
+    if (!deserializeJson(doc, c)) {
+      MktData& m = mktNew;
+      m.ok = code == 200;
+      strlcpy(m.err, doc["e"] | "", sizeof(m.err));
+      if (m.ok) {
+        strlcpy(m.s, doc["s"] | "", sizeof(m.s));
+        strlcpy(m.n, doc["n"] | "", sizeof(m.n));
+        strlcpy(m.cu, doc["cu"] | "", sizeof(m.cu));
+        m.p = doc["p"] | 0.0f;
+        m.hasC = !doc["c"].isNull();
+        m.c = doc["c"] | 0.0f;
+        m.d = constrain((int)(doc["d"] | 2), 0, 6);
+        m.q = doc["q"] | 0.0f; m.e = doc["e"] | 0.0f; m.pl = doc["pl"] | 0.0f;
+        m.eq = doc["eq"] | 0.0f; m.fr = doc["fr"] | 0.0f;
+        JsonArray b = doc["b"];
+        m.nb = 0;
+        for (JsonArray bar : b) {
+          if (m.nb >= MKT_BARS) break;
+          for (int k = 0; k < 4; k++) m.b[m.nb][k] = bar[k] | 0.0f;
+          m.nb++;
+        }
+      }
+      mktReady = true;
+    } else code = -2;
+  }
+  c.stop();
+  mktHttp = code;
+  mktBusy = false;
+  vTaskDelete(nullptr);
+}
+
+void mktOrderTask(void*) {
+  WiFiClient c;
+  int code = httpOpen(c, "POST", mktOrdUrl, 10000, true);
+  mktOrdMsg[0] = 0;
+  if (code > 0) {
+    JsonDocument doc;
+    if (!deserializeJson(doc, c)) strlcpy(mktOrdMsg, doc["r"] | (const char*)(doc["e"] | ""), sizeof(mktOrdMsg));
+  }
+  c.stop();
+  if (!mktOrdMsg[0]) strlcpy(mktOrdMsg, code < 0 ? "Manager not reachable" : "The order failed", sizeof(mktOrdMsg));
+  mktOrdHttp = code;
+  mktOrdDone = true;
+  mktOrdBusy = false;
+  vTaskDelete(nullptr);
+}
+
+void drawMktHeader() {
+  tft.fillRect(0, 0, SCR_W, MK_HDR, BAR_BG);
+  int cx = 12, cy = MK_HDR / 2;                           // "<": back to the deck
+  for (int d = 0; d < 2; d++) {
+    tft.drawLine(cx + 5 + d, cy - 6, cx - 1 + d, cy, TFT_WHITE);
+    tft.drawLine(cx - 1 + d, cy, cx + 5 + d, cy + 6, TFT_WHITE);
+  }
+  tft.setTextFont(2);
+  tft.setTextDatum(ML_DATUM);
+  tft.setTextColor(TFT_WHITE, BAR_BG, false);
+  tft.drawString("Markets", 24, cy);
+  tft.setTextFont(1);
+  tft.setTextDatum(MC_DATUM);
+  const int w = 62;
+  for (int i = 0; i < stockCount && i < 3; i++) {          // the clock screen's stocks: tap one
+    int x = SCR_W - 4 - (stockCount - i) * (w + 4) + 4;
+    bool on = i == mktSel;
+    uint16_t bg = on ? mkBlue() : CARD_BG;
+    tft.fillRoundRect(x, 4, w, 20, 10, bg);
+    tft.setTextColor(on ? TFT_BLACK : TFT_WHITE, bg, false);
+    tft.drawString(stocks[i].sym, x + w / 2, 14);
+  }
+}
+
+void drawMktInfo() {
+  tft.fillRect(0, MK_IY, SCR_W, MK_CY - MK_IY - 2, TFT_BLACK);
+  tft.setTextDatum(TL_DATUM);
+  if (mkt.ok) {
+    tft.setTextFont(4);
+    tft.setTextColor(TFT_WHITE, TFT_BLACK, false);
+    String p = String(mkt.p, (unsigned)mkt.d);
+    tft.drawString(p, 6, MK_IY + 2);
+    int x = 6 + tft.textWidth(p) + 8;
+    tft.setTextFont(2);
+    if (mkt.hasC) {
+      tft.setTextColor(mkt.c > 0 ? mkUp() : mkt.c < 0 ? mkDown() : TXT_DIM, TFT_BLACK, false);
+      tft.drawString((mkt.c >= 0 ? "+" : "") + String(mkt.c, 2) + "%", x, MK_IY + 4);
+    }
+    tft.setTextFont(1);
+    tft.setTextColor(TXT_DIM, TFT_BLACK, false);
+    tft.drawString(fitText(String(mkt.n) + (mkt.cu[0] ? String("  ") + mkt.cu : String()), MKW_X - 4 - x), x, MK_IY + 20);
+  }
+  tft.setTextFont(1);                                       // timeframe and chart type: tap to change
+  tft.setTextDatum(MC_DATUM);
+  uint16_t mb = mktWatch ? CARD_BG : mkBlue();             // Watch or Trade: tap to switch
+  tft.fillRoundRect(MKW_X, MK_IY + 4, MKW_W, 20, 6, mb);
+  tft.setTextColor(mktWatch ? TFT_WHITE : TFT_BLACK, mb, false);
+  tft.drawString(mktWatch ? "WATCH" : "TRADE", MKW_X + MKW_W / 2, MK_IY + 14);
+  tft.fillRoundRect(250, MK_IY + 4, 30, 20, 6, CARD_BG);
+  tft.setTextColor(TFT_WHITE, CARD_BG, false);
+  tft.drawString(MKT_TFS[mktTf], 265, MK_IY + 14);
+  tft.fillRoundRect(284, MK_IY + 4, 32, 20, 6, CARD_BG);
+  int bx = 292, by = MK_IY + 9;                             // a little candle or a little line
+  if (mktLine) {
+    tft.drawLine(bx, by + 10, bx + 5, by + 4, mkBlue()); tft.drawLine(bx + 5, by + 4, bx + 10, by + 7, mkBlue());
+    tft.drawLine(bx + 10, by + 7, bx + 16, by, mkBlue());
+  } else {
+    tft.drawFastVLine(bx + 3, by, 11, mkUp()); tft.fillRect(bx + 1, by + 3, 5, 6, mkUp());
+    tft.drawFastVLine(bx + 12, by, 11, mkDown()); tft.fillRect(bx + 10, by + 2, 5, 6, mkDown());
+  }
+}
+
+void drawMktChart() {
+  const int MK_CH = mkCH();
+  tft.fillRect(0, MK_CY - 2, SCR_W, MK_CH + 4, TFT_BLACK);
+  tft.setTextDatum(MC_DATUM);
+  if (!mkt.ok || !mkt.nb) {
+    tft.setTextFont(2);
+    tft.setTextColor(mkt.err[0] ? mkDown() : TXT_DIM, TFT_BLACK, false);
+    const char* m = !stockCount ? "Choose stocks in the Clock screen tab" : mkt.err[0] ? mkt.err
+                    : mktHttp < 0 ? "Manager not reachable" : "Loading...";
+    tft.drawString(m, SCR_W / 2, MK_CY + MK_CH / 2);
+    if (mktTfPick) drawMktTfPick();
+    return;
+  }
+  float hi = -1e30f, lo = 1e30f;
+  for (int i = 0; i < mkt.nb; i++) { hi = max(hi, mkt.b[i][1]); lo = min(lo, mkt.b[i][2]); }
+  if (!mktWatch && mkt.q != 0 && mkt.e > 0) { hi = max(hi, mkt.e); lo = min(lo, mkt.e); }
+  float pad = (hi - lo) * 0.06f;
+  if (pad <= 0) pad = fabsf(hi) * 0.01f + 0.0001f;
+  hi += pad; lo -= pad;
+  auto Y = [&](float v) { return MK_CY + (int)((hi - v) / (hi - lo) * (MK_CH - 1) + 0.5f); };
+  for (int g = 1; g < 4; g++) {                             // a faint grid
+    int gy = MK_CY + g * MK_CH / 4;
+    for (int x = MK_CX; x < MK_CX + MK_CW; x += 4) tft.drawPixel(x, gy, 0x18E3);
+  }
+  float step = (float)MK_CW / MKT_BARS;
+  int bw = max(1, (int)(step * 0.6f));
+  int x0 = MK_CX + (int)((MKT_BARS - mkt.nb) * step);       // fewer bars: they end at the right
+  if (mktLine) {
+    int px = -1, py = 0;
+    for (int i = 0; i < mkt.nb; i++) {
+      int x = x0 + (int)(i * step + step / 2), y = Y(mkt.b[i][3]);
+      if (px >= 0) tft.drawWideLine(px, py, x, y, 2, mkBlue(), TFT_BLACK);
+      px = x; py = y;
+    }
+  } else {
+    for (int i = 0; i < mkt.nb; i++) {
+      float o = mkt.b[i][0], h = mkt.b[i][1], l = mkt.b[i][2], c = mkt.b[i][3];
+      uint16_t col = c >= o ? mkUp() : mkDown();
+      int x = x0 + (int)(i * step), cx = x + (int)(step / 2);
+      tft.drawFastVLine(cx, Y(h), max(1, Y(l) - Y(h) + 1), col);
+      int yt = Y(max(o, c)), yb = Y(min(o, c));
+      tft.fillRect(cx - bw / 2, yt, bw, max(1, yb - yt + 1), col);
+    }
+  }
+  tft.setTextFont(1);
+  tft.setTextDatum(ML_DATUM);
+  tft.setTextColor(TXT_DIM, TFT_BLACK, false);
+  tft.drawString(String(hi - pad, (unsigned)mkt.d), MK_CX + MK_CW + 4, MK_CY + 4);
+  tft.drawString(String(lo + pad, (unsigned)mkt.d), MK_CX + MK_CW + 4, MK_CY + MK_CH - 4);
+  if (!mktWatch && mkt.q != 0 && mkt.e > 0) {               // the position's entry: a dashed line and IN
+    int ey = Y(mkt.e);
+    uint16_t col = mkt.q > 0 ? mkBlue() : mkOrange();
+    for (int x = MK_CX; x < MK_CX + MK_CW; x += 6) tft.drawFastHLine(x, ey, 3, col);
+    tft.fillRoundRect(MK_CX, ey - 6, 18, 12, 3, col);
+    tft.setTextDatum(MC_DATUM);
+    tft.setTextColor(TFT_BLACK, col, false);
+    tft.drawString("IN", MK_CX + 9, ey);
+  }
+  int ly = Y(mkt.p);                                        // the price now: a line and its label
+  uint16_t pc = mkt.nb && mkt.p >= mkt.b[mkt.nb - 1][0] ? mkUp() : mkDown();
+  for (int x = MK_CX; x < MK_CX + MK_CW; x += 3) tft.drawPixel(x, ly, pc);
+  String ps = String(mkt.p, (unsigned)mkt.d);
+  int pw = tft.textWidth(ps) + 6;
+  tft.fillRoundRect(MK_CX + MK_CW + 1, ly - 6, min(pw, SCR_W - MK_CX - MK_CW - 2), 12, 3, pc);
+  tft.setTextDatum(ML_DATUM);
+  tft.setTextColor(TFT_WHITE, pc, false);
+  tft.drawString(ps, MK_CX + MK_CW + 4, ly);
+  if (mktTfPick) drawMktTfPick();
+}
+
+static const int MKTP_Y = MK_CY, MKTP_H = 26, MKTP_W = 34, MKTP_STEP = 35;
+void drawMktTfPick() {                   // M1 .. MN: tap one (the chosen one is blue)
+  tft.fillRect(0, MKTP_Y - 2, SCR_W, MKTP_H + 4, TFT_BLACK);
+  tft.setTextFont(1);
+  tft.setTextDatum(MC_DATUM);
+  for (int i = 0; i < MKT_NTF; i++) {
+    int x = 2 + i * MKTP_STEP;
+    uint16_t bg = i == mktTf ? mkBlue() : CARD_BG;
+    tft.fillRoundRect(x, MKTP_Y, MKTP_W, MKTP_H, 6, bg);
+    tft.setTextColor(i == mktTf ? TFT_BLACK : TFT_WHITE, bg, false);
+    tft.drawString(MKT_TFS[i], x + MKTP_W / 2, MKTP_Y + MKTP_H / 2 + 1);
+  }
+}
+
+void drawMktPos() {                                        // IN / OUT, or the answer to an order
+  if (mktWatch) return;
+  tft.fillRect(0, MK_PY, SCR_W, MK_BY - MK_PY - 2, TFT_BLACK);
+  tft.setTextDatum(ML_DATUM);
+  int cy = MK_PY + 12;
+  if (mktMsgUntil) {
+    tft.setTextFont(2);
+    tft.setTextColor(mktMsgCol, TFT_BLACK, false);
+    tft.drawString(mktMsg, 6, cy);
+    return;
+  }
+  if (!mkt.ok) return;
+  bool in = mkt.q != 0;
+  uint16_t col = !in ? 0x6B4D : mkt.q > 0 ? mkBlue() : mkOrange();
+  tft.fillRoundRect(4, cy - 9, 34, 18, 9, col);
+  tft.setTextFont(1);
+  tft.setTextDatum(MC_DATUM);
+  tft.setTextColor(in ? TFT_BLACK : TFT_WHITE, col, false);
+  tft.drawString(in ? "IN" : "OUT", 21, cy);
+  tft.setTextFont(2);
+  tft.setTextDatum(ML_DATUM);
+  tft.setTextColor(TFT_WHITE, TFT_BLACK, false);
+  if (in) {
+    tft.drawString(String(mkt.q > 0 ? "Long " : "Short ") + fmtQty(mkt.q) + " @ " + String(mkt.e, (unsigned)mkt.d), 44, cy);
+    tft.setTextDatum(MR_DATUM);
+    tft.setTextColor(mkt.pl > 0 ? mkUp() : mkt.pl < 0 ? mkDown() : TXT_DIM, TFT_BLACK, false);
+    tft.drawString((mkt.pl > 0 ? "+" : "") + fmtMoney(mkt.pl) + " USD", SCR_W - 6, cy);
+  } else {
+    tft.setTextColor(TXT_DIM, TFT_BLACK, false);
+    tft.drawString("No position", 44, cy);
+    tft.setTextDatum(MR_DATUM);
+    tft.setTextColor(TFT_WHITE, TFT_BLACK, false);
+    tft.drawString("Equity " + fmtMoney(mkt.eq), SCR_W - 6, cy);
+  }
+}
+
+void drawMktButton(int i) {
+  if (mktWatch) return;
+  int x = MKB_X[i], w = MKB_W[i], y = MK_BY, h = MK_BH;
+  bool armed = (i == 0 && mktArm == -1) || (i == 4 && mktArm == 1) || (i == 5 && mktArm == 2);
+  bool canClose = mkt.ok && mkt.q != 0;
+  uint16_t bg = i == 0 ? tft.color565(150, 40, 38) : i == 4 ? tft.color565(22, 120, 110) : CARD_BG;
+  if (armed) bg = i == 0 ? mkDown() : i == 4 ? mkUp() : mkOrange();
+  tft.fillRect(x, y, w, h, TFT_BLACK);
+  tft.fillRoundRect(x, y, w, h, 8, bg);
+  if (armed) tft.drawRoundRect(x, y, w, h, 8, TFT_WHITE);
+  tft.setTextDatum(MC_DATUM);
+  uint16_t fg = i == 5 && !canClose ? 0x6B4D : TFT_WHITE;
+  tft.setTextColor(fg, bg, false);
+  if (i == 1 || i == 3) {                                   // - and +
+    tft.fillRect(x + w / 2 - 6, y + h / 2 - 1, 12, 3, TFT_WHITE);
+    if (i == 3) tft.fillRect(x + w / 2 - 1, y + h / 2 - 6, 3, 12, TFT_WHITE);
+    return;
+  }
+  if (i == 2) {                                             // the volume
+    tft.setTextFont(1);
+    tft.setTextColor(TXT_DIM, bg, false);
+    tft.drawString("VOL", x + w / 2, y + 10);
+    tft.setTextFont(2);
+    tft.setTextColor(TFT_WHITE, bg, false);
+    tft.drawString(fmtQty(MKT_QTYS[mktQi]), x + w / 2, y + 26);
+    return;
+  }
+  tft.setTextFont(2);
+  const char* t = i == 0 ? "SELL" : i == 4 ? "BUY" : "CLOSE";
+  tft.drawString(armed ? "OK?" : t, x + w / 2, y + h / 2 + 1);
+}
+
+void drawMktButtons() { for (int i = 0; i < 6; i++) drawMktButton(i); }
+
+void setMktWatch(bool on) {             // Watch: the chart alone; Trade: position and order buttons
+  mktWatch = on;
+  mktArm = 0;
+  prefs.putBool("mktWatch", on);
+  tft.fillRect(0, MK_CY - 2, SCR_W, SCR_H - MK_CY + 2, TFT_BLACK);
+  drawMktView();
+}
+
+void drawMktView() {
+  if (!mktMode) return;
+  pageOnScreen = false;
+  drawMktHeader();
+  drawMktInfo();
+  drawMktChart();
+  drawMktPos();
+  drawMktButtons();
+}
+
+void mktSay(const char* m, uint16_t col, uint32_t ms = 4000) {
+  strlcpy(mktMsg, m, sizeof(mktMsg));
+  mktMsgCol = col;
+  mktMsgUntil = millis() + ms;
+  drawMktPos();
+}
+
+void enterMarkets(int idx) {
+  if (lockMode) return;
+  mktMode = true;
+  playerMode = idleMode = netMode = aboutMode = inSettings = claudeMode = false;
+  toastUntil = 0;
+  dimmed = false;
+  setBacklight(fullBacklight());
+  if (idx >= 0 && idx < stockCount && idx != mktSel) { mktSel = idx; mkt.ok = false; mkt.err[0] = 0; }
+  if (mktSel >= stockCount) mktSel = 0;
+  mktArm = 0;
+  mktMsgUntil = 0;
+  mktDue = true;
+  lastActivity = millis();
+  tft.fillScreen(TFT_BLACK);
+  drawMktView();
+}
+
+void exitMarkets() {
+  mktMode = false;
+  lastActivity = millis();
+  drawPage();
+}
+
+void mktSend(int8_t what) {                               // 1 buy, -1 sell, 2 close
+  if (mktOrdBusy || !pcUrl.length() || !stockCount) return;
+  String s = urlEnc(stocks[mktSel].sym);
+  mktOrdUrl = what == 2 ? pcUrl + "/api/board/markets/close/?s=" + s
+                        : pcUrl + "/api/board/markets/order/?s=" + s + "&side=" + String((int)what) + "&q=" + fmtQty(MKT_QTYS[mktQi]);
+  mktOrdBusy = true;
+  mktSay(what == 2 ? "Closing..." : what > 0 ? "Buying..." : "Selling...", TXT_DIM, 15000);
+  if (xTaskCreate(mktOrderTask, "mktord", 6144, nullptr, 1, nullptr) != pdPASS) {
+    mktOrdBusy = false;
+    mktSay("Busy: try again", mkDown());
+  }
+}
+
+void mktTouch(int x, int y) {
+  if (mktTfPick) {                                          // the row of timeframes takes this tap
+    mktTfPick = false;
+    int i = (x - 2) / MKTP_STEP;
+    if (y >= MKTP_Y - 4 && y < MKTP_Y + MKTP_H + 4 && x >= 2 && i < MKT_NTF && i != mktTf) {
+      mktTf = i; prefs.putUChar("mktTf", mktTf);
+      mkt.nb = 0; mkt.ok = false; mktDue = true;
+    }
+    drawMktInfo(); drawMktChart();
+    return;
+  }
+  if (y < MK_HDR) {
+    if (x < 70) { exitMarkets(); return; }
+    const int w = 62;
+    for (int i = 0; i < stockCount && i < 3; i++) {
+      int cx = SCR_W - 4 - (stockCount - i) * (w + 4) + 4;
+      if (x >= cx && x < cx + w && i != mktSel) {
+        mktSel = i; mkt.ok = false; mkt.err[0] = 0; mkt.nb = 0; mktArm = 0; mktMsgUntil = 0;
+        mktDue = true; drawMktView();
+      }
+    }
+    return;
+  }
+  if (y < MK_CY) {                                          // the timeframe and chart type chips
+    if (x >= MKW_X - 2 && x < MKW_X + MKW_W + 2) { setMktWatch(!mktWatch); }
+    else if (x >= 246 && x < 282) { mktTfPick = true; drawMktTfPick(); }   // the timeframe: pick one of M1 .. MN
+    else if (x >= 282) { mktLine = !mktLine; drawMktInfo(); drawMktChart(); }
+    return;
+  }
+  if (mktWatch || y < MK_BY - 4) { mktDue = true; return; } // the chart: refresh now (Watch: no orders)
+  int b = -1;
+  for (int i = 0; i < 6; i++) if (x >= MKB_X[i] && x < MKB_X[i] + MKB_W[i]) b = i;
+  if (b < 0) return;
+  if (b == 1 || b == 2 || b == 3) {                         // the volume
+    mktQi = b == 1 ? (mktQi + MKT_NQ - 1) % MKT_NQ : (mktQi + 1) % MKT_NQ;
+    drawMktButton(2);
+    return;
+  }
+  if (!mkt.ok || mktOrdBusy) return;
+  int8_t what = b == 0 ? -1 : b == 4 ? 1 : 2;
+  if (what == 2 && mkt.q == 0) { mktSay("No position to close", TXT_DIM, 2500); return; }
+  if (mktArm == what && millis() - mktArmAt < 3000) {       // the second tap: send it
+    mktArm = 0;
+    drawMktButtons();
+    mktSend(what);
+    return;
+  }
+  mktArm = what;
+  mktArmAt = millis();
+  drawMktButtons();
+  char t[72];
+  if (what == 2) snprintf(t, sizeof(t), "Tap CLOSE again to exit %s", mkt.s);
+  else snprintf(t, sizeof(t), "Tap %s again: %s %s %s", what > 0 ? "BUY" : "SELL", what > 0 ? "buy" : "sell",
+                fmtQty(MKT_QTYS[mktQi]).c_str(), mkt.s);
+  mktSay(t, mkOrange(), 3000);
+}
+
+void mktTick() {
+  if (!mktMode) return;
+  if (mktReady && !mktBusy) {
+    bool sameSym = !strcmp(mktNew.s, stocks[mktSel].sym) || !mktNew.ok;
+    if (sameSym) {
+      mkt = mktNew;
+      drawMktInfo(); drawMktChart(); if (!mktMsgUntil) drawMktPos(); drawMktButton(5);
+    }
+    mktReady = false;
+  }
+  if (mktOrdDone) {
+    mktOrdDone = false;
+    mktSay(mktOrdMsg, mktOrdHttp == 200 ? mkUp() : mkDown(), 5000);
+    mktDue = true;                                          // the new position
+  }
+  if (mktArm && millis() - mktArmAt > 3000) { mktArm = 0; drawMktButtons(); }
+  if (mktMsgUntil && (int32_t)(millis() - mktMsgUntil) > 0 && !mktOrdBusy) { mktMsgUntil = 0; drawMktPos(); }
+  if (!pcUrl.length() || !stockCount || wifiLevel <= 0 || mktBusy || mktOrdBusy || claudeBusy || weatherBusy ||
+      stocksBusy || trackBusy || lockBusy || netQuiet()) return;
+  if (!mktDue && millis() - mktLast < 5000) return;
+  mktUrl = pcUrl + "/api/board/markets/?s=" + urlEnc(stocks[mktSel].sym) + "&tf=" + MKT_TFS[mktTf];
+  mktDue = false;
+  mktLast = millis();
+  mktBusy = true;
+  if (xTaskCreate(mktTask, "mkt", 8192, nullptr, 1, nullptr) != pdPASS) {
+    mktBusy = false;
+    mktLast = millis() - 3000;
+  }
 }
 
 void enterIdle() {
   if (lockMode) return;
   idleMode = true;
-  claudeMode = false;
+  claudeMode = mktMode = false;
   claudeDue = true;                  // fresh Claude Code numbers for the card
   inSettings = false;
   netMode = aboutMode = false;
@@ -3953,7 +4773,7 @@ void drawPlayer() {
 void enterPlayer() {
   if (lockMode) return;
   playerMode = true;
-  claudeMode = false;
+  claudeMode = mktMode = false;
   netMode = aboutMode = inSettings = false;
   playerAuto = false;
   idleMode = false;
@@ -4182,8 +5002,25 @@ void serialTick() {
         i++;
       }
       Serial.println("SOURCES shown");
+    } else if (line == "SDSCAN") {       // look for the microSD card now and print what it is
+      sdProbe();
+      Serial.printf("SD present=%d formatted=%d ndeck=%d type=%s fs=%s size=%llu total=%llu used=%llu\n", sdCard.present,
+                    sdCard.mounted, sdCard.ndeck, sdTypeName(sdCard.type), sdFatName(sdCard.fat), sdCard.size, sdCard.total, sdCard.used);
+      if (barShown()) drawBadges();
+    } else if (line == "SDFORMAT YES") { // erase the microSD card: FAT32 + NDECK folder
+      if (sdCard.present || sdProbe() || sdCard.present) sdCard.job = SDJ_FORMAT;
+      else Serial.println("SD format: no card");
+    } else if (line.startsWith("STORAGE")) {   // debug: the Storage screen ("STORAGE 2": the SD card tab)
+      inSettings = false; aboutPage = line.endsWith("2") ? 2 : 1; aboutMode = true; drawAbout();
+      Serial.println("STORAGE shown");
+    } else if (line.startsWith("MKWATCH")) {   // debug: "MKWATCH 1" Watch, "MKWATCH 0" Trade
+      mktWatch = line.endsWith("1"); prefs.putBool("mktWatch", mktWatch);
+      Serial.println(mktWatch ? "MARKETS watch" : "MARKETS trade");
+    } else if (line.startsWith("MARKETS")) {   // debug: open the Markets view ("MARKETS 1": the second stock)
+      enterMarkets(line.length() > 8 ? line.substring(8).toInt() : -1);
+      Serial.println("MARKETS shown");
     } else if (line == "CLOCK") {        // debug: open the clock screen
-      playerMode = claudeMode = false;
+      playerMode = claudeMode = mktMode = false;
       enterIdle();
       Serial.println("CLOCK shown");
     } else if (line.startsWith("PIXELS ")) {   // debug: colours read back from the panel, "PIXELS x y w h"
@@ -4195,11 +5032,11 @@ void serialTick() {
           Serial.println();
         }
     } else if (line == "NETWORK") {      // debug: open the Network screen
-      idleMode = playerMode = claudeMode = false;
+      idleMode = playerMode = claudeMode = mktMode = false;
       enterNet();
       Serial.println("NETWORK shown");
     } else if (line == "SETTINGS") {     // debug: open the status screen
-      idleMode = playerMode = claudeMode = false;
+      idleMode = playerMode = claudeMode = mktMode = false;
       inSettings = true;
       drawSettings();
       Serial.println("SETTINGS shown");
@@ -4292,6 +5129,9 @@ void wifiTick() {
 //  POST /api/brightness   value (10..100)
 //  POST /api/idle         show the clock & weather screen now
 //  POST /api/flashtest    play the firmware update screens (nothing is written)
+//  POST /api/sd/format    erase the microSD card: FAT32 + an NDECK folder (sd.job in /api/info)
+//  POST /api/sd/scan      look for the microSD card now
+//  POST /api/markets      mode=watch|trade, i: open the Markets view on a clock screen stock
 //  POST /api/network/reset  forget WiFi + Bluetooth pairings, restart in setup mode
 // All /api POSTs and /wifi (unless sent over the setup AP) need header X-Api-Key.
 
@@ -4463,6 +5303,19 @@ void handleInfo() {
   sto["app_total"] = appTotal;
   sto["fs_used"] = fsOk ? LittleFS.usedBytes() : 0;
   sto["fs_total"] = fsOk ? LittleFS.totalBytes() : 0;
+  JsonObject sdj = d["sd"].to<JsonObject>();       // the microSD card, as the last probe found it
+  sdj["present"] = sdCard.present;
+  sdj["formatted"] = sdCard.mounted;
+  sdj["ndeck"] = sdCard.ndeck;
+  sdj["type"] = sdTypeName(sdCard.type);
+  sdj["fs"] = sdFatName(sdCard.fat);
+  sdj["size"] = sdCard.size;
+  sdj["total"] = sdCard.total;
+  sdj["used"] = sdCard.used;
+  static const char* const JOBS[] = {"idle", "queued", "formatting", "formatted", "failed"};
+  sdj["job"] = JOBS[sdCard.job];
+  sdj["error"] = sdCard.err;
+  sdj["checked_s_ago"] = (millis() - sdCard.checked) / 1000;
   JsonObject w = d["wifi"].to<JsonObject>();
   w["connected"] = wifiLevel > 0;
   w["ssid"] = staSsid;
@@ -4813,7 +5666,7 @@ void handlePage() {
   page = idx;
   inSettings = false;
   idleMode = false;
-  playerMode = claudeMode = false;
+  playerMode = claudeMode = mktMode = false;
   lastActivity = millis();
   drawPage();
   sendOk();
@@ -4840,6 +5693,15 @@ void handlePlayer() {
 }
 
 // POST /api/claude  -> shows the Claude Code usage view
+// POST /api/markets  mode=watch|trade, i=0..2 (which of the clock screen's stocks): open the Markets view
+void handleMarkets() {
+  if (!requireAuth() || refuseLocked()) return;
+  String m = server.arg("mode");
+  if (m == "watch" || m == "trade") { mktWatch = m == "watch"; prefs.putBool("mktWatch", mktWatch); }
+  enterMarkets(server.hasArg("i") ? server.arg("i").toInt() : -1);
+  sendOk();
+}
+
 void handleClaude() {
   if (!requireAuth() || refuseLocked()) return;
   enterClaude();
@@ -4857,6 +5719,23 @@ void handleNetworkReset() {
 void handleFlashTest() {
   if (!requireAuth()) return;
   flashTestPending = true;
+  sendOk();
+}
+
+// POST /api/sd/format: erase the microSD card and make it FAT (FAT32; FAT16 on small cards) with an NDECK folder. The loop does it
+// (a few seconds): /api/info's sd.job goes queued -> formatting -> formatted / failed.
+void handleSdFormat() {
+  if (!requireAuth()) return;
+  if (!sdCard.present) { server.send(409, "application/json", "{\"error\":\"no SD card\"}"); return; }
+  if (sdCard.job == SDJ_FORMAT || sdCard.job == SDJ_FORMATTING) { server.send(409, "application/json", "{\"error\":\"already formatting\"}"); return; }
+  sdCard.job = SDJ_FORMAT;
+  sendOk();
+}
+// POST /api/sd/scan: look for the card now (it is also checked every 30 s while the deck is idle)
+void handleSdScan() {
+  if (!requireAuth()) return;
+  sdNextProbe = 0;
+  if (sdProbe() && barShown()) drawBadges();
   sendOk();
 }
 
@@ -5725,7 +6604,7 @@ void otaTask(void*) {
 
 void otaScreen(int pct) {
   if (otaShownPct < 0) {
-    idleMode = playerMode = inSettings = netMode = aboutMode = claudeMode = false;
+    idleMode = playerMode = inSettings = netMode = aboutMode = claudeMode = mktMode = false;
     dimmed = false;
     setBacklight(255);
     drawFlashScreen("Updating firmware", "v" + otaVersion + " over WiFi - do not unplug", FLASH_COL);
@@ -5884,9 +6763,12 @@ void setupServer() {
   server.on("/api/brightness", HTTP_POST, handleBrightness);
   server.on("/api/idle", HTTP_POST, handleIdle);
   server.on("/api/flashtest", HTTP_POST, handleFlashTest);
+  server.on("/api/sd/format", HTTP_POST, handleSdFormat);
+  server.on("/api/sd/scan", HTTP_POST, handleSdScan);
   server.on("/api/network/reset", HTTP_POST, handleNetworkReset);
   server.on("/api/player", HTTP_POST, handlePlayer);
   server.on("/api/claude", HTTP_POST, handleClaude);
+  server.on("/api/markets", HTTP_POST, handleMarkets);
   server.on("/api/macro", HTTP_POST, handleMacro);
   server.on("/api/lock", HTTP_POST, handleLock);
   server.on("/api/password", HTTP_POST, handlePassword);
@@ -5898,7 +6780,7 @@ void setupServer() {
 }
 
 // ---------------- Touch ----------------
-enum { HIT_NONE = -1, HIT_PREV = -2, HIT_NEXT = -3, HIT_GEAR = -4, HIT_SLEEP = -7 };
+enum { HIT_NONE = -1, HIT_PREV = -2, HIT_NEXT = -3, HIT_GEAR = -4, HIT_SLEEP = -7, HIT_SD = -8 };
 
 bool readTouch(int& x, int& y) {
   if (!ts.touched()) return false;
@@ -5915,7 +6797,8 @@ int hitTest(int x, int y) {
     // over the WiFi bars too (they can't be tapped)
     int gx = barGearX(), mx = barMoonX();
     if (x >= gx - BAR_GAP / 2 && x < barWifiX() + BAR_ICON / 2) return HIT_GEAR;
-    if (x >= mx - (optimizeOn || vaultOn || musicOn ? BAR_GAP / 2 : BAR_GAP * 2) && x < gx - BAR_GAP / 2) return HIT_SLEEP;   // not over the badges
+    if (sdCard.present && x >= barSdX() - BAR_GAP / 2 && x < mx - BAR_GAP / 2) return HIT_SD;
+    if (x >= mx - (sdCard.present || optimizeOn || vaultOn || musicOn ? BAR_GAP / 2 : BAR_GAP * 2) && x < gx - BAR_GAP / 2) return HIT_SLEEP;   // not over the badges
     if (x < NAV_W) return HIT_PREV;
     if (x > SCR_W - NAV_W) return HIT_NEXT;
     return HIT_NONE;
@@ -5957,6 +6840,9 @@ void setup() {
   uint32_t splashAt = millis();
   touchSPI.begin(XPT_CLK, XPT_MISO, XPT_MOSI, XPT_CS);
   ts.begin(touchSPI);
+  sdProbe();                                 // a microSD card in the slot? (the bar shows its tile)
+  Serial.printf("SD card: %s %s %s\n", sdCard.present ? "in" : "none", sdTypeName(sdCard.type), fmtSize(sdCard.size).c_str());
+  sdNextProbe = millis() + 30000;
   ts.setRotation(1);
 
   fsOk = LittleFS.begin(true);  // formats on first boot
@@ -5966,6 +6852,8 @@ void setup() {
   if (!packAttach()) packBuild();
   wpLoad();
   iconsOnly = prefs.getBool("iconsOnly", iconsOnly);   // last choice made on the board or by a sync
+  mktWatch = prefs.getBool("mktWatch", false);         // the Markets view: Watch or Trade, as last chosen
+  mktTf = min((int)prefs.getUChar("mktTf", 4), MKT_NTF - 1);   // and its timeframe (H1)
   theme = prefs.getUChar("theme", theme);
   if (theme >= TH_COUNT) theme = 0;
   if (optimizeOn) theme = TH_EINK;
@@ -6017,6 +6905,8 @@ void loop() {
   weatherTick();
   stocksTick();
   claudeTick();
+  mktTick();
+  sdTick(millis() - lastActivity);
   lockTick();
   wpTick();
   macroTick();
@@ -6054,7 +6944,7 @@ void loop() {
 
   // live values on the settings screen
   static uint32_t lastInfo = 0;
-  if (aboutMode && millis() - lastInfo > 1000) {
+  if (aboutMode && !aboutPage && millis() - lastInfo > 1000) {
     lastInfo = millis();
     drawCardValues();
   }
@@ -6081,6 +6971,16 @@ void loop() {
       padTouch(x, y);
       return;
     }
+    if (idleMode && !lockMode && stockCount && y >= FC_Y && bottomView() == BV_STOCKS) {   // a stock card: its chart
+      const int gap = 4, w = (SCR_W - 8 - gap * (STOCK_MAX - 1)) / STOCK_MAX;
+      int x0 = (SCR_W - (stockCount * w + (stockCount - 1) * gap)) / 2;
+      int i = (x - x0) / (w + gap);
+      if (x >= x0 && i >= 0 && i < stockCount && (x - x0) % (w + gap) < w) {
+        pressedIdx = -99;
+        enterMarkets(i);
+        return;
+      }
+    }
     if (idleMode) {                          // a tap on the clock screen brings the deck back
       exitIdle();
       pressedIdx = -99;
@@ -6096,6 +6996,11 @@ void loop() {
         playerCommand(b);
         pressedIdx = -100 - b;               // un-highlight it when the finger lifts
       }
+      return;
+    }
+    if (mktMode) {                           // Markets view: its own buttons
+      pressedIdx = -99;
+      mktTouch(x, y);
       return;
     }
     if (claudeMode) {                        // Claude view: the bar goes back, elsewhere refreshes
@@ -6121,7 +7026,11 @@ void loop() {
     }
     if (aboutMode) {                         // About: the app bar goes back to Settings
       pressedIdx = -99;
+      if (aboutPage) { storageTouch(x, y); return; }
       if (y < BAR_H && x < 160) enterSettings();
+      else if (x >= cardX(2) && x < cardX(2) + CARD_W && y >= CARD_Y && y < CARD_Y + CARD_H) {
+        aboutPage = 1; drawAbout();          // the Storage card: internal and SD in detail
+      }
       return;
     }
     if (inSettings) {                        // Settings list
@@ -6138,11 +7047,16 @@ void loop() {
     } else if (hit >= 0 && pages[page].btn[hit].type == ACT_CLAUDE) {
       Serial.printf("BTN %d %d %s\n", page, hit, pages[page].btn[hit].label.c_str());
       enterClaude();                         // "Claude Code" key: the usage view
+    } else if (hit >= 0 && pages[page].btn[hit].type == ACT_MARKETS) {
+      Serial.printf("BTN %d %d %s\n", page, hit, pages[page].btn[hit].label.c_str());
+      enterMarkets(-1);                      // "Markets" key: a stock and paper trades
     } else if (hit == HIT_SLEEP || (hit >= 0 && pages[page].btn[hit].type == ACT_SLEEP)) {
       if (hit >= 0) Serial.printf("BTN %d %d %s\n", page, hit, pages[page].btn[hit].label.c_str());
       enterIdle();                           // moon in the bar or a "Sleep" key: clock screen now
     } else if (hit == HIT_GEAR) {
       enterSettings();
+    } else if (hit == HIT_SD) {              // the SD tile: Storage, on the card's tab
+      inSettings = false; aboutMode = true; aboutPage = 2; drawAbout();
     } else if (hit == HIT_PREV || hit == HIT_NEXT) {
       int np = pages.size();
       page = (page + (hit == HIT_NEXT ? 1 : np - 1)) % np;

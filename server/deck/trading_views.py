@@ -1,0 +1,180 @@
+"""The paper account's API (deck/paper.py).
+
+Web panel: /api/trading/account/, order/, close/, deposit/, reset/: the login's own account, while its
+Trading is open (vault_views.trading_guard: admins, this PC, the panel's header, the deck online).
+
+Deck: /api/board/markets/ (one symbol's chart, price and position), order/, close/: the account of
+the admin logged in on the deck (the lock screen's user), with the deck's X-Api-Key only.
+"""
+import logging
+
+from rest_framework.decorators import api_view
+from rest_framework.response import Response
+
+from . import lock, markets, paper, vault
+from .models import Device
+from .stocks import StockError
+from .vault_views import _who, trading_guard
+
+log = logging.getLogger(__name__)
+DECK_BARS = 48                       # bars the deck draws
+DECK_TFS = tuple(markets.TIMEFRAMES)          # M1 .. MN, like the web panel
+
+
+def _no_store(r):
+    r["Cache-Control"] = "no-store"
+    return r
+
+
+def _fail(e, status=400):
+    return _no_store(Response({"error": str(e)}, status=status))
+
+
+def _panel(request):
+    """(user, None) when the panel may trade now, else (None, the Response saying why not)."""
+    no = trading_guard(request)
+    if no is not None:
+        return None, _no_store(no)
+    return _who(request)[0], None
+
+
+@api_view(["GET"])
+def account(request):
+    user, no = _panel(request)
+    if no:
+        return no
+    return _no_store(Response(paper.summary(user, request.query_params.get("symbol") or None)))
+
+
+@api_view(["POST"])
+def order(request):
+    user, no = _panel(request)
+    if no:
+        return no
+    d = request.data
+    try:
+        t = paper.order(user, d.get("symbol"), d.get("side"), d.get("qty"), d.get("sl"), d.get("tp"))
+    except paper.TradeError as e:
+        return _fail(e)
+    except StockError as e:
+        return _fail(e, 404)
+    log.info("paper: %s %s %s %s at %s", user, "buy" if t.side > 0 else "sell", t.qty, t.symbol, t.entry)
+    return _no_store(Response({"trade": t.id, "entry": t.entry, "account": paper.summary(user)}))
+
+
+@api_view(["POST"])
+def close(request):
+    user, no = _panel(request)
+    if no:
+        return no
+    d = request.data
+    try:
+        made = paper.close(user, trade_id=None if d.get("all") else d.get("id"), symbol=d.get("symbol"))
+    except paper.TradeError as e:
+        return _fail(e)
+    return _no_store(Response({"profit": made, "account": paper.summary(user)}))
+
+
+@api_view(["POST"])
+def deposit(request):
+    user, no = _panel(request)
+    if no:
+        return no
+    try:
+        paper.deposit(user, request.data.get("amount"))
+    except paper.TradeError as e:
+        return _fail(e)
+    log.info("paper: %s deposited %s", user, request.data.get("amount"))
+    return _no_store(Response({"account": paper.summary(user)}))
+
+
+@api_view(["POST"])
+def reset(request):
+    user, no = _panel(request)
+    if no:
+        return no
+    try:
+        paper.reset(user, request.data.get("amount") or paper.PaperAccount.START)
+    except paper.TradeError as e:
+        return _fail(e)
+    return _no_store(Response({"account": paper.summary(user)}))
+
+
+# ---------------- the deck ----------------
+def _deck(request):
+    """(user, None) when the deck may trade: its key, online, unlocked by an admin; else (None, why)."""
+    key = request.headers.get("X-Api-Key")
+    device = Device.objects.filter(api_key=key).first() if key else None
+    if device is None:
+        return None, Response({"e": "missing or wrong X-Api-Key"}, status=401)
+    lock.note_deck_seen(device)
+    user = lock.logged_in_user()
+    if user is None:
+        return None, Response({"e": "The deck is locked"}, status=423)
+    if not vault.is_admin(user):
+        return None, Response({"e": "Trading is for admins"}, status=403)
+    return user, None
+
+
+def _round(v, d):
+    return None if v is None else round(v, d)
+
+
+@api_view(["GET"])
+def board_markets(request):
+    """One symbol for the deck: {s, n, p, c, cu, d, tf, b: [[o,h,l,c]...], q: net volume, e: entry,
+    pl: profit, eq: equity, fr: free margin, cash: currency}. ?s=NVDA&tf=H1"""
+    user, no = _deck(request)
+    if no:
+        return no
+    sym = (request.query_params.get("s") or "").strip().upper()
+    tf = request.query_params.get("tf") or "H1"
+    if tf not in DECK_TFS:
+        tf = "H1"
+    if not sym:
+        return Response({"e": "No symbol: choose stocks for the clock screen"}, status=400)
+    try:
+        c = markets.candles(sym, tf)
+    except StockError as e:
+        return Response({"e": str(e)[:60]}, status=404)
+    price = c["price"]
+    d = 2 if price >= 1 else 4 if price >= 0.01 else 6
+    if sym.endswith("=X"):
+        d = 5 if price < 10 else 3
+    bars = [[_round(b["o"], d), _round(b["h"], d), _round(b["l"], d), _round(b["c"], d)] for b in c["bars"][-DECK_BARS:]]
+    pos = paper.position(user, sym)
+    acc = pos["acc"]
+    return Response({"s": sym, "n": (c.get("name") or "")[:24], "p": round(price, d), "c": c.get("change_pct"),
+                     "cu": (c.get("currency") or "")[:4], "d": d, "tf": tf, "b": bars,
+                     "q": round(pos["net"], 4), "e": round(pos["entry"], d), "pl": pos["profit"], "n_open": pos["n"],
+                     "eq": acc["equity"], "fr": acc["free"], "u": user.get_username()[:16]})
+
+
+@api_view(["POST"])
+def board_order(request):
+    """?s=NVDA&side=1|-1&q=10: buy or sell at the price now (the deck asks twice: tap, then confirm)."""
+    user, no = _deck(request)
+    if no:
+        return no
+    p = request.query_params
+    try:
+        t = paper.order(user, p.get("s"), p.get("side"), p.get("q"), via="deck")
+    except paper.TradeError as e:
+        return Response({"e": str(e)[:70]}, status=400)
+    except StockError as e:
+        return Response({"e": str(e)[:70]}, status=404)
+    log.info("paper (deck): %s %s %s %s at %s", user, "buy" if t.side > 0 else "sell", t.qty, t.symbol, t.entry)
+    return Response({"r": f"{'Bought' if t.side > 0 else 'Sold'} {t.qty:g} {t.symbol} @ {t.entry:g}"})
+
+
+@api_view(["POST"])
+def board_close(request):
+    """?s=NVDA: exit every open trade of that symbol."""
+    user, no = _deck(request)
+    if no:
+        return no
+    try:
+        made = paper.close(user, symbol=request.query_params.get("s"))
+    except paper.TradeError as e:
+        return Response({"e": str(e)[:70]}, status=400)
+    return Response({"r": f"Closed {'+' if made >= 0 else ''}{made:,.2f} USD", "pl": made})

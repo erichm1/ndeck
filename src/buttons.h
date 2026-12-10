@@ -28,7 +28,7 @@
 // ACT_APP: open a program on the PC (set up in the Django manager; the deck sends the
 // button id over WiFi to the manager, which opens the program)
 // ACT_SLEEP: show the clock & weather screen now
-enum ActType : uint8_t { ACT_NONE, ACT_KEYS, ACT_HOLD, ACT_MEDIA, ACT_TEXT, ACT_PC, ACT_APP, ACT_SLEEP, ACT_MACRO, ACT_PLAYER, ACT_CLAUDE };
+enum ActType : uint8_t { ACT_NONE, ACT_KEYS, ACT_HOLD, ACT_MEDIA, ACT_TEXT, ACT_PC, ACT_APP, ACT_SLEEP, ACT_MACRO, ACT_PLAYER, ACT_CLAUDE, ACT_MARKETS };
 
 enum : uint8_t { M_CTRL = 1, M_SHIFT = 2, M_ALT = 4, M_GUI = 8 };
 

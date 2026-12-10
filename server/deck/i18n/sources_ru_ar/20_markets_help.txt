@@ -1,0 +1,192 @@
+# The Markets help center, its guided tour, the risk guide and the paper account (6.1)
+# en || ru || ar
+Markets: start here || Рынки: с чего начать || الأسواق: ابدأ من هنا
+Open Trading, find your way, first steps. || Откройте Trading, освойтесь, первые шаги. || افتح التداول، تعرّف على الواجهة، الخطوات الأولى.
+A chart window like a trading platform's, for any stock, index, currency or crypto, with a trading simulator: you trade with paper money, never real money. || Окно графика, как в торговой платформе, для любой акции, индекса, валюты или криптовалюты, с торговым симулятором: вы торгуете виртуальными деньгами, никогда настоящими. || نافذة رسم بياني مثل منصات التداول، لأي سهم أو مؤشر أو عملة أو عملة مشفرة، مع محاكي تداول: تتداول بأموال افتراضية، وليس بأموال حقيقية أبدًا.
+Markets is premium, like the Vault. It opens with a code from your deck, while the deck is online, and locks again after a while without use. || Рынки — премиум-функция, как Хранилище. Они открываются кодом с вашего деки, пока дека в сети, и снова блокируются после простоя. || الأسواق ميزة مميزة مثل الخزنة. تُفتح برمز من جهازك ما دام متصلًا، وتُقفل مجددًا بعد فترة دون استخدام.
+Open the Markets tab. || Откройте вкладку Рынки. || افتح تبويب الأسواق.
+Choose Code on the deck (type the 6 digits the deck shows) or Code on this PC (type the digits on the deck's keypad). || Выберите «Код на деке» (введите 6 цифр, которые показывает дека) или «Код на этом ПК» (введите цифры на клавиатуре деки). || اختر «الرمز على الجهاز» (اكتب الأرقام الستة التي يعرضها الجهاز) أو «الرمز على هذا الحاسوب» (اكتب الأرقام على لوحة مفاتيح الجهاز).
+The timer at the top right shows how long Trading stays open. Lock closes it now. || Таймер справа вверху показывает, сколько ещё Trading будет открыт. «Заблокировать» закрывает его сразу. || يُظهر المؤقت أعلى اليمين المدة المتبقية لبقاء التداول مفتوحًا. «قفل» يغلقه الآن.
+The window || Окно || النافذة
+On the left. Prices refresh every few seconds. Search to add a symbol, click one to chart it. || Слева. Цены обновляются каждые несколько секунд. Найдите символ, чтобы добавить его, нажмите на него, чтобы открыть график. || على اليسار. تتحدّث الأسعار كل بضع ثوانٍ. ابحث لإضافة رمز، وانقر على رمز لعرض رسمه البياني.
+The chart || График || الرسم البياني
+In the middle, with the timeframe, the chart type, the indicators and the tools above it. || Посередине, над ним таймфрейм, тип графика, индикаторы и инструменты. || في المنتصف، وفوقه الإطار الزمني ونوع الرسم والمؤشرات والأدوات.
+The signal || Сигнал || الإشارة
+On the right. A vote of eight classic indicators on the last bar. || Справа. Голосование восьми классических индикаторов по последнему бару. || على اليمين. تصويت ثمانية مؤشرات كلاسيكية على الشمعة الأخيرة.
+The order row || Строка ордера || سطر الأوامر
+Under the chart. Volume, stop loss, take profit, Sell and Buy. || Под графиком. Объём, стоп-лосс, тейк-профит, Продать и Купить. || تحت الرسم البياني. الحجم ووقف الخسارة وجني الأرباح وبيع وشراء.
+The terminal || Терминал || المحطة
+At the bottom. The account, the open trades, the history and the analysis. || Внизу. Счёт, открытые сделки, история и анализ. || في الأسفل. الحساب والصفقات المفتوحة والسجل والتحليل.
+Your first trade, step by step || Ваша первая сделка, шаг за шагом || صفقتك الأولى خطوة بخطوة
+Read How to trade with less risk below before the first trade. || Перед первой сделкой прочитайте ниже «Как торговать с меньшим риском». || اقرأ «كيف تتداول بمخاطرة أقل» أدناه قبل الصفقة الأولى.
+Pick a symbol, then look at a long timeframe (D1) to see the trend. || Выберите символ и посмотрите на длинный таймфрейм (D1), чтобы увидеть тренд. || اختر رمزًا، ثم انظر إلى إطار زمني طويل (D1) لترى الاتجاه.
+Set a stop loss, then press 1% risk: it fills the volume for you. || Установите стоп-лосс и нажмите «Риск 1%»: объём заполнится сам. || ضع وقف خسارة ثم اضغط «مخاطرة 1%»: سيملأ الحجم لك.
+Set a take profit at least twice as far as the stop loss. || Поставьте тейк-профит как минимум вдвое дальше стоп-лосса. || ضع جني الأرباح على بُعد ضعف وقف الخسارة على الأقل.
+Read the line under the order row (cost, risk, reward / risk), then press Buy or Sell. || Прочитайте строку под строкой ордера (стоимость, риск, прибыль / риск), затем нажмите Купить или Продать. || اقرأ السطر تحت سطر الأوامر (التكلفة، المخاطرة، العائد / المخاطرة)، ثم اضغط شراء أو بيع.
+Follow the trade in the terminal. It closes by itself at the stop loss or the take profit. || Следите за сделкой в терминале. Она закроется сама по стоп-лоссу или тейк-профиту. || تابع الصفقة في المحطة. تُغلق تلقائيًا عند وقف الخسارة أو جني الأرباح.
+Read the chart and the signal || Как читать график и сигнал || قراءة الرسم البياني والإشارة
+Candles, timeframes, indicators, the vote. || Свечи, таймфреймы, индикаторы, голосование. || الشموع، الأطر الزمنية، المؤشرات، التصويت.
+The signal describes what already happened. It does not know the future: use it as one clue, never as the only reason to trade. || Сигнал описывает то, что уже произошло. Он не знает будущего: используйте его как одну из подсказок, но никогда как единственную причину для сделки. || تصف الإشارة ما حدث بالفعل. إنها لا تعرف المستقبل: استخدمها كدليل واحد، وليس كسبب وحيد للتداول أبدًا.
+Each candle is one period: one minute on M1, one day on D1. The body goes from the open to the close, the thin lines reach the high and the low. || Каждая свеча — один период: минута на M1, день на D1. Тело идёт от открытия до закрытия, тонкие линии доходят до максимума и минимума. || كل شمعة فترة واحدة: دقيقة على M1، ويوم على D1. يمتد الجسم من الافتتاح إلى الإغلاق، وتصل الخطوط الرفيعة إلى الأعلى والأدنى.
+Green candle. || Зелёная свеча. || شمعة خضراء.
+The price closed higher than it opened. || Цена закрылась выше открытия. || أغلق السعر أعلى من افتتاحه.
+Red candle. || Красная свеча. || شمعة حمراء.
+The price closed lower than it opened. || Цена закрылась ниже открытия. || أغلق السعر أدنى من افتتاحه.
+Long wicks. || Длинные тени. || ظلال طويلة.
+The price went far and came back: buyers and sellers disagree. || Цена ушла далеко и вернулась: покупатели и продавцы не согласны. || ذهب السعر بعيدًا ثم عاد: المشترون والبائعون مختلفون.
+Hover over the chart to read the open, high, low and close of any candle. Scroll to zoom, drag to move back in time. || Наведите курсор на график, чтобы увидеть открытие, максимум, минимум и закрытие любой свечи. Прокрутка масштабирует, перетаскивание уводит назад во времени. || مرّر المؤشر فوق الرسم البياني لقراءة الافتتاح والأعلى والأدنى والإغلاق لأي شمعة. مرّر العجلة للتكبير، واسحب للعودة في الزمن.
+Timeframes || Таймфреймы || الأطر الزمنية
+From M1 (one minute) to MN (one month). Short timeframes show noise, long ones show the trend. Check a long timeframe first, then pick your moment on a short one. || От M1 (одна минута) до MN (один месяц). Короткие таймфреймы показывают шум, длинные — тренд. Сначала посмотрите длинный таймфрейм, затем выберите момент на коротком. || من M1 (دقيقة) إلى MN (شهر). الأطر القصيرة تُظهر الضجيج، والطويلة تُظهر الاتجاه. افحص إطارًا طويلًا أولًا، ثم اختر لحظتك على إطار قصير.
+Indicators || Индикаторы || المؤشرات
+Moving averages (SMA, EMA). || Скользящие средние (SMA, EMA). || المتوسطات المتحركة (SMA، EMA).
+The average price of the last bars. Price above a rising average: an uptrend. || Средняя цена последних баров. Цена выше растущей средней — восходящий тренд. || متوسط سعر الشموع الأخيرة. السعر فوق متوسط صاعد: اتجاه صاعد.
+Bollinger bands. || Полосы Боллинджера. || نطاقات بولينجر.
+A channel around the average. Wide bands: a nervous market. Narrow bands: a quiet one, often before a big move. || Канал вокруг средней. Широкие полосы — нервный рынок. Узкие — спокойный, часто перед сильным движением. || قناة حول المتوسط. نطاقات واسعة: سوق متوتر. نطاقات ضيقة: سوق هادئ، غالبًا قبل حركة كبيرة.
+Volume. || Объём. || الحجم.
+How much was traded. A move on high volume is more convincing. || Сколько было проторговано. Движение на высоком объёме убедительнее. || كم جرى تداوله. الحركة بحجم مرتفع أكثر إقناعًا.
+RSI. || RSI. || RSI.
+From 0 to 100. Over 70 the price rose fast (overbought), under 30 it fell fast (oversold). || От 0 до 100. Выше 70 цена росла быстро (перекупленность), ниже 30 быстро падала (перепроданность). || من 0 إلى 100. فوق 70 ارتفع السعر بسرعة (تشبع شرائي)، وتحت 30 هبط بسرعة (تشبع بيعي).
+MACD. || MACD. || MACD.
+Two averages and their gap. The line crossing above its signal line points up, below points down. || Две средние и разница между ними. Пересечение линии выше сигнальной указывает вверх, ниже — вниз. || متوسطان والفارق بينهما. عبور الخط فوق خط الإشارة يشير للصعود، وتحته يشير للهبوط.
+Eight classic indicators each vote buy, neutral or sell on the last bar. The needle shows the result: Strong buy, Buy, Neutral, Sell or Strong sell. The timeframe of the signal is the chart's. || Восемь классических индикаторов голосуют «покупать», «нейтрально» или «продавать» по последнему бару. Стрелка показывает итог: Активно покупать, Покупать, Нейтрально, Продавать или Активно продавать. Таймфрейм сигнала — как у графика. || تصوّت ثمانية مؤشرات كلاسيكية بالشراء أو الحياد أو البيع على الشمعة الأخيرة. يُظهر المؤشر النتيجة: شراء قوي، شراء، محايد، بيع، أو بيع قوي. الإطار الزمني للإشارة هو إطار الرسم البياني.
+Chart tools and replay || Инструменты графика и повтор || أدوات الرسم البياني والإعادة
+Select, compare, similar shapes, patterns, replay. || Выделение, сравнение, похожие формы, паттерны, повтор. || التحديد، المقارنة، الأشكال المشابهة، الأنماط، الإعادة.
+Replay is the best way to practise: pick a past day, hide the future, decide, then see what happened. || Повтор — лучший способ тренироваться: выберите прошлый день, скройте будущее, примите решение и посмотрите, что было. || الإعادة أفضل طريقة للتدرّب: اختر يومًا سابقًا، أخفِ المستقبل، قرّر، ثم انظر ماذا حدث.
+The tools are under the indicators. Choose one, then drag on the chart. || Инструменты находятся под индикаторами. Выберите один и проведите по графику. || الأدوات تحت المؤشرات. اختر واحدة، ثم اسحب على الرسم البياني.
+Select. || Выделение. || التحديد.
+Drag over a range to read its change, high, low, volume and volatility. || Проведите по диапазону, чтобы увидеть его изменение, максимум, минимум, объём и волатильность. || اسحب فوق نطاق لقراءة تغيّره وأعلاه وأدناه وحجمه وتقلّبه.
+Compare. || Сравнение. || المقارنة.
+Drag range A, then range B: the two are compared side by side. || Выделите диапазон A, затем диапазон B: они сравниваются бок о бок. || اسحب النطاق A ثم النطاق B: تُقارن الاثنتان جنبًا إلى جنب.
+Similar. || Похожие. || المشابهة.
+Drag over a shape: the history is searched for the most similar ones, and what happened after them. || Проведите по форме: в истории ищутся самые похожие и то, что было после них. || اسحب فوق شكل: يُبحث في السجل عن الأشكال الأكثر شبهًا وما حدث بعدها.
+Patterns. || Паттерны. || الأنماط.
+Marks the classic candle patterns on the chart (engulfing, hammer, doji…). || Отмечает на графике классические свечные паттерны (поглощение, молот, доджи…). || يضع علامات على أنماط الشموع الكلاسيكية في الرسم البياني (الابتلاع، المطرقة، الدوجي…).
+Replay. || Повтор. || الإعادة.
+Goes back in time and plays the history bar by bar. Trade during the replay to practise: those trades are practice, they do not change the balance. || Возвращается в прошлое и проигрывает историю бар за баром. Торгуйте во время повтора для практики: эти сделки учебные и не меняют баланс. || يعود في الزمن ويعيد تشغيل السجل شمعة بشمعة. تداول أثناء الإعادة للتدرّب: هذه الصفقات للتمرين ولا تغيّر الرصيد.
+The paper account || Виртуальный счёт || الحساب الافتراضي
+Balance, equity, margin, stop out, test money. || Баланс, средства, маржа, стоп-аут, тестовые деньги. || الرصيد، حقوق الملكية، الهامش، الإغلاق القسري، أموال الاختبار.
+Practise with the money you would really have. Trading 25 million teaches little if you will one day trade 2,000. || Тренируйтесь с той суммой, которая у вас реально была бы. Торговля 25 миллионами мало чему научит, если однажды вы будете торговать 2 000. || تدرّب بالمال الذي ستملكه فعلًا. تداول 25 مليونًا لا يعلّم الكثير إن كنت ستتداول يومًا بـ 2,000.
+Every trade uses one account in US dollars, kept by the manager: the panel and the deck trade the same money. Trades in other currencies are converted at the exchange rate. || Все сделки используют один счёт в долларах США, который ведёт менеджер: панель и дека торгуют одними деньгами. Сделки в других валютах пересчитываются по курсу. || كل صفقة تستخدم حسابًا واحدًا بالدولار الأمريكي يحفظه المدير: اللوحة والجهاز يتداولان بالمال نفسه. تُحوَّل الصفقات بعملات أخرى بسعر الصرف.
+Money put in plus the profit of closed trades || Внесённые деньги плюс прибыль закрытых сделок || المال المودَع زائد ربح الصفقات المغلقة
+The balance plus the open trades' profit now || Баланс плюс текущая прибыль открытых сделок || الرصيد زائد ربح الصفقات المفتوحة الآن
+Margin || Маржа || الهامش
+What the open trades hold (no leverage) || Сколько удерживают открытые сделки (без плеча) || ما تحجزه الصفقات المفتوحة (دون رافعة مالية)
+Free margin || Свободная маржа || الهامش الحر
+What a new trade can use || Сколько может использовать новая сделка || ما يمكن لصفقة جديدة استخدامه
+Margin level || Уровень маржи || مستوى الهامش
+There is no leverage: a trade holds its full value. 10 shares at 100 USD hold 1,000 USD of margin. An order bigger than the free margin is refused. || Плеча нет: сделка удерживает всю свою стоимость. 10 акций по 100 USD удерживают 1 000 USD маржи. Ордер больше свободной маржи отклоняется. || لا توجد رافعة مالية: الصفقة تحجز قيمتها كاملة. 10 أسهم بسعر 100 USD تحجز 1,000 USD من الهامش. يُرفض أي أمر أكبر من الهامش الحر.
+Test money || Тестовые деньги || أموال الاختبار
+The account starts with 10,000 USD. Admins can put more test money in with Deposit, next to the order row (10K, 1M or 25M, or any amount). Reset closes every trade and starts again with 10,000 USD. || Счёт начинается с 10 000 USD. Администраторы могут добавить тестовые деньги кнопкой «Пополнить» рядом со строкой ордера (10K, 1M или 25M или любая сумма). «Сбросить» закрывает все сделки и начинает заново с 10 000 USD. || يبدأ الحساب بـ 10,000 USD. يمكن للمسؤولين إضافة أموال اختبار عبر «إيداع» بجانب سطر الأوامر (10K أو 1M أو 25M أو أي مبلغ). «إعادة تعيين» تغلق كل الصفقات وتبدأ من جديد بـ 10,000 USD.
+Place and close a trade || Открыть и закрыть сделку || فتح صفقة وإغلاقها
+Buy, sell, stop loss, take profit, 1% risk. || Покупка, продажа, стоп-лосс, тейк-профит, риск 1%. || شراء، بيع، وقف الخسارة، جني الأرباح، مخاطرة 1%.
+Buy (a long trade) earns when the price rises. || Покупка (длинная сделка) зарабатывает, когда цена растёт. || الشراء (صفقة طويلة) يربح عندما يرتفع السعر.
+Sell (a short trade) earns when the price falls. || Продажа (короткая сделка) зарабатывает, когда цена падает. || البيع (صفقة قصيرة) يربح عندما ينخفض السعر.
+How many shares or units. || Сколько акций или единиц. || كم سهمًا أو وحدة.
+Stop loss (SL). || Стоп-лосс (SL). || وقف الخسارة (SL).
+The price where the trade closes by itself to limit the loss. Under the price for a buy, over it for a sell. || Цена, по которой сделка закроется сама, чтобы ограничить убыток. Ниже цены для покупки, выше — для продажи. || السعر الذي تُغلق عنده الصفقة تلقائيًا للحد من الخسارة. تحت السعر للشراء، وفوقه للبيع.
+Take profit (TP). || Тейк-профит (TP). || جني الأرباح (TP).
+The price where the trade closes by itself with the profit. Over the price for a buy, under it for a sell. || Цена, по которой сделка закроется сама с прибылью. Выше цены для покупки, ниже — для продажи. || السعر الذي تُغلق عنده الصفقة تلقائيًا بالربح. فوق السعر للشراء، وتحته للبيع.
+1% risk. || Риск 1%. || مخاطرة 1%.
+The volume that loses 1% of the equity if the stop loss is hit. Set the stop loss first. || Объём, который теряет 1% средств при срабатывании стоп-лосса. Сначала установите стоп-лосс. || الحجم الذي يخسر 1% من حقوق الملكية إذا ضُرب وقف الخسارة. ضع وقف الخسارة أولًا.
+The line under the order row checks the trade before you send it: its cost, the money at risk, the reward / risk, and a warning when the trade is bigger than the free margin, risks more than 2% of the equity, or has no stop loss. || Строка под строкой ордера проверяет сделку до отправки: стоимость, деньги под риском, прибыль / риск, и предупреждает, если сделка больше свободной маржи, рискует более чем 2% средств или не имеет стоп-лосса. || يتحقق السطر تحت سطر الأوامر من الصفقة قبل إرسالها: تكلفتها، والمال المعرّض للخطر، والعائد / المخاطرة، ويحذّر عندما تتجاوز الصفقة الهامش الحر أو تخاطر بأكثر من 2% من حقوق الملكية أو لا يوجد لها وقف خسارة.
+Close a trade in the terminal with its × button, or press Close all. The stop loss, the take profit and the stop out close trades by themselves, and a message tells you why. || Закройте сделку в терминале кнопкой × или нажмите «Закрыть все». Стоп-лосс, тейк-профит и стоп-аут закрывают сделки сами, а сообщение объясняет почему. || أغلق صفقة في المحطة بزر × الخاص بها، أو اضغط «أغلق الكل». وقف الخسارة وجني الأرباح والإغلاق القسري تغلق الصفقات تلقائيًا، وتخبرك رسالة بالسبب.
+Trade from the deck || Торговля с деки || التداول من الجهاز
+A stock's chart and paper trades on the NDeck. || График акции и виртуальные сделки на NDeck. || رسم سهم وصفقات افتراضية على NDeck.
+The deck trades only while an admin is signed in to the panel and the deck is online. Deck orders have no stop loss: keep them small, or trade from the panel with a stop loss. || Дека торгует, только пока администратор вошёл в панель и дека в сети. У ордеров с деки нет стоп-лосса: держите их небольшими или торгуйте из панели со стоп-лоссом. || لا يتداول الجهاز إلا حين يكون مسؤول مسجّلًا الدخول في اللوحة والجهاز متصلًا. أوامر الجهاز بلا وقف خسارة: اجعلها صغيرة، أو تداول من اللوحة مع وقف خسارة.
+The deck shows one of the stocks of the clock screen with its chart and your position, and can buy, sell and close. || Дека показывает одну из акций экрана часов с графиком и вашей позицией и может покупать, продавать и закрывать. || يعرض الجهاز أحد أسهم شاشة الساعة مع رسمه البياني ومركزك، ويمكنه الشراء والبيع والإغلاق.
+Choose up to three stocks in the Clock screen tab, then Sync to deck. || Выберите до трёх акций на вкладке «Экран часов», затем синхронизируйте с декой. || اختر حتى ثلاثة أسهم في تبويب شاشة الساعة، ثم زامن مع الجهاز.
+On the deck, tap a stock on the clock screen, or give a key the Markets action. || На деке нажмите на акцию на экране часов или назначьте клавише действие «Рынки». || على الجهاز، المس سهمًا في شاشة الساعة، أو امنح مفتاحًا إجراء الأسواق.
+Tap a stock at the top to switch. The chip next to the price changes the timeframe (M5, H1, D1), the next one switches candles and a line. || Нажмите на акцию вверху, чтобы переключиться. Чип рядом с ценой меняет таймфрейм (M5, H1, D1), следующий переключает свечи и линию. || المس سهمًا في الأعلى للتبديل. الشريحة بجانب السعر تغيّر الإطار الزمني (M5، H1، D1)، والتالية تبدّل بين الشموع والخط.
+IN / OUT. || IN / OUT. || IN / OUT.
+IN: you hold a position in this stock, with its volume, entry price and profit. OUT: no position, the equity is shown. || IN: у вас есть позиция по этой акции, с объёмом, ценой входа и прибылью. OUT: позиции нет, показаны средства. || IN: لديك مركز في هذا السهم، مع حجمه وسعر الدخول والربح. OUT: لا مركز، وتُعرض حقوق الملكية.
+The dashed line. || Пунктирная линия. || الخط المتقطع.
+Your entry price on the chart. || Ваша цена входа на графике. || سعر دخولك على الرسم البياني.
+− VOL +. || − VOL +. || − VOL +.
+The volume of the next order. || Объём следующего ордера. || حجم الأمر التالي.
+SELL, BUY, CLOSE. || SELL, BUY, CLOSE. || SELL، BUY، CLOSE.
+Tap twice within 3 seconds: the first tap shows OK?, the second sends the order. || Нажмите дважды в течение 3 секунд: первое нажатие показывает OK?, второе отправляет ордер. || المس مرتين خلال 3 ثوانٍ: اللمسة الأولى تعرض OK?، والثانية ترسل الأمر.
+How to trade with less risk || Как торговать с меньшим риском || كيف تتداول بمخاطرة أقل
+Position size, stop loss, a checklist. || Размер позиции, стоп-лосс, чек-лист. || حجم المركز، وقف الخسارة، قائمة تحقق.
+Leverage (borrowed money) multiplies the losses as much as the profits. This simulator has none, and many real accounts do. || Кредитное плечо (заёмные деньги) умножает убытки так же, как прибыль. В этом симуляторе его нет, а во многих реальных счетах есть. || الرافعة المالية (المال المقترض) تضاعف الخسائر بقدر ما تضاعف الأرباح. هذا المحاكي لا يملكها، وكثير من الحسابات الحقيقية تملكها.
+Nobody can avoid losing trades. The goal is to keep every loss small, so the winners can pay for them and you stay in the game. || Никто не может избежать убыточных сделок. Цель — держать каждый убыток небольшим, чтобы прибыльные сделки его покрывали, а вы оставались в игре. || لا أحد يستطيع تجنّب الصفقات الخاسرة. الهدف إبقاء كل خسارة صغيرة، كي تعوّضها الصفقات الرابحة وتبقى في اللعبة.
+The rules || Правила || القواعد
+Risk at most 1% of the equity per trade. || Рискуйте не более чем 1% средств на сделку. || لا تخاطر بأكثر من 1% من حقوق الملكية في كل صفقة.
+Ten losses in a row then cost about 10%, not the account. The 1% risk button does the maths. || Тогда десять убытков подряд стоят около 10%, а не всего счёта. Кнопка «Риск 1%» считает за вас. || عندها تكلّف عشر خسائر متتالية نحو 10%، لا الحساب كله. زر «مخاطرة 1%» يحسب ذلك لك.
+Always set a stop loss before you enter. || Всегда ставьте стоп-лосс до входа. || ضع دائمًا وقف خسارة قبل الدخول.
+Decide where you are wrong while you are calm, and never move it further away. || Решите, где вы неправы, пока спокойны, и никогда не отодвигайте его дальше. || قرّر أين تكون مخطئًا وأنت هادئ، ولا تبعده أبدًا.
+Aim for a reward at least twice the risk. || Стремитесь к прибыли минимум вдвое больше риска. || استهدف عائدًا لا يقل عن ضعف المخاطرة.
+With a reward / risk of 2, you stay ahead even if only 4 trades in 10 win. || При соотношении прибыль / риск 2 вы в плюсе, даже если выигрывают только 4 сделки из 10. || بعائد / مخاطرة يساوي 2، تبقى رابحًا حتى لو ربحت 4 صفقات فقط من 10.
+Trade with the trend. || Торгуйте по тренду. || تداول مع الاتجاه.
+Check D1 first. Buy in an uptrend, sell in a downtrend, stay out when it is unclear. || Сначала смотрите D1. Покупайте в восходящем тренде, продавайте в нисходящем, оставайтесь в стороне, когда неясно. || افحص D1 أولًا. اشترِ في الاتجاه الصاعد، وبِع في الهابط، وابقَ خارج السوق حين لا يكون واضحًا.
+Wait for your setup. || Дождитесь своего сетапа. || انتظر إعدادك.
+No trade is also a decision. Few good trades beat many hurried ones. || Отказ от сделки — тоже решение. Несколько хороших сделок лучше множества поспешных. || عدم التداول قرار أيضًا. صفقات جيدة قليلة أفضل من صفقات متعجّلة كثيرة.
+Do not put everything in one place. || Не кладите всё в одно место. || لا تضع كل شيء في مكان واحد.
+Keep the total risk of the open trades under about 5%, and do not hold many trades that move together. || Держите общий риск открытых сделок ниже примерно 5% и не держите много сделок, которые движутся вместе. || أبقِ المخاطرة الإجمالية للصفقات المفتوحة تحت 5% تقريبًا، ولا تحتفظ بصفقات كثيرة تتحرك معًا.
+Watch for news and gaps. || Следите за новостями и гэпами. || انتبه للأخبار والفجوات السعرية.
+Results and central bank days can jump over a stop loss. Trade smaller around them. || Дни отчётов и решений центробанков могут перепрыгнуть через стоп-лосс. Торгуйте меньшим объёмом рядом с ними. || أيام النتائج والبنوك المركزية قد تقفز فوق وقف الخسارة. تداول بحجم أصغر حولها.
+Keep a journal. || Ведите дневник. || احتفظ بسجل.
+Why you entered, where the stop was, what happened. The history and the analysis in the terminal help. || Почему вы вошли, где был стоп, что произошло. Помогают история и анализ в терминале. || لماذا دخلت، وأين كان الوقف، وماذا حدث. يساعدك السجل والتحليل في المحطة.
+Never try to win back a loss at once. || Никогда не пытайтесь отыграть убыток сразу. || لا تحاول أبدًا استعادة خسارة دفعة واحدة.
+After two or three losses in a row, stop for the day. || После двух-трёх убытков подряд остановитесь на сегодня. || بعد خسارتين أو ثلاث متتالية، توقّف لهذا اليوم.
+Example || Пример || مثال
+Equity 10,000 USD, so 1% is 100 USD. You buy at 50 USD with the stop loss at 48 USD: 2 USD of risk per share, so 50 shares. The trade costs 2,500 USD, and if the stop loss is hit you lose 100 USD. The take profit at 54 USD gives a reward / risk of 2. || Средства 10 000 USD, значит 1% — это 100 USD. Вы покупаете по 50 USD со стоп-лоссом на 48 USD: 2 USD риска на акцию, значит 50 акций. Сделка стоит 2 500 USD, и при срабатывании стоп-лосса вы теряете 100 USD. Тейк-профит на 54 USD даёт прибыль / риск 2. || حقوق الملكية 10,000 USD، إذن 1% تساوي 100 USD. تشتري بسعر 50 USD مع وقف الخسارة عند 48 USD: مخاطرة 2 USD لكل سهم، إذن 50 سهمًا. تكلّف الصفقة 2,500 USD، وإذا ضُرب وقف الخسارة تخسر 100 USD. جني الأرباح عند 54 USD يعطي عائدًا / مخاطرة يساوي 2.
+Before every trade || Перед каждой сделкой || قبل كل صفقة
+The trend on D1 agrees with my trade. || Тренд на D1 совпадает с моей сделкой. || الاتجاه على D1 يوافق صفقتي.
+I know why I enter, in one sentence. || Я знаю, почему вхожу, в одном предложении. || أعرف لماذا أدخل، في جملة واحدة.
+The stop loss is set, where the idea is wrong. || Стоп-лосс стоит там, где идея оказывается неверной. || وقف الخسارة موضوع حيث تصبح الفكرة خاطئة.
+The risk is 1% of the equity or less. || Риск — 1% средств или меньше. || المخاطرة 1% من حقوق الملكية أو أقل.
+The take profit is at least twice as far as the stop loss. || Тейк-профит минимум вдвое дальше стоп-лосса. || جني الأرباح على بُعد ضعف وقف الخسارة على الأقل.
+No big news is due before the trade should end. || До конца сделки не ожидается важных новостей. || لا أخبار كبيرة متوقعة قبل نهاية الصفقة.
+Practise first || Сначала тренируйтесь || تدرّب أولًا
+Use Replay on past days and the paper account for weeks before you think about real money. Real money feels different: start small if you ever do. || Используйте повтор прошлых дней и виртуальный счёт неделями, прежде чем думать о настоящих деньгах. С настоящими деньгами всё ощущается иначе: если когда-нибудь начнёте, начните с малого. || استخدم الإعادة على أيام سابقة والحساب الافتراضي لأسابيع قبل التفكير في المال الحقيقي. المال الحقيقي شعوره مختلف: ابدأ صغيرًا إن فعلت يومًا.
+This guide teaches risk control with paper money. It is not financial advice. || Это руководство учит контролю риска на виртуальных деньгах. Это не финансовая рекомендация. || يعلّم هذا الدليل التحكم في المخاطرة بأموال افتراضية. وهو ليس نصيحة مالية.
+Charts, live prices, signals and a trading simulator with paper money. Trading opens with a code from your deck and locks again after a while without use. || Графики, цены в реальном времени, сигналы и торговый симулятор на виртуальных деньгах. Trading открывается кодом с вашей деки и снова блокируется после простоя. || رسوم بيانية وأسعار مباشرة وإشارات ومحاكي تداول بأموال افتراضية. يُفتح التداول برمز من جهازك ويُقفل مجددًا بعد فترة دون استخدام.
+Prices refresh every few seconds. Search to add a symbol, click one to chart it. || Цены обновляются каждые несколько секунд. Найдите символ, чтобы добавить его, нажмите на него, чтобы открыть график. || تتحدّث الأسعار كل بضع ثوانٍ. ابحث لإضافة رمز، وانقر على رمز لعرض رسمه البياني.
+One candle per minute (M1) up to one per month (MN). Check a long timeframe first to see the trend. || От одной свечи в минуту (M1) до одной в месяц (MN). Сначала посмотрите длинный таймфрейм, чтобы увидеть тренд. || من شمعة في الدقيقة (M1) إلى شمعة في الشهر (MN). افحص إطارًا طويلًا أولًا لترى الاتجاه.
+Moving averages, Bollinger bands, volume, RSI and MACD. Each one is explained in the help center. || Скользящие средние, полосы Боллинджера, объём, RSI и MACD. Каждый объяснён в справочном центре. || المتوسطات المتحركة ونطاقات بولينجر والحجم وRSI وMACD. كل منها مشروح في مركز المساعدة.
+Select a range, compare two, find similar shapes, mark candle patterns, or replay the history bar by bar to practise. || Выделите диапазон, сравните два, найдите похожие формы, отметьте свечные паттерны или проиграйте историю бар за баром для практики. || حدّد نطاقًا، قارن بين اثنين، اعثر على أشكال مشابهة، ضع علامات على أنماط الشموع، أو أعد تشغيل السجل شمعة بشمعة للتدرّب.
+Hover to read a candle, scroll to zoom, drag to go back in time. Your trades show as markers and lines. || Наведите курсор, чтобы прочитать свечу, прокрутите для масштаба, перетащите, чтобы вернуться в прошлое. Ваши сделки показаны метками и линиями. || مرّر المؤشر لقراءة شمعة، ومرّر العجلة للتكبير، واسحب للعودة في الزمن. تظهر صفقاتك كعلامات وخطوط.
+Eight classic indicators vote on the last bar. A clue, not a forecast. || Восемь классических индикаторов голосуют по последнему бару. Подсказка, а не прогноз. || تصوّت ثمانية مؤشرات كلاسيكية على الشمعة الأخيرة. دليل، لا توقّع.
+Place a trade || Открыть сделку || افتح صفقة
+Set the stop loss first, press 1% risk for the volume, add a take profit, read the risk line, then Buy or Sell. || Сначала поставьте стоп-лосс, нажмите «Риск 1%» для объёма, добавьте тейк-профит, прочитайте строку риска, затем Купить или Продать. || ضع وقف الخسارة أولًا، اضغط «مخاطرة 1%» للحجم، أضف جني الأرباح، اقرأ سطر المخاطرة، ثم شراء أو بيع.
+Your paper account || Ваш виртуальный счёт || حسابك الافتراضي
+Balance, equity, margin, free margin and margin level, in USD. The panel and the deck trade the same account. || Баланс, средства, маржа, свободная маржа и уровень маржи в USD. Панель и дека торгуют на одном счёте. || الرصيد وحقوق الملكية والهامش والهامش الحر ومستوى الهامش، بالدولار. اللوحة والجهاز يتداولان على الحساب نفسه.
+Open trades with their profit now, the history and the analysis. Close a trade here, or all of them. || Открытые сделки с текущей прибылью, история и анализ. Закройте здесь одну сделку или все. || الصفقات المفتوحة بربحها الحالي، والسجل والتحليل. أغلق صفقة هنا، أو جميعها.
+Learn before you trade || Учитесь, прежде чем торговать || تعلّم قبل أن تتداول
+The guide explains every number and how to keep the risk small. Read How to trade with less risk before the first trade. || Руководство объясняет каждое число и как держать риск небольшим. Перед первой сделкой прочитайте «Как торговать с меньшим риском». || يشرح الدليل كل رقم وكيف تبقي المخاطرة صغيرة. اقرأ «كيف تتداول بمخاطرة أقل» قبل الصفقة الأولى.
+Guide || Руководство || الدليل
+Take the Markets tour || Тур по Рынкам || جولة في الأسواق
+Markets & trading || Рынки и торговля || الأسواق والتداول
+Stop out || Стоп-аут || الإغلاق القسري
+Closed {1} USD || Закрыто {1} USD || أُغلقت {1} USD
+Every trade was closed: {1} USD || Все сделки закрыты: {1} USD || أُغلقت كل الصفقات: {1} USD
+Deposited {1} USD of test money || Внесено {1} USD тестовых денег || أُودع {1} USD من أموال الاختبار
+Replay result: {1} (practice, the balance does not change) || Результат повтора: {1} (практика, баланс не меняется) || نتيجة الإعادة: {1} (تمرين، الرصيد لا يتغير)
+Deposit || Пополнить || إيداع
+Test money (USD) || Тестовые деньги (USD) || أموال الاختبار (USD)
+Amount || Сумма || المبلغ
+1% risk || Риск 1% || مخاطرة 1%
+Cost || Стоимость || التكلفة
+Risk || Риск || المخاطرة
+Reward / risk || Прибыль / риск || العائد / المخاطرة
+More than the free margin || Больше свободной маржи || أكثر من الهامش الحر
+Over 2% of the equity on one trade || Более 2% средств в одной сделке || أكثر من 2% من حقوق الملكية في صفقة واحدة
+No stop loss: the risk has no limit || Нет стоп-лосса: риск ничем не ограничен || لا وقف خسارة: المخاطرة بلا حدود
+Set a stop loss first: the volume comes from the distance to it || Сначала установите стоп-лосс: объём считается от расстояния до него || ضع وقف خسارة أولًا: الحجم يُحسب من المسافة إليه
+Deck || Дека || الجهاز
+Equity / margin: under {1}% the worst trade is closed (stop out) || Средства / маржа: ниже {1}% закрывается худшая сделка (стоп-аут) || حقوق الملكية / الهامش: تحت {1}% تُغلق أسوأ صفقة (إغلاق قسري)
+The replay's trades: practice, not in the balance || Сделки повтора: практика, не входят в баланс || صفقات الإعادة: تمرين، خارج الرصيد
+{1}: no price right now, try again || {1}: сейчас нет цены, попробуйте ещё раз || {1}: لا يوجد سعر الآن، حاول مجددًا
+Not enough free margin: this order needs {1} USD, {2} USD is free || Недостаточно свободной маржи: этому ордеру нужно {1} USD, свободно {2} USD || هامش حر غير كافٍ: يحتاج هذا الأمر {1} USD، والمتاح {2} USD
+Markets: a stock's chart and paper trades on the deck || Рынки: график акции и виртуальные сделки на деке || الأسواق: رسم سهم وصفقات افتراضية على الجهاز
+The account starts again with 10,000 USD || Счёт начинается заново с 10 000 USD || يبدأ الحساب من جديد بـ 10,000 USD
+Enter an amount || Введите сумму || أدخل مبلغًا
+Put test money into the paper account (admins) || Добавить тестовые деньги на виртуальный счёт (администраторы) || أضف أموال اختبار إلى الحساب الافتراضي (المسؤولون)
+Closed trades with a profit || Закрытые сделки с прибылью || الصفقات المغلقة بربح
+The open trades' profit now || Текущая прибыль открытых сделок || ربح الصفقات المفتوحة الآن
+No exchange rate for {1} || Нет курса обмена для {1} || لا يوجد سعر صرف لـ {1}
+{1} must be a number || {1} должно быть числом || يجب أن يكون {1} رقمًا
+Choose a symbol || Выберите символ || اختر رمزًا
+At most {1} open trades || Не более {1} открытых сделок || {1} صفقة مفتوحة كحد أقصى
+No such open trade || Нет такой открытой сделки || لا توجد صفقة مفتوحة كهذه
+Deposit between 0.01 and {1} USD || Пополнение от 0,01 до {1} USD || الإيداع بين 0.01 و{1} USD

@@ -152,6 +152,35 @@ class DeviceViewSet(viewsets.ModelViewSet):
         """Open the Claude Code usage view on the deck now."""
         return _board_call(BoardClient(self.get_object()).show_claude, request=request, action="claude")
 
+    @action(detail=True, methods=["post"], url_path="show-markets")
+    def show_markets(self, request, pk=None):
+        """Open the Markets view on the deck: mode watch (the chart alone) or trade, i = which stock (admins)."""
+        from .vault_views import _who                # DRF has no authentication: the user is in the session
+        if not vault.is_admin(_who(request)[0]):
+            return Response({"error": "Trading is for admins"}, status=403)
+        mode = request.data.get("mode", "trade")
+        if mode not in ("watch", "trade"):
+            return Response({"error": "mode must be watch or trade"}, status=400)
+        i = request.data.get("i")
+        try:
+            i = None if i in (None, "") else max(0, min(2, int(i)))
+        except (TypeError, ValueError):
+            return Response({"error": "i must be 0, 1 or 2"}, status=400)
+        return _board_call(BoardClient(self.get_object()).show_markets, mode, i, request=request, action="markets")
+
+    @action(detail=True, methods=["post"], url_path="sd-format")
+    def sd_format(self, request, pk=None):
+        """Erase the deck's microSD card and make it FAT32 with an NDECK folder (admins; every file is lost)."""
+        from .vault_views import _who                # DRF has no authentication: the user is in the session
+        if not vault.is_admin(_who(request)[0]):
+            return Response({"error": "Only an admin can format the SD card"}, status=403)
+        return _board_call(BoardClient(self.get_object()).sd_format, request=request, action="sd-format")
+
+    @action(detail=True, methods=["post"], url_path="sd-scan")
+    def sd_scan(self, request, pk=None):
+        """Ask the deck to look for its microSD card now."""
+        return _board_call(BoardClient(self.get_object()).sd_scan, request=request, action="sd-scan")
+
     @action(detail=True, methods=["post"], url_path="show-player")
     def show_player(self, request, pk=None):
         """Open the audio player on the deck now."""

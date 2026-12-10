@@ -512,6 +512,10 @@
   .mkt-inds button { border: 1px solid var(--line); border-radius: 20px; padding: 2px 9px; font-size: 11px; }
   .mkt-inds button.on { border-color: var(--acc); color: #fff; background: rgba(68,214,44,.12); }
   .mkt-chart-wrap { position: relative; flex: 1; min-height: 0; margin: 0 6px 6px; border-radius: 8px; overflow: hidden; }
+  /* Watch: the live candles alone (no indicators, tools, signal or trading) */
+  .mkt.mkt-watching { grid-template-columns: 250px minmax(0, 1fr); }
+  .mkt-watching .mkt-inds, .mkt-watching .mkt-tools, .mkt-watching .mkt-term, .mkt-watching .mkt-side, .mkt-watching #mktType { display: none !important; }
+  .mkt-mode button.on { background: var(--acc); color: #000; }
   .mkt-chart { position: absolute; inset: 0; }
   .mkt-ohlc { position: absolute; left: 8px; top: 6px; z-index: 3; font-size: 11px; color: #8b8b93; pointer-events: none; font-variant-numeric: tabular-nums; }
   .mkt-ohlc b { color: #d6d6dc; margin-right: 6px; } .mkt-ohlc span { color: #d6d6dc; margin-right: 6px; }
@@ -551,7 +555,7 @@
   @keyframes mktRing { from { transform: scale(1); opacity: .7; } to { transform: scale(3.2); opacity: 0; } }
   .mkt-loading { position: absolute; right: 70px; top: 6px; z-index: 4; font-size: 11px; color: #d6d6dc; background: rgba(38,38,43,.9); border-radius: 10px; padding: 2px 9px; }
   .mkt-loading[hidden] { display: none; }
-  .mkt-term { height: 210px; flex: none; display: flex; flex-direction: column; border-top: 1px solid var(--line); margin: 0 6px 6px; }
+  .mkt-term { height: 240px; flex: none; display: flex; flex-direction: column; border-top: 1px solid var(--line); margin: 0 6px 6px; }
   .mkt-tabs { display: flex; align-items: center; gap: 2px; padding: 4px 2px; flex-wrap: wrap; }
   .mkt-tabs [data-term] { background: none; border: 0; border-bottom: 2px solid transparent; color: #8b8b93; font-size: 12px; font-weight: 700; padding: 3px 10px; }
   .mkt-tabs [data-term].on { color: #fff; border-color: var(--acc); }
@@ -565,6 +569,11 @@
   .mkt-pos th, .mkt-stats th { color: #8b8b93; font-weight: 600; padding: 3px 6px; border-bottom: 1px solid var(--line); position: sticky; top: 0; background: var(--bg2); }
   .mkt-pos td, .mkt-stats td { padding: 3px 6px; border-bottom: 1px solid #1c1c20; white-space: nowrap; }
   .mkt-x.on { visibility: visible; }
+  .mkt-risk { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 11px; color: #8b8b93; padding: 0 4px 6px; } .mkt-risk b { color: #d6d6dc; }
+  .mkt-risk b.down { color: #ef5350; } .mkt-risk b.up { color: #26c281; }
+  .mkt-dep { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 12px; color: #8b8b93; padding: 4px 4px 8px; }
+  .mkt-dep[hidden] { display: none; }
+  .mkt-dep input { width: 130px; background: var(--bg3); border: 1px solid var(--line); border-radius: 6px; color: #e6e6ea; padding: 2px 6px; font-size: 12px; }
   .mkt-tag { font-size: 10px; font-weight: 700; color: #8bb8ff; background: rgba(78,161,255,.14); border-radius: 4px; padding: 0 5px; margin-left: 4px; }
   .mkt-ana-h { display: flex; align-items: center; gap: 12px; font-size: 12px; padding: 4px 6px; color: #8b8b93; } .mkt-ana-h b { color: #e6e6ea; }
   .mkt-ana-h .btn { margin-left: auto; }
@@ -593,6 +602,16 @@
   .help-home { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
   .help-card { background: var(--bg2); border: 1px solid var(--line); border-radius: 10px; padding: 12px; text-align: left; color: inherit; }
   .help-card:hover { border-color: var(--acc); }
+  .sd-box { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-radius: 10px; background: var(--bg2); }
+  .sd-box .sd-ic { font-size: 26px; color: #6b6b6b; } .sd-box.on .sd-ic { color: #ff9800; }
+  .sd-meter i { background: #ff9800 !important; }
+  .help-group { font-size: 11px; text-transform: uppercase; letter-spacing: .1em; color: #8b8b93; padding: 10px 12px 4px; }
+  .help-group-h { margin: 18px 0 8px; font-size: 15px; }
+  .help-group-h i { color: var(--acc); }
+  .help-terms { display: grid; grid-template-columns: max-content 1fr; gap: 6px 14px; margin: 12px 0; }
+  .help-terms dt { font-weight: 600; } .help-terms dd { margin: 0; }
+  .help-check { list-style: none; padding-left: 0; }
+  .help-check li::before { content: '\2610'; margin-right: 8px; color: var(--acc); }
   .help-card i { font-size: 22px; color: var(--acc); }
   .help-card b { display: block; margin: 6px 0 2px; }
   .help-card span { font-size: 12.5px; color: var(--bs-secondary-color); }
@@ -1333,7 +1352,20 @@
   <div class="d-flex align-items-center mb-2 gap-2 flex-wrap">
     <div><h5 class="mb-0 text-uppercase" style="letter-spacing:.12em">Markets <span class="vault-premium">PREMIUM</span></h5>
       <div class="muted">Charts, live prices, signals and a trading simulator. It opens with a code shown on your deck.</div></div>
-    <div class="ms-auto d-flex align-items-center gap-2 d-none" id="tradeOpenBar">
+    <div class="ms-auto btn-group" role="group" aria-label="Show Markets on the deck">
+      <button class="btn btn-ghost" data-deck-mkt="watch" title="The deck shows the chart alone: nothing to trade"><i class="bi bi-eye me-1"></i>Watch on deck</button>
+      <button class="btn btn-ghost" data-deck-mkt="trade" title="The deck shows the chart, your position and Buy / Sell"><i class="bi bi-graph-up-arrow me-1"></i>Trade on deck</button>
+    </div>
+    <div class="dropdown">
+      <button class="btn btn-ghost dropdown-toggle" id="mktHelpBtn" data-bs-toggle="dropdown" aria-expanded="false"><i class="bi bi-mortarboard me-1"></i>Guide</button>
+      <ul class="dropdown-menu dropdown-menu-end">
+        <li><button class="dropdown-item" data-mkt-help="tour"><i class="bi bi-cursor me-2"></i>Take the Markets tour</button></li>
+        <li><button class="dropdown-item" data-mkt-help="markets"><i class="bi bi-graph-up-arrow me-2"></i>Markets: start here</button></li>
+        <li><button class="dropdown-item" data-mkt-help="mkt-risk"><i class="bi bi-shield-check me-2"></i>How to trade with less risk</button></li>
+        <li><button class="dropdown-item" data-mkt-help="mkt-account"><i class="bi bi-wallet2 me-2"></i>The paper account</button></li>
+      </ul>
+    </div>
+    <div class="d-flex align-items-center gap-2 d-none" id="tradeOpenBar">
       <span class="muted small" id="tradeTimer"></span>
       <button class="btn btn-ghost" id="tradeLockBtn" title="Close Trading now"><i class="bi bi-lock me-1"></i>Lock</button>
     </div>
@@ -2594,6 +2626,7 @@ const ACTION_UI = {
   sleep: ['bi-moon-stars', 'Clock screen', 'Clock, weather and stocks'],
   player: ['bi-music-player', 'Audio player', "What's playing on the PC"],
   claude: ['bi-asterisk', 'Claude Code', 'Usage view on the deck'],
+  markets: ['bi-graph-up-arrow', 'Markets', 'Stock chart on the deck'],
   pc:    ['bi-usb-symbol', 'PC companion', 'USB serial script only'],
   none:  ['bi-slash-circle', 'Label only', 'Does nothing'],
 };
@@ -2601,6 +2634,7 @@ const ACTION_INFO = {
   sleep: 'Shows the clock, weather and stocks screen on the deck. Tap the deck to come back.',
   player: 'Opens the audio player on the deck: cover, song, artist and album of what plays on the PC (Spotify, Deezer, Apple Music, a browser…), with play / pause, next, previous and volume. Tap "< Deck" to come back.',
   claude: 'Opens the Claude Code view on the deck: tokens today, this week and this month with the change, gauges counting down to the 5-hour, daily and weekly resets, your plan and the model in use. Tap "< NDeck" to come back.',
+  markets: 'Opens the Markets view on the deck: one of the three stocks of the clock screen as live candles, with the M1 to MN ranges. In Trade mode it also shows your position with Buy and Sell; in Watch mode only the chart. Tap "<" to come back. Only an admin can trade.',
   pc: 'Only reports the press over USB serial (for the optional PC companion script).',
   none: 'Just a label: nothing happens when it is touched.',
 };
@@ -2626,6 +2660,7 @@ function setAction(a) {
   const f = $('#edForm');
   if (a === 'player' && !f.label.value) { f.label.value = 'Music'; if (!f.icon_name.value) f.icon_name.value = 'queue_music'; }
   if (a === 'claude' && !f.label.value) { f.label.value = 'Claude'; if (!f.icon_name.value) f.icon_name.value = 'auto_awesome'; }
+  if (a === 'markets' && !f.label.value) { f.label.value = 'Markets'; if (!f.icon_name.value) f.icon_name.value = 'show_chart'; }
   iconSuggestSoon();
 }
 function currentButton() { return btnAt(selPos); }
@@ -2842,6 +2877,42 @@ function statCard(icon, title, lines, pct) {
   return `<div class="col-sm-4"><div class="p-3 rounded-3 h-100" style="background:var(--bg2)"><div class="form-label"><i class="bi ${icon} me-1"></i>${title}</div>
     <div class="small">${lines.join('<br>')}</div>${pct !== undefined ? `<div class="meter"><i style="width:${pct}%"></i></div>` : ''}</div></div>`;
 }
+// the deck's microSD (TF) card: orange like its tile in the deck's bar
+function sdBlock(sd) {
+  if (!sd) return '';                                  // older firmware: no card reader support
+  const busy = sd.job === 'queued' || sd.job === 'formatting';
+  const pct = sd.total ? Math.round(sd.used * 100 / sd.total) : 0;
+  const what = busy ? 'Formatting… every file on the card is erased'
+    : !sd.present ? 'No card in the slot'
+    : !sd.formatted ? `${esc(sd.type)} card, ${fmtB(sd.size)}: not formatted`
+    : `${esc(sd.type)} · ${esc(sd.fs)} · ${fmtB(sd.used)} used of ${fmtB(sd.total)}` + (sd.ndeck ? ' · NDeck' : '');
+  return `<div class="sd-box mt-2 ${sd.present ? 'on' : ''}"><i class="bi bi-sd-card-fill sd-ic"></i>
+    <div class="flex-grow-1"><div class="form-label mb-0">SD card</div><div class="small">${what}</div>
+      ${sd.present && sd.formatted && !busy ? `<div class="meter sd-meter"><i style="width:${pct}%"></i></div>` : ''}
+      ${sd.job === 'failed' ? `<div class="small text-danger">Format failed: ${esc(sd.error)}</div>` : ''}</div>
+    <button class="btn btn-sm btn-ghost" data-sd="scan" ${busy ? 'disabled' : ''}><i class="bi bi-arrow-repeat me-1"></i>Check</button>
+    ${sd.present ? `<button class="btn btn-sm btn-ghost" data-sd="format" ${busy ? 'disabled' : ''}><i class="bi bi-eraser me-1"></i>Format</button>` : ''}</div>`;
+}
+$('#statusBody').addEventListener('click', async e => {
+  const b = e.target.closest('[data-sd]'); if (!b || !device) return;
+  if (b.dataset.sd === 'format' && !(await ask('Format the SD card? Every file on it is erased. The deck makes it FAT32 (FAT16 on small cards) with an NDECK folder.', {ok: 'Format', danger: true}))) return;
+  b.disabled = true;
+  try {
+    await api(`/api/devices/${device.id}/sd-${b.dataset.sd}/`, {method: 'POST'});
+    if (b.dataset.sd === 'format') {
+      toast('Formatting the SD card…');
+      for (let k = 0; k < 60; k++) {                    // the deck formats in the background: follow it
+        await new Promise(r => setTimeout(r, 2000));
+        const st = await api(`/api/devices/${device.id}/status/`);
+        renderStatus(st);
+        if (st.sd && (st.sd.job === 'formatted' || st.sd.job === 'failed')) {
+          toast(st.sd.job === 'formatted' ? `SD card formatted (${st.sd.fs})` : 'Format failed: ' + st.sd.error, st.sd.job === 'failed');
+          break;
+        }
+      }
+    } else refreshStatus(true);
+  } catch (err) { toast(err.message, true); b.disabled = false; }
+});
 function setDot(el, on) { el.classList.toggle('on', !!on); el.classList.toggle('off', on === false); }
 function renderStatus(s, seen) {
   if (!s) return;
@@ -2857,7 +2928,7 @@ function renderStatus(s, seen) {
     statCard('bi-memory', 'Memory', [`${memPct}% used`, `${fmtB(s.memory.heap_free)} free of ${fmtB(s.memory.heap_total)}`], memPct) +
     statCard('bi-device-ssd', 'Storage', [`app ${fmtB(s.storage.app_used)} / ${fmtB(s.storage.app_total)}`,
                                            `icons + config ${fmtB(s.storage.fs_used)} / ${fmtB(s.storage.fs_total)}`], fsPct) +
-    `</div><div class="d-flex flex-wrap gap-4 mt-3 small">
+    `</div>` + sdBlock(s.sd) + `<div class="d-flex flex-wrap gap-4 mt-3 small">
       <span><span class="dot ${w.connected ? 'on' : 'off'}"></span>WiFi: ${w.connected ? `${esc(w.ssid)} · ${w.ip} · ${w.rssi} dBm` : 'not connected'}</span>
       <span><span class="dot ${s.bluetooth.connected ? 'on' : 'off'}"></span>Bluetooth: ${s.bluetooth.connected ? 'connected' : 'not connected'}${s.bluetooth.paired != null ? ` · ${s.bluetooth.paired} paired PC${s.bluetooth.paired === 1 ? '' : 's'}` : ''}</span>
       <span><span class="fw-badge me-1 ${meta && meta.firmware_latest && s.firmware !== meta.firmware_latest ? 'old' : 'ok'}">v${esc(s.firmware)}</span><span class="muted">firmware · ${s.deck.pages} pages (${esc(s.deck.source)})</span></span></div>`;
@@ -4703,15 +4774,6 @@ const HELP = [
     <p class="lead">The bar at the top of the deck shows its state at a glance. From left to right:</p>
     <ul class="dk-bar">${DECK_BAR.map(([tile, text]) => `<li>${tile}<span>${text}</span></li>`).join('')}</ul>
     ${tip('The badges (P, locker, note) keep their own colours on every theme, E-ink included.')}`},
-  {id:'markets', icon:'bi-graph-up-arrow', title:'Markets & trading signals', sum:'Candles, live prices and a buy / sell signal.', body: `
-    <p class="lead">A chart window like a trading platform's, for any stock, index, currency or crypto.</p>
-    <ul><li>Market Watch on the left: prices refresh every few seconds. Search to add a symbol, click one to chart it.</li>
-    <li>Choose the timeframe (M1 to MN), candles, bars or a line, and the indicators to draw: moving averages, Bollinger bands, volume, RSI and MACD.</li>
-    <li>The signal on the right is a vote of eight classic indicators on the last bar: Strong buy, Buy, Neutral, Sell or Strong sell.</li>
-    <li>Premium, like the Vault: Markets opens with a code from your deck, while the deck is online, and locks again after a while without use.</li>
-    <li>Tools under the indicators: select a range to read its numbers, compare two ranges, find similar shapes, mark the candle patterns, or replay the history bar by bar.</li>
-    <li>Trade with paper money: Buy or Sell at the price shown, with an optional stop loss and take profit. The terminal under the chart lists open trades, the history and the analysis.</li></ul>
-    ${tip('Technical indicators only, not financial advice. Prices from Yahoo Finance, some markets are delayed.')}`},
   {id:'clock', icon:'bi-clock', title:'Clock, weather & stocks', sum:'The screen the deck shows when idle.', tour:'clock', body: `
     ${fig('clock', 'Clock screen tab: city for the weather, the delay before it shows, and stocks.')}
     <ol><li>Type your city and press <b>Find</b>.</li><li>Choose after how many minutes the clock screen shows (0 = never).</li>
@@ -4740,15 +4802,127 @@ const HELP = [
     <p><b>The sync is slow or fails</b>: open <b>Logs</b> to see which request failed and why.</p>
     <p><b>Colours on the deck look inverted</b> (black shows white, green shows purple): send <code>INVERT 0</code> or <code>INVERT 1</code> to the deck over the USB serial monitor. The deck keeps the setting.</p>
     <p><b>The deck shows the built-in keys</b>: press <b>Sync to deck</b> again.</p>`},
+  {id:'markets', group:'mkt', icon:'bi-graph-up-arrow', title:'Markets: start here', sum:'Open Trading, find your way, first steps.', tour:'markets', body: `
+    <p class="lead">A chart window like a trading platform's, for any stock, index, currency or crypto, with a trading simulator: you trade with paper money, never real money.</p>
+    <h5 class="mt-3">Open Trading</h5>
+    <p>Markets is premium, like the Vault. It opens with a code from your deck, while the deck is online, and locks again after a while without use.</p>
+    <ol><li>Open the Markets tab.</li>
+    <li>Choose Code on the deck (type the 6 digits the deck shows) or Code on this PC (type the digits on the deck's keypad).</li>
+    <li>The timer at the top right shows how long Trading stays open. Lock closes it now.</li></ol>
+    <h5 class="mt-3">The window</h5>
+    <dl class="help-terms">
+      <dt>Market Watch</dt><dd>On the left. Prices refresh every few seconds. Search to add a symbol, click one to chart it.</dd>
+      <dt>The chart</dt><dd>In the middle, with the timeframe, the chart type, the indicators and the tools above it.</dd>
+      <dt>The signal</dt><dd>On the right. A vote of eight classic indicators on the last bar.</dd>
+      <dt>The order row</dt><dd>Under the chart. Volume, stop loss, take profit, Sell and Buy.</dd>
+      <dt>The terminal</dt><dd>At the bottom. The account, the open trades, the history and the analysis.</dd>
+    </dl>
+    <h5 class="mt-3">Your first trade, step by step</h5>
+    <ol><li>Read How to trade with less risk below before the first trade.</li>
+    <li>Pick a symbol, then look at a long timeframe (D1) to see the trend.</li>
+    <li>Set a stop loss, then press 1% risk: it fills the volume for you.</li>
+    <li>Set a take profit at least twice as far as the stop loss.</li>
+    <li>Read the line under the order row (cost, risk, reward / risk), then press Buy or Sell.</li>
+    <li>Follow the trade in the terminal. It closes by itself at the stop loss or the take profit.</li></ol>
+    ${tip('Technical indicators only, not financial advice. Prices from Yahoo Finance, some markets are delayed.')}`},
+  {id:'mkt-chart', group:'mkt', icon:'bi-bar-chart-line', title:'Read the chart and the signal', sum:'Candles, timeframes, indicators, the vote.', body: `
+    <h5>Candles</h5>
+    <p>Each candle is one period: one minute on M1, one day on D1. The body goes from the open to the close, the thin lines reach the high and the low.</p>
+    <ul><li><b>Green candle.</b> The price closed higher than it opened.</li>
+    <li><b>Red candle.</b> The price closed lower than it opened.</li>
+    <li><b>Long wicks.</b> The price went far and came back: buyers and sellers disagree.</li></ul>
+    <p>Hover over the chart to read the open, high, low and close of any candle. Scroll to zoom, drag to move back in time.</p>
+    <h5 class="mt-3">Timeframes</h5>
+    <p>From M1 (one minute) to MN (one month). Short timeframes show noise, long ones show the trend. Check a long timeframe first, then pick your moment on a short one.</p>
+    <h5 class="mt-3">Indicators</h5>
+    <ul><li><b>Moving averages (SMA, EMA).</b> The average price of the last bars. Price above a rising average: an uptrend.</li>
+    <li><b>Bollinger bands.</b> A channel around the average. Wide bands: a nervous market. Narrow bands: a quiet one, often before a big move.</li>
+    <li><b>Volume.</b> How much was traded. A move on high volume is more convincing.</li>
+    <li><b>RSI.</b> From 0 to 100. Over 70 the price rose fast (overbought), under 30 it fell fast (oversold).</li>
+    <li><b>MACD.</b> Two averages and their gap. The line crossing above its signal line points up, below points down.</li></ul>
+    <h5 class="mt-3">The signal</h5>
+    <p>Eight classic indicators each vote buy, neutral or sell on the last bar. The needle shows the result: Strong buy, Buy, Neutral, Sell or Strong sell. The timeframe of the signal is the chart's.</p>
+    ${tip('The signal describes what already happened. It does not know the future: use it as one clue, never as the only reason to trade.')}`},
+  {id:'mkt-tools', group:'mkt', icon:'bi-tools', title:'Chart tools and replay', sum:'Select, compare, similar shapes, patterns, replay.', body: `
+    <p class="lead">The tools are under the indicators. Choose one, then drag on the chart.</p>
+    <ul><li><b>Select.</b> Drag over a range to read its change, high, low, volume and volatility.</li>
+    <li><b>Compare.</b> Drag range A, then range B: the two are compared side by side.</li>
+    <li><b>Similar.</b> Drag over a shape: the history is searched for the most similar ones, and what happened after them.</li>
+    <li><b>Patterns.</b> Marks the classic candle patterns on the chart (engulfing, hammer, doji…).</li>
+    <li><b>Replay.</b> Goes back in time and plays the history bar by bar. Trade during the replay to practise: those trades are practice, they do not change the balance.</li></ul>
+    ${tip('Replay is the best way to practise: pick a past day, hide the future, decide, then see what happened.')}`},
+  {id:'mkt-account', group:'mkt', icon:'bi-wallet2', title:'The paper account', sum:'Balance, equity, margin, stop out, test money.', body: `
+    <p class="lead">Every trade uses one account in US dollars, kept by the manager: the panel and the deck trade the same money. Trades in other currencies are converted at the exchange rate.</p>
+    <dl class="help-terms">
+      <dt>Balance</dt><dd>Money put in plus the profit of closed trades</dd>
+      <dt>Equity</dt><dd>The balance plus the open trades' profit now</dd>
+      <dt>Margin</dt><dd>What the open trades hold (no leverage)</dd>
+      <dt>Free margin</dt><dd>What a new trade can use</dd>
+      <dt>Margin level</dt><dd>Equity / margin: under 50% the worst trade is closed (stop out)</dd>
+    </dl>
+    <p>There is no leverage: a trade holds its full value. 10 shares at 100 USD hold 1,000 USD of margin. An order bigger than the free margin is refused.</p>
+    <h5 class="mt-3">Test money</h5>
+    <p>The account starts with 10,000 USD. Admins can put more test money in with Deposit, next to the order row (10K, 1M or 25M, or any amount). Reset closes every trade and starts again with 10,000 USD.</p>
+    ${tip('Practise with the money you would really have. Trading 25 million teaches little if you will one day trade 2,000.')}`},
+  {id:'mkt-order', group:'mkt', icon:'bi-cart-check', title:'Place and close a trade', sum:'Buy, sell, stop loss, take profit, 1% risk.', body: `
+    <ul><li>Buy (a long trade) earns when the price rises.</li>
+    <li>Sell (a short trade) earns when the price falls.</li>
+    <li><b>Volume.</b> How many shares or units.</li>
+    <li><b>Stop loss (SL).</b> The price where the trade closes by itself to limit the loss. Under the price for a buy, over it for a sell.</li>
+    <li><b>Take profit (TP).</b> The price where the trade closes by itself with the profit. Over the price for a buy, under it for a sell.</li>
+    <li><b>1% risk.</b> The volume that loses 1% of the equity if the stop loss is hit. Set the stop loss first.</li></ul>
+    <p>The line under the order row checks the trade before you send it: its cost, the money at risk, the reward / risk, and a warning when the trade is bigger than the free margin, risks more than 2% of the equity, or has no stop loss.</p>
+    <h5 class="mt-3">Close</h5>
+    <p>Close a trade in the terminal with its × button, or press Close all. The stop loss, the take profit and the stop out close trades by themselves, and a message tells you why.</p>`},
+  {id:'mkt-deck', group:'mkt', icon:'bi-phone', title:'Trade from the deck', sum:'A stock\'s chart and paper trades on the NDeck.', body: `
+    <p class="lead">The deck shows one of the stocks of the clock screen with its chart and your position, and can buy, sell and close.</p>
+    <ol><li>Choose up to three stocks in the Clock screen tab, then Sync to deck.</li>
+    <li>On the deck, tap a stock on the clock screen, or give a key the Markets action.</li>
+    <li>Tap a stock at the top to switch. The chip next to the price changes the timeframe (M5, H1, D1), the next one switches candles and a line.</li></ol>
+    <ul><li><b>IN / OUT.</b> IN: you hold a position in this stock, with its volume, entry price and profit. OUT: no position, the equity is shown.</li>
+    <li><b>The dashed line.</b> Your entry price on the chart.</li>
+    <li><b>− VOL +.</b> The volume of the next order.</li>
+    <li><b>SELL, BUY, CLOSE.</b> Tap twice within 3 seconds: the first tap shows OK?, the second sends the order.</li></ul>
+    ${tip('The deck trades only while an admin is signed in to the panel and the deck is online. Deck orders have no stop loss: keep them small, or trade from the panel with a stop loss.')}`},
+  {id:'mkt-risk', group:'mkt', icon:'bi-shield-check', title:'How to trade with less risk', sum:'Position size, stop loss, a checklist.', body: `
+    <p class="lead">Nobody can avoid losing trades. The goal is to keep every loss small, so the winners can pay for them and you stay in the game.</p>
+    <h5 class="mt-3">The rules</h5>
+    <ol><li><b>Risk at most 1% of the equity per trade.</b> Ten losses in a row then cost about 10%, not the account. The 1% risk button does the maths.</li>
+    <li><b>Always set a stop loss before you enter.</b> Decide where you are wrong while you are calm, and never move it further away.</li>
+    <li><b>Aim for a reward at least twice the risk.</b> With a reward / risk of 2, you stay ahead even if only 4 trades in 10 win.</li>
+    <li><b>Trade with the trend.</b> Check D1 first. Buy in an uptrend, sell in a downtrend, stay out when it is unclear.</li>
+    <li><b>Wait for your setup.</b> No trade is also a decision. Few good trades beat many hurried ones.</li>
+    <li><b>Do not put everything in one place.</b> Keep the total risk of the open trades under about 5%, and do not hold many trades that move together.</li>
+    <li><b>Watch for news and gaps.</b> Results and central bank days can jump over a stop loss. Trade smaller around them.</li>
+    <li><b>Keep a journal.</b> Why you entered, where the stop was, what happened. The history and the analysis in the terminal help.</li>
+    <li><b>Never try to win back a loss at once.</b> After two or three losses in a row, stop for the day.</li></ol>
+    <h5 class="mt-3">Example</h5>
+    <p>Equity 10,000 USD, so 1% is 100 USD. You buy at 50 USD with the stop loss at 48 USD: 2 USD of risk per share, so 50 shares. The trade costs 2,500 USD, and if the stop loss is hit you lose 100 USD. The take profit at 54 USD gives a reward / risk of 2.</p>
+    <h5 class="mt-3">Before every trade</h5>
+    <ul class="help-check"><li>The trend on D1 agrees with my trade.</li>
+    <li>I know why I enter, in one sentence.</li>
+    <li>The stop loss is set, where the idea is wrong.</li>
+    <li>The risk is 1% of the equity or less.</li>
+    <li>The take profit is at least twice as far as the stop loss.</li>
+    <li>No big news is due before the trade should end.</li></ul>
+    <h5 class="mt-3">Practise first</h5>
+    <p>Use Replay on past days and the paper account for weeks before you think about real money. Real money feels different: start small if you ever do.</p>
+    ${tip('Leverage (borrowed money) multiplies the losses as much as the profits. This simulator has none, and many real accounts do.')}
+    <p class="muted small">This guide teaches risk control with paper money. It is not financial advice.</p>`},
 ];
 HELP.forEach(h => { if (!h.body.includes('<h3')) h.body = `<h3 class="mb-2"><i class="bi ${h.icon} me-2" style="color:var(--acc)"></i>${h.title}</h3>` + h.body; });
 
+// the help center's sections; Markets articles only where the Markets tab exists (admins, on the PC)
+const HELP_GROUPS = [['', 'NDeck'], ['mkt', 'Markets & trading']];
+const helpItems = () => HELP.filter(h => h.group !== 'mkt' || document.getElementById('tabMarkets'));
 let helpModal = null, helpCur = null;
 function renderHelpList(q = '') {
   q = q.trim().toLowerCase();
-  const items = HELP.filter(h => !q || (h.title + ' ' + h.sum + ' ' + h.body.replace(/<[^>]+>/g, ' ')).toLowerCase().includes(q));
+  const items = helpItems().filter(h => !q || (h.title + ' ' + h.sum + ' ' + h.body.replace(/<[^>]+>/g, ' ')).toLowerCase().includes(q));
+  const item = h => `<button type="button" class="list-group-item list-group-item-action ${helpCur === h.id ? 'active' : ''}" data-h="${h.id}"><i class="bi ${h.icon}"></i>${esc(h.title)}</button>`;
   $('#helpList').innerHTML = `<button type="button" class="list-group-item list-group-item-action ${!helpCur ? 'active' : ''}" data-h=""><i class="bi bi-house"></i>Home</button>` +
-    items.map(h => `<button type="button" class="list-group-item list-group-item-action ${helpCur === h.id ? 'active' : ''}" data-h="${h.id}"><i class="bi ${h.icon}"></i>${esc(h.title)}</button>`).join('') +
+    HELP_GROUPS.map(([g, name]) => { const its = items.filter(h => (h.group || '') === g);
+      return its.length ? (g ? `<div class="help-group">${name}</div>` : '') + its.map(item).join('') : ''; }).join('') +
     (items.length ? '' : '<div class="muted small p-2">Nothing found.</div>');
   $$('#helpList [data-h]').forEach(b => b.onclick = () => showHelp(b.dataset.h || null));
 }
@@ -4757,7 +4931,9 @@ function showHelp(id) {
   const h = HELP.find(x => x.id === id);
   $('#helpArt').innerHTML = h ? h.body + (h.tour ? `<button class="btn btn-ghost mt-2" data-tour="${h.tour}"><i class="bi bi-cursor me-1"></i>Show me in the app</button>` : '')
     : `<h3 class="mb-1">How can we help?</h3><p class="lead">Short tutorials with pictures of the app. New here? Take the guided tour (about one minute).</p>
-       <div class="help-home">${HELP.map(x => `<button type="button" class="help-card" data-h="${x.id}"><i class="bi ${x.icon}"></i><b>${esc(x.title)}</b><span>${esc(x.sum)}</span></button>`).join('')}</div>`;
+       ${HELP_GROUPS.map(([g, name]) => { const its = helpItems().filter(x => (x.group || '') === g); if (!its.length) return '';
+         return (g ? `<h5 class="help-group-h"><i class="bi bi-graph-up-arrow me-2"></i>${name}</h5>` : '') +
+           `<div class="help-home">${its.map(x => `<button type="button" class="help-card" data-h="${x.id}"><i class="bi ${x.icon}"></i><b>${esc(x.title)}</b><span>${esc(x.sum)}</span></button>`).join('')}</div>`; }).join('')}`;
   $$('#helpArt [data-h]').forEach(b => b.onclick = () => showHelp(b.dataset.h));
   $$('#helpArt [data-tour]').forEach(b => b.onclick = () => { helpModal.hide(); startTour(b.dataset.tour); });
   $('#helpArt').closest('.modal-body').scrollTop = 0;
@@ -4768,6 +4944,14 @@ function openHelp(id = null) {
   showHelp(id); helpModal.show();
 }
 $('#btnHelp').onclick = () => openHelp();
+$$('[data-deck-mkt]').forEach(b => b.onclick = async () => {
+  if (!device) return;
+  const watch = b.dataset.deckMkt === 'watch';
+  try { await api(`/api/devices/${device.id}/show-markets/`, {method: 'POST', json: {mode: b.dataset.deckMkt}});
+        toast(watch ? 'The deck shows the market: watch only' : 'The deck shows the market: trade'); }
+  catch (e) { toast(e.message, true); }
+});
+$$('[data-mkt-help]').forEach(b => b.onclick = () => b.dataset.mktHelp === 'tour' ? startTour('markets') : openHelp(b.dataset.mktHelp));
 $('#helpSearch').oninput = e => renderHelpList(e.target.value);
 $('#btnTour').onclick = () => { helpModal.hide(); startTour('all'); };
 document.addEventListener('keydown', e => {
@@ -4793,6 +4977,17 @@ const TOUR = [
   {t:['all','claude'], tab:'#tabClaude', sel:'[data-bs-target="#tabClaude"]', title:'Claude', text:'Claude Code usage on this PC: today, this week and this month, gauges to the next resets, your plan and model. Show it on the deck from here.'},
   {t:['all','device'], tab:'#tabDevice', sel:'#statusBody', title:'Device status', text:'Live CPU, memory, storage, WiFi and Bluetooth of the deck. Further down, What the deck runs lists every service and what WiFi and Bluetooth are used for.'},
   {t:['all','logs'], tab:'#tabLogs', sel:'[data-bs-target="#tabLogs"]', title:'Logs', text:'Every call to the deck (syncs, key presses, pages, brightness) with the app that made it: web panel or phone. Search it with field:value, like client:phone.'},
+  {t:['markets'], tab:'#tabMarkets', sel:'#tradeGate', title:'Markets', text:'Charts, live prices, signals and a trading simulator with paper money. Trading opens with a code from your deck and locks again after a while without use.'},
+  {t:['markets'], tab:'#tabMarkets', sel:'.mkt-watch', title:'Market Watch', text:'Prices refresh every few seconds. Search to add a symbol, click one to chart it.'},
+  {t:['markets'], tab:'#tabMarkets', sel:'#mktTf', title:'Timeframes', text:'One candle per minute (M1) up to one per month (MN). Check a long timeframe first to see the trend.'},
+  {t:['markets'], tab:'#tabMarkets', sel:'#mktInds', title:'Indicators', text:'Moving averages, Bollinger bands, volume, RSI and MACD. Each one is explained in the help center.'},
+  {t:['markets'], tab:'#tabMarkets', sel:'#mktToolGrp', title:'Tools', text:'Select a range, compare two, find similar shapes, mark candle patterns, or replay the history bar by bar to practise.'},
+  {t:['markets'], tab:'#tabMarkets', sel:'#mktChart', title:'The chart', text:'Hover to read a candle, scroll to zoom, drag to go back in time. Your trades show as markers and lines.'},
+  {t:['markets'], tab:'#tabMarkets', sel:'#mktRating', title:'The signal', text:'Eight classic indicators vote on the last bar. A clue, not a forecast.'},
+  {t:['markets'], tab:'#tabMarkets', sel:'.mkt-order', title:'Place a trade', text:'Set the stop loss first, press 1% risk for the volume, add a take profit, read the risk line, then Buy or Sell.'},
+  {t:['markets'], tab:'#tabMarkets', sel:'#mktAcct', title:'Your paper account', text:'Balance, equity, margin, free margin and margin level, in USD. The panel and the deck trade the same account.'},
+  {t:['markets'], tab:'#tabMarkets', sel:'.mkt-term', title:'The terminal', text:'Open trades with their profit now, the history and the analysis. Close a trade here, or all of them.'},
+  {t:['markets'], tab:'#tabMarkets', sel:'#mktHelpBtn', title:'Learn before you trade', text:'The guide explains every number and how to keep the risk small. Read How to trade with less risk before the first trade.'},
   {t:['all','start'], sel:'#btnHelp', title:'Help is always here', text:'Tutorials with pictures and this tour, any time. Press ? to open it. Have fun! 🎮'},
 ];
 let tour = null;

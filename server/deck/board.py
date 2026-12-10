@@ -180,6 +180,21 @@ class BoardClient:
         """Open the Claude Code usage view on the deck (firmware 3.1+)."""
         return self._request("POST", "/api/claude")
 
+    def show_markets(self, mode="trade", index=None):
+        """Open the Markets view on the deck (firmware 6.1+): mode "watch" (the chart alone) or "trade",
+        index 0..2: which of the clock screen's stocks (None: the last one shown)."""
+        q = f"mode={mode}" + (f"&i={int(index)}" if index is not None else "")
+        return self._request("POST", f"/api/markets?{q}")
+
+    def sd_format(self):
+        """Erase the deck's microSD card: FAT32 and an NDECK folder (firmware 6.1+). The deck does it in a
+        few seconds; info()["sd"]["job"] goes queued -> formatting -> formatted / failed."""
+        return self._request("POST", "/api/sd/format")
+
+    def sd_scan(self):
+        """Ask the deck to look for its microSD card now (firmware 6.1+)."""
+        return self._request("POST", "/api/sd/scan")
+
     def show_idle(self):
         return self._request("POST", "/api/idle")
 

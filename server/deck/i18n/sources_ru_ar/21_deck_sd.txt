@@ -1,0 +1,29 @@
+# Watch or trade (panel and deck), the deck's microSD card (6.1)
+# en || ru || ar
+Watch || Наблюдать || مشاهدة
+Only the live candles: no tools, nothing to trade || Только свечи в реальном времени: без инструментов, без торговли || الشموع المباشرة فقط: بلا أدوات ولا تداول
+Indicators, tools, the signal and paper trades || Индикаторы, инструменты, сигнал и учебные сделки || المؤشرات والأدوات والإشارة والصفقات التجريبية
+Watch on deck || Наблюдать на деке || مشاهدة على الجهاز
+Trade on deck || Торговать на деке || تداول على الجهاز
+The deck shows the chart alone: nothing to trade || Дека показывает только график: без торговли || يعرض الجهاز الرسم البياني وحده: لا تداول
+The deck shows the chart, your position and Buy / Sell || Дека показывает график, вашу позицию и Купить / Продать || يعرض الجهاز الرسم البياني ومركزك وزرَّي شراء / بيع
+The deck shows the market: watch only || Дека показывает рынок: только наблюдение || يعرض الجهاز السوق: مشاهدة فقط
+The deck shows the market: trade || Дека показывает рынок: торговля || يعرض الجهاز السوق: تداول
+Trading is for admins || Торговля доступна только администраторам || التداول للمسؤولين فقط
+mode must be watch or trade || mode должен быть watch или trade || يجب أن تكون mode إما watch أو trade
+i must be 0, 1 or 2 || i должен быть 0, 1 или 2 || يجب أن تكون i إما 0 أو 1 أو 2
+SD card || SD-карта || بطاقة SD
+No card in the slot || В слоте нет карты || لا توجد بطاقة في المنفذ
+Formatting… every file on the card is erased || Форматирование… все файлы на карте стираются || جارٍ التهيئة… تُمحى كل الملفات على البطاقة
+{1} card, {2}: not formatted || Карта {1}, {2}: не отформатирована || بطاقة {1}، {2}: غير مهيأة
+{1} · {2} · {3} used of {4} || {1} · {2} · занято {3} из {4} || {1} · {2} · مستخدم {3} من {4}
+{1} · {2} · {3} used of {4} · NDeck || {1} · {2} · занято {3} из {4} · NDeck || {1} · {2} · مستخدم {3} من {4} · NDeck
+Format failed: {1} || Ошибка форматирования: {1} || فشلت التهيئة: {1}
+Check || Проверить || فحص
+Format || Форматировать || تهيئة
+Format the SD card? Every file on it is erased. The deck makes it FAT32 (FAT16 on small cards) with an NDECK folder. || Отформатировать SD-карту? Все файлы на ней будут стёрты. Дека создаст FAT32 (FAT16 на маленьких картах) и папку NDECK. || تهيئة بطاقة SD؟ تُمحى كل الملفات عليها. يهيئها الجهاز بنظام FAT32 (أو FAT16 للبطاقات الصغيرة) مع مجلد NDECK.
+Formatting the SD card… || Форматирование SD-карты… || جارٍ تهيئة بطاقة SD…
+SD card formatted ({1}) || SD-карта отформатирована ({1}) || تمت تهيئة بطاقة SD ‏({1})
+Only an admin can format the SD card || Только администратор может форматировать SD-карту || لا يستطيع تهيئة بطاقة SD إلا المسؤول
+Stock chart on the deck || График акций на деке || رسم بياني للأسهم على الجهاز
+Opens the Markets view on the deck: one of the three stocks of the clock screen as live candles, with the M1 to MN ranges. In Trade mode it also shows your position with Buy and Sell; in Watch mode only the chart. Tap "<" to come back. Only an admin can trade. || Открывает на деке экран «Рынки»: одна из трёх акций экрана часов в виде свечей в реальном времени, с периодами от M1 до MN. В режиме «Торговать» видны также ваша позиция и кнопки Купить и Продать, в режиме «Наблюдать» — только график. Нажмите «<», чтобы вернуться. Торговать может только администратор. || يفتح عرض الأسواق على الجهاز: أحد الأسهم الثلاثة في شاشة الساعة كشموع مباشرة، مع الفترات من M1 إلى MN. في وضع التداول يعرض أيضًا مركزك مع زرَّي شراء وبيع، وفي وضع المشاهدة الرسم البياني فقط. اضغط "<" للعودة. التداول للمسؤول فقط.

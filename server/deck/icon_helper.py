@@ -22,7 +22,7 @@ LIMIT = 12
 ACTION = {
     "keys": ["keyboard", "keyboard_alt"], "hold": ["touch_app", "keyboard"], "macro": ["smart_button", "play_circle"],
     "app": ["launch", "apps"], "media": ["music_note", "graphic_eq"], "text": ["text_fields", "edit"],
-    "sleep": ["bedtime", "schedule"], "player": ["library_music", "headphones"], "claude": ["bolt", "code"],
+    "sleep": ["bedtime", "schedule"], "player": ["library_music", "headphones"], "claude": ["bolt", "code"], "markets": ["show_chart", "trending_up"],
     "pc": ["computer", "usb"], "none": ["label", "info"],
 }
 

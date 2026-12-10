@@ -245,7 +245,7 @@ const HINTS = {select: 'Drag across the chart to select a range', compare: 'Drag
                similar: 'Drag across a shape to find others like it', replay: 'Click the bar to start the replay from'};
 const SPEEDS = [1, 2, 5, 10];
 const UP = '#26a69a', DOWN = '#ef5350', LIVE_MS = 2000, WATCH_MS = 4000, REPLAY_MS = 900;
-const STORE = 'ndeck-markets', SIM_STORE = 'ndeck-markets-sim', START_BALANCE = 10000;
+const STORE = 'ndeck-markets', SIM_STORE = 'ndeck-markets-sim';
 const RATING_COL = {'Strong buy': '#26c281', 'Buy': '#5fd39a', 'Neutral': '#9a9aa3', 'Sell': '#f07a78', 'Strong sell': '#ef5350'};
 const ease = x => 1 - (1 - x) ** 3;
 const calm = () => root.matchMedia && root.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -272,15 +272,12 @@ function mount(el, {api, esc, toast, defaults = []}) {
     watch: saved.watch || [...new Set([...defaults, 'BTC-USD', 'EURUSD=X', 'GC=F'])].slice(0, 12),
     symbol: saved.symbol || defaults[0] || 'AAPL', tf: saved.tf || 'H1', type: saved.type || 'candles',
     ind: saved.ind || {sma20: 1, sma50: 1, vol: 1, rsi: 1, macd: 1, marks: 1}, pat: !!saved.pat,
+    mode: saved.mode === 'watch' ? 'watch' : 'trade',      // watch: the live candles alone, nothing to trade
   };
-  const save = () => localStorage.setItem(STORE, JSON.stringify({watch: st.watch, symbol: st.symbol, tf: st.tf, type: st.type, ind: st.ind, pat: st.pat}));
-  // the paper account: kept in this browser; a replay's trades end with the replay
-  const sim = (() => {
-    try { const s = JSON.parse(localStorage.getItem(SIM_STORE) || 'null');
-          if (s && Array.isArray(s.positions)) { s.positions = s.positions.filter(p => !p.replay); return s; } } catch (e) { /* a new one */ }
-    return {balance: START_BALANCE, positions: [], history: [], seq: 1};
-  })();
-  const saveSim = () => localStorage.setItem(SIM_STORE, JSON.stringify(sim));
+  const save = () => localStorage.setItem(STORE, JSON.stringify({watch: st.watch, symbol: st.symbol, tf: st.tf, type: st.type, ind: st.ind, pat: st.pat, mode: st.mode}));
+  try { localStorage.removeItem(SIM_STORE); } catch (e) { /* the old in-browser account */ }
+  let acct = null;                                   // the manager's paper account (loadAcct)
+  const rpSim = {positions: [], history: [], seq: 1, result: 0};    // a replay's practice trades
 
   let L = null, chart = null, main = null, mainType = '', subSig = null, series = {}, bars = [], quote = null;
   let liveT = null, watchT = null, loading = 0, markersApi = null, plines = [];
@@ -288,6 +285,10 @@ function mount(el, {api, esc, toast, defaults = []}) {
   let rp = null;                                  // the replay: {i, playing, speed, timer}
   let shown = null, anim = 0, animTo = null, introT = 0, lastDir = 1;
   const lastPx = {};
+  const watching = () => st.mode === 'watch';
+  const ind = () => watching() ? {} : st.ind;                // the indicators drawn (none while watching)
+  const patOn = () => st.pat && !watching();
+  const ctype = () => watching() ? 'candles' : st.type;      // the chart type drawn (Watch: candles)
 
   el.innerHTML = `
     <aside class="mkt-watch">
@@ -301,6 +302,9 @@ function mount(el, {api, esc, toast, defaults = []}) {
       <div class="mkt-bar">
         <div class="mkt-title"><b id="mktSym"></b><span id="mktName" class="muted"></span></div>
         <div class="mkt-px"><b id="mktPx">-</b><span id="mktChg"></span></div>
+        <div class="mkt-grp mkt-mode" id="mktMode">
+          <button type="button" data-mode="watch" title="Only the live candles: no tools, nothing to trade"><i class="bi bi-eye me-1"></i>Watch</button>
+          <button type="button" data-mode="trade" title="Indicators, tools, the signal and paper trades"><i class="bi bi-graph-up-arrow me-1"></i>Trade</button></div>
         <div class="mkt-grp" id="mktTf">${TFS.map(t => `<button type="button" data-tf="${t}">${t}</button>`).join('')}</div>
         <div class="mkt-grp" id="mktType">${TYPES.map(([id, ic, name]) => `<button type="button" data-type="${id}" title="${name}"><i class="bi ${ic}"></i></button>`).join('')}</div>
       </div>
@@ -332,12 +336,21 @@ function mount(el, {api, esc, toast, defaults = []}) {
             <label>Volume <input id="mktQty" type="number" min="0.01" step="0.01" value="1"></label>
             <label>Stop loss <input id="mktSl" type="number" step="any" placeholder="none"></label>
             <label>Take profit <input id="mktTp" type="number" step="any" placeholder="none"></label>
+            <button type="button" class="btn btn-sm btn-ghost" id="mktRisk1" title="The volume that loses 1% of the equity if the stop loss is hit">1% risk</button>
             <button type="button" class="mkt-sell" id="mktSell" title="Sell at the price shown (paper money)">Sell <b id="mktSellPx">-</b></button>
             <button type="button" class="mkt-buy" id="mktBuy" title="Buy at the price shown (paper money)">Buy <b id="mktBuyPx">-</b></button>
             <span class="ms-auto"></span>
             <button type="button" class="btn btn-sm btn-ghost" id="mktCloseAll" title="Exit every open trade at its price now">Close all</button>
+            <button type="button" class="btn btn-sm btn-ghost" id="mktDepBtn" title="Put test money into the paper account (admins)"><i class="bi bi-plus-circle me-1"></i>Deposit</button>
             <button type="button" class="btn btn-sm btn-ghost" id="mktReset" title="Start again with 10,000 of paper money">Reset</button>
           </div>
+          <div class="mkt-risk" id="mktRiskNote"></div>
+          <form class="mkt-dep" id="mktDep" hidden>
+            <span>Test money (USD)</span><input id="mktDepIn" type="number" min="0.01" step="any" placeholder="Amount" aria-label="Amount">
+            <button type="button" class="btn btn-sm btn-ghost" data-amt="10000">10K</button><button type="button" class="btn btn-sm btn-ghost" data-amt="1000000">1M</button>
+            <button type="button" class="btn btn-sm btn-ghost" data-amt="25000000">25M</button>
+            <button class="btn btn-sm btn-acc">Deposit</button>
+          </form>
           <table class="mkt-pos"><thead><tr><th>Symbol</th><th>Type</th><th class="r">Volume</th><th class="r">Entry price</th><th class="r">S/L</th>
             <th class="r">T/P</th><th class="r">Price</th><th class="r">Profit</th><th></th></tr></thead><tbody id="mktPos"></tbody></table>
         </div>
@@ -390,7 +403,8 @@ function mount(el, {api, esc, toast, defaults = []}) {
   async function pollWatch() {
     clearTimeout(watchT);
     if (!visible()) return;
-    const syms = [...new Set([...st.watch, ...sim.positions.map(p => p.symbol)])];   // open trades keep their price
+    const syms = st.watch;
+    loadAcct();                                     // the account, valued at the prices now
     try {
       const rows = await api('/api/stocks/watch/?symbols=' + encodeURIComponent(syms.join(',')));
       rows.forEach(q => {
@@ -406,9 +420,6 @@ function mount(el, {api, esc, toast, defaults = []}) {
         tr.title = q.name + (q.exchange ? ' · ' + q.exchange : '');
         if (before != null && before !== q.price) flash(pxEl, q.price > before);   // a tick: flash like a trading platform
       });
-      sim.positions.filter(p => p.symbol !== st.symbol && !p.replay && lastPx[p.symbol] != null)
-        .forEach(p => { const x = hitExit(p, lastPx[p.symbol], lastPx[p.symbol]); if (x != null) closePos(p, x, x === p.sl ? 'Stop loss' : 'Take profit'); });
-      renderTerminal();
     } catch (e) { /* the next round tries again */ }
     watchT = setTimeout(pollWatch, WATCH_MS);
   }
@@ -445,6 +456,16 @@ function mount(el, {api, esc, toast, defaults = []}) {
     $('#mktSigTf').textContent = st.tf;
     $('#mktHint').textContent = HINTS[tool] || '';
   }
+  function applyMode() {                           // Watch hides every tool and trade, Trade shows them again
+    el.classList.toggle('mkt-watching', watching());
+    $$('#mktMode [data-mode]').forEach(b => b.classList.toggle('on', b.dataset.mode === st.mode));
+    if (watching()) { if (rp) stopReplay(true); setTool('cursor'); if (ana) showAnalysis(null); }
+    if (chart) { syncSeries(); draw(); finishDraw(); }
+  }
+  $$('#mktMode [data-mode]').forEach(b => b.onclick = () => {
+    if (st.mode === b.dataset.mode) return;
+    st.mode = b.dataset.mode; save(); applyMode();
+  });
   $$('#mktTf [data-tf]').forEach(b => b.onclick = () => { if (st.tf === b.dataset.tf) return; st.tf = b.dataset.tf; save(); renderBar(); load(); });
   $$('#mktType [data-type]').forEach(b => b.onclick = () => {
     st.type = b.dataset.type; save(); renderBar();
@@ -487,6 +508,7 @@ function mount(el, {api, esc, toast, defaults = []}) {
       syncSeries();
       chart.timeScale().resetTimeScale();
       intro();
+      loadAcct();                                     // the account, with this symbol's exchange rate
       liveT = setTimeout(live, LIVE_MS);
     } catch (e) {
       if (my !== loading) return;
@@ -515,18 +537,15 @@ function mount(el, {api, esc, toast, defaults = []}) {
           const b = bars[bars.length - 1];
           if (b) { tween(b, 600); if (series.vol) series.vol.update(volPoint(b)); }
           drawIndicators(view());
-          if (st.pat) { pats = patterns(view()); if (added) refreshMarkers(); }
+          if (patOn()) { pats = patterns(view()); if (added) refreshMarkers(); }
           analyse(); dataWindow(null);
         }
-        const px = curPrice(st.symbol);
-        sim.positions.filter(p => p.symbol === st.symbol && !p.replay)
-          .forEach(p => { const x = hitExit(p, px, px); if (x != null) closePos(p, x, x === p.sl ? 'Stop loss' : 'Take profit'); });
       }
       header(); renderTerminal();
     } catch (e) { /* keep the chart; try again */ }
     if (my === loading) liveT = setTimeout(live, LIVE_MS);
   }
-  const point = b => st.type === 'line' ? {time: tzShift(b.t), value: b.c}
+  const point = b => ctype() === 'line' ? {time: tzShift(b.t), value: b.c}
                                         : {time: tzShift(b.t), open: b.o, high: b.h, low: b.l, close: b.c};
   const volPoint = b => ({time: tzShift(b.t), value: b.v, color: b.c >= b.o ? 'rgba(38,166,154,.45)' : 'rgba(239,83,80,.45)'});
   const line = (pane, color, width = 1, extra = {}) => chart.addSeries(L.LineSeries, {color, lineWidth: width, priceLineVisible: false,
@@ -552,13 +571,13 @@ function mount(el, {api, esc, toast, defaults = []}) {
   function syncSeries() {
     ensureChart();
     const prec = precOf(), priceFormat = {type: 'price', precision: prec, minMove: 1 / 10 ** prec};
-    if (!main || mainType !== st.type) {                // a new main series first, then the old one goes (pane 0 never empties)
+    if (!main || mainType !== ctype()) {                // a new main series first, then the old one goes (pane 0 never empties)
       const old = main;
-      if (st.type === 'line') main = chart.addSeries(L.AreaSeries, {lineColor: '#4ea1ff', topColor: 'rgba(78,161,255,.25)', bottomColor: 'rgba(78,161,255,0)', lineWidth: 2, priceFormat}, 0);
-      else if (st.type === 'bars') main = chart.addSeries(L.BarSeries, {upColor: UP, downColor: DOWN, thinBars: false, priceFormat}, 0);
+      if (ctype() === 'line') main = chart.addSeries(L.AreaSeries, {lineColor: '#4ea1ff', topColor: 'rgba(78,161,255,.25)', bottomColor: 'rgba(78,161,255,0)', lineWidth: 2, priceFormat}, 0);
+      else if (ctype() === 'bars') main = chart.addSeries(L.BarSeries, {upColor: UP, downColor: DOWN, thinBars: false, priceFormat}, 0);
       else main = chart.addSeries(L.CandlestickSeries, {upColor: UP, downColor: DOWN, borderVisible: false, wickUpColor: UP, wickDownColor: DOWN, priceFormat}, 0);
       if (old) { if (markersApi) markersApi.detach(); chart.removeSeries(old); }
-      markersApi = null; plines = []; mainType = st.type; shown = null;
+      markersApi = null; plines = []; mainType = ctype(); shown = null;
     }
     main.applyOptions({priceFormat});
     chart.applyOptions({timeScale: {timeVisible: !daily()}});
@@ -569,23 +588,23 @@ function mount(el, {api, esc, toast, defaults = []}) {
       bbU: () => line(0, 'rgba(150,150,170,.8)', 1, {lineStyle: 2}), bbM: () => line(0, 'rgba(150,150,170,.5)'),
       bbL: () => line(0, 'rgba(150,150,170,.8)', 1, {lineStyle: 2}),
     };
-    const want = {vol: st.ind.vol, sma20: st.ind.sma20, sma50: st.ind.sma50, ema9: st.ind.ema, ema21: st.ind.ema, bbU: st.ind.bb, bbM: st.ind.bb, bbL: st.ind.bb};
+    const want = {vol: ind().vol, sma20: ind().sma20, sma50: ind().sma50, ema9: ind().ema, ema21: ind().ema, bbU: ind().bb, bbM: ind().bb, bbL: ind().bb};
     for (const k in want) {
       if (want[k] && !series[k]) series[k] = make[k]();
       else if (!want[k] && series[k]) { chart.removeSeries(series[k]); delete series[k]; }
     }
     // RSI and MACD have their own panes under the price: set up again when that pair changes
-    const sig = (st.ind.rsi ? 'r' : '') + (st.ind.macd ? 'm' : '');
+    const sig = (ind().rsi ? 'r' : '') + (ind().macd ? 'm' : '');
     if (sig !== subSig) {
       ['rsi', 'macdH', 'macdL', 'macdS'].forEach(k => { if (series[k]) { chart.removeSeries(series[k]); delete series[k]; } });
       while (chart.panes().length > 1) chart.removePane(chart.panes().length - 1);
       let pane = 1;
-      if (st.ind.rsi) {
+      if (ind().rsi) {
         series.rsi = line(pane, '#b388ff', 1.5, {lastValueVisible: true, priceFormat: {type: 'price', precision: 1, minMove: 0.1}});
         [70, 30].forEach(p => series.rsi.createPriceLine({price: p, color: '#55555e', lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: ''}));
         pane++;
       }
-      if (st.ind.macd) {
+      if (ind().macd) {
         series.macdH = chart.addSeries(L.HistogramSeries, {priceLineVisible: false, lastValueVisible: false, priceFormat: {type: 'price', precision: prec + 1, minMove: 1 / 10 ** (prec + 1)}}, pane);
         series.macdL = line(pane, '#4ea1ff'); series.macdS = line(pane, '#ff8a3d');
       }
@@ -605,7 +624,7 @@ function mount(el, {api, esc, toast, defaults = []}) {
     shown = s.length ? {...s[s.length - 1]} : null;
   }
   function finishDraw() {
-    pats = st.pat ? patterns(view()) : [];
+    pats = patOn() ? patterns(view()) : [];
     refreshMarkers(); placeOverlays(); header(); analyse(); dataWindow(null); renderTerminal(); renderAnalysis();
   }
   // a new symbol or timeframe: the series is drawn from left to right
@@ -670,14 +689,14 @@ function mount(el, {api, esc, toast, defaults = []}) {
     const v = view(), list = [];
     if (v.length) {
       const c = v.map(b => b.c), t = v.map(b => tzShift(b.t));
-      if (st.ind.marks)                                // where the fast average crosses the slow one: an expert advisor's arrows
+      if (ind().marks)                                // where the fast average crosses the slow one: an expert advisor's arrows
         crosses(sma(c, 20), sma(c, 50)).forEach(({i, dir}) => list.push(dir > 0
           ? {time: t[i], position: 'belowBar', color: UP, shape: 'arrowUp', text: tr('Buy')}
           : {time: t[i], position: 'aboveBar', color: DOWN, shape: 'arrowDown', text: tr('Sell')}));
       pats.forEach(p => list.push({time: t[p.i], position: p.dir < 0 ? 'aboveBar' : 'belowBar', shape: 'circle', size: 0.5,
         color: p.dir > 0 ? '#5fd39a' : p.dir < 0 ? '#f07a78' : '#9a9aa3', text: p.name === 'Doji' ? '' : tr(p.name)}));
       const end = v[v.length - 1].t;                    // a replay hides what was traded after its bar
-      const mine = [...sim.positions, ...sim.history].filter(p => p.symbol === st.symbol && p.t <= end);
+      const mine = watching() ? [] : [...openTrades(), ...rpSim.history, ...(acct ? acct.history : [])].filter(p => p.symbol === st.symbol && p.t <= end);
       for (const p of mine) {
         const i = barAt(v, p.t);
         if (i >= 0 && !(p.exit == null && v[i].t < p.t - 86400 * 40))
@@ -694,9 +713,10 @@ function mount(el, {api, esc, toast, defaults = []}) {
     if (markersApi) markersApi.setMarkers(list); else markersApi = L.createSeriesMarkers(main, list);
   }
   function syncPriceLines() {                          // the open trades of this symbol: entry, stop loss, take profit
+    if (watching()) { if (main) plines.forEach(l => main.removePriceLine(l)); plines = []; return; }
     if (!main) return;
     plines.forEach(l => main.removePriceLine(l)); plines = [];
-    for (const p of sim.positions.filter(x => x.symbol === st.symbol && (!x.replay || rp))) {
+    for (const p of openTrades().filter(x => x.symbol === st.symbol && (!x.replay || rp))) {
       const col = p.side > 0 ? '#4ea1ff' : '#ff8a3d';
       plines.push(main.createPriceLine({price: p.entry, color: col, lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: `${tr(p.side > 0 ? 'Buy' : 'Sell')} ${p.qty}`}));
       if (p.sl) plines.push(main.createPriceLine({price: p.sl, color: DOWN, lineWidth: 1, lineStyle: 1, axisLabelVisible: true, title: 'SL'}));
@@ -791,6 +811,7 @@ function mount(el, {api, esc, toast, defaults = []}) {
     if (n < 10) { toast('Not enough bars to replay', true); return; }
     i = Math.max(5, Math.min(n - 2, i));
     rp = {i, playing: true, speed: rp ? rp.speed : 1, timer: 0};
+    rpSim.result = 0; rpSim.history = rpSim.history.filter(h => !h.replay);
     sel = {A: null, B: null, S: []};
     tool = 'cursor';
     if (chart) chart.applyOptions({handleScroll: true, handleScale: true});
@@ -815,9 +836,9 @@ function mount(el, {api, esc, toast, defaults = []}) {
     if (series.vol) series.vol.update(volPoint(b));
     const v = view();
     drawIndicators(v);
-    sim.positions.filter(p => p.replay && p.symbol === st.symbol)
-      .forEach(p => { const x = hitExit(p, b.l, b.h); if (x != null) closePos(p, x, x === p.sl ? 'Stop loss' : 'Take profit'); });
-    if (st.pat) pats = patterns(v);
+    rpSim.positions.filter(p => p.symbol === st.symbol)
+      .forEach(p => { const x = hitExit(p, b.l, b.h); if (x != null) closeReplayTrade(p, x, x === p.sl ? 'Stop loss' : 'Take profit'); });
+    if (patOn()) pats = patterns(v);
     refreshMarkers(); header(); analyse(); dataWindow(null); renderTerminal();
     const r = chart.timeScale().getVisibleLogicalRange();            // keep the new bar in sight
     if (r && rp.i > r.to - 3) chart.timeScale().setVisibleLogicalRange({from: r.from + 1, to: r.to + 1});
@@ -827,12 +848,14 @@ function mount(el, {api, esc, toast, defaults = []}) {
     if (!rp) return;
     clearTimeout(rp.timer);
     const px = bars[rp.i] ? bars[rp.i].c : null;
-    const open = sim.positions.filter(p => p.replay);
-    open.forEach(p => closePos(p, p.symbol === st.symbol && px != null ? px : p.entry, 'Replay ended'));
+    const open = [...rpSim.positions];
+    open.forEach(p => closeReplayTrade(p, p.symbol === st.symbol && px != null ? px : p.entry, 'Replay ended'));
+    const result = rpSim.result;
     rp = null;
     $('#mktReplay').hidden = true;
     if (!quiet) { draw(); finishDraw(); syncPriceLines(); chart.timeScale().scrollToRealTime(); renderBar(); }
-    if (open.length && !quiet) toast('The replay ended: its trades were closed');
+    if (rpSim.history.some(h => h.replay) && !quiet)
+      toast(`Replay result: ${money(result)} (practice, the balance does not change)`, result < 0);
   }
   function renderReplay() {
     if (!rp) return;
@@ -855,15 +878,40 @@ function mount(el, {api, esc, toast, defaults = []}) {
     $$('.mkt-term [data-pane]').forEach(p => p.hidden = p.dataset.pane !== id);
   }
   $$('.mkt-tabs [data-term]').forEach(b => b.onclick = () => showTerm(b.dataset.term));
+  // The account lives in the manager (deck/paper.py, US dollars, shared with the deck); a replay's trades
+  // are practice in this page only and never touch the balance.
   function curPrice(sym, replay = !!rp) {           // a replay's trades use its bar, the others the live price
     if (sym === st.symbol) {
       if (replay) return rp && bars[rp.i] ? bars[rp.i].c : null;
       return quote && quote.price != null ? quote.price : bars.length ? bars[bars.length - 1].c : null;
     }
-    return replay ? null : lastPx[sym] != null ? lastPx[sym] : null;
+    if (replay) return null;
+    const a = acct && acct.prices[sym];
+    return a ? a.price : lastPx[sym] != null ? lastPx[sym] : null;
   }
-  const priceFor = p => curPrice(p.symbol, !!p.replay);
-  function order(side) {
+  const rateOf = sym => acct && acct.prices[sym] ? acct.prices[sym].fx : sym === st.symbol && quote && quote.currency === 'USD' ? 1 : null;
+  const openTrades = () => [...(acct ? acct.open : []), ...rpSim.positions];
+  let acctBusy = false, acctSig = '';
+  async function loadAcct() {
+    if (acctBusy) return;
+    acctBusy = true;
+    try { setAcct(await api('/api/trading/account/?symbol=' + encodeURIComponent(st.symbol))); }
+    catch (e) { /* the gate shows when Trading locked */ }
+    finally { acctBusy = false; }
+  }
+  function setAcct(a) {
+    if (acct && a.history.length && (!acct.history.length || a.history[0].id !== acct.history[0].id)) {
+      const known = new Set(acct.history.map(h => h.id));     // closed by the manager: stop loss, take profit, stop out
+      a.history.filter(h => !known.has(h.id) && h.why !== 'Closed')
+        .forEach(h => toast(`${h.why}: ${h.symbol} ${money(h.profit)} USD`, h.profit < 0));
+    }
+    acct = a;
+    const sig = a.open.map(t => t.id).join() + '|' + a.history.map(t => t.id).join();
+    if (sig !== acctSig) { acctSig = sig; syncPriceLines(); refreshMarkers(); }
+    renderTerminal();
+  }
+  async function order(side) {
+    if (watching()) return;                           // Watch: nothing to trade
     const px = curPrice(st.symbol);
     if (px == null) { toast('No price yet', true); return; }
     const qty = +$('#mktQty').value, sl = +$('#mktSl').value || 0, tp = +$('#mktTp').value || 0;
@@ -873,61 +921,117 @@ function mount(el, {api, esc, toast, defaults = []}) {
                      : 'A sell needs its stop loss above the price and its take profit below it', true);
       return;
     }
-    const t = rp ? bars[rp.i].t : bars.length ? bars[bars.length - 1].t : Math.floor(Date.now() / 1000);
-    sim.positions.push({id: sim.seq++, symbol: st.symbol, side, qty, entry: px, sl, tp, t, opened: Date.now(), replay: !!rp});
-    saveSim(); syncPriceLines(); refreshMarkers(); renderTerminal(); showTerm('trade');
-    toast(`${side > 0 ? 'Bought' : 'Sold'} ${qty} ${st.symbol} @ ${fmt(px)}`);
+    if (rp) {                                         // practice on the past: this page only
+      rpSim.positions.push({id: 'r' + rpSim.seq++, symbol: st.symbol, side, qty, entry: px, sl, tp, t: bars[rp.i].t, replay: true});
+      syncPriceLines(); refreshMarkers(); renderTerminal(); showTerm('trade');
+      toast(`${side > 0 ? 'Bought' : 'Sold'} ${qty} ${st.symbol} @ ${fmt(px)}`);
+      return;
+    }
+    try {
+      const r = await api('/api/trading/order/', {method: 'POST', json: {symbol: st.symbol, side, qty, sl: sl || null, tp: tp || null}});
+      setAcct(r.account); showTerm('trade');
+      toast(`${side > 0 ? 'Bought' : 'Sold'} ${qty} ${st.symbol} @ ${fmt(r.entry)}`);
+    } catch (e) { toast(e.message, true); }
   }
-  function closePos(pos, price, why) {
+  function closeReplayTrade(pos, price, why) {
     const p = profit(pos, price);
-    sim.positions = sim.positions.filter(x => x.id !== pos.id);
-    sim.balance += p;
-    const tExit = pos.symbol === st.symbol ? (rp ? bars[rp.i].t : bars.length ? bars[bars.length - 1].t : null) : null;
-    sim.history.unshift({...pos, exit: price, closed: Date.now(), tExit, profit: p, why});
-    sim.history = sim.history.slice(0, 200);
-    saveSim(); syncPriceLines(); refreshMarkers(); renderTerminal();
+    rpSim.positions = rpSim.positions.filter(x => x.id !== pos.id);
+    rpSim.result += p;
+    rpSim.history.unshift({...pos, exit: price, closed: Math.floor(Date.now() / 1000), tExit: rp ? bars[rp.i].t : pos.t, profit: p, why});
+    syncPriceLines(); refreshMarkers(); renderTerminal();
     if (why === 'Stop loss' || why === 'Take profit') toast(`${why}: ${pos.symbol} ${money(p)}`, p < 0);
+  }
+  async function closeTrade(id) {
+    const r = rpSim.positions.find(x => x.id === id);
+    if (r) { const px = curPrice(r.symbol, true); closeReplayTrade(r, px != null ? px : r.entry, 'Closed'); return; }
+    try { const res = await api('/api/trading/close/', {method: 'POST', json: {id}}); setAcct(res.account);
+          toast(`Closed ${money(res.profit)} USD`, res.profit < 0); }
+    catch (e) { toast(e.message, true); }
   }
   $('#mktBuy').onclick = () => order(1);
   $('#mktSell').onclick = () => order(-1);
-  $('#mktCloseAll').onclick = () => {
-    if (!sim.positions.length) return;
-    [...sim.positions].forEach(p => { const px = priceFor(p); closePos(p, px != null ? px : p.entry, 'Closed'); });
-    toast('Every trade was closed');
+  $('#mktCloseAll').onclick = async () => {
+    [...rpSim.positions].forEach(p => { const px = curPrice(p.symbol, true); closeReplayTrade(p, px != null ? px : p.entry, 'Closed'); });
+    if (acct && acct.open.length) {
+      try { const r = await api('/api/trading/close/', {method: 'POST', json: {all: true}}); setAcct(r.account);
+            toast(`Every trade was closed: ${money(r.profit)} USD`, r.profit < 0); }
+      catch (e) { toast(e.message, true); }
+    }
   };
-  $('#mktReset').onclick = () => {
+  $('#mktReset').onclick = async () => {
     if (!confirm(tr('Start again with 10,000 of paper money? Open trades and the history are cleared.'))) return;
-    Object.assign(sim, {balance: START_BALANCE, positions: [], history: [], seq: 1});
-    saveSim(); syncPriceLines(); refreshMarkers(); renderTerminal();
+    try { setAcct((await api('/api/trading/reset/', {method: 'POST', json: {}})).account); toast('The account starts again with 10,000 USD'); }
+    catch (e) { toast(e.message, true); }
   };
+  $('#mktDepBtn').onclick = () => { $('#mktDep').hidden = !$('#mktDep').hidden; if (!$('#mktDep').hidden) $('#mktDepIn').focus(); };
+  $$('#mktDep [data-amt]').forEach(b => b.onclick = () => { $('#mktDepIn').value = b.dataset.amt; });
+  $('#mktDep').onsubmit = async e => {
+    e.preventDefault();
+    const amount = +$('#mktDepIn').value;
+    if (!(amount > 0)) { toast('Enter an amount', true); return; }
+    try { setAcct((await api('/api/trading/deposit/', {method: 'POST', json: {amount}})).account);
+          toast(`Deposited ${cash(amount)} USD of test money`); $('#mktDep').hidden = true; $('#mktDepIn').value = ''; }
+    catch (err) { toast(err.message, true); }
+  };
+  $('#mktRisk1').onclick = () => {                  // the volume that risks 1 % of the equity at the stop loss
+    const px = curPrice(st.symbol), sl = +$('#mktSl').value, rate = rateOf(st.symbol);
+    if (!sl || px == null || sl === px) { toast('Set a stop loss first: the volume comes from the distance to it', true); return; }
+    if (!acct || !rate) { toast('No price yet', true); return; }
+    let qty = acct.equity * 0.01 / (Math.abs(px - sl) * rate);
+    qty = Math.min(qty, Math.max(0, acct.free) / (px * rate));            // and never more than the free margin
+    $('#mktQty').value = qty >= 10 ? Math.floor(qty) : Math.floor(qty * 100) / 100;
+    riskNote();
+  };
+  ['#mktQty', '#mktSl', '#mktTp'].forEach(s => $(s).addEventListener('input', () => riskNote()));
+  function riskNote() {                              // what the order costs and risks, before it is sent
+    const box = $('#mktRiskNote'), px = curPrice(st.symbol), rate = rp ? 1 : rateOf(st.symbol);
+    const qty = +$('#mktQty').value, sl = +$('#mktSl').value, tp = +$('#mktTp').value;
+    if (px == null || !rate || !(qty > 0) || !acct) { box.innerHTML = ''; return; }
+    const cost = px * qty * rate, parts = [`<span>Cost <b>${cash(cost)} USD</b></span>`];
+    if (!rp && cost > acct.free) parts.push('<span class="down"><i class="bi bi-exclamation-triangle me-1"></i>More than the free margin</span>');
+    if (sl) {
+      const risk = Math.abs(px - sl) * qty * rate, share = acct.equity > 0 ? risk / acct.equity * 100 : 0;
+      parts.push(`<span>Risk <b class="${share > 2 ? 'down' : ''}">${cash(risk)} USD (${share.toFixed(2)}%)</b></span>`);
+      if (tp) parts.push(`<span>Reward / risk <b class="${Math.abs(tp - px) / Math.abs(px - sl) < 1.5 ? 'down' : 'up'}">${(Math.abs(tp - px) / Math.abs(px - sl)).toFixed(1)}</b></span>`);
+      if (share > 2) parts.push('<span class="down">Over 2% of the equity on one trade</span>');
+    } else parts.push('<span class="muted">No stop loss: the risk has no limit</span>');
+    box.innerHTML = parts.join('');
+  }
   $('#mktPos').onclick = e => {
     const b = e.target.closest('[data-close]'); if (!b) return;
-    const p = sim.positions.find(x => x.id === +b.dataset.close); if (!p) return;
-    const px = priceFor(p);
-    closePos(p, px != null ? px : p.entry, 'Closed');
+    closeTrade(/^r/.test(b.dataset.close) ? b.dataset.close : +b.dataset.close);
   };
   function renderTerminal() {
-    let float = 0;
-    $('#mktPos').innerHTML = sim.positions.map(p => {
-      const px = priceFor(p), pr = px == null ? null : profit(p, px);
-      float += pr || 0;
-      return `<tr><td><b>${esc(p.symbol)}</b>${p.replay ? ' <span class="mkt-tag">Replay</span>' : ''}</td>
+    const trades = openTrades();
+    $('#mktPos').innerHTML = trades.map(p => {
+      const live = !p.replay, px = live ? p.price : curPrice(p.symbol, true), pr = live ? p.profit : px == null ? null : profit(p, px);
+      return `<tr><td><b>${esc(p.symbol)}</b>${p.replay ? ' <span class="mkt-tag">Replay</span>' : p.via === 'deck' ? ' <span class="mkt-tag">Deck</span>' : ''}</td>
         <td class="${p.side > 0 ? 'up' : 'down'}">${p.side > 0 ? 'Buy' : 'Sell'}</td><td class="r">${p.qty}</td>
         <td class="r">${fmt(p.entry, p.symbol)}</td><td class="r">${p.sl ? fmt(p.sl, p.symbol) : '-'}</td><td class="r">${p.tp ? fmt(p.tp, p.symbol) : '-'}</td>
         <td class="r">${fmt(px, p.symbol)}</td><td class="r ${cls(pr)}">${money(pr)}</td>
         <td class="r"><button type="button" class="mkt-x on" data-close="${p.id}" title="Exit this trade at the price now"><i class="bi bi-x-lg"></i></button></td></tr>`;
     }).join('') || '<tr><td colspan="9" class="muted">No open trades. Buy or Sell at the price shown: it is paper money, nothing is really traded.</td></tr>';
-    $('#mktHist').innerHTML = sim.history.map(p => `<tr><td><b>${esc(p.symbol)}</b>${p.why && p.why !== 'Closed' ? ` <span class="mkt-tag">${p.why}</span>` : ''}</td>
+    const hist = [...rpSim.history, ...(acct ? acct.history : [])];
+    $('#mktHist').innerHTML = hist.map(p => `<tr><td><b>${esc(p.symbol)}</b>${p.replay ? ' <span class="mkt-tag">Replay</span>' : ''}${p.why && p.why !== 'Closed' ? ` <span class="mkt-tag">${p.why}</span>` : ''}</td>
         <td class="${p.side > 0 ? 'up' : 'down'}">${p.side > 0 ? 'Buy' : 'Sell'}</td><td class="r">${p.qty}</td>
         <td class="r">${fmt(p.entry, p.symbol)}</td><td class="r">${fmt(p.exit, p.symbol)}</td>
-        <td>${new Date(p.closed).toLocaleString(undefined, {dateStyle: 'short', timeStyle: 'short'})}</td>
+        <td>${new Date(p.closed * 1000).toLocaleString(undefined, {dateStyle: 'short', timeStyle: 'short'})}</td>
         <td class="r ${cls(p.profit)}">${money(p.profit)}</td></tr>`).join('')
       || '<tr><td colspan="7" class="muted">No closed trades yet.</td></tr>';
-    const won = sim.history.filter(p => p.profit > 0).length;
-    $('#mktAcct').innerHTML = `<span>Balance <b>${cash(sim.balance)}</b></span><span>Equity <b>${cash(sim.balance + float)}</b></span>
-      <span>Profit <b class="${cls(float)}">${money(float)}</b></span>${sim.history.length ? `<span>Won <b>${won} / ${sim.history.length}</b></span>` : ''}`;
+    if (acct) {
+      const a = acct;
+      $('#mktAcct').innerHTML = `<span title="Money put in plus the profit of closed trades">Balance <b>${cash(a.balance)} USD</b></span>
+        <span title="The balance plus the open trades' profit now">Equity <b>${cash(a.equity)}</b></span>
+        <span title="What the open trades hold (no leverage)">Margin <b>${cash(a.margin)}</b></span>
+        <span title="What a new trade can use">Free margin <b class="${a.free < 0 ? 'down' : ''}">${cash(a.free)}</b></span>
+        <span title="Equity / margin: under ${a.stop_out}% the worst trade is closed (stop out)">Margin level <b class="${a.level != null && a.level < 100 ? 'down' : ''}">${a.level == null ? '-' : a.level.toLocaleString() + '%'}</b></span>
+        <span title="The open trades' profit now">Profit <b class="${cls(a.floating)}">${money(a.floating)}</b></span>
+        ${a.closed_count ? `<span title="Closed trades with a profit">Won <b>${a.won} / ${a.closed_count}</b></span>` : ''}
+        ${rp ? `<span title="The replay's trades: practice, not in the balance">Replay <b class="${cls(rpSim.result)}">${money(rpSim.result)}</b></span>` : ''}`;
+    }
     const px = curPrice(st.symbol);
     $('#mktBuyPx').textContent = fmt(px); $('#mktSellPx').textContent = fmt(px);
+    riskNote();
   }
 
   // ---- analysis: what the tools found ----
@@ -1016,7 +1120,7 @@ function mount(el, {api, esc, toast, defaults = []}) {
     $('#mktOhlc').innerHTML = `<b>${esc(st.symbol)}, ${st.tf}</b> O <span>${fmt(raw.o)}</span> H <span>${fmt(raw.h)}</span> L <span>${fmt(raw.l)}</span> C <span class="${raw.c >= raw.o ? 'up' : 'down'}">${fmt(raw.c)}</span>`;
   }
 
-  renderBar(); renderWatch(); renderTerminal(); renderAnalysis(); load();
+  renderBar(); renderWatch(); renderTerminal(); renderAnalysis(); applyMode(); load();
   return {
     resume() { pollWatch(); clearTimeout(liveT); if (main) liveT = setTimeout(live, 100); else load(); if (rp) rpSchedule(); },
     pause() { clearTimeout(liveT); clearTimeout(watchT); if (rp) clearTimeout(rp.timer); },

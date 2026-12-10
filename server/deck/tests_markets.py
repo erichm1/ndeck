@@ -226,3 +226,168 @@ class IndicatorTests(SimpleTestCase):
         self.assertEqual(d["similar_tiny"], [])                # under 5 bars: nothing to look for
         self.assertEqual(d["profit"], [4, -4])
         self.assertEqual(d["exits"], [9, 12, 11, 8, None])
+
+
+class PaperTests(TradingBase):
+    """The paper account (paper.py): US dollars, no leverage, valued at the price now."""
+    PRICES = {"NVDA": (100.0, "USD"), "PETR4.SA": (40.0, "BRL"), "BRLUSD=X": (0.2, "USD"), "VOD.L": (80.0, "GBp"),
+              "GBPUSD=X": (1.25, "USD")}
+
+    def setUp(self):
+        super().setUp()
+        self.px = dict(self.PRICES)
+
+        def quote(symbol):
+            if symbol not in self.px:
+                raise StockError(f"{symbol}: no price data")
+            p, cur = self.px[symbol]
+            return {"symbol": symbol, "price": p, "currency": cur, "name": symbol, "change_pct": 1.0}
+
+        def watch(symbols):
+            out = []
+            for s in symbols:
+                try:
+                    out.append(quote(s))
+                except StockError as e:
+                    out.append({"symbol": s, "error": str(e)})
+            return out
+
+        patches = [mock.patch.object(markets, "day_quote", side_effect=quote), mock.patch.object(markets, "watch", side_effect=watch)]
+        for p in patches:
+            p.start()
+            self.addCleanup(p.stop)
+        self.open_trading()
+
+    def acc(self):
+        r = self.c.get("/api/trading/account/", **H)
+        self.assertEqual(r.status_code, 200, r.content)
+        return r.json()
+
+    def test_a_new_account_and_the_money_of_a_buy(self):
+        a = self.acc()
+        self.assertEqual((a["balance"], a["equity"], a["margin"], a["free"], a["level"]), (10000, 10000, 0, 10000, None))
+        r = self.post("order/", {"symbol": "nvda", "side": 1, "qty": 10})
+        self.assertEqual(r.status_code, 200, r.content)
+        self.px["NVDA"] = (103.0, "USD")
+        a = self.acc()
+        self.assertEqual(a["open"][0]["profit"], 30)                       # (103 - 100) x 10
+        self.assertEqual((a["balance"], a["floating"], a["equity"], a["margin"], a["free"]), (10000, 30, 10030, 1000, 9030))
+        self.assertEqual(a["level"], 1003.0)
+        r = self.post("close/", {"id": a["open"][0]["id"]})
+        self.assertEqual(r.json()["profit"], 30)
+        a = r.json()["account"]
+        self.assertEqual((a["balance"], a["equity"], a["margin"], a["open"], a["won"], a["result"]), (10030, 10030, 0, [], 1, 30))
+
+    def test_a_sell_gains_when_the_price_falls(self):
+        self.post("order/", {"symbol": "NVDA", "side": -1, "qty": 5})
+        self.px["NVDA"] = (90.0, "USD")
+        self.assertEqual(self.acc()["floating"], 50)
+
+    def test_other_currencies_are_converted_to_dollars(self):
+        self.post("order/", {"symbol": "PETR4.SA", "side": 1, "qty": 100})     # 4,000 reais = 800 dollars
+        self.post("order/", {"symbol": "VOD.L", "side": 1, "qty": 100})        # 8,000 pence = 80 pounds = 100 dollars
+        self.px["PETR4.SA"] = (45.0, "BRL")
+        a = self.acc()
+        self.assertEqual(a["margin"], 900)
+        self.assertEqual(a["floating"], 100)                                   # 500 reais x 0.2
+
+    def test_not_enough_free_margin(self):
+        r = self.post("order/", {"symbol": "NVDA", "side": 1, "qty": 101})     # 10,100 > 10,000
+        self.assertEqual(r.status_code, 400)
+        self.assertIn("free margin", r.json()["error"])
+        self.assertEqual(self.post("order/", {"symbol": "NVDA", "side": 1, "qty": 100}).status_code, 200)
+
+    def test_stop_loss_and_take_profit(self):
+        bad = self.post("order/", {"symbol": "NVDA", "side": 1, "qty": 1, "sl": 105})
+        self.assertIn("stop loss below", bad.json()["error"])
+        self.post("order/", {"symbol": "NVDA", "side": 1, "qty": 10, "sl": 95, "tp": 120})
+        self.px["NVDA"] = (94.0, "USD")
+        a = self.acc()
+        self.assertEqual(a["open"], [])
+        h = a["history"][0]
+        self.assertEqual((h["why"], h["exit"], h["profit"]), ("Stop loss", 95, -50))   # closed at its stop
+        self.assertEqual(a["balance"], 9950)
+
+    def test_stop_out_closes_the_worst_trade(self):
+        self.post("order/", {"symbol": "NVDA", "side": -1, "qty": 90})        # 9,000 short
+        self.px["NVDA"] = (155.0, "USD")                                       # -4,950: equity 5,050, level 56 %
+        self.assertEqual(len(self.acc()["open"]), 1)
+        self.px["NVDA"] = (162.0, "USD")                                       # -5,580: level 49 %: stop out
+        a = self.acc()
+        self.assertEqual(a["open"], [])
+        self.assertEqual(a["history"][0]["why"], "Stop out")
+
+    def test_deposit_and_reset(self):
+        r = self.post("deposit/", {"amount": 25_000_000})
+        a = r.json()["account"]
+        self.assertEqual((a["balance"], a["deposited"], a["result"]), (25_010_000, 25_010_000, 0))
+        self.assertEqual(self.post("deposit/", {"amount": -5}).status_code, 400)
+        self.post("order/", {"symbol": "NVDA", "side": 1, "qty": 1})
+        a = self.post("reset/", {}).json()["account"]
+        self.assertEqual((a["balance"], a["open"], a["history"]), (10000, [], []))
+
+    def test_locked_trading_and_guests_cannot_use_it(self):
+        self.post("lock/")
+        self.assertEqual(self.c.get("/api/trading/account/", **H).status_code, 423)
+        self.assertEqual(self.post("deposit/", {"amount": 5}).status_code, 423)
+        c = APIClient()
+        c.force_login(self.user)
+        self.assertEqual(c.post("/api/trading/deposit/", {"amount": 5}, format="json", **H).status_code, 403)
+
+    def deck(self, path, method="get", **params):
+        q = "&".join(f"{k}={v}" for k, v in params.items())
+        return getattr(self.c, method)(f"/api/board/markets/{path}?{q}", HTTP_X_API_KEY=self.dev.api_key, REMOTE_ADDR="192.168.1.50")
+
+    def test_the_deck_trades_the_same_account(self):
+        bars = {"bars": [{"t": i, "o": 99, "h": 101, "l": 98, "c": 100} for i in range(60)], "price": 100.0,
+                "name": "NVIDIA", "currency": "USD", "change_pct": 1.0}
+        with mock.patch.object(lock, "logged_in_user", return_value=self.admin), \
+             mock.patch.object(markets, "candles", return_value=bars):
+            r = self.deck("", s="NVDA", tf="H1")
+            self.assertEqual(r.status_code, 200, r.content)
+            d = r.json()
+            self.assertEqual((len(d["b"]), d["q"], d["p"], d["eq"]), (48, 0, 100.0, 10000))
+            for tf in ("M1", "M15", "H4", "W1", "MN"):                        # every panel range works on the deck
+                self.assertEqual(self.deck("", s="NVDA", tf=tf).json()["tf"], tf)
+            self.assertEqual(self.deck("", s="NVDA", tf="Y9").json()["tf"], "H1")  # unknown: back to H1
+            r = self.deck("order/", "post", s="NVDA", side=1, q=10)
+            self.assertEqual(r.json()["r"], "Bought 10 NVDA @ 100")
+            self.px["NVDA"] = (102.0, "USD")
+            d = self.deck("", s="NVDA").json()
+            self.assertEqual((d["q"], d["e"], d["pl"]), (10, 100, 20))
+            self.assertEqual(self.acc()["open"][0]["via"], "deck")
+            r = self.deck("close/", "post", s="NVDA")
+            self.assertEqual(r.json()["pl"], 20)
+        with mock.patch.object(lock, "logged_in_user", return_value=None):
+            self.assertEqual(self.deck("", s="NVDA").status_code, 423)        # nobody logged in on the deck
+        with mock.patch.object(lock, "logged_in_user", return_value=self.user):
+            self.assertEqual(self.deck("", s="NVDA").status_code, 403)         # not an admin
+        r = self.c.get("/api/board/markets/?s=NVDA", REMOTE_ADDR="127.0.0.1")
+        self.assertEqual(r.status_code, 401)                                   # the key is a must, even here
+
+
+class DeckViewsTests(TradingBase):
+    """The web panel opens Markets on the deck (Watch or Trade) and drives its microSD card."""
+
+    def test_show_markets_on_the_deck_in_watch_or_trade(self):
+        from .board import BoardClient
+        with mock.patch.object(BoardClient, "_request", return_value={"result": "ok"}) as req:
+            r = self.c.post(f"/api/devices/{self.dev.id}/show-markets/", {"mode": "watch", "i": 1}, format="json")
+            self.assertEqual(r.status_code, 200)
+            req.assert_called_with("POST", "/api/markets?mode=watch&i=1")
+            self.c.post(f"/api/devices/{self.dev.id}/show-markets/", {"mode": "trade"}, format="json")
+            req.assert_called_with("POST", "/api/markets?mode=trade")
+            self.assertEqual(self.c.post(f"/api/devices/{self.dev.id}/show-markets/", {"mode": "sell"}, format="json").status_code, 400)
+            guest = APIClient(); guest.force_login(self.user)
+            self.assertEqual(guest.post(f"/api/devices/{self.dev.id}/show-markets/", {"mode": "watch"}, format="json").status_code, 403)
+
+    def test_sd_card_format_is_for_admins_and_scan_asks_the_deck(self):
+        from .board import BoardClient
+        with mock.patch.object(BoardClient, "_request", return_value={"result": "ok"}) as req:
+            guest = APIClient(); guest.force_login(self.user)
+            self.assertEqual(guest.post(f"/api/devices/{self.dev.id}/sd-format/").status_code, 403)
+            req.assert_not_called()
+            self.assertEqual(self.c.post(f"/api/devices/{self.dev.id}/sd-format/").status_code, 200)
+            req.assert_called_with("POST", "/api/sd/format")
+            self.assertEqual(self.c.post(f"/api/devices/{self.dev.id}/sd-scan/").status_code, 200)
+            req.assert_called_with("POST", "/api/sd/scan")

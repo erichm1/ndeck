@@ -50,7 +50,6 @@ Exit || Saída || Salida || Sortie || Ausstieg || Uscita || 決済 || 平仓
 Closed || Fechada || Cerrada || Clôturé || Geschlossen || Chiusa || 決済日時 || 平仓时间
 Not enough bars to replay || Barras insuficientes para reproduzir || No hay barras suficientes para reproducir || Pas assez de barres à rejouer || Nicht genug Balken zum Abspielen || Barre insufficienti per la riproduzione || リプレイするバーが足りません || 可回放的 K 线不足
 The replay reached the latest bar || A reprodução chegou à última barra || La reproducción llegó a la última barra || La relecture a atteint la dernière barre || Die Wiedergabe hat den neuesten Balken erreicht || La riproduzione ha raggiunto l'ultima barra || リプレイが最新のバーに到達しました || 回放已到达最新的 K 线
-The replay ended: its trades were closed || A reprodução terminou: as operações dela foram fechadas || La reproducción terminó: sus operaciones se cerraron || La relecture est terminée : ses trades ont été clôturés || Die Wiedergabe ist beendet: Ihre Trades wurden geschlossen || La riproduzione è terminata: le sue operazioni sono state chiuse || リプレイが終了し、その取引は決済されました || 回放已结束：其交易已平仓
 Replay || Reprodução || Reproducción || Relecture || Wiedergabe || Riproduzione || リプレイ || 回放
 Replay ended || Reprodução encerrada || Reproducción terminada || Relecture terminée || Wiedergabe beendet || Riproduzione terminata || リプレイ終了 || 回放结束
 No price yet || Ainda sem preço || Aún no hay precio || Pas encore de cours || Noch kein Kurs || Ancora nessun prezzo || まだ価格がありません || 暂无价格

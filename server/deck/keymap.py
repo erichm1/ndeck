@@ -12,6 +12,7 @@ ACTION_TYPES = {          # must match ActType in src/buttons.h
     "macro": 8,
     "player": 9,
     "claude": 10,
+    "markets": 11,
 }
 
 MOD_BITS = {"ctrl": 1, "shift": 2, "alt": 4, "gui": 8}
