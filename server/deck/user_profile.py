@@ -4,9 +4,13 @@ GET    /api/me/                     the account, its settings, the last sign-ins
 PATCH  /api/me/                     {"email": ..., "settings": {...}}: change them
 POST   /api/me/password/            {"current": ..., "new": ...}: a new password (this session stays signed in)
 POST   /api/me/sign-out-others/     ends every other session of this login (other browsers, the phone)
+POST   /api/me/photo/               multipart "photo": a profile photo (cropped square, 256 px JPEG)
+DELETE /api/me/photo/               back to the initial on the avatar colour
+GET    /api/me/photo.jpg            the photo (an <img> can't send X-NDeck-Panel: only the login's own)
 
 Like the Vault, only the web panel's own page may call them (X-NDeck-Panel), from this PC.
 """
+import io
 from importlib import import_module
 
 from django.conf import settings
@@ -16,6 +20,7 @@ from django.contrib.sessions.models import Session
 from django.core.exceptions import ValidationError
 from django.core.validators import validate_email
 from django.dispatch import receiver
+from django.http import HttpResponse
 from django.utils import timezone
 from rest_framework import serializers
 from rest_framework.response import Response
@@ -35,7 +40,7 @@ class SettingsSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = UserSettings
-        exclude = ["id", "user"]
+        exclude = ["id", "user", "photo", "photo_at"]
 
 
 # ---------------- sign-ins ----------------
@@ -88,6 +93,7 @@ def _me(user, session):
     return {"username": user.get_username(), "email": user.email, "is_staff": user.is_staff,
             "date_joined": user.date_joined, "last_login": user.last_login,
             "settings": SettingsSerializer(st).data,
+            "photo": f"/api/me/photo.jpg?v={int(st.photo_at.timestamp())}" if st.photo and st.photo_at else None,
             "vault_default_minutes": int(getattr(settings, "DECK_VAULT_MINUTES", 15)),
             "logins": [{"at": e.at, "ip": e.ip, "client": e.client, "agent": e.agent}
                        for e in LoginEvent.objects.filter(user=user)[:10]],
@@ -146,3 +152,67 @@ def sign_out_others(request):
     Session.objects.filter(session_key__in=keys).delete()
     return Response({"result": f"Signed out {len(keys)} other session{'s' if len(keys) != 1 else ''}",
                      "count": len(keys)})
+
+
+# ---------------- profile photo ----------------
+PHOTO_PX = 256
+PHOTO_MAX_BYTES = 8 * 1024 * 1024
+PHOTO_MAX_PIXELS = 40_000_000             # a decompression bomb is refused before it is decoded
+
+
+def _photo_jpeg(upload):
+    """The upload as a centred square, PHOTO_PX wide, JPEG; ValueError when it isn't a picture."""
+    from PIL import Image, ImageOps
+    try:
+        img = Image.open(upload)
+        if img.width * img.height > PHOTO_MAX_PIXELS:
+            raise ValueError("That picture is too big")
+        img.load()
+    except ValueError:
+        raise
+    except Exception:
+        raise ValueError("That file isn't a picture (JPG, PNG, WebP or GIF)")
+    img = ImageOps.exif_transpose(img)
+    if img.mode not in ("RGB", "L"):                        # transparency: on white
+        rgba = img.convert("RGBA")
+        img = Image.new("RGB", rgba.size, (255, 255, 255))
+        img.paste(rgba, mask=rgba.getchannel("A"))
+    img = ImageOps.fit(img.convert("RGB"), (PHOTO_PX, PHOTO_PX), Image.LANCZOS)
+    out = io.BytesIO()
+    img.save(out, "JPEG", quality=88, optimize=True)
+    return out.getvalue()
+
+
+@vault_api(["POST", "DELETE"])
+def photo(request):
+    user, session = _who(request)
+    if not user.is_authenticated:
+        return Response({"error": "log in to the NDeck Manager first"}, status=401)
+    st = settings_of(user)
+    if request.method == "DELETE":
+        st.photo, st.photo_at = None, None
+    else:
+        upload = request.FILES.get("photo")
+        if not upload:
+            return Response({"error": "Choose a picture first"}, status=400)
+        if upload.size > PHOTO_MAX_BYTES:
+            return Response({"error": "That picture is too big (8 MB at most)"}, status=400)
+        try:
+            st.photo = _photo_jpeg(upload)
+        except ValueError as e:
+            return Response({"error": str(e)}, status=400)
+        st.photo_at = timezone.now()
+    st.save(update_fields=["photo", "photo_at"])
+    return Response(_me(user, session))
+
+
+def photo_image(request):
+    """The signed-in login's own photo (404 without one)."""
+    if not request.user.is_authenticated:
+        return HttpResponse(status=404)
+    st = UserSettings.objects.filter(user=request.user).only("photo").first()
+    if not st or not st.photo:
+        return HttpResponse(status=404)
+    r = HttpResponse(bytes(st.photo), content_type="image/jpeg")
+    r["Cache-Control"] = "private, max-age=31536000"        # the URL changes with the photo (?v=)
+    return r

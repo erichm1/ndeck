@@ -119,6 +119,30 @@ def _icon(size, maskable=False):
     return buf.getvalue()
 
 
+LOGO_SIZES = (16, 32, 48, 64, 128, 180, 192, 256, 512, 1024)
+
+
+def logo(request, size, kind=""):
+    """The web panel's logo files, drawn on request (no image files in the repository):
+    /logo/ndeck-<size>.png, /logo/ndeck-maskable-512.png. tools/export_logo.py saves the same ones to disk."""
+    if size not in LOGO_SIZES or kind not in ("", "maskable"):
+        return HttpResponse(status=404)
+    return HttpResponse(_icon(size, kind == "maskable"), content_type="image/png",
+                        headers={"Cache-Control": "max-age=604800"})
+
+
+@lru_cache(maxsize=1)
+def _ico():
+    from PIL import Image
+    buf = io.BytesIO()
+    Image.open(io.BytesIO(_icon(256))).save(buf, "ICO", sizes=[(s, s) for s in (16, 24, 32, 48, 64, 128, 256)])
+    return buf.getvalue()
+
+
+def favicon(request):
+    return HttpResponse(_ico(), content_type="image/x-icon", headers={"Cache-Control": "max-age=604800"})
+
+
 def icon(request, size, kind=""):
     if size not in (192, 512):
         return HttpResponse(status=404)

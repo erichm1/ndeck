@@ -53,7 +53,7 @@ class LoginRequiredMiddleware:
     Open: the login / register / password-reset pages, static files, the admin (own login) and the
     endpoints the deck calls (they check the deck's API key instead)."""
     OPEN = ("/login/", "/register/", "/recover/", "/reset/", "/static/", "/admin/",
-            "/api/board/", "/api/launch/", "/favicon.ico")
+            "/api/board/", "/api/launch/", "/favicon.ico", "/logo/")
 
     def __init__(self, get_response):
         self.get_response = get_response

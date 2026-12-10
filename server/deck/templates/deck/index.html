@@ -7,6 +7,10 @@
 <meta name="theme-color" content="#0b0b0c">
 <title>NDeck Manager</title>
 <link rel="icon" type="image/svg+xml" href="/static/deck/ndeck.svg">
+<link rel="icon" type="image/png" sizes="32x32" href="/logo/ndeck-32.png">
+<link rel="icon" type="image/png" sizes="192x192" href="/logo/ndeck-192.png">
+<link rel="apple-touch-icon" href="/logo/ndeck-180.png">
+<link rel="manifest" href="/static/deck/logo/manifest.webmanifest">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css"
       integrity="sha384-9ndCyUaIbzAi2FUVXJi0CjmCapSmO7SnpJef0486qhLnuZ2cdeRhO02iuK6FUUVM" crossorigin="anonymous">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css">
@@ -44,7 +48,10 @@
   .tb-status .lock-pill { border: 0; padding: 3px 10px 3px 6px; }
   .tb-icon { width: 34px; height: 34px; padding: 0; display: inline-flex; align-items: center; justify-content: center; border-radius: 10px; }
   .tb-avatar { width: 26px; height: 26px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center;
-               background: var(--acc-dim); color: var(--acc); font-weight: 700; font-size: 12px; text-transform: uppercase; }
+               background: var(--acc-dim); color: var(--acc); font-weight: 700; font-size: 12px; text-transform: uppercase;
+               background-size: cover; background-position: center; flex-shrink: 0; }
+  .tb-avatar.has-photo { color: transparent !important; }
+  .tb-avatar.me-photo { width: 64px; height: 64px; font-size: 26px; }
   .tb-nav { position: relative; display: flex; align-items: stretch; padding: 0 10px; border-top: 1px solid rgba(255,255,255,.04); }
   .tb-nav::before, .tb-nav::after { content: ""; position: absolute; top: 0; bottom: 0; width: 28px; pointer-events: none; z-index: 2;
                                     opacity: 0; transition: opacity .2s; }
@@ -251,6 +258,14 @@
   .icons { display: flex; flex-wrap: wrap; gap: 4px; max-height: 128px; overflow: auto; margin-top: 6px; }
   .icons img { width: 34px; height: 34px; padding: 5px; border-radius: 6px; background: var(--bg2); cursor: pointer; border: 1px solid transparent; }
   .icons img:hover { border-color: var(--acc); }
+  .icons img.sel { border-color: var(--acc); background: var(--acc-dim); }
+  .icon-help { margin-top: 8px; padding: 8px; border: 1px dashed var(--line); border-radius: 8px; }
+  .icon-help-h { font-size: 12px; font-weight: 600; }
+  .icon-help .icons { margin-top: 4px; max-height: 84px; }
+  .icon-cats { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+  .icon-cats button { font-size: 11px; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line);
+                      background: var(--bg2); color: inherit; }
+  .icon-cats button:hover, .icon-cats button.active { border-color: var(--acc); color: var(--acc); }
   .presets button { width: 22px; height: 22px; border-radius: 5px; border: 1px solid #000; padding: 0; }
   .presets button:hover { outline: 2px solid var(--acc); }
   .progs { max-height: 220px; overflow: auto; border: 1px solid var(--line); border-radius: 8px; }
@@ -894,6 +909,12 @@
               <input name="icon_name" id="iconName" class="form-control" placeholder="search icons: volume, mic, discord, sword…">
             </div>
             <div class="icons" id="iconResults"></div>
+            <div class="icon-help" id="iconHelp">
+              <div class="icon-help-h"><i class="bi bi-magic me-1"></i>Suggested for this key
+                <span class="muted ms-1">from its label and action</span></div>
+              <div class="icons" id="iconSuggest"></div>
+              <div class="icon-cats" id="iconCats" role="group" aria-label="Browse icons"></div>
+            </div>
             <div class="form-check form-switch mt-2">
               <input class="form-check-input" type="checkbox" role="switch" name="hide_label" id="hideLabel">
               <label class="form-check-label small" for="hideLabel">Icon only on this key (hide the text)</label>
@@ -1636,6 +1657,14 @@
               <div class="col-md-6"><label class="form-label">Username</label><input class="form-control" id="meUser" disabled data-no-t></div>
               <div class="col-md-6"><label class="form-label">Email <span class="text-transform-none">(for "forgot password")</span></label>
                 <input class="form-control" name="email" type="email" maxlength="254" placeholder="you@example.com"></div>
+              <div class="col-12"><label class="form-label">Profile photo</label>
+                <div class="d-flex flex-wrap align-items-center gap-3">
+                  <span class="tb-avatar me-photo" id="mePhotoPrev">{{ user.get_username|slice:":1" }}</span>
+                  <label class="btn btn-ghost btn-sm mb-0" id="mePhotoPick"><i class="bi bi-upload me-1"></i>Upload a photo
+                    <input type="file" id="mePhotoFile" accept="image/jpeg,image/png,image/webp,image/gif" hidden></label>
+                  <button type="button" class="btn btn-ghost btn-sm text-danger" id="mePhotoDel"><i class="bi bi-trash3 me-1"></i>Remove the photo</button>
+                </div>
+                <div class="muted small mt-1">JPG, PNG, WebP or GIF, up to 8 MB. It is cropped to a square. Without a photo, your initial shows on the avatar colour.</div></div>
               <div class="col-12"><label class="form-label">Avatar colour</label>
                 <div class="d-flex flex-wrap align-items-center gap-2" id="meColors"></div></div>
               <div class="col-12 muted small" id="meSince"></div>
@@ -2458,6 +2487,7 @@ function setAction(a) {
   const f = $('#edForm');
   if (a === 'player' && !f.label.value) { f.label.value = 'Music'; if (!f.icon_name.value) f.icon_name.value = 'queue_music'; }
   if (a === 'claude' && !f.label.value) { f.label.value = 'Claude'; if (!f.icon_name.value) f.icon_name.value = 'auto_awesome'; }
+  iconSuggestSoon();
 }
 function currentButton() { return btnAt(selPos); }
 function showEditor() {
@@ -2476,6 +2506,7 @@ function showEditor() {
   $('#btnDel').classList.toggle('d-none', !b.id); $('#btnTest').classList.toggle('d-none', !b.id);
   $('#progSearch').value = ''; $('#useProgIcon').checked = false; f.label.dataset.auto = ''; showChosen(b.app_target);
   stopCapture(); setAction(b.action || 'keys'); updateIconPreview(); $('#iconResults').innerHTML = '';
+  $$('#iconCats button').forEach(x => x.classList.toggle('active', false));
 }
 function fillMacroSelect(sel) {
   $('#macroSel').innerHTML = '<option value="">- choose a macro -</option>' +
@@ -2492,15 +2523,70 @@ function updateIconPreview() {
   const n = $('#iconName').value.trim();
   $('#iconPrev').src = n ? `/api/icons/${encodeURIComponent(n)}.png?color=%23ffffff` : '';
   $('#iconPrev').style.visibility = n ? 'visible' : 'hidden';
+  $$('#iconResults img, #iconSuggest img').forEach(i => i.classList.toggle('sel', i.dataset.n === n));
 }
+// icons as clickable tiles in a box (search results, suggestions, a category)
+function iconTiles(box, names) {
+  const cur = $('#iconName').value.trim();
+  box.innerHTML = names.map(n => `<img src="/api/icons/${encodeURIComponent(n)}.png" title="${esc(n)}" alt="${esc(n)}" data-n="${esc(n)}" data-no-t class="${n === cur ? 'sel' : ''}">`).join('');
+  box.querySelectorAll('img').forEach(i => i.onclick = () => { $('#iconName').value = i.dataset.n; updateIconPreview(); });
+}
+
+// ---- the icon helper (deck/icon_helper.py): icons that fit what the key does and says ----
+const ICON_CATS = {
+  'Media & sound': ['play_arrow', 'pause', 'skip_next', 'skip_previous', 'stop', 'volume_up', 'volume_down', 'volume_off',
+            'mic', 'mic_off', 'headphones', 'music_note', 'queue_music', 'shuffle', 'repeat', 'radio'],
+  'Stream & record': ['videocam', 'videocam_off', 'fiber_manual_record', 'live_tv', 'cast', 'podcasts', 'movie',
+                'photo_camera', 'screenshot_monitor', 'smart_display', 'view_quilt', 'replay', 'sensors', 'chat'],
+  'Apps & web': ['discord', 'public', 'code', 'terminal', 'mail', 'calendar_month', 'folder', 'calculate', 'description',
+           'table_chart', 'slideshow', 'brush', 'design_services', 'forum', 'smart_toy', 'shopping_cart'],
+  'Edit & text': ['content_copy', 'content_paste', 'content_cut', 'undo', 'redo', 'save', 'search', 'print',
+              'select_all', 'add', 'delete', 'edit', 'format_bold', 'format_italic', 'link', 'zoom_in'],
+  'System': ['settings', 'lock', 'power_settings_new', 'restart_alt', 'bedtime', 'desktop_windows', 'monitor_heart',
+             'wifi', 'bluetooth', 'brightness_high', 'dark_mode', 'download', 'refresh', 'fullscreen', 'logout', 'tune'],
+  'Games & fun': ['sports_esports', 'videogame_asset', 'gps_fixed', 'sports_martial_arts', 'emoji_events', 'bolt',
+             'local_fire_department', 'shield', 'military_tech', 'rocket_launch', 'star', 'favorite'],
+  'Arrows & keys': ['arrow_upward', 'arrow_downward', 'arrow_back', 'arrow_forward', 'keyboard_return', 'keyboard_tab',
+             'space_bar', 'backspace', 'first_page', 'last_page', 'keyboard_double_arrow_up', 'keyboard_double_arrow_down'],
+};
+$('#iconCats').innerHTML = Object.keys(ICON_CATS).map(c => `<button type="button" data-cat="${esc(c)}">${esc(c)}</button>`).join('');
+$('#iconCats').onclick = e => {
+  const b = e.target.closest('[data-cat]');
+  if (!b) return;
+  const on = !b.classList.contains('active');
+  $$('#iconCats button').forEach(x => x.classList.toggle('active', x === b && on));
+  if (on) iconTiles($('#iconResults'), ICON_CATS[b.dataset.cat]);
+  else $('#iconResults').innerHTML = '';
+};
+let iconSuggestTimer, iconSuggestQ = '';
+function iconSuggestSoon() { clearTimeout(iconSuggestTimer); iconSuggestTimer = setTimeout(iconSuggest, 300); }
+async function iconSuggest() {
+  const f = $('#edForm');
+  const p = new URLSearchParams({label: f.label.value, sublabel: f.sublabel.value, action: f.action.value || 'keys',
+    key: f.key.value, media: f.media.value, text: f.text.value, target: f.app_target.value});
+  ['ctrl', 'shift', 'alt', 'gui'].forEach(k => { if (f[k].checked) p.set(k, '1'); });
+  const q = p.toString();
+  if (q === iconSuggestQ) return;
+  iconSuggestQ = q;
+  try {
+    const r = await api('/api/icons/suggest/?' + q);
+    if (q === iconSuggestQ) iconTiles($('#iconSuggest'), r.names);
+  } catch (err) { iconSuggestQ = ''; }
+}
+$('#edForm').addEventListener('input', e => {
+  if (['label', 'sublabel', 'key', 'text', 'app_target'].includes(e.target.name)) iconSuggestSoon();
+});
+$('#edForm').addEventListener('change', e => {
+  if (['ctrl', 'shift', 'alt', 'gui', 'media', 'macro'].includes(e.target.name)) iconSuggestSoon();
+});
 let iconTimer;
 $('#iconName').oninput = () => {
   updateIconPreview(); clearTimeout(iconTimer);
   iconTimer = setTimeout(async () => {
     const q = $('#iconName').value.trim(); if (!q) { $('#iconResults').innerHTML = ''; return; }
     const names = await api('/api/icons/?q=' + encodeURIComponent(q));
-    $('#iconResults').innerHTML = names.map(n => `<img src="/api/icons/${n}.png" title="${n}" data-n="${n}">`).join('');
-    $$('#iconResults img').forEach(i => i.onclick = () => { $('#iconName').value = i.dataset.n; updateIconPreview(); });
+    $$('#iconCats button').forEach(x => x.classList.toggle('active', false));
+    iconTiles($('#iconResults'), names);
   }, 250);
 };
 
@@ -2579,6 +2665,7 @@ function pickProgram(p) {
   if (!f.label.value || f.label.dataset.auto === '1') { f.label.value = p.name.slice(0, 12); f.label.dataset.auto = '1'; }
   $('#useProgIcon').checked = true;
   showChosen(p.target, p.name);
+  iconSuggestSoon();
   $$('#progResults .prog').forEach(el => el.classList.remove('sel'));
 }
 function showChosen(target, name) {
@@ -3642,7 +3729,11 @@ let me = null;
 function meApply() {                                 // what the settings change on the page itself
   const s = me.settings;
   window.ndeckProfile = s;
-  $$('.tb-avatar').forEach(a => { a.style.background = s.avatar_color; a.style.color = '#000'; });
+  $$('.tb-avatar').forEach(a => {
+    a.style.backgroundColor = s.avatar_color; a.style.color = '#000';
+    a.style.backgroundImage = me.photo ? `url("${me.photo}")` : '';
+    a.classList.toggle('has-photo', !!me.photo);
+  });
   if (!pwValue) { $('#pwLen').value = s.pw_length; $('#pwLenVal').textContent = s.pw_length; }
   if (s.language && window.ndeckI18n && ndeckI18n.getLang() !== s.language) ndeckI18n.setLang(s.language);
 }
@@ -3651,6 +3742,7 @@ function meFill() {
   const f = $('#meForm'), s = me.settings;
   $('#meUser').value = me.username;
   f.email.value = me.email || '';
+  $('#mePhotoDel').classList.toggle('d-none', !me.photo);
   $('#meSince').textContent = `Account since ${new Date(me.date_joined).toLocaleDateString(uiLocale())}` +
     (me.is_staff ? ' · admin' : '');
   $('#meColors').innerHTML = ME_COLORS.map(c => `<button type="button" class="me-color ${c === s.avatar_color ? 'sel' : ''}" data-color="${c}" style="background:${c}" aria-label="${c}"></button>`).join('')
@@ -3703,6 +3795,22 @@ $('#meSave').onclick = async () => {
     meApply();                                        // a new language reloads the page
   } catch (err) { toast(err.message, true); }
   finally { btn.disabled = false; }
+};
+$('#mePhotoFile').onchange = async e => {
+  const file = e.target.files[0];
+  e.target.value = '';
+  if (!file) return;
+  if (file.size > 8 * 1024 * 1024) return toast('That picture is too big (8 MB at most)', true);
+  const fd = new FormData();
+  fd.append('photo', file);
+  $('#mePhotoPick').classList.add('disabled');
+  try { me = await meApi('photo/', {method: 'POST', body: fd}); meApply(); meFill(); toast('Profile photo saved'); }
+  catch (err) { toast(err.message, true); }
+  finally { $('#mePhotoPick').classList.remove('disabled'); }
+};
+$('#mePhotoDel').onclick = async () => {
+  try { me = await meApi('photo/', {method: 'DELETE'}); meApply(); meFill(); toast('Profile photo removed'); }
+  catch (err) { toast(err.message, true); }
 };
 $('#mePwBtn').onclick = async () => {
   const a = $('#mePwOld').value, b = $('#mePwNew').value, c = $('#mePwNew2').value;

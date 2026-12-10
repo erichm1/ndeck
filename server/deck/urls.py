@@ -1,7 +1,7 @@
 from django.urls import include, path
 from rest_framework.routers import DefaultRouter
 
-from . import auth_views, remote, user_profile, vault_views, version_report, views
+from . import auth_views, icon_helper, remote, user_profile, vault_views, version_report, views
 
 router = DefaultRouter()
 router.register("devices", views.DeviceViewSet)
@@ -18,6 +18,9 @@ urlpatterns = [
     # phone remote (web app): see remote.py
     path("m/", remote.app, name="remote"),
     path("m/manifest.webmanifest", remote.manifest),
+    path("favicon.ico", remote.favicon),                           # the logo, drawn (remote.py)
+    path("logo/ndeck-<int:size>.png", remote.logo),
+    path("logo/ndeck-<str:kind>-<int:size>.png", remote.logo),
     path("m/sw.js", remote.service_worker),
     path("m/icon-<int:size>.png", remote.icon),
     path("m/icon-<str:kind>-<int:size>.png", remote.icon),
@@ -34,6 +37,8 @@ urlpatterns = [
     path("api/me/", user_profile.me),                           # Profile & settings (user_profile.py)
     path("api/me/password/", user_profile.change_password),
     path("api/me/sign-out-others/", user_profile.sign_out_others),
+    path("api/me/photo/", user_profile.photo),
+    path("api/me/photo.jpg", user_profile.photo_image),
     path("api/password/", views.password),          # random password, shown here and on the deck (passgen.py)
     # Version & UI report (admins, this PC only): see version_report.py and tools/version_report/
     path("api/report/", version_report.report_status),
@@ -59,6 +64,7 @@ urlpatterns = [
     path("api/wallpaper-presets/<slug:preset_id>/add/", views.wallpaper_preset_add),
     path("api/meta/", views.meta),
     path("api/icons/", views.icon_search),
+    path("api/icons/suggest/", icon_helper.icon_suggest),          # the key editor's icon helper
     path("api/icons/<str:name>.png", views.icon_png),
     path("api/programs/", views.program_list),
     path("api/programs/icon/", views.program_icon),

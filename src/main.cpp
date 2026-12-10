@@ -71,7 +71,42 @@ static const uint16_t BAD_COL = 0xF8C3;   // red
 static const uint16_t MACRO_ON_COL = 0xE249;   // #e5484d: a macro is running (its key + "M" in the bar)
 static const uint16_t MACRO_DEEP_COL = 0x78A3; // #7a1418: the "M" tile's fill at the low point of its pulse
 
-TFT_eSPI tft;
+// The panel, with every text in smooth (anti-aliased) Noto Sans. The code asks for the built-in
+// bitmap fonts by number (1, 2, 4, 6, 7); here each number gets the smooth font of about the same
+// size (src/fonts_hd.h), loaded once and kept until another one is needed. Text with a background
+// colour fills its box like the bitmap fonts did (text drawn over old text replaces it), and its
+// edges are blended with that colour.
+class DeckTFT : public TFT_eSPI {
+ public:
+  using TFT_eSPI::setTextColor;
+  using TFT_eSPI::textWidth;
+  // a smooth font from fonts_hd.h (nothing happens when it is the one loaded already)
+  void useFont(const uint8_t* f) {
+    if (fontLoaded && cur == f) return;
+    if (fontLoaded) unloadFont();
+    loadFont(f);
+    cur = f;
+  }
+  const uint8_t* cur = nullptr;                       // the smooth font loaded last
+  static const uint8_t* smoothFor(uint8_t n) {
+    switch (n) {
+      case 1: return UI_SMALL;
+      case 4: return HD_BIG;
+      case 6: case 7: return UI_CLOCK;
+      default: return UI_TEXT;
+    }
+  }
+  void setTextFont(uint8_t n) { fontNum = n; useFont(smoothFor(n)); }
+  // a background colour: the text box is filled with it (like the bitmap fonts); the callback that
+  // gives the colour under each pixel (clockText over a wallpaper) is for one text only
+  void setTextColor(uint16_t c, uint16_t bg, bool fill = true) { setCallback(nullptr); TFT_eSPI::setTextColor(c, bg, fill); }
+  // no background: only the glyphs are drawn (never a box: the fill of an earlier text doesn't carry over)
+  void setTextColor(uint16_t c) { setCallback(nullptr); TFT_eSPI::setTextColor(c, c, false); }
+  int16_t textWidth(const String& s, uint8_t n) { uint8_t was = fontNum; setTextFont(n); int16_t w = textWidth(s); setTextFont(was); return w; }
+  int16_t textWidth(const char* s, uint8_t n) { return textWidth(String(s), n); }
+  uint8_t fontNum = 2;                                // the font number asked for last
+};
+DeckTFT tft;
 SPIClass touchSPI(VSPI);
 XPT2046_Touchscreen ts(XPT_CS, XPT_IRQ);
 BleKeyboard ble("NDeck", "DIY", 100);
@@ -315,6 +350,10 @@ struct Face {
 // see-through keys (glass): set while a key is drawn over the keys wallpaper, see glassOn()
 bool glassKey = false;
 uint16_t glassPx(int x, int y, uint16_t face);
+// the key canvas while a key is put together off screen (see drawButtonBody): icons and text go
+// into it, at panel x, y minus its top-left kcX, kcY. nullptr: they go straight to the panel.
+TFT_eSprite* kc = nullptr;
+int kcX = 0, kcY = 0;
 
 // ---------------- Icon engine ----------------
 // Sources: built-in icons (icons.h: 28px, 4-bit alpha) or icon files pushed by the manager:
@@ -498,7 +537,13 @@ void pushIcon(int x, int y, int D, uint16_t fg, const Face& face) {
     // blend against this screen row's background (16-entry palette for mono icons)
     uint16_t bg = face.at(y + oy);
     uint16_t* o = iconBand[bi] + rows * D;
-    if (glassKey) {                                    // see-through key: what is under each pixel differs
+    if (kc) {                                          // into the key canvas: blended with what is there
+      for (int ox = 0; ox < D; ox++) {
+        uint16_t under = kc->readPixel(x + ox - kcX, y + oy - kcY);
+        uint16_t col = pic ? (theme == TH_EINK ? grey565(C[ox]) : C[ox]) : fg;
+        o[ox] = blend(col, under, A[ox]);
+      }
+    } else if (glassKey) {                             // see-through key: what is under each pixel differs
       for (int ox = 0; ox < D; ox++) {
         uint16_t under = glassPx(x + ox, y + oy, bg);
         uint16_t col = pic ? (theme == TH_EINK ? grey565(C[ox]) : C[ox]) : fg;
@@ -517,7 +562,9 @@ void pushIcon(int x, int y, int D, uint16_t fg, const Face& face) {
     }
     if (++rows == 8 || oy == D - 1) {
       int y0 = y + oy - rows + 1;
-      if (dmaOk) {
+      if (kc) {
+        kc->pushImage(x - kcX, y0 - kcY, D, rows, iconBand[bi]);
+      } else if (dmaOk) {
         tft.dmaWait();                                 // previous band done
         tft.pushImageDMA(x, y0, D, rows, iconBand[bi]);
       } else {
@@ -527,7 +574,7 @@ void pushIcon(int x, int y, int D, uint16_t fg, const Face& face) {
       rows = 0;
     }
   }
-  if (dmaOk) tft.dmaWait();
+  if (dmaOk && !kc) tft.dmaWait();
   iconClose();
 }
 
@@ -826,7 +873,7 @@ void cellRect(int idx, int& x, int& y, int& w, int& h) {
 
 // ---------------- Button themes ----------------
 //  Classic : solid colour key with a 3D shadow (text black or white, whichever reads better)
-//  Neon    : black key, glowing 2px outline; icon and text in the (brightened) button colour
+//  Neon    : black key, glowing 2px outline and a soft halo; icon and text in the (brightened) button colour
 //  Glossy  : light-to-dark vertical gradient with a shine line on top
 //  Light   : white card with a coloured bottom strip and coloured icon, on a light grey page
 //  E-ink   : black and white only, like a paper screen: white key, black border, icon and text;
@@ -835,6 +882,8 @@ void cellRect(int idx, int& x, int& y, int& w, int& h) {
 //            vivid version of the colour as a soft gradient with a top sheen, a coloured glow under
 //            the key, smooth (anti-aliased) Noto Sans text; a touched key sinks 2px. Slate page
 //            and top bar. Same maths as the manager's preview (deck/icons.py).
+// Every theme is drawn with the smooth shapes below (anti-aliased corners, rings, shadows) and
+// smooth Noto Sans text, each key put together off screen and sent at once (no blink).
 
 static const uint16_t HD_PAGE_BG = 0x0862, HD_BAR_BG = 0x10E4, HD_BAR_LINE = 0x2987;   // #0a0d12 #161c26 #28303e
 uint16_t pageBg() { return theme == TH_LIGHT ? 0xD69A : theme == TH_EINK ? TFT_WHITE : theme == TH_HD ? HD_PAGE_BG : TFT_BLACK; }
@@ -915,64 +964,215 @@ uint16_t glassUnder(int x, int y) {                    // the wallpaper pixel at
   return glassBuf[x - glassX];
 }
 uint16_t glassPx(int x, int y, uint16_t face) { return mix(face, glassUnder(x, y), keyAlpha); }
-void glassHLine(int x, int y, int w, uint16_t face) {
-  uint16_t* line = lineBuf;
-  if (w <= 0) return;
-  for (int i = 0; i < w; i++) line[i] = glassPx(x + i, y, face);
-  tft.pushImage(x, y, w, 1, line);
-}
-void faceHLine(int x, int y, int w, uint16_t c) { if (glassKey) glassHLine(x, y, w, c); else tft.drawFastHLine(x, y, w, c); }
 // while it exists, the key being drawn is see-through (when the setting and a wallpaper say so)
 struct GlassScope {
   GlassScope(bool on, int x, int w) { glassKey = on && glassOn(); if (glassKey) glassSpan(x, w); }
   ~GlassScope() { glassKey = false; }
 };
 // clock screen text: on a wallpaper it has no background box (the area was just redrawn)
-void clockText(uint16_t col) { if (wpOn(WP_CLOCK)) tft.setTextColor(col); else tft.setTextColor(col, TFT_BLACK); }
-
-// fill a rounded (radius 8) rectangle row by row with a Face (used for gradients)
-void fillFace(int x, int y, int w, int h, const Face& f) {
-  static const uint8_t IN[8] = {5, 3, 2, 1, 1, 0, 0, 0};   // corner inset per row
-  for (int r = 0; r < h; r++) {
-    int in = r < 8 ? IN[r] : (h - 1 - r < 8 ? IN[h - 1 - r] : 0);
-    faceHLine(x + in, y + r, w - 2 * in, f.at(y + r));
+// (over a wallpaper the smooth edges are blended with the wallpaper's own pixels, read row by row)
+static uint16_t wpClockRow[SCR_W];
+static int wpClockY = -1;
+uint16_t clockUnder(uint16_t x, uint16_t y) {
+  if (x >= SCR_W || y >= SCR_H) return TFT_BLACK;
+  if (y != wpClockY) {
+    wpFile[WP_CLOCK].seek((uint32_t)y * SCR_W * 2);
+    if (wpFile[WP_CLOCK].read((uint8_t*)wpClockRow, sizeof(wpClockRow)) != sizeof(wpClockRow)) memset(wpClockRow, 0, sizeof(wpClockRow));
+    wpClockY = y;
+  }
+  return wpClockRow[x];
+}
+void clockText(uint16_t col) {
+  if (wpOn(WP_CLOCK)) {
+    tft.setTextColor(col, TFT_BLACK, false);
+    wpClockY = -1;
+    tft.setCallback(clockUnder);
+  } else {
+    tft.setTextColor(col, TFT_BLACK);
   }
 }
-// a radius-8 key face: one colour, or see-through
-void faceRound(int x, int y, int w, int h, const Face& f) {
-  if (glassKey) fillFace(x, y, w, h, f);
-  else tft.fillRoundRect(x, y, w, h, 8, f.at(y));
-}
+
+// ---------------- Smooth shapes ----------------
+// Keys, bar tiles, glyphs, arrows, dots and the logo are described as shapes, then drawn row by
+// row: each pixel's final colour is worked out once (an edge pixel is blended by how much of it
+// the shape covers: anti-aliased, from the shape's signed distance) and sent to the panel once.
+// Nothing is cleared first and drawn over after, so nothing blinks.
+enum : uint8_t { SH_BOX, SH_RING, SH_DISC, SH_LINE, SH_POLY, SH_GLYPH };
+struct Shape {
+  uint8_t kind, alpha, pts;
+  float p[8];               // BOX/RING: x, y, w, h, radius, ring width | DISC: cx, cy, r
+                            // LINE: x0, y0, x1, y1, half width | POLY: up to 4 convex points | GLYPH: size
+  uint16_t col;
+  const Face* face;         // set: each row's colour comes from it (gradients, the Light strip)
+  const uint8_t* glyph;     // GLYPH: 4-bit alpha map (two pixels a byte)
+  int16_t x0, y0, x1, y1;   // the pixels it can touch (x1, y1 not included)
+
+  static float cov(float d) { return d <= -0.5f ? 1.0f : d >= 0.5f ? 0.0f : 0.5f - d; }
+  float sdBox(float px, float py, float in) const {     // in: the box shrunk by in on every side
+    float hw = p[2] * 0.5f - in, hh = p[3] * 0.5f - in;
+    float r = min(max(p[4] - in, 0.0f), min(hw, hh));
+    float qx = fabsf(px - p[0] - p[2] * 0.5f) - (hw - r), qy = fabsf(py - p[1] - p[3] * 0.5f) - (hh - r);
+    if (qx > 0 && qy > 0) return sqrtf(qx * qx + qy * qy) - r;
+    return (qx > qy ? qx : qy) - r;
+  }
+  // 0..255: how much of pixel (ix, iy) the shape covers, times its alpha
+  uint8_t cover(int ix, int iy) const {
+    float px = ix + 0.5f, py = iy + 0.5f, c;
+    switch (kind) {
+      case SH_BOX: c = cov(sdBox(px, py, 0)); break;
+      case SH_RING: {
+        float d = sdBox(px, py, 0);
+        if (d >= 0.5f) return 0;
+        c = cov(d) - cov(sdBox(px, py, p[5]));
+        break;
+      }
+      case SH_DISC: {
+        float dx = px - p[0], dy = py - p[1];
+        c = cov(sqrtf(dx * dx + dy * dy) - p[2]);
+        break;
+      }
+      case SH_LINE: {
+        float ex = p[2] - p[0], ey = p[3] - p[1], l2 = ex * ex + ey * ey;
+        float t = l2 > 0 ? constrain(((px - p[0]) * ex + (py - p[1]) * ey) / l2, 0.0f, 1.0f) : 0;
+        float dx = px - p[0] - t * ex, dy = py - p[1] - t * ey;
+        c = cov(sqrtf(dx * dx + dy * dy) - p[4]);
+        break;
+      }
+      case SH_POLY: {                                    // convex: the farthest edge decides
+        float area = 0, d = -1e9f;
+        for (int i = 0; i < pts; i++) {
+          int j = (i + 1) % pts;
+          area += p[2 * i] * p[2 * j + 1] - p[2 * j] * p[2 * i + 1];
+        }
+        for (int i = 0; i < pts; i++) {
+          int j = (i + 1) % pts;
+          float ex = p[2 * j] - p[2 * i], ey = p[2 * j + 1] - p[2 * i + 1], l = sqrtf(ex * ex + ey * ey);
+          if (l <= 0) continue;
+          float nx = area > 0 ? ey : -ey, ny = area > 0 ? -ex : ex;
+          float e = ((px - p[2 * i]) * nx + (py - p[2 * i + 1]) * ny) / l;
+          if (e > d) d = e;
+        }
+        c = cov(d);
+        break;
+      }
+      case SH_GLYPH: {
+        int s = (int)p[0], i = (iy - y0) * s + (ix - x0);
+        uint8_t b = pgm_read_byte(glyph + i / 2), a = (i & 1) ? (b & 0x0F) : (b >> 4);
+        return (uint8_t)(a * 17 * alpha / 255);
+      }
+      default: return 0;
+    }
+    if (c <= 0) return 0;
+    return (uint8_t)(c * alpha + 0.5f);
+  }
+};
+
+struct Scene {
+  static const int MAX = 80;
+  Shape s[MAX];
+  int n = 0;
+  uint16_t bg = 0;
+  int8_t wall = -1;                                    // a wallpaper (WP_KEYS / WP_CLOCK) under it all
+  void clear(uint16_t c, int8_t w = -1) { n = 0; bg = c; wall = w; }
+  Shape* add(uint8_t kind, uint16_t col, uint8_t alpha, float bx0, float by0, float bx1, float by1) {
+    if (n >= MAX) return nullptr;
+    Shape* sh = &s[n++];
+    memset(sh, 0, sizeof(Shape));
+    sh->kind = kind; sh->col = col; sh->alpha = alpha;
+    sh->x0 = (int16_t)floorf(bx0); sh->y0 = (int16_t)floorf(by0);
+    sh->x1 = (int16_t)ceilf(bx1); sh->y1 = (int16_t)ceilf(by1);
+    return sh;
+  }
+  void box(float x, float y, float w, float h, float r, uint16_t col, uint8_t a = 255, const Face* f = nullptr) {
+    if (w <= 0 || h <= 0) return;
+    Shape* sh = add(SH_BOX, col, a, x, y, x + w, y + h);
+    if (!sh) return;
+    sh->p[0] = x; sh->p[1] = y; sh->p[2] = w; sh->p[3] = h; sh->p[4] = r; sh->face = f;
+  }
+  void ring(float x, float y, float w, float h, float r, float t, uint16_t col, uint8_t a = 255) {
+    if (w <= 0 || h <= 0) return;
+    Shape* sh = add(SH_RING, col, a, x, y, x + w, y + h);
+    if (!sh) return;
+    sh->p[0] = x; sh->p[1] = y; sh->p[2] = w; sh->p[3] = h; sh->p[4] = r; sh->p[5] = t;
+  }
+  void disc(float cx, float cy, float r, uint16_t col, uint8_t a = 255) {
+    Shape* sh = add(SH_DISC, col, a, cx - r - 1, cy - r - 1, cx + r + 1, cy + r + 1);
+    if (!sh) return;
+    sh->p[0] = cx; sh->p[1] = cy; sh->p[2] = r;
+  }
+  void line(float x0, float y0, float x1, float y1, float hw, uint16_t col, uint8_t a = 255) {
+    Shape* sh = add(SH_LINE, col, a, min(x0, x1) - hw - 1, min(y0, y1) - hw - 1, max(x0, x1) + hw + 1, max(y0, y1) + hw + 1);
+    if (!sh) return;
+    sh->p[0] = x0; sh->p[1] = y0; sh->p[2] = x1; sh->p[3] = y1; sh->p[4] = hw;
+  }
+  void poly(const float* xy, int pts, uint16_t col, uint8_t a = 255) {
+    float bx0 = 1e9f, by0 = 1e9f, bx1 = -1e9f, by1 = -1e9f;
+    for (int i = 0; i < pts; i++) {
+      bx0 = min(bx0, xy[2 * i]); bx1 = max(bx1, xy[2 * i]);
+      by0 = min(by0, xy[2 * i + 1]); by1 = max(by1, xy[2 * i + 1]);
+    }
+    Shape* sh = add(SH_POLY, col, a, bx0 - 1, by0 - 1, bx1 + 1, by1 + 1);
+    if (!sh) return;
+    sh->pts = pts;
+    memcpy(sh->p, xy, pts * 2 * sizeof(float));
+  }
+  void glyph(const uint8_t* a4, int size, int x, int y, uint16_t col, uint8_t a = 255) {
+    Shape* sh = add(SH_GLYPH, col, a, x, y, x + size, y + size);
+    if (!sh) return;
+    sh->glyph = a4; sh->p[0] = size;
+  }
+  // panel row y, from x, w pixels, into out
+  void row(int y, int x, int w, uint16_t* out) {
+    bool ok = false;
+    if (wall >= 0 && wpFile[wall]) {
+      wpFile[wall].seek(((uint32_t)y * SCR_W + x) * 2);
+      ok = wpFile[wall].read((uint8_t*)out, w * 2) == (size_t)w * 2;
+    }
+    if (!ok) for (int i = 0; i < w; i++) out[i] = bg;
+    for (int i = 0; i < n; i++) {
+      const Shape& sh = s[i];
+      if (y < sh.y0 || y >= sh.y1) continue;
+      int a0 = max(x, (int)sh.x0), a1 = min(x + w, (int)sh.x1);
+      if (a0 >= a1) continue;
+      uint16_t col = sh.face ? sh.face->at(y) : sh.col;
+      for (int px = a0; px < a1; px++) {
+        uint8_t c = sh.cover(px, y);
+        if (!c) continue;
+        uint16_t* o = out + px - x;
+        *o = c == 255 ? col : mix(col, *o, c);
+      }
+    }
+  }
+  // straight to the panel, one row at a time
+  void draw(int x, int y, int w, int h) {
+    if (x < 0) { w += x; x = 0; }
+    if (y < 0) { h += y; y = 0; }
+    if (x + w > SCR_W) w = SCR_W - x;
+    if (y + h > SCR_H) h = SCR_H - y;
+    if (w <= 0 || h <= 0) return;
+    tft.startWrite();
+    for (int r = 0; r < h; r++) {
+      row(y + r, x, w, lineBuf);
+      tft.pushImage(x, y + r, w, 1, lineBuf);
+    }
+    tft.endWrite();
+  }
+  // into a canvas whose top-left is panel x, y
+  void paint(TFT_eSprite& c, int x, int y) {
+    for (int r = 0; r < c.height(); r++) {
+      row(y + r, x, c.width(), lineBuf);
+      c.pushImage(0, r, c.width(), 1, lineBuf);
+    }
+  }
+};
+Scene scn;                     // one scene at a time: built, drawn, done
 
 void drawButtonBody(int idx, bool pressed);
 bool macroKeyActive(int pg, int idx);
 bool keyLit(int pg, int idx);
 bool macroPlaying();
 
-// Clear only what a key does not cover itself (1px ring + the 4 rounded corners), not the
-// whole cell: fewer pixels over SPI, and no flash.
-void clearCellEdges(int x, int y, int w, int h, uint16_t bg) {
-  const int k = 9;
-  wpRect(WP_KEYS, x - 1, y - 1, w + 2, 1, bg);
-  wpRect(WP_KEYS, x - 1, y + h, w + 2, 1, bg);
-  wpRect(WP_KEYS, x - 1, y, 1, h, bg);
-  wpRect(WP_KEYS, x + w, y, 1, h, bg);
-  wpRect(WP_KEYS, x, y, k, k, bg);
-  wpRect(WP_KEYS, x + w - k, y, k, k, bg);
-  wpRect(WP_KEYS, x, y + h - k, k, k, bg);
-  wpRect(WP_KEYS, x + w - k, y + h - k, k, k, bg);
-}
-
-// Shadow under a key: only its visible strips (right of and below the face) are sent.
-void drawShadow(int sx, int sy, int sw, int sh, int faceRight, int faceBottom, uint16_t col) {
-  int by = faceBottom - 9, rx = faceRight - 9;
-  tft.setViewport(sx, by, sw, sy + sh - by, false);      // bottom strip (clip only)
-  tft.fillRoundRect(sx, sy, sw, sh, 8, col);
-  tft.setViewport(rx, sy, sx + sw - rx, sh, false);      // right strip
-  tft.fillRoundRect(sx, sy, sw, sh, 8, col);
-  tft.resetViewport();
-}
-// ---- HD theme helpers ----
+// ---- HD theme colours ----
 // vivid: 25% more saturation, kept between "not too dark" and "not washed out"
 uint16_t vivid(uint16_t c) {
   int r = ((c >> 11) & 0x1F) * 255 / 31, g = ((c >> 5) & 0x3F) * 255 / 63, b = (c & 0x1F) * 255 / 31;
@@ -982,141 +1182,52 @@ uint16_t vivid(uint16_t c) {
   b = constrain(y + (b - y) * 5 / 4, 0, 255);
   return atMost(atLeast(((r >> 3) << 11) | ((g >> 2) << 5) | (b >> 3), 70), 200);
 }
-
-// coverage (0..255) of the corner pixels of a radius-HD_R rounded rectangle, 4x4 samples per pixel
 static const int HD_R = 10;
-uint8_t hdCov[HD_R][HD_R];
-bool hdCovOk = false;
-void hdCoverage() {
-  if (hdCovOk) return;
-  for (int j = 0; j < HD_R; j++)
-    for (int i = 0; i < HD_R; i++) {
-      int in = 0;
-      for (int sy = 0; sy < 4; sy++)
-        for (int sx = 0; sx < 4; sx++) {
-          float dx = HD_R - (i + (sx + 0.5f) / 4), dy = HD_R - (j + (sy + 0.5f) / 4);
-          if (dx * dx + dy * dy <= HD_R * HD_R) in++;
-        }
-      hdCov[j][i] = in * 255 / 16;
-    }
-  hdCovOk = true;
-}
 
-// an anti-aliased rounded rectangle filled with a Face (gradient), over a flat background
-void hdFill(int x, int y, int w, int h, const Face& f, uint16_t bg) {
-  hdCoverage();
-  if (glassKey) {                                      // see-through: corners fade into the wallpaper itself
-    uint16_t* line = lineBuf;
-    for (int r = 0; r < h; r++) {
-      uint16_t c = f.at(y + r);
-      int j = r < HD_R ? r : (h - 1 - r < HD_R ? h - 1 - r : -1);
-      for (int i = 0; i < w; i++) {
-        uint16_t under = glassUnder(x + i, y + r), g = mix(c, under, keyAlpha);
-        int ci = i < HD_R ? i : (w - 1 - i < HD_R ? w - 1 - i : -1);
-        if (j >= 0 && ci >= 0) {
-          uint8_t a = hdCov[j][ci];
-          g = a == 0 ? under : a == 255 ? g : mix(g, under, a);
-        }
-        line[i] = g;
-      }
-      tft.pushImage(x, y + r, w, 1, line);
-    }
-    return;
-  }
-  for (int r = 0; r < h; r++) {
-    uint16_t c = f.at(y + r);
-    int j = r < HD_R ? r : (h - 1 - r < HD_R ? h - 1 - r : -1);
-    if (j < 0) { tft.drawFastHLine(x, y + r, w, c); continue; }
-    for (int i = 0; i < HD_R; i++) {
-      uint8_t a = hdCov[j][i];
-      uint16_t p = a == 0 ? bg : a == 255 ? c : mix(c, bg, a);
-      tft.drawPixel(x + i, y + r, p);
-      tft.drawPixel(x + w - 1 - i, y + r, p);
-    }
-    tft.drawFastHLine(x + HD_R, y + r, w - 2 * HD_R, c);
-  }
+// ---- the key canvas ----
+// A whole cell (80 x 70) is put together here, face, icon and text, then sent to the panel at
+// once: the panel never shows a key half drawn. 11 KB, taken once at boot. Without it (no RAM)
+// a key is drawn straight on the panel: still smooth, only not in one go.
+TFT_eSprite keyCanvas(&tft);
+bool keyCanvasOk = false;
+void keyCanvasInit() {
+  keyCanvas.setColorDepth(16);
+  keyCanvasOk = keyCanvas.createSprite(CELL_W, CELL_H) != nullptr;
+  if (keyCanvasOk) keyCanvas.setSwapBytes(true);       // rows are given in the panel's order, like icons
+  Serial.printf("key canvas: %s\n", keyCanvasOk ? "ok" : "no RAM, keys drawn on the panel");
 }
+uint16_t kcRead(uint16_t x, uint16_t y) { return keyCanvas.readPixel(x, y); }
 
-// smooth text: the glyph edges are blended with the key's own gradient row (no panel read-back)
-const Face* hdTextFace = nullptr;
-uint16_t hdTextBg(uint16_t x, uint16_t y) {
-  if (!hdTextFace) return HD_PAGE_BG;
-  return glassKey ? glassPx(x, y, hdTextFace->at(y)) : hdTextFace->at(y);
+// smooth (anti-aliased Noto Sans) key text, centred on cx, cy: blended with the canvas under it,
+// or (no canvas) with the face
+const Face* textFace = nullptr;
+uint16_t faceTextBg(uint16_t x, uint16_t y) {
+  if (!textFace) return pageBg();
+  return glassKey ? glassPx(x, y, textFace->at(y)) : textFace->at(y);
 }
-void hdText(const uint8_t* font, const String& s, int cx, int cy, uint16_t col, const Face& f, int maxW = 0) {
-  tft.loadFont(font);
+void keyText(const uint8_t* font, const String& s, int cx, int cy, uint16_t col, const Face& f, int maxW = 0) {
+  TFT_eSPI& g = kc ? (TFT_eSPI&)*kc : tft;
+  int ox = kc ? kcX : 0, oy = kc ? kcY : 0;
+  static const uint8_t* kcFont = nullptr;             // kept loaded: the next key's text likely uses it too
+  if (!kc) tft.useFont(font);
+  else if (!kc->fontLoaded || kcFont != font) {
+    if (kc->fontLoaded) kc->unloadFont();
+    kc->loadFont(font);
+    kcFont = font;
+  }
   String txt = s;
-  if (maxW > 0) while (txt.length() > 1 && tft.textWidth(txt) > maxW) txt.remove(txt.length() - 1);
-  hdTextFace = &f;
-  tft.setCallback(hdTextBg);
-  tft.setTextColor(col, f.at(cy), false);
-  tft.setTextDatum(MC_DATUM);
-  tft.drawString(txt, cx, cy);
-  tft.setCallback(nullptr);
-  hdTextFace = nullptr;
-  tft.unloadFont();
+  if (maxW > 0) while (txt.length() > 1 && g.textWidth(txt) > maxW) txt.remove(txt.length() - 1);
+  textFace = &f;
+  g.setCallback(kc ? kcRead : faceTextBg);
+  g.setTextColor(col, f.at(cy), false);
+  g.setTextDatum(MC_DATUM);
+  g.drawString(txt, cx - ox, cy - oy);
+  g.setCallback(nullptr);
+  textFace = nullptr;
 }
-int hdWidth(const uint8_t* font, const String& s) {
-  tft.loadFont(font);
-  int w = tft.textWidth(s);
-  tft.unloadFont();
-  return w;
-}
-
-void drawButtonHD(int idx, bool pressed, int x, int y, int w, int h) {
-  const RtButton& b = pages[page].btn[idx];
-  uint16_t bg = HD_PAGE_BG, cv = vivid(b.color);
-  bool keyOn = keyLit(page, idx);
-  int fh = h - 3, fy = pressed ? y + 2 : y;
-  Face f;
-  if (keyOn) {                                   // its macro runs: light face tinted with the colour
-    uint16_t face = mix(TFT_WHITE, cv, 175);
-    f = Face::flat(face);
-  } else if (pressed) {
-    f.top = mix(TFT_BLACK, cv, 80); f.mid = mix(TFT_BLACK, cv, 40); f.bot = cv;
-  } else {
-    f.top = mix(TFT_WHITE, cv, 50); f.mid = cv; f.bot = mix(TFT_BLACK, cv, 70);
-  }
-  f.y0 = fy;
-  f.h = fh;
-  if (pressed) keysBg(x, y, w, 2);                                   // the key sank
-  hdFill(x, fy, w, fh, f, bg);
-  int gy = fy + fh;                                                  // glow / clear below the face
-  for (int k = 0; y + h - gy - k > 0 && k < 3; k++) {
-    keysBg(x, gy + k, w, 1);
-    if (!pressed && !glassKey) {
-      static const uint8_t A[3] = {90, 45, 18};
-      int in = HD_R - 3 + 2 * k;
-      tft.drawFastHLine(x + in, gy + k, w - 2 * in, mix(cv, bg, A[k]));
-    }
-  }
-  if (keyOn) {
-    tft.drawSmoothRoundRect(x, fy, HD_R, HD_R - 2, w, fh, MACRO_ON_COL, bg);   // red ring: running
-  } else if (!pressed) {
-    faceHLine(x + HD_R, fy + 1, w - 2 * HD_R, mix(TFT_WHITE, f.at(fy + 1), 90));   // sheen
-  }
-  uint16_t txt = keyOn ? atMost(cv, 110) : onColor(cv);
-  uint16_t icon = txt, sub = mix(txt, f.mid, 180);
-
-  int cx = x + w / 2, cy = fy + fh / 2;
-  bool hasIcon = false;
-  if (b.romIcon) { loadIcon(b.romIcon); hasIcon = true; }
-  else if (b.packOff >= 0) hasIcon = loadIconPacked(b.packOff);
-  else if (b.iconFile.length()) hasIcon = loadIconFile(b.iconFile);
-  bool hasSub = b.sub.length() > 0;
-  if (hasIcon && (iconsOnly || b.hideText)) {
-    pushIcon(cx - ICON_SIZE, fy + (fh - 2 * ICON_SIZE) / 2, 2 * ICON_SIZE, icon, f);
-    return;
-  }
-  if (hasIcon) {
-    pushIcon(cx - ICON_SIZE / 2, fy + 3, ICON_SIZE, icon, f);
-    hdText(HD_LABEL, b.label, cx, fy + 40, txt, f, w - 6);
-    if (hasSub) hdText(HD_SUB, b.sub, cx, fy + 54, sub, f, w - 6);
-    return;
-  }
-  bool big = hdWidth(HD_BIG, b.label) <= w - 8;
-  hdText(big ? HD_BIG : HD_LABEL, b.label, cx, hasSub ? cy - 8 : cy, txt, f, w - 6);
-  if (hasSub) hdText(HD_SUB, b.sub, cx, cy + 15, sub, f, w - 6);
+int fontWidth(const uint8_t* font, const String& s) {
+  tft.useFont(font);
+  return tft.textWidth(s);
 }
 
 // one SPI transaction for the whole key (much faster than one per drawing call)
@@ -1126,135 +1237,161 @@ void drawButton(int idx, bool pressed) {
   tft.endWrite();
 }
 
+// Every theme is drawn with the same smooth shapes: anti-aliased rounded keys, shadows, rings
+// and shine; icons blended into the face; Noto Sans text. The whole cell is drawn (the gap
+// around the key too), so no clearing is needed first.
 void drawButtonBody(int idx, bool pressed) {
   const RtButton& b = pages[page].btn[idx];
   int x, y, w, h;
   cellRect(idx, x, y, w, h);
-  if (b.type == ACT_NONE && b.label.isEmpty()) {
-    keysBg(x - 1, y - 1, w + 2, h + 2);
-    if (theme == TH_HD) tft.drawSmoothRoundRect(x, y, HD_R, HD_R - 1, w, h - 3, 0x18E4, pageBg());
-    else tft.drawRoundRect(x, y, w, h, 8, theme == TH_LIGHT ? 0xB596 : theme == TH_EINK ? 0xC618 : 0x2104);
-    return;
-  }
-  clearCellEdges(x, y, w, h, pageBg());
-  GlassScope glass(!keyLit(page, idx), x - 1, w + 2);  // see-through over the wallpaper (key_opacity)
-  if (theme == TH_HD) { drawButtonHD(idx, pressed, x, y, w, h); return; }
-  // Its macro is running: the key is "on". It must look different whatever its own colour
-  // (a red key stays recognisable): a light face tinted with its colour, icon and text in that
-  // colour, and a red ring. E-ink: drawn inverted (black).
-  bool keyOn = keyLit(page, idx);
-  if (keyOn && theme == TH_EINK) pressed = true;
-  const uint16_t c = b.color;
-  bool lift = !pressed && !keyOn && !glassKey && theme != TH_NEON && theme != TH_EINK;   // raised key with a shadow
-  int fw = lift ? w - 2 : w, fh = lift ? h - 3 : h;   // face size
-  Face f = Face::flat(c);
-  uint16_t icon, txt, sub;
+  const int cx0 = x - PAD, cy0 = y - PAD;            // the cell
+  const bool empty = b.type == ACT_NONE && b.label.isEmpty();
+  const bool keyOn = !empty && keyLit(page, idx);
+  GlassScope glass(!empty && !keyOn, cx0, CELL_W);    // see-through over the wallpaper (key_opacity)
+  const uint8_t al = glassKey ? keyAlpha : 255;
+  scn.clear(pageBg(), WP_KEYS);
 
-  if (keyOn && theme != TH_EINK) {
-    uint16_t face = mix(TFT_WHITE, c, 175);
-    f = Face::flat(face);
-    tft.fillRoundRect(x, y, fw, fh, 8, face);
-    tft.drawRoundRect(x, y, fw, fh, 8, MACRO_ON_COL);          // red ring: running
-    tft.drawRoundRect(x + 1, y + 1, fw - 2, fh - 2, 7, MACRO_ON_COL);
-    tft.drawRoundRect(x + 2, y + 2, fw - 4, fh - 4, 6, mix(MACRO_ON_COL, face, 110));
-    icon = txt = atMost(c, 120);                               // dark enough to read on the light face
-    sub = mix(txt, face, 190);
-  } else
-  switch (theme) {
-    case TH_NEON: {
-      uint16_t glow = atLeast(c, 120);
-      f = Face::flat(pressed ? glow : mix(c, TFT_BLACK, 40));
-      faceRound(x, y, fw, fh, f);
-      tft.drawRoundRect(x, y, fw, fh, 8, glow);
-      tft.drawRoundRect(x + 1, y + 1, fw - 2, fh - 2, 7, glow);
-      icon = txt = pressed ? onColor(glow) : glow;
-      sub = mix(txt, f.mid, 170);
-      break;
+  Face f = Face::flat(pageBg());
+  uint16_t icon = 0, txt = 0, sub = 0;
+  int fy = y, fw = w, fh = h;                         // the face (it sinks, or leaves room for a shadow)
+  if (empty) {
+    if (theme == TH_HD) scn.ring(x, y, w, h - 3, HD_R, 1, 0x18E4);
+    else scn.ring(x, y, w, h, 8, 1, theme == TH_LIGHT ? 0xB596 : theme == TH_EINK ? 0xC618 : 0x2104);
+  } else if (theme == TH_HD) {
+    // vivid colour as a soft gradient with a top sheen, a coloured glow under it; a touched key sinks 2 px
+    uint16_t cv = vivid(b.color);
+    fh = h - 3;
+    fy = pressed ? y + 2 : y;
+    if (keyOn) f = Face::flat(mix(TFT_WHITE, cv, 175));  // its macro runs: light face tinted with the colour
+    else if (pressed) { f.top = mix(TFT_BLACK, cv, 80); f.mid = mix(TFT_BLACK, cv, 40); f.bot = cv; }
+    else { f.top = mix(TFT_WHITE, cv, 50); f.mid = cv; f.bot = mix(TFT_BLACK, cv, 70); }
+    f.y0 = fy;
+    f.h = fh;
+    if (!pressed && !glassKey) {
+      static const uint8_t A[3] = {90, 45, 18};
+      for (int k = 0; k < 3; k++) {
+        float in = HD_R - 3 + 2 * k, gy = fy + fh + k + 0.5f;
+        scn.line(x + in + 0.5f, gy, x + w - in - 0.5f, gy, 0.5f, cv, A[k]);
+      }
     }
-    case TH_GLOSSY: {
-      uint16_t light = mix(TFT_WHITE, c, 110), dark = mix(c, TFT_BLACK, 150);
-      f.top = pressed ? dark : light;
-      f.bot = pressed ? light : dark;
-      f.y0 = y;
-      f.h = fh;
-      if (lift) drawShadow(x + 2, y + 3, w - 2, h - 2, x + fw, y + fh, darken(c));
-      fillFace(x, y, fw, fh, f);
-      if (!pressed) faceHLine(x + 7, y + 2, fw - 14, mix(TFT_WHITE, c, 200));   // shine
-      icon = txt = onColor(c);
-      sub = mix(txt, c, 190);
-      break;
-    }
-    case TH_EINK: {
-      uint16_t bg = pressed ? TFT_BLACK : TFT_WHITE, fg = pressed ? TFT_WHITE : TFT_BLACK;
-      tft.fillRoundRect(x, y, fw, fh, 8, bg);
-      tft.drawRoundRect(x, y, fw, fh, 8, TFT_BLACK);
-      tft.drawRoundRect(x + 1, y + 1, fw - 2, fh - 2, 7, TFT_BLACK);
-      f = Face::flat(bg);
-      icon = txt = fg;
-      sub = pressed ? 0xC618 : 0x4208;
-      break;
-    }
-    case TH_LIGHT: {
-      if (lift) drawShadow(x + 1, y + 2, w - 1, h - 1, x + fw, y + fh, 0xAD55);   // soft shadow
-      if (pressed || !glassKey) faceRound(x, y, fw, fh, Face::flat(c));
-      if (pressed) {
+    scn.box(x, fy, w, fh, HD_R, 0, al, &f);
+    if (keyOn) scn.ring(x, fy, w, fh, HD_R, 2, MACRO_ON_COL);              // red ring: running
+    else if (!pressed) scn.line(x + HD_R + 0.5f, fy + 1.5f, x + w - HD_R - 0.5f, fy + 1.5f, 0.5f,
+                                mix(TFT_WHITE, f.at(fy + 1), 90), al);     // sheen
+    txt = keyOn ? atMost(cv, 110) : onColor(cv);
+    icon = txt;
+    sub = mix(txt, f.mid, 180);
+  } else {
+    // Its macro is running: the key is "on". It must look different whatever its own colour
+    // (a red key stays recognisable): a light face tinted with its colour, icon and text in that
+    // colour, and a red ring. E-ink: drawn inverted (black).
+    if (keyOn && theme == TH_EINK) pressed = true;
+    const uint16_t c = b.color;
+    bool lift = !pressed && !keyOn && !glassKey && theme != TH_NEON && theme != TH_EINK;   // raised, with a shadow
+    fw = lift ? w - 2 : w;
+    fh = lift ? h - 3 : h;
+    f = Face::flat(c);
+    if (keyOn && theme != TH_EINK) {
+      uint16_t face = mix(TFT_WHITE, c, 175);
+      f = Face::flat(face);
+      scn.box(x, y, fw, fh, 8, face);
+      scn.ring(x, y, fw, fh, 8, 2, MACRO_ON_COL);                         // red ring: running
+      scn.ring(x + 2, y + 2, fw - 4, fh - 4, 6, 1, mix(MACRO_ON_COL, face, 110));
+      icon = txt = atMost(c, 120);                                        // dark enough on the light face
+      sub = mix(txt, face, 190);
+    } else
+    switch (theme) {
+      case TH_NEON: {                                   // dark key, glowing tube, a soft halo around it
+        uint16_t glow = atLeast(c, 120);
+        f = Face::flat(pressed ? glow : mix(c, TFT_BLACK, 40));
+        if (!pressed) scn.ring(x - 2, y - 2, fw + 4, fh + 4, 10, 2, glow, 55);
+        scn.box(x, y, fw, fh, 8, 0, al, &f);
+        scn.ring(x, y, fw, fh, 8, 2, glow);
+        icon = txt = pressed ? onColor(glow) : glow;
+        sub = mix(txt, f.mid, 170);
+        break;
+      }
+      case TH_GLOSSY: {                                 // light-to-dark gradient with a shine line
+        uint16_t light = mix(TFT_WHITE, c, 110), dark = mix(c, TFT_BLACK, 150);
+        f.top = pressed ? dark : light;
+        f.bot = pressed ? light : dark;
+        f.y0 = y;
+        f.h = fh;
+        if (lift) scn.box(x + 2, y + 3, w - 2, h - 2, 8, darken(c));
+        scn.box(x, y, fw, fh, 8, 0, al, &f);
+        if (!pressed) scn.line(x + 7.5f, y + 2.5f, x + fw - 7.5f, y + 2.5f, 0.5f, mix(TFT_WHITE, c, 200), al);
         icon = txt = onColor(c);
         sub = mix(txt, c, 190);
-      } else {
-        f = Face::flat(TFT_WHITE);
-        f.stripY = y + fh - 5;
-        f.strip = c;
-        if (glassKey) fillFace(x, y, fw, fh, f);            // white with the colour strip, see-through
-        else tft.fillRoundRect(x, y, fw, fh - 5, 8, TFT_WHITE);  // colour stays as a strip at the bottom
-        icon = atMost(c, 150);                              // dark enough to read on white
-        txt = 0x2945;
-        sub = 0x7BEF;
+        break;
       }
-      break;
-    }
-    default: {                                              // Classic
-      if (lift) drawShadow(x + 2, y + 3, w - 2, h - 2, x + fw, y + fh, darken(c));
-      f = Face::flat(pressed ? TFT_WHITE : c);
-      faceRound(x, y, fw, fh, f);
-      icon = txt = pressed ? atMost(c, 150) : onColor(c);
-      sub = mix(txt, f.mid, 190);
+      case TH_EINK: {                                   // paper: white key, black edge; touched: black
+        uint16_t bg = pressed ? TFT_BLACK : TFT_WHITE, fg = pressed ? TFT_WHITE : TFT_BLACK;
+        f = Face::flat(bg);
+        scn.box(x, y, fw, fh, 8, bg);
+        scn.ring(x, y, fw, fh, 8, 2, TFT_BLACK);
+        icon = txt = fg;
+        sub = pressed ? 0xC618 : 0x4208;
+        break;
+      }
+      case TH_LIGHT: {                                  // white card, coloured strip at the bottom
+        if (lift) scn.box(x + 1, y + 2, w - 1, h - 1, 8, 0xAD55);
+        if (pressed) {
+          f = Face::flat(c);
+          icon = txt = onColor(c);
+          sub = mix(txt, c, 190);
+        } else {
+          f = Face::flat(TFT_WHITE);
+          f.stripY = y + fh - 5;
+          f.strip = c;
+          icon = atMost(c, 150);                        // dark enough to read on white
+          txt = 0x2945;
+          sub = 0x7BEF;
+        }
+        scn.box(x, y, fw, fh, 8, 0, al, &f);
+        break;
+      }
+      default: {                                        // Classic: solid colour with a 3D shadow
+        if (lift) scn.box(x + 2, y + 3, w - 2, h - 2, 8, darken(c));
+        f = Face::flat(pressed ? TFT_WHITE : c);
+        scn.box(x, y, fw, fh, 8, 0, al, &f);
+        icon = txt = pressed ? atMost(c, 150) : onColor(c);
+        sub = mix(txt, f.mid, 190);
+      }
     }
   }
 
-  tft.setTextDatum(MC_DATUM);
-  tft.setTextColor(txt);                  // no background colour: text is drawn over the face
-  bool hasSub = b.sub.length() > 0;
-  int cx = x + fw / 2, cy = y + fh / 2;
-
-  bool hasIcon = false;
-  if (b.romIcon) { loadIcon(b.romIcon); hasIcon = true; }
-  else if (b.packOff >= 0) hasIcon = loadIconPacked(b.packOff);
-  else if (b.iconFile.length()) hasIcon = loadIconFile(b.iconFile);
-
-  if (hasIcon && (iconsOnly || b.hideText)) {      // icon only: draw it twice as big, no text
-    pushIcon(cx - ICON_SIZE, y + (fh - 2 * ICON_SIZE) / 2, 2 * ICON_SIZE, icon, f);
-    return;
+  if (keyCanvasOk) {
+    scn.paint(keyCanvas, cx0, cy0);
+    kc = &keyCanvas;
+    kcX = cx0;
+    kcY = cy0;
+  } else {
+    scn.draw(cx0, cy0, CELL_W, CELL_H);
   }
-  if (hasIcon) {
-    pushIcon(cx - ICON_SIZE / 2, y + 3, ICON_SIZE, icon, f);
-    tft.setTextFont(2);
-    if (tft.textWidth(b.label) > fw - 4) tft.setTextFont(1);
-    tft.drawString(b.label, cx, y + 40);
-    if (hasSub) {
-      tft.setTextFont(1);
-      tft.setTextColor(sub);
-      tft.drawString(b.sub, cx, y + 54);
+
+  if (!empty) {
+    bool hasSub = b.sub.length() > 0;
+    int cx = x + fw / 2, cy = fy + fh / 2;
+    bool hasIcon = false;
+    if (b.romIcon) { loadIcon(b.romIcon); hasIcon = true; }
+    else if (b.packOff >= 0) hasIcon = loadIconPacked(b.packOff);
+    else if (b.iconFile.length()) hasIcon = loadIconFile(b.iconFile);
+    if (hasIcon && (iconsOnly || b.hideText)) {         // icon only: twice as big, no text
+      pushIcon(cx - ICON_SIZE, fy + (fh - 2 * ICON_SIZE) / 2, 2 * ICON_SIZE, icon, f);
+    } else if (hasIcon) {
+      pushIcon(cx - ICON_SIZE / 2, fy + 3, ICON_SIZE, icon, f);
+      keyText(HD_LABEL, b.label, cx, fy + 40, txt, f, fw - 6);
+      if (hasSub) keyText(HD_SUB, b.sub, cx, fy + 54, sub, f, fw - 6);
+    } else {                                            // text only: the big font if the label fits
+      bool big = fontWidth(HD_BIG, b.label) <= fw - 8;
+      keyText(big ? HD_BIG : HD_LABEL, b.label, cx, hasSub ? cy - 8 : cy, txt, f, fw - 6);
+      if (hasSub) keyText(HD_SUB, b.sub, cx, cy + 15, sub, f, fw - 6);
     }
-    return;
   }
-  // text-only button: big font if the label fits, otherwise the smaller one
-  tft.setTextFont(4);
-  if (tft.textWidth(b.label) > fw - 6) tft.setTextFont(2);
-  tft.drawString(b.label, cx, hasSub ? cy - 8 : cy);
-  if (hasSub) {
-    tft.setTextFont(1);
-    tft.setTextColor(sub);
-    tft.drawString(b.sub, cx, cy + 16);
+
+  if (kc) {
+    kc = nullptr;
+    keyCanvas.pushSprite(cx0, cy0);                     // the finished key, in one go
   }
 }
 
@@ -1289,100 +1426,64 @@ int rssiToLevel(int rssi) {
   return 1;
 }
 
+// The bar is drawn as one scene of smooth shapes (see "Smooth shapes"): rounded tiles with
+// anti-aliased corners, glyphs blended into them, soft arrows and dots. A tile that changes (WiFi,
+// Bluetooth, apps, sync, the macro's M...) redraws only its columns of that scene, each pixel
+// sent once with its final colour: no clearing first, so nothing blinks.
+
 // a bar tile at x: filled with col, like the logo; returns the glyph's colour. E-ink: black with
 // a white glyph like its logo, or white with a black edge when off (no colour to say "off" there).
-uint16_t barTile(int x, uint16_t col, bool on = true) {
-  tft.fillRect(x, BAR_ICON_Y, BAR_ICON, BAR_ICON, barBg());
+uint16_t tileShapes(int x, uint16_t col, bool on = true) {
+  int y = BAR_ICON_Y;
   if (theme == TH_EINK) {
-    if (on) { tft.fillRoundRect(x, BAR_ICON_Y, BAR_ICON, BAR_ICON, BAR_R, TFT_BLACK); return TFT_WHITE; }
-    tft.fillRoundRect(x, BAR_ICON_Y, BAR_ICON, BAR_ICON, BAR_R, TFT_WHITE);
-    tft.drawRoundRect(x, BAR_ICON_Y, BAR_ICON, BAR_ICON, BAR_R, TFT_BLACK);
+    if (on) { scn.box(x, y, BAR_ICON, BAR_ICON, BAR_R, TFT_BLACK); return TFT_WHITE; }
+    scn.box(x, y, BAR_ICON, BAR_ICON, BAR_R, TFT_WHITE);
+    scn.ring(x, y, BAR_ICON, BAR_ICON, BAR_R, 1, TFT_BLACK);
     return TFT_BLACK;
   }
-  tft.fillRoundRect(x, BAR_ICON_Y, BAR_ICON, BAR_ICON, BAR_R, col);
+  scn.box(x, y, BAR_ICON, BAR_ICON, BAR_R, col);
   return BAR_INK;
 }
 uint16_t barTileFill(uint16_t col, bool on = true) { return theme == TH_EINK ? (on ? TFT_BLACK : TFT_WHITE) : col; }
 
-// The bar's letters (the pink P, the macro's M): bold 8 x 10 bitmaps, centred to the
-// pixel in the 20 px tile (6 px each side, 5 px above and below), like the 12 px glyphs. A font's
-// letters sit where its baseline puts them, and drawing one twice for bold shifted it 1 px right.
-// One byte a row, the left pixel in the top bit. The web panel's preview draws the same bitmaps.
-static const int BL_W = 8, BL_H = 10;
-static const uint8_t BL_P[BL_H] = {0xFC, 0xFE, 0xC7, 0xC3, 0xC7, 0xFE, 0xFC, 0xC0, 0xC0, 0xC0};
-static const uint8_t BL_M[BL_H] = {0xC3, 0xE7, 0xFF, 0xDB, 0xDB, 0xC3, 0xC3, 0xC3, 0xC3, 0xC3};
-void drawBarLetter(char ch, int x, int y, uint16_t ink) {      // x, y: the tile's top-left
-  const uint8_t* g = ch == 'P' ? BL_P : BL_M;
-  int ox = x + (BAR_ICON - BL_W) / 2, oy = y + (BAR_ICON - BL_H) / 2;
-  for (int r = 0; r < BL_H; r++)
-    for (int c = 0; c < BL_W; c++) {
-      if (!(g[r] & (0x80 >> c))) continue;
-      int run = 1;                                        // a run of pixels: one line
-      while (c + run < BL_W && (g[r] & (0x80 >> (c + run)))) run++;
-      tft.drawFastHLine(ox + c, oy + r, run, ink);
-      c += run - 1;
-    }
-}
-
-// a tile with an IS_<name> glyph (12 x 12, 4-bit alpha, two pixels a byte) in the middle
+// a tile with an IS_<name> glyph (12 x 12, 4-bit alpha) in the middle
 // under: a second glyph drawn faded below it (the WiFi fan, with the arcs not received)
-void drawBarIcon(const uint8_t* a4, int x, uint16_t col, bool on = true, const uint8_t* under = nullptr) {
-  uint16_t ink = barTile(x, col, on), bg = barTileFill(col, on), faded = mix(ink, bg, 70);
+void glyphTile(int x, uint16_t col, const uint8_t* glyph, bool on = true, const uint8_t* under = nullptr) {
+  uint16_t ink = tileShapes(x, col, on);
   int o = (BAR_ICON - ICON_BAR_SIZE) / 2;
-  tft.startWrite();
-  for (int r = 0; r < ICON_BAR_SIZE; r++) {
-    for (int c = 0; c < ICON_BAR_SIZE; c++) {
-      int i = r * ICON_BAR_SIZE + c;
-      uint8_t b = pgm_read_byte(a4 + i / 2), a = (i & 1) ? (b & 0x0F) : (b >> 4);
-      if (a || !under) { lineBuf[c] = a ? mix(ink, bg, a * 17) : bg; continue; }
-      uint8_t u = pgm_read_byte(under + i / 2);
-      u = (i & 1) ? (u & 0x0F) : (u >> 4);
-      lineBuf[c] = u ? mix(faded, bg, u * 17) : bg;
-    }
-    tft.pushImage(x + o, BAR_ICON_Y + o + r, ICON_BAR_SIZE, 1, lineBuf);
-  }
-  tft.endWrite();
+  if (under) scn.glyph(under, ICON_BAR_SIZE, x + o, BAR_ICON_Y + o, mix(ink, barTileFill(col, on), 70));
+  scn.glyph(glyph, ICON_BAR_SIZE, x + o, BAR_ICON_Y + o, ink);
 }
 
-void drawBtIcon() {
-  if (deckHidden() || toastUntil || inSettings) return;       // bar is hidden / covered
-  bool on = ble.isConnected();                         // green tile = connected, red = not
-  int x = barBtX();
-  uint16_t ink = barTile(x, on ? OK_COL : BAD_COL, on);
-  int cx = x + BAR_ICON / 2 - 1, cy = ICON_Y, h = 6, a = 3;      // the rune: 12 px tall, like the logo's N
-  for (int d = 0; d <= 1; d++) {           // 2px thick
-    tft.drawLine(cx + d, cy - h, cx + d, cy + h, ink);
-    tft.drawLine(cx + d, cy - h, cx + a + d, cy - a, ink);
-    tft.drawLine(cx + a + d, cy - a, cx - a + d, cy + a, ink);
-    tft.drawLine(cx + d, cy + h, cx + a + d, cy + a, ink);
-    tft.drawLine(cx + a + d, cy + a, cx - a + d, cy - a, ink);
+// The bar's letters (the pink P, the macro's M): bold strokes 8 x 10, centred in the 20 px tile
+// (6 px each side, 5 px above and below), like the 12 px glyphs. Smooth curves and diagonals.
+void letterShapes(char ch, int x, int y, uint16_t ink) {      // x, y: the tile's top-left
+  float ox = x + 6, oy = y + 5;
+  scn.box(ox, oy, 2, 10, 0, ink);                               // the left stem
+  if (ch == 'P') {
+    scn.ring(ox, oy, 8, 7, 3.5f, 2, ink);                       // the bowl
+  } else {
+    scn.box(ox + 6, oy, 2, 10, 0, ink);                         // the right stem
+    scn.line(ox + 1, oy + 1, ox + 4, oy + 5.5f, 1, ink);        // the V between them
+    scn.line(ox + 7, oy + 1, ox + 4, oy + 5.5f, 1, ink);
   }
 }
 
-// the WiFi symbol: the fan, its arcs solid as far as the signal reaches (the rest faded, like a
-// phone's); crossed out with no WiFi
-void drawWifiIcon() {
-  if (deckHidden() || toastUntil || inSettings) return;
-  bool ok = wifiLevel > 0;                             // green tile = connected, red = not
-  if (!ok) { drawBarIcon(IS_wifi_off, barWifiX(), BAD_COL, false); return; }
-  const uint8_t* glyph = wifiLevel == 1 ? IS_wifi_1_bar : wifiLevel == 2 ? IS_wifi_2_bar : IS_wifi;
-  drawBarIcon(glyph, barWifiX(), OK_COL, true, IS_wifi);
-}
-
-// which apps use the deck (the manager says, with the lock check): D the web panel on the PC
-// (a desktop), P the phone remote (a phone), B both (a plug). A tile right of the logo; nothing
-// when none is open.
-void drawAppsIcon() {
-  if (deckHidden() || toastUntil || inSettings || lockMode) return;   // locked: no app, and "NDeck" is there
-  tft.fillRect(APPS_X, BAR_ICON_Y, BAR_ICON, BAR_ICON, barBg());
-  if (appsOn != 'D' && appsOn != 'P' && appsOn != 'B') return;
-  uint16_t c = appsOn == 'D' ? 0x3D9F : appsOn == 'P' ? 0x46A5 : 0xFD20;   // blue, green, amber
-  drawBarIcon(appsOn == 'D' ? IS_desktop_windows : appsOn == 'P' ? IS_smartphone : IS_power, APPS_X, c);
+// the Bluetooth rune: 12 px tall, like the logo's N, 2 px strokes
+void btShapes(int x, uint16_t ink) {
+  float cx = x + BAR_ICON / 2.0f, cy = ICON_Y + 0.5f, h = 6, a = 3, hw = 0.9f;
+  scn.line(cx, cy - h, cx, cy + h, hw, ink);
+  scn.line(cx, cy - h, cx + a, cy - a, hw, ink);
+  scn.line(cx + a, cy - a, cx - a, cy + a, hw, ink);
+  scn.line(cx, cy + h, cx + a, cy + a, hw, ink);
+  scn.line(cx + a, cy + a, cx - a, cy - a, hw, ink);
 }
 
 // Exclusive badges in the bar, left of the moon: Optimize (pink "P"), then the Vault (green locker).
 int barVaultX() { return optimizeOn ? barOptX() - NEON_GLOW - BAR_GAP - NEON_GLOW - BAR_ICON : barOptX(); }
 int barMusicX() { return vaultOn ? barVaultX() - NEON_GLOW - BAR_GAP - NEON_GLOW - BAR_ICON : barVaultX(); }
+// the music note goes only where it fits: never over the apps tile or the macro's "M"
+bool musicFits() { return barMusicX() - NEON_GLOW >= APPS_X + 2 * BAR_ICON + BAR_GAP + NEON_GLOW + BAR_GAP; }
 
 // Optimize is on: a pink neon "P" tile left of the moon. A dark core with a bold pink P and a
 // pink glow around it (two rings, 2 px: it stays inside the gap to the next tile). An exclusive
@@ -1397,79 +1498,140 @@ static const uint16_t VAULT_NEON = 0x3FED, VAULT_NEON_INK = 0xAFF7, VAULT_GLOW_I
 static const uint16_t MUSIC_NEON = 0xB27F, MUSIC_NEON_INK = 0xDD9F, MUSIC_GLOW_IN = 0x6973, MUSIC_GLOW_OUT = 0x30A9;
 
 // a neon badge tile at x, y: glow (2 px around it), dark core, bright edge. Never the theme's colours.
-void neonTile(int x, int y, uint16_t edge, uint16_t glowIn, uint16_t glowOut) {
-  tft.fillRoundRect(x - 2, y - 2, BAR_ICON + 4, BAR_ICON + 4, BAR_R + 2, glowOut);   // the glow: fainter outside
-  tft.fillRoundRect(x - 1, y - 1, BAR_ICON + 2, BAR_ICON + 2, BAR_R + 1, glowIn);
-  tft.fillRoundRect(x, y, BAR_ICON, BAR_ICON, BAR_R, OPT_CORE);
-  tft.drawRoundRect(x, y, BAR_ICON, BAR_ICON, BAR_R, edge);       // the neon tube's edge
+void neonShapes(int x, int y, uint16_t edge, uint16_t glowIn, uint16_t glowOut) {
+  scn.box(x - 2, y - 2, BAR_ICON + 4, BAR_ICON + 4, BAR_R + 2, glowOut);   // the glow: fainter outside
+  scn.box(x - 1, y - 1, BAR_ICON + 2, BAR_ICON + 2, BAR_R + 1, glowIn);
+  scn.box(x, y, BAR_ICON, BAR_ICON, BAR_R, OPT_CORE);
+  scn.ring(x, y, BAR_ICON, BAR_ICON, BAR_R, 1, edge);                       // the neon tube's edge
 }
-
-// a neon badge with an IS_ glyph (12 x 12) in it at x, y
-void neonGlyphTile(int x, int y, const uint8_t* glyph, uint16_t edge, uint16_t ink, uint16_t glowIn, uint16_t glowOut) {
-  tft.startWrite();
-  neonTile(x, y, edge, glowIn, glowOut);
+void neonGlyphShapes(int x, int y, const uint8_t* glyph, uint16_t edge, uint16_t ink, uint16_t glowIn, uint16_t glowOut) {
+  neonShapes(x, y, edge, glowIn, glowOut);
   int o = (BAR_ICON - ICON_BAR_SIZE) / 2;
-  for (int r = 0; r < ICON_BAR_SIZE; r++) {
-    for (int c = 0; c < ICON_BAR_SIZE; c++) {
-      int i = r * ICON_BAR_SIZE + c;
-      uint8_t b = pgm_read_byte(glyph + i / 2), a = (i & 1) ? (b & 0x0F) : (b >> 4);
-      lineBuf[c] = a ? mix(ink, OPT_CORE, a * 17) : OPT_CORE;
-    }
-    tft.pushImage(x + o, y + o + r, ICON_BAR_SIZE, 1, lineBuf);
-  }
-  tft.endWrite();
+  scn.glyph(glyph, ICON_BAR_SIZE, x + o, y + o, ink);
 }
 
-// the Vault's locker: IS_lock in its green neon tile at x, y (the bar, or the clock screen)
+// the Vault's locker: IS_lock in its green neon tile at x, y. Here: the clock screen (its own
+// background, or its wallpaper, around it); in the bar it is part of the bar's scene.
 void drawVaultTile(int x, int y) {
-  neonGlyphTile(x, y, IS_lock, VAULT_NEON, VAULT_NEON_INK, VAULT_GLOW_IN, VAULT_GLOW_OUT);
+  scn.clear(TFT_BLACK, WP_CLOCK);
+  neonGlyphShapes(x, y, IS_lock, VAULT_NEON, VAULT_NEON_INK, VAULT_GLOW_IN, VAULT_GLOW_OUT);
+  scn.draw(x - 2, y - 2, BAR_ICON + 4, BAR_ICON + 4);
 }
 
-// music is playing on the PC (any player Windows knows: Spotify, a browser tab, VLC...): a purple
-// note left of the other badges. Only when it fits: never over the apps tile or the macro's "M".
-void drawMusicIcon() {
-  if (deckHidden() || toastUntil || inSettings || lockMode || !musicOn) return;
-  int x = barMusicX();
-  if (x - NEON_GLOW < APPS_X + 2 * BAR_ICON + BAR_GAP + NEON_GLOW + BAR_GAP) return;   // no room: many pages
-  tft.fillRect(x - 2, BAR_ICON_Y - 2, BAR_ICON + 4, BAR_ICON + 4, barBg());
-  neonGlyphTile(x, BAR_ICON_Y, IS_music_note, MUSIC_NEON, MUSIC_NEON_INK, MUSIC_GLOW_IN, MUSIC_GLOW_OUT);
+// deck bar layout: logo 24..44, apps tile 48..68, then the macro "M" tile while a macro plays,
+// 72..92 (its glow reaches 70..94 x 2..26), then the sync tile. No page name: the dots on the
+// right say which page is on screen.
+static const int BADGE_TILE_X = APPS_X + BAR_ICON + BAR_GAP, BADGE_X = BADGE_TILE_X - 2, BADGE_Y = 2,
+                 BADGE_W = BAR_ICON + 5, BADGE_H = BAR_ICON + 5;
+// the macro's "M": a solid red neon tile pulsing (its fill and glow breathe) with a white "M",
+// right of the apps tile. E-ink: black with a white M (no colour there).
+void macroShapes() {
+  float s = 0.5f - 0.5f * cosf(2 * PI * (millis() % 1200) / 1200.0f);   // 0..1..0, 1.2 s
+  int x = BADGE_TILE_X, y = BAR_ICON_Y;
+  uint8_t aOut = (uint8_t)(60 * (0.35f + 0.65f * s)), aIn = (uint8_t)(130 * (0.35f + 0.65f * s));
+  scn.ring(x - 2, y - 2, BAR_ICON + 4, BAR_ICON + 4, BAR_R + 2, 1, MACRO_ON_COL, aOut);   // glow, brighter inside
+  scn.box(x - 1, y - 1, BAR_ICON + 2, BAR_ICON + 2, BAR_R + 1, MACRO_ON_COL, aIn);
+  // the fill: deep red (#7a1418) at the low point, the bright macro red at the peak
+  uint16_t core = theme == TH_EINK ? TFT_BLACK : mix(MACRO_ON_COL, MACRO_DEEP_COL, (uint8_t)(110 + 145 * s));
+  scn.box(x, y, BAR_ICON, BAR_ICON, BAR_R, core);
+  letterShapes('M', x, y, TFT_WHITE);
 }
 
-// a Vault is open in the web panel: the green locker in the bar (same rules as the P)
-void drawVaultIcon() {
-  if (deckHidden() || toastUntil || inSettings || lockMode || !vaultOn) return;
-  int x = barVaultX();
-  tft.fillRect(x - 2, BAR_ICON_Y - 2, BAR_ICON + 4, BAR_ICON + 4, barBg());
-  drawVaultTile(x, BAR_ICON_Y);
+// A sync is arriving: the yellow tile right of the apps tile (right of the "M" while a macro plays)
+static const uint16_t SYNC_COL = 0xFEA0;      // #ffd400
+uint32_t syncUntil = 0;                         // 0: no sync; else when the tile goes by itself
+int syncX = -1;                                 // where the tile is drawn (-1: not on screen)
+
+void logoShapes(int x, int y, int s);
+
+// Everything in the deck's bar (or, locked, the lock screen's bar: the logo)
+void barShapes() {
+  uint16_t fg = barFg();
+  if (theme == TH_EINK) scn.box(0, BAR_H - 1, SCR_W, 1, 0, TFT_BLACK);
+  if (theme == TH_HD && !lockMode) scn.box(0, BAR_H - 1, SCR_W, 1, 0, HD_BAR_LINE);
+  if (lockMode) { logoShapes(8, BAR_ICON_Y, BAR_ICON); return; }   // "NDeck" is written next to it
+  // Bluetooth (green tile = connected, red = not) and WiFi (the fan, its arcs solid as far as the
+  // signal reaches, the rest faded; crossed out with no WiFi)
+  bool bt = ble.isConnected();
+  btShapes(barBtX(), tileShapes(barBtX(), bt ? OK_COL : BAD_COL, bt));
+  if (wifiLevel > 0)
+    glyphTile(barWifiX(), OK_COL, wifiLevel == 1 ? IS_wifi_1_bar : wifiLevel == 2 ? IS_wifi_2_bar : IS_wifi, true, IS_wifi);
+  else glyphTile(barWifiX(), BAD_COL, IS_wifi_off, false);
+  int np = pages.size();
+  if (np > 1) {                                     // < and > : the pages around this one
+    const float l[6] = {10, ICON_Y + 0.5f, 21, ICON_Y - 7.0f, 21, ICON_Y + 8.0f};
+    const float r[6] = {SCR_W - 13.0f, ICON_Y + 0.5f, SCR_W - 24.0f, ICON_Y - 7.0f, SCR_W - 24.0f, ICON_Y + 8.0f};
+    scn.poly(l, 3, fg);
+    scn.poly(r, 3, fg);
+    int x0 = BAR_RIGHT - barDotsW() + 2;            // the page dots: this page is the bright one
+    for (int i = 0; i < np; i++)
+      scn.disc(x0 + i * DOT_GAP + 0.5f, ICON_Y + 0.5f, 2.5f, i == page ? fg : theme == TH_EINK ? 0xC618 : 0x4208);
+  }
+  logoShapes(LOGO_X, BAR_ICON_Y, BAR_ICON);          // NDeck logo; right of it the apps tile, the M, the sync tile
+  glyphTile(barGearX(), GEAR_COL, IS_settings);
+  glyphTile(barMoonX(), 0xBDFF, IS_bedtime);        // clock screen now
+  // which apps use the deck (the manager says, with the lock check): a desktop for the web panel
+  // on the PC, a phone for the phone remote, a plug for both. Nothing when none is open.
+  if (appsOn == 'D' || appsOn == 'P' || appsOn == 'B')
+    glyphTile(APPS_X, appsOn == 'D' ? 0x3D9F : appsOn == 'P' ? 0x46A5 : 0xFD20,   // blue, green, amber
+              appsOn == 'D' ? IS_desktop_windows : appsOn == 'P' ? IS_smartphone : IS_power);
+  if (macroPlaying()) macroShapes();
+  syncX = -1;
+  if (syncUntil) {
+    syncX = macroPlaying() ? BADGE_TILE_X + BAR_ICON + BAR_GAP + 2 : BADGE_TILE_X;
+    glyphTile(syncX, SYNC_COL, IS_sync);
+  }
+  if (optimizeOn) {
+    neonShapes(barOptX(), BAR_ICON_Y, OPT_NEON, OPT_GLOW_IN, OPT_GLOW_OUT);
+    letterShapes('P', barOptX(), BAR_ICON_Y, OPT_NEON_INK);
+  }
+  if (vaultOn) neonGlyphShapes(barVaultX(), BAR_ICON_Y, IS_lock, VAULT_NEON, VAULT_NEON_INK, VAULT_GLOW_IN, VAULT_GLOW_OUT);
+  if (musicOn && musicFits())                       // music playing on the PC: a purple note
+    neonGlyphShapes(barMusicX(), BAR_ICON_Y, IS_music_note, MUSIC_NEON, MUSIC_NEON_INK, MUSIC_GLOW_IN, MUSIC_GLOW_OUT);
 }
 
-void drawOptIcon() {
-  if (deckHidden() || toastUntil || inSettings || lockMode || !optimizeOn) return;
-  int x = barOptX(), y = BAR_ICON_Y;
-  tft.startWrite();
-  tft.fillRect(x - 2, y - 2, BAR_ICON + 4, BAR_ICON + 4, barBg());
-  neonTile(x, y, OPT_NEON, OPT_GLOW_IN, OPT_GLOW_OUT);
-  drawBarLetter('P', x, y, OPT_NEON_INK);
-  tft.endWrite();
+// redraw the bar's columns x0..x1 (x1 not included) as they should be now
+void barArea(int x0, int x1) {
+  scn.clear(barBg());
+  barShapes();
+  scn.draw(x0, 0, x1 - x0, BAR_H);
 }
+bool barShown() { return !deckHidden() && !toastUntil && !inSettings; }
 
-// the page dots, right of the tiles: the page on screen is the bright one
-void drawPageDots() {
-  int n = pages.size();
-  if (n <= 1) return;
-  int x0 = BAR_RIGHT - barDotsW() + 2;
-  for (int i = 0; i < n; i++)
-    tft.fillCircle(x0 + i * DOT_GAP, ICON_Y, 2, i == page ? barFg() : theme == TH_EINK ? 0xC618 : 0x4208);
+void drawBtIcon() {
+  if (!barShown()) return;                          // bar is hidden / covered
+  barArea(barBtX(), barBtX() + BAR_ICON);
 }
+void drawWifiIcon() {
+  if (!barShown()) return;
+  barArea(barWifiX(), barWifiX() + BAR_ICON);
+}
+void drawAppsIcon() {
+  if (!barShown() || lockMode) return;              // locked: no app, and "NDeck" is there
+  barArea(APPS_X, APPS_X + BAR_ICON);
+}
+// the badges left of the moon (Optimize, Vault, music): they move when one comes or goes
+void drawBadges() {
+  if (!barShown() || lockMode) return;
+  barArea(APPS_X + BAR_ICON, barMoonX());
+}
+// right of the apps tile: the macro's M and the sync tile (it moves right while a macro plays)
+void drawBadgeArea() {
+  if (!barShown() || lockMode) return;
+  barArea(BADGE_X, BADGE_TILE_X + 2 * BAR_ICON + BAR_GAP + 2);
+}
+void drawMusicIcon() { drawBadges(); }
+void drawVaultIcon() { drawBadges(); }
+void drawOptIcon() { drawBadges(); }
 
 // short message over the top bar (e.g. "Opening Discord on the PC")
 void showToast(const String& msg, uint16_t col) {
   if (deckHidden()) return;
   tft.fillRect(0, 0, SCR_W, BAR_H, col);
-  tft.setTextFont(2);
+  tft.useFont(HD_LABEL);                               // smooth text, like the keys
   tft.setTextDatum(MC_DATUM);
-  tft.setTextColor(TFT_WHITE, col);
-  tft.drawString(msg, SCR_W / 2, ICON_Y);
+  tft.setTextColor(TFT_WHITE, col, false);
+  tft.drawString(msg, SCR_W / 2, ICON_Y + 1);
   toastUntil = millis() + 2500;
   if (toastUntil == 0) toastUntil = 1;
 }
@@ -1481,20 +1643,30 @@ void showToast(const String& msg, uint16_t col) {
 // a black "N" (two bars + a diagonal) and three page dots. x, y = top-left, s = size in pixels.
 static const uint16_t LOGO_GREEN = 0x46A5;   // #44d62c, the manager's accent colour
 static const uint16_t LOGO_INK = 0x0841;     // #0b0b0c
-void drawLogo(int x, int y, int s, uint16_t bg = LOGO_GREEN, uint16_t ink = LOGO_INK) {
+// Smooth shapes: the square's corners, the diagonal and the dots are anti-aliased; the bars sit
+// on whole pixels, so the N stays crisp even at 20 px.
+void logoShapes(int x, int y, int s) {
   auto u = [&](float v) { return (int)(v * s / 64.0f + 0.5f); };
-  tft.fillRoundRect(x, y, s, s, u(14), bg);
-  tft.fillRect(x + u(16), y + u(13), u(9), u(31), ink);                  // left bar
-  tft.fillRect(x + u(39), y + u(13), u(9), u(31), ink);                  // right bar
-  tft.fillTriangle(x + u(16), y + u(13), x + u(25), y + u(13), x + u(48), y + u(44), ink);   // diagonal
-  tft.fillTriangle(x + u(16), y + u(13), x + u(48), y + u(44), x + u(39), y + u(44), ink);
-  for (int i = 0; i < 3; i++) tft.fillCircle(x + u(24 + 8 * i), y + u(52), max(1, u(2.5f)), ink);   // page dots
+  scn.box(x, y, s, s, s * 14 / 64.0f, LOGO_GREEN);
+  scn.box(x + u(16), y + u(13), u(9), u(31), 0, LOGO_INK);              // left bar
+  scn.box(x + u(39), y + u(13), u(9), u(31), 0, LOGO_INK);              // right bar
+  const float d[8] = {(float)x + u(16), (float)y + u(13), (float)x + u(25), (float)y + u(13),   // diagonal
+                      (float)x + u(48), (float)y + u(44), (float)x + u(39), (float)y + u(44)};
+  scn.poly(d, 4, LOGO_INK);
+  float r = max(1, u(2.5f)) + 0.5f;
+  for (int i = 0; i < 3; i++) scn.disc(x + u(24 + 8 * i) + 0.5f, y + u(52) + 0.5f, r, LOGO_INK);   // page dots
+}
+// the logo at x, y, s pixels; around: the colour it sits on (wall: or that wallpaper)
+void drawLogo(int x, int y, int s, uint16_t around = TFT_BLACK, int8_t wall = -1) {
+  scn.clear(around, wall);
+  logoShapes(x, y, s);
+  scn.draw(x, y, s, s);
 }
 
 // Small logo for the top bars (20 px, vertically centred in a 28 px bar). Always the brand's own
 // green and ink, on every theme (E-ink too): like the neon badges, it never takes the theme's colours.
 static const int LOGO_S = 20;
-void drawBarLogo(int x, int y = 4) { drawLogo(x, y, LOGO_S); }
+void drawBarLogo(int x, int y = 4) { drawLogo(x, y, LOGO_S, barBg()); }
 
 // boot: logo, name and version while the pages, icons and Bluetooth load
 void drawSplash() {
@@ -1600,40 +1772,11 @@ void showUpdatedOnce() {
 
 void drawVersionBadge(int x, int y, uint16_t bg);
 void drawSettingsHeader(const char* title);
-void drawSyncIcon();
 String fitText(const String& s, int maxW);
-// deck bar layout (see "Status bar"): logo 24..44, apps tile 48..68, then the macro "M" tile while a
-// macro plays, 72..92 (its glow reaches 70..94 x 2..26). No page name: the dots on the right say
-// which page is on screen.
-static const int BADGE_TILE_X = APPS_X + BAR_ICON + BAR_GAP, BADGE_X = BADGE_TILE_X - 2, BADGE_Y = 2,
-                 BADGE_W = BAR_ICON + 5, BADGE_H = BAR_ICON + 5;
 void drawBar() {
   if (inSettings) { toastUntil = 0; drawSettingsHeader("Settings"); return; }
   toastUntil = 0;
-  tft.fillRect(0, 0, SCR_W, BAR_H, barBg());
-  if (theme == TH_EINK) tft.drawFastHLine(0, BAR_H - 1, SCR_W, TFT_BLACK);
-  if (theme == TH_HD) tft.drawFastHLine(0, BAR_H - 1, SCR_W, HD_BAR_LINE);
-  tft.setTextColor(barFg());
-  tft.setTextFont(2);
-  tft.setTextDatum(MC_DATUM);
-  int np = pages.size();
-  {
-    if (np > 1) {
-      tft.fillTriangle(10, ICON_Y, 20, ICON_Y - 7, 20, ICON_Y + 7, barFg());
-      tft.fillTriangle(SCR_W - 14, ICON_Y, SCR_W - 24, ICON_Y - 7, SCR_W - 24, ICON_Y + 7, barFg());
-    }
-    drawBarLogo(LOGO_X, BAR_ICON_Y);         // NDeck logo; right of it the apps tile, then the "M" while a macro plays
-    drawPageDots();                          // right of the tiles, before the > arrow
-    drawBarIcon(IS_settings, barGearX(), GEAR_COL);
-  }
-  drawBarIcon(IS_bedtime, barMoonX(), 0xBDFF);   // clock screen now
-  drawWifiIcon();
-  drawBtIcon();
-  drawAppsIcon();
-  drawOptIcon();
-  drawVaultIcon();
-  drawMusicIcon();
-  drawSyncIcon();
+  barArea(0, SCR_W);                         // the whole bar, each pixel once
 }
 
 bool pageOnScreen = false;    // the deck page is showing: page changes need no full clear
@@ -1647,9 +1790,9 @@ void drawPage() {
     else if (!unlockPhase) drawLockScreen();
     return;
   }
-  // Clearing the whole screen makes it flash black; each key clears its own cell, so only do
-  // it when coming from another screen or after a theme change.
-  if (!pageOnScreen) keysBg(0, BAR_H, SCR_W, SCR_H - BAR_H);
+  // Nothing is cleared first (that made the screen blink): the bar and every key cell are drawn
+  // whole, each pixel once. Only the 2 px under the last row are no cell's.
+  if (!pageOnScreen) keysBg(0, BAR_H + ROWS * CELL_H, SCR_W, SCR_H - BAR_H - ROWS * CELL_H);
   pageOnScreen = true;
   drawBar();
   for (int i = 0; i < 12; i++) drawButton(i, false);
@@ -1684,8 +1827,9 @@ void drawCardFrame(int i, const uint8_t* icon, const char* title, uint16_t accen
   tft.drawString(title, x + 38, CARD_Y + 19);
 }
 
-// prints one value line inside a card (line 0..3), padded to clear old text
-void cardLine(int i, int line, const String& s, uint16_t col = TFT_WHITE, int font = 2) {
+// prints one value line inside a card (line 0..3), padded to clear old text. The small font, like the
+// Firmware box's details: the smooth fonts are wider than the old bitmap ones and broke out of the cards.
+void cardLine(int i, int line, const String& s, uint16_t col = TFT_WHITE, int font = 1) {
   int x = cardX(i) + 7;
   int y = CARD_Y + 46 + line * 17;
   tft.setTextFont(font);
@@ -1768,7 +1912,7 @@ void drawSettingsHeader(const char* title) {
   tft.setTextFont(4);
   tft.setTextColor(TFT_WHITE, ST_BG);
   tft.drawString(title, 36, ICON_Y + 1);
-  drawLogo(SCR_W - LOGO_S - 8, (BAR_H - LOGO_S) / 2, LOGO_S);
+  drawLogo(SCR_W - LOGO_S - 8, (BAR_H - LOGO_S) / 2, LOGO_S, ST_BG);
   tft.drawFastHLine(0, BAR_H - 1, SCR_W, ST_DIVIDER);
 }
 
@@ -2395,7 +2539,7 @@ void macroTick() {
 void macroKeyRedraw(int pg, int idx) {
   if (deckHidden()) return;
   if (!inSettings && pageOnScreen && pg == page && idx >= 0 && idx < 12) drawButton(idx, false);
-  if (!macroPlaying() && !toastUntil && !inSettings) tft.fillRect(BADGE_X, BADGE_Y, BADGE_W, BADGE_H, barBg());
+  if (!macroPlaying()) drawBadgeArea();
 }
 
 // While a macro plays: a solid red neon tile pulsing (its fill and glow breathe) with a white "M",
@@ -2409,36 +2553,15 @@ void macroBadgeTick() {
   static uint32_t last = 0;
   if (!macroPlaying() || deckHidden() || inSettings || toastUntil || millis() - last < 40) return;
   last = millis();
-  float s = 0.5f - 0.5f * cosf(2 * PI * (millis() % 1200) / 1200.0f);   // 0..1..0, 1.2 s
-  uint16_t bg = barBg();
-  // the M tile has the logo's size, top and corners (20 x 20 at y 4, radius 4)
-  int x = BADGE_TILE_X, y = BAR_ICON_Y, s20 = LOGO_S;
-  tft.startWrite();
-  tft.fillRect(BADGE_X, BADGE_Y, BADGE_W, BADGE_H, bg);
-  for (int r = 2; r >= 1; r--) {                       // glow: two rings around the tile, brighter inside
-    uint8_t a = (uint8_t)((60 + 70 * (2 - r)) * (0.35f + 0.65f * s));
-    tft.fillRoundRect(x - r, y - r, s20 + 2 * r, s20 + 2 * r, 4 + r, mix(MACRO_ON_COL, bg, a));
-  }
-  // the fill: deep red (#7a1418) at the low point, the bright macro red at the peak
-  uint16_t core = theme == TH_EINK ? TFT_BLACK : mix(MACRO_ON_COL, MACRO_DEEP_COL, (uint8_t)(110 + 145 * s));
-  tft.fillRoundRect(x, y, s20, s20, 4, core);
-  drawBarLetter('M', x, y, TFT_WHITE);
-  tft.endWrite();
+  drawBadgeArea();                                     // the M (macroShapes) and the sync tile right of it
 }
 
 // A sync is arriving (the manager's GET /api/icons, then the icons and the config): a yellow tile
 // with a black sync glyph right of the apps tile (right of the "M" while a macro plays). It goes
 // when the new config is in, when the icons are pruned, or 8 s after the last sync request (an
 // Optimize sync of an unchanged config sends no config).
-static const uint16_t SYNC_COL = 0xFEA0;      // #ffd400
 static const uint32_t SYNC_IDLE_MS = 8000;
-uint32_t syncUntil = 0;                         // 0: no sync; else when the tile goes by itself
-int syncX = -1;                                 // where the tile is drawn (-1: not on screen)
-void drawSyncIcon() {
-  if (!syncUntil || deckHidden() || toastUntil || inSettings || lockMode) return;
-  syncX = macroPlaying() ? BADGE_TILE_X + BAR_ICON + BAR_GAP + 2 : BADGE_TILE_X;
-  drawBarIcon(IS_sync, syncX, SYNC_COL);
-}
+void drawSyncIcon() { drawBadgeArea(); }
 void syncShow() {
   bool was = syncUntil != 0;
   syncUntil = millis() + SYNC_IDLE_MS;
@@ -2448,9 +2571,7 @@ void syncShow() {
 void syncHide() {
   if (!syncUntil) return;
   syncUntil = 0;
-  if (syncX >= 0 && !deckHidden() && !toastUntil && !inSettings && !lockMode)
-    tft.fillRect(syncX, BAR_ICON_Y, BAR_ICON, BAR_ICON, barBg());
-  syncX = -1;
+  drawBadgeArea();
 }
 void syncTick() {
   if (syncUntil && (int32_t)(millis() - syncUntil) >= 0) syncHide();
@@ -2870,8 +2991,8 @@ int drawTemp(const String& s, int x, int y, int font, uint16_t col, uint16_t bg,
   tft.setTextColor(col, bg);
   int w = tft.drawString(s, x, y);
   int cx = x + w + ring + 2, cy = y + ring + 2;
-  tft.drawCircle(cx, cy, ring, col);
-  if (ring > 2) tft.drawCircle(cx, cy, ring - 1, col);
+  tft.setCallback(nullptr);
+  tft.drawArc(cx, cy, ring, ring > 2 ? ring - 2 : ring - 1, 0, 360, col, bg, true);   // smooth ring
   return cx + ring + 3;
 }
 
@@ -2882,7 +3003,7 @@ void drawIdleClock() {
   char hm[6];
   if (ok) snprintf(hm, sizeof(hm), "%02d:%02d", t.tm_hour, t.tm_min);
   else    strcpy(hm, "--:--");
-  tft.setTextFont(7);                       // 48px 7-segment digits
+  tft.setTextFont(7);                       // the big time (smooth 64px digits)
   tft.setTextDatum(TL_DATUM);
   clockText(TFT_WHITE);
   tft.drawString(hm, 10, 18);
@@ -3285,7 +3406,7 @@ void drawIdleBottom() {
     clockText(wpOn(WP_CLOCK) ? TXT_DIM : 0x6B4D);
     String hint = "Tap anywhere to open NDeck";
     int w = LOGO_S + 8 + tft.textWidth(hint), x = (SCR_W - w) / 2, cy = FC_Y + FC_H / 2;
-    drawLogo(x, cy - LOGO_S / 2, LOGO_S);
+    drawLogo(x, cy - LOGO_S / 2, LOGO_S, TFT_BLACK, WP_CLOCK);
     tft.drawString(hint, x + LOGO_S + 8, cy);
   }
 }
@@ -3325,7 +3446,7 @@ void drawClaudeHeader() {
     tft.drawLine(cx + 5 + d, cy - 6, cx - 1 + d, cy, TFT_WHITE);
     tft.drawLine(cx - 1 + d, cy, cx + 5 + d, cy + 6, TFT_WHITE);
   }
-  drawLogo(24, (CV_HDR - LOGO_S) / 2, LOGO_S);
+  drawLogo(24, (CV_HDR - LOGO_S) / 2, LOGO_S, BAR_BG);
   tft.setTextFont(2);
   tft.setTextDatum(ML_DATUM);
   tft.setTextColor(TFT_WHITE, BAR_BG);
@@ -3509,8 +3630,11 @@ void mxPut(int c, int r, uint16_t col) {
   int x = c * MX_CW, y = r * MX_CH;
   tft.fillRect(x, y, MX_CW, MX_CH, TFT_BLACK);
   if (col == TFT_BLACK) return;
+  char g[2] = {mxGlyph[c][r], 0};
+  tft.setTextFont(2);
+  tft.setTextDatum(TL_DATUM);
   tft.setTextColor(col, TFT_BLACK);
-  tft.drawChar(mxGlyph[c][r], x + 1, y, 2);
+  tft.drawString(g, x + 1, y);
 }
 void matrixStart() {
   matrixShowing = true;
@@ -3633,6 +3757,7 @@ uint16_t plBg(int y) {
   int k = 255 - (y - PL_FADE_Y) * 255 / (SCR_H - PL_FADE_Y);
   return mix(t, TFT_BLACK, constrain(k, 0, 255));
 }
+uint16_t plBgAt(uint16_t x, uint16_t y) { return plBg(y); }
 void plClear(int x, int y, int w, int h) {
   for (int r = 0; r < h; r++) tft.drawFastHLine(x, y + r, w, plBg(y + r));
 }
@@ -3647,7 +3772,7 @@ void drawPlayerHeader() {
     tft.drawLine(cx + 5 + d, cy - 6, cx - 1 + d, cy, TFT_WHITE);
     tft.drawLine(cx - 1 + d, cy, cx + 5 + d, cy + 6, TFT_WHITE);
   }
-  drawLogo(24, (PL_HDR - LOGO_S) / 2, LOGO_S);   // back to NDeck
+  drawLogo(24, (PL_HDR - LOGO_S) / 2, LOGO_S, BAR_BG);   // back to NDeck
   tft.drawString("NDeck", 24 + LOGO_S + 6, cy);
   tft.setTextDatum(MR_DATUM);
   tft.setTextColor(OK_COL, BAR_BG);
@@ -3680,11 +3805,13 @@ void drawPlayerProgress() {
   if (fw > 0) tft.fillRoundRect(x, y, max(fw, 5), 5, 2, OK_COL);
   if (track.dur > 0) tft.fillCircle(x + fw, y + 2, 5, TFT_WHITE);
   tft.setTextFont(2);
-  tft.setTextColor(mix(TFT_WHITE, plBg(y + 12), 170));      // transparent: the fade shows through
+  tft.setTextColor(mix(TFT_WHITE, plBg(y + 12), 170), plBg(y + 12), false);   // no box: the fade shows through
+  tft.setCallback(plBgAt);                                    // smooth edges blended with the fade's own row
   tft.setTextDatum(TL_DATUM);
   tft.drawString(mmss(p), x, y + 8);
   tft.setTextDatum(TR_DATUM);
   tft.drawString(track.dur > 0 ? mmss(track.dur) : String("live"), x + w, y + 8);
+  tft.setCallback(nullptr);
 }
 
 void drawPlayerTrack() {
@@ -3960,6 +4087,18 @@ void serialTick() {
     } else if (line == "CLAUDE") {       // debug: open the Claude Code view
       enterClaude();
       Serial.println("CLAUDE shown");
+    } else if (line == "PLAYER") {       // debug: open the audio player and say what it shows
+      enterPlayer();
+      Serial.printf("PLAYER shown: ok=%d playing=%d pos=%ld dur=%ld http=%d\n", (int)track.ok, (int)track.playing,
+                    (long)trackPosNow(), (long)track.dur, (int)trackHttp);
+    } else if (line.startsWith("PIXELS ")) {   // debug: colours read back from the panel, "PIXELS x y w h"
+      int x, y, w, h;
+      if (sscanf(line.c_str() + 7, "%d %d %d %d", &x, &y, &w, &h) == 4)
+        for (int r = 0; r < h; r++) {
+          Serial.printf("%3d:", y + r);
+          for (int c = 0; c < w; c++) Serial.printf(" %04X", tft.readPixel(x + c, y + r));
+          Serial.println();
+        }
     } else if (line == "NETWORK") {      // debug: open the Network screen
       idleMode = playerMode = claudeMode = false;
       enterNet();
@@ -5712,6 +5851,7 @@ void setup() {
   tft.invertDisplay(tftInvert);
   tft.setRotation(1);           // landscape, USB on the right
   tft.setSwapBytes(true);       // for pushImage() of icon buffers
+  keyCanvasInit();
   dmaOk = tft.initDMA();        // icons are sent with DMA while the next rows are computed
   showUpdatedOnce();            // "Update complete" on the first boot of a new firmware
   flashScreenOn = false;

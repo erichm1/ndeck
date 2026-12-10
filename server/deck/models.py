@@ -614,6 +614,9 @@ class UserSettings(models.Model):
     TIME_FORMATS = [("", "As the language does"), ("24h", "24-hour"), ("12h", "12-hour (AM / PM)")]
     user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="ndeck_settings")
     avatar_color = models.CharField(max_length=7, default="#44d62c")
+    photo = models.BinaryField(null=True, blank=True, editable=False,
+                               help_text="Profile photo: a 256 x 256 JPEG (user_profile.photo); none = the initial on the colour")
+    photo_at = models.DateTimeField(null=True, blank=True, editable=False, help_text="When the photo was set (its URL changes with it)")
     language = models.CharField(max_length=8, blank=True, help_text="'' = the language picked in this browser")
     start_tab = models.CharField(max_length=12, choices=TABS, default="keys")
     time_format = models.CharField(max_length=3, choices=TIME_FORMATS, blank=True, default="")

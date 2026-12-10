@@ -1,0 +1,16 @@
+{
+  "name": "NDeck Manager",
+  "short_name": "NDeck",
+  "description": "Set up your NDeck: pages, keys, macros, themes and the deck itself",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#0b0b0c",
+  "theme_color": "#0b0b0c",
+  "icons": [
+    {"src": "/logo/ndeck-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+    {"src": "/logo/ndeck-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+    {"src": "/logo/ndeck-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"},
+    {"src": "/static/deck/ndeck.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any"}
+  ]
+}

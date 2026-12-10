@@ -55,6 +55,7 @@ Both are released together under one version. See [Releases and versions](#relea
   [game & work pages](#game-pages-and-copying-pages-between-profiles) ·
   [macros](#macros-record-and-play) ·
   [themes](#button-themes) ·
+  [logo](#the-ndeck-logo-png-ico) ·
   [icons only](#icons-only-hide-the-text) ·
   [optimize](#optimize-faster-syncs) ·
   [vault](#vault-passwords-admins-only) ·
@@ -86,7 +87,7 @@ Both are released together under one version. See [Releases and versions](#relea
 | **Profiles** | Each profile has its own pages, keys, theme, clock screen and music settings. Switch from the manager's top bar. |
 | **Page templates** | Ready pages for 21 games (Tibia, LoL, Dota 2, CS2, Valorant, Fortnite, Minecraft, GTA V, Apex, PUBG, WoW, Overwatch 2, Rocket League, Diablo IV, Path of Exile, Genshin Impact, TF2, Escape from Tarkov, Rust, Stardew Valley, Valheim), gaming tools, 10 streaming & media pages (YouTube, Twitch, OBS, Discord, Spotify, Netflix, VLC, Teams, Meet, Audacity) and work pages for Windows and Linux: Coding, Meetings, Desktop, Office & web. |
 | **Macros** | Record in the browser, edit the steps, play once, N times, as a toggle, while held or step by step. |
-| **6 themes** | Classic, Neon, Glossy, Light, E-ink and HD (anti-aliased keys, gradients, glow and Noto Sans). |
+| **6 themes** | Classic, Neon, Glossy, Light, E-ink and HD. All are anti-aliased: smooth key corners, icons, text (Noto Sans) and top bar, drawn without flicker. |
 | **Open programs** | Any Start-menu app, Store app, Steam game, file, folder or URL, with its own icon on the key. |
 | **Clock & weather** | Time, date, weather and a 4-day forecast from Open-Meteo, with no API key. Rotating cards for up to 3 stocks, the song playing and Claude Code usage, plus a Matrix screen saver (30 s, 1 or 3 min). |
 | **Audio player** | Cover, song, artist and progress from any Windows player (Spotify, Deezer, Apple Music, browsers…), with media controls on the deck and in the web page. A purple neon note in the deck's top bar while music plays. |
@@ -95,7 +96,7 @@ Both are released together under one version. See [Releases and versions](#relea
 | **Version & UI report** | One PDF comparing every release: each one's firmware compiled (flash and RAM), its web panel run and photographed, and what changed. Built from the version tracker; it only ever adds the new releases. |
 | **Optimize** | Faster syncs: up to 4 chosen pages, a compact config, every new icon compressed in one upload, and no upload when the deck already has the config. E-ink only, with a pink neon **P** on the deck's bar. |
 | **Vault** *(premium, admins)* | A password vault in the web panel: logins, passwords, cards, WiFi, servers and notes, encrypted on your PC. It opens only with a code shown on the deck, and the deck shows a green neon locker while it is open. **Launch** opens a login's site and types its username and password for you. |
-| **Profile & settings** | Your account (email, avatar colour, password), panel preferences (language, start tab, time format), security (Vault idle time, Vault Launch, other sessions, recent logins) and which notifications pop up. |
+| **Profile & settings** | Your account (email, profile photo, avatar colour, password), panel preferences (language, start tab, time format), security (Vault idle time, Vault Launch, other sessions, recent logins) and which notifications pop up. |
 | **Wallpaper presets** | Ready pictures for the deck: dandelion, roses, sky, mountains, snow, bubbles, aurora, ocean, starry night, forest, sunset, gradients and solid colours. |
 | **Phone** | A phone remote (keys, now playing, brightness), and the whole web panel adapted to the phone. |
 | **Sync logs** | Every sync is logged, step by step, with a query search (`error:true since:24h`). |
@@ -262,6 +263,7 @@ This is a web app for editing pages and buttons, uploading your own icons, and s
   - **Device:** live status, connection settings, the deck's WiFi and maintenance.
 - When you have changes that are not on the deck yet, an orange dot appears on **Sync to deck**. Press it to send them.
 - Icons can be a Material icon name, or any picture you upload (for example a game sprite). Pillow converts it to 28×28 for the deck.
+- **Icon helper:** under the icon field, the editor suggests icons that fit the key. It goes by the shortcut (Ctrl+C gives copy, Win+Shift+S gives screenshot), the media key, the label and sub-label ("Mute" gives a crossed-out mic) and the program or website (Discord gives the Discord logo, even when its target is `Update.exe`). The categories (Media & sound, Stream & record, Apps & web, Edit & text, System, Games & fun, Arrows & keys) let you browse ready-made sets. Click an icon to use it.
 - The REST API lives at `/api/` (see [REST API](#rest-api)). The Django admin is at `/admin/`.
 - Synced buttons are stored on the deck's flash and replace the built-in ones. Use **Board: use built-in** to go back.
 - **The deck locks while nobody is logged in.** Logging in (on the PC or the phone) unlocks it. **Log out and lock the deck** in the account menu signs out every browser and the phone of your account, so the deck locks even if you left another tab open. If another account is still logged in, the deck stays unlocked for it, and the login page says so.
@@ -455,15 +457,29 @@ Choose a theme under the deck preview in **Keys** and press **Sync to deck**. On
 | Theme | Look |
 |---|---|
 | **Classic** | Solid colour key with a 3D shadow |
-| **Neon** | Black key with a glowing outline; the icon and text are in the button colour |
+| **Neon** | Black key with a glowing outline and a soft halo; the icon and text are in the button colour |
 | **Glossy** | Light-to-dark gradient with a shine line on top |
 | **Light** | White card with a coloured bottom strip and a coloured icon, on a light grey page |
 | **E-ink** | Black and white only, like a paper screen. Each key is white with a black border, icon and text. A touched key turns black. The top bar is white, and your own pictures are shown in grey. Button colours are not used. |
-| **HD** | The sharpest look the screen can give. Keys have anti-aliased rounded corners and a vivid gradient (the colour is made 25% richer and kept readable), with a sheen on top and a soft glow in the key's colour underneath. Labels use smooth Noto Sans, and a touched key sinks 2px. The page is dark slate, and the top bar has a fine line and a smooth page name. |
+| **HD** | The sharpest look the screen can give. Keys have anti-aliased rounded corners and a vivid gradient (the colour is made 25% richer and kept readable), with a sheen on top and a soft glow in the key's colour underneath. Labels use smooth Noto Sans, and a touched key sinks 2px. The page is dark slate, and the top bar has a fine line under it. |
 
-The HD theme's fonts are made by `tools/make_vlw.py` from Noto Sans (SIL Open Font License, free to embed) into `src/fonts_hd.h`, about 56 KB of flash. Run it again to change the sizes or weights.
+Every theme is drawn smoothly. Key corners, shadows, rings and shine lines, the top bar's tiles, glyphs, arrows and page dots, and the NDeck logo are all anti-aliased: each edge pixel is blended by how much of it the shape covers. Labels use smooth Noto Sans in every theme. Nothing is cleared before it is drawn. Each key is put together off screen (in an 11 KB canvas) and sent in one go, and the bar sends each pixel once. So the screen never blinks during a sync, a key press or a change in the bar.
+
+The deck's fonts (keys, bar and every screen) are made by `tools/make_vlw.py` from Noto Sans (SIL Open Font License, free to embed) into `src/fonts_hd.h`, about 83 KB of flash: the old bitmap fonts are replaced by them on every screen, and the clock's time uses 64 px digits. Run it again to change the sizes or weights.
 
 All colours are worked out in the screen's own RGB565 format, so the preview matches the board. Each theme keeps text readable: dark text on light colours, white text on dark ones. Dark colours are brightened where they would vanish on black (Neon), and light colours are deepened where they would vanish on white (Light).
+
+---
+
+## The NDeck logo (PNG, .ico)
+
+`tools/export_logo.py` draws the logo from its shapes (the same as `ndeck.svg` and the deck's own logo) into
+`server/deck/static/deck/logo/`: `ndeck-16.png` … `ndeck-1024.png` with transparent corners, a maskable 512 px version
+for Android, and `ndeck.ico` (16 to 256 px) for a Windows shortcut. Use them for a deck key (upload the PNG as the
+key's picture), a desktop shortcut to the panel, or anywhere else. The files are not in the repository
+(`.gitignore`): the manager draws the same logo on request, at `/logo/ndeck-<size>.png` (16 … 1024),
+`/logo/ndeck-maskable-512.png` and `/favicon.ico`, for the web panel's tab icon, the iPhone home-screen icon and its
+app manifest (Chrome / Edge **Install** or **Create shortcut**).
 
 ---
 
@@ -549,7 +565,8 @@ API: `POST /api/vault/entries/<id>/launch/ {"submit", "delay"}` → `{"job"}`, t
 The account menu (your initial, top right) → **Profile & settings**. Your choices are kept on the manager, so they
 follow you to every browser you log in from (on this PC).
 
-- **Account:** username, email, avatar colour, and change password (the other browsers and the phone must log in
+- **Account:** username, email, a profile photo (JPG, PNG, WebP or GIF up to 8 MB, cropped to a 256 px square and
+  kept in the database; it replaces your initial on the avatar everywhere), avatar colour, and change password (the other browsers and the phone must log in
   again; this one stays in).
 - **Preferences:** the panel's language, the tab it opens on, 24-hour or 12-hour time, and the password generator's
   starting length.
@@ -560,7 +577,7 @@ follow you to every browser you log in from (on this PC).
   "firmware updated" pop up.
 
 API (this PC, `X-NDeck-Panel: 1`): `GET|PATCH /api/me/`, `POST /api/me/password/ {"current", "new"}`,
-`POST /api/me/sign-out-others/`.
+`POST /api/me/sign-out-others/`, `POST|DELETE /api/me/photo/` (multipart `photo`) and `GET /api/me/photo.jpg` (your own photo).
 
 ---
 
@@ -719,7 +736,7 @@ The manager's API lives at `/api/` (Django REST Framework). The Django admin is 
 | `/api/page-templates/` | Game and work templates |
 | `/api/sync-logs/` | Sync history, with the [query syntax](#sync-logs) |
 | `/api/programs/` | Programs, Store apps and Steam games found on this PC |
-| `/api/icons/` | Material icon search and PNGs |
+| `/api/icons/` | Material icon search and PNGs; `/api/icons/suggest/` the key editor's icon helper |
 | `/api/stocks/` · `/api/nowplaying/` · `/api/claude/usage/` | Data shown on the clock screen and in the web page |
 | `/api/board/…` · `/api/launch/<id>/` | Endpoints the deck calls. They need the deck's API key |
 | `/api/remote/…` · `/m/` | The phone remote: state, key pictures, press, page, brightness (login) |
@@ -754,6 +771,7 @@ ndeck/
 ├── companion/              optional USB-serial companion
 └── tools/                  build hooks (.env, flash screen), icon and font generators,
                             help screenshots, JavaScript check, WiFi over serial,
+                            export_logo.py (the logo as PNGs and a Windows .ico),
                             version_report/ (the version & UI report: run.py, shoot.py, pdf.py)
 ```
 

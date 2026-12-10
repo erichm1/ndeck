@@ -25,6 +25,11 @@ server/staticfiles/
 # your own companion actions (may hold paths and commands)
 companion/actions.json
 
+# ---- Images made by tools (no media in the repository) ----
+# the logo exported by tools/export_logo.py (the manager draws it on request: /logo/, /favicon.ico)
+server/deck/static/deck/logo/*.png
+server/deck/static/deck/logo/*.ico
+
 # ---- Version & UI report (tools/version_report): builds, screenshots and the PDF ----
 reports/
 

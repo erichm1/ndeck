@@ -1,0 +1,25 @@
+# The key editor's icon helper (icon_helper.py) and the profile photo (Profile & settings).
+# en || pt-BR || es || fr || de || it || ja || zh
+
+# ---- Icon helper (Keys > key editor > Icon) ----
+Suggested for this key || Sugeridos para esta tecla || Sugeridos para esta tecla || Suggérées pour cette touche || Vorschläge für diese Taste || Suggerite per questo tasto || このキーにおすすめ || 适合此按键的建议
+from its label and action || pelo nome e pela ação || según su nombre y su acción || d'après son nom et son action || nach Beschriftung und Aktion || in base a nome e azione || 名前と動作から || 根据名称和动作
+Browse icons || Explorar ícones || Explorar iconos || Parcourir les icônes || Symbole durchsuchen || Sfoglia le icone || アイコンを見る || 浏览图标
+Media & sound || Mídia e som || Multimedia y sonido || Médias et son || Medien & Ton || Media e audio || メディアとサウンド || 媒体与声音
+Stream & record || Transmitir e gravar || Emitir y grabar || Diffuser et enregistrer || Streamen & aufnehmen || Streaming e registrazione || 配信と録画 || 直播与录制
+Apps & web || Apps e web || Apps y web || Applis et web || Apps & Web || App e web || アプリと Web || 应用与网页
+Edit & text || Edição e texto || Edición y texto || Édition et texte || Bearbeiten & Text || Modifica e testo || 編集とテキスト || 编辑与文本
+Games & fun || Jogos e diversão || Juegos y diversión || Jeux et loisirs || Spiele & Spaß || Giochi e svago || ゲームと遊び || 游戏与娱乐
+Arrows & keys || Setas e teclas || Flechas y teclas || Flèches et touches || Pfeile & Tasten || Frecce e tasti || 矢印とキー || 方向键与按键
+
+# ---- Profile photo (Profile & settings > Account) ----
+Profile photo || Foto do perfil || Foto de perfil || Photo de profil || Profilfoto || Foto del profilo || プロフィール写真 || 头像照片
+Upload a photo || Enviar uma foto || Subir una foto || Importer une photo || Foto hochladen || Carica una foto || 写真をアップロード || 上传照片
+Remove the photo || Remover a foto || Quitar la foto || Retirer la photo || Foto entfernen || Rimuovi la foto || 写真を削除 || 移除照片
+JPG, PNG, WebP or GIF, up to 8 MB. It is cropped to a square. Without a photo, your initial shows on the avatar colour. || JPG, PNG, WebP ou GIF, até 8 MB. Ela é cortada em um quadrado. Sem foto, sua inicial aparece na cor do avatar. || JPG, PNG, WebP o GIF, hasta 8 MB. Se recorta en un cuadrado. Sin foto, se muestra tu inicial sobre el color del avatar. || JPG, PNG, WebP ou GIF, 8 Mo maximum. Elle est recadrée en carré. Sans photo, votre initiale s'affiche sur la couleur de l'avatar. || JPG, PNG, WebP oder GIF, bis 8 MB. Es wird quadratisch zugeschnitten. Ohne Foto erscheint dein Anfangsbuchstabe auf der Avatarfarbe. || JPG, PNG, WebP o GIF, fino a 8 MB. Viene ritagliata in un quadrato. Senza foto, compare la tua iniziale sul colore dell'avatar. || JPG、PNG、WebP、GIF（8 MB まで）。正方形に切り抜かれます。写真がないときはアバターの色に頭文字が表示されます。 || JPG、PNG、WebP 或 GIF，最大 8 MB。会裁剪为正方形。没有照片时，头像颜色上显示你的首字母。
+That picture is too big (8 MB at most) || Essa imagem é grande demais (no máximo 8 MB) || Esa imagen es demasiado grande (8 MB como máximo) || Cette image est trop grande (8 Mo maximum) || Das Bild ist zu groß (höchstens 8 MB) || L'immagine è troppo grande (massimo 8 MB) || 画像が大きすぎます（最大 8 MB） || 图片太大（最多 8 MB）
+That picture is too big || Essa imagem é grande demais || Esa imagen es demasiado grande || Cette image est trop grande || Das Bild ist zu groß || L'immagine è troppo grande || 画像が大きすぎます || 图片太大
+That file isn't a picture (JPG, PNG, WebP or GIF) || Esse arquivo não é uma imagem (JPG, PNG, WebP ou GIF) || Ese archivo no es una imagen (JPG, PNG, WebP o GIF) || Ce fichier n'est pas une image (JPG, PNG, WebP ou GIF) || Diese Datei ist kein Bild (JPG, PNG, WebP oder GIF) || Questo file non è un'immagine (JPG, PNG, WebP o GIF) || このファイルは画像ではありません（JPG、PNG、WebP、GIF） || 该文件不是图片（JPG、PNG、WebP 或 GIF）
+Choose a picture first || Escolha uma imagem primeiro || Elige una imagen primero || Choisissez d'abord une image || Wähle zuerst ein Bild || Scegli prima un'immagine || 先に画像を選んでください || 请先选择一张图片
+Profile photo saved || Foto do perfil salva || Foto de perfil guardada || Photo de profil enregistrée || Profilfoto gespeichert || Foto del profilo salvata || プロフィール写真を保存しました || 头像照片已保存
+Profile photo removed || Foto do perfil removida || Foto de perfil quitada || Photo de profil retirée || Profilfoto entfernt || Foto del profilo rimossa || プロフィール写真を削除しました || 头像照片已移除
