@@ -4,6 +4,13 @@ All notable changes to NDeck. The project follows [Semantic Versioning](https://
 New entries are written by the Release workflow (`tools/release.py`) from the commit messages on `main` (see [CONTRIBUTING.md](CONTRIBUTING.md)).
 The manager's version tracker shows this file.
 
+## [6.3.0](https://github.com/erichm1/ndeck/compare/v6.2.0...v6.3.0) (2026-12-10)
+
+
+### Features
+
+* more candle and chart patterns in Markets ([26b16a8](https://github.com/erichm1/ndeck/commit/26b16a87aabf44a0d70d6272300ed7f39eac5bf1))
+
 ## [6.2.0](https://github.com/erichm1/ndeck/compare/v6.1.1...v6.2.0) (2026-12-10)
 
 
