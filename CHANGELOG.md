@@ -4,6 +4,13 @@ All notable changes to NDeck. The project follows [Semantic Versioning](https://
 New entries are written by the Release workflow (`tools/release.py`) from the commit messages on `main` (see [CONTRIBUTING.md](CONTRIBUTING.md)).
 The manager's version tracker shows this file.
 
+## [7.0.1](https://github.com/erichm1/ndeck/compare/v7.0.0...v7.0.1) (2026-12-11)
+
+
+### Bug Fixes
+
+* sync the deck before a firmware update when this PC's address changed ([12271d6](https://github.com/erichm1/ndeck/commit/12271d6231867504abf7de72980d9a1083ac2643))
+
 ## [7.0.0](https://github.com/erichm1/ndeck/compare/v6.5.0...v7.0.0) (2026-12-11)
 
 
