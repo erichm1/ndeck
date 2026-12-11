@@ -1,0 +1,63 @@
+The conversation now || Текущий разговор || المحادثة الحالية
+New conversation || Новый разговор || محادثة جديدة
+The next prompt starts without the turns before || Следующий промпт начнётся без предыдущих реплик || يبدأ الأمر التالي دون الردود السابقة
+A new conversation: the next prompt starts without the turns before. || Новый разговор: следующий промпт начнётся без предыдущих реплик. || محادثة جديدة: يبدأ الأمر التالي دون الردود السابقة.
+Goes on: {1} || Продолжение: {1} || متابعة: {1}
+Goes on this conversation (turn {1}) || Продолжает этот разговор (реплика {1}) || يتابع هذه المحادثة (الدور {1})
+Starts a new conversation || Начинает новый разговор || يبدأ محادثة جديدة
+Conversations || Разговоры || المحادثات
+Forget || Забыть || نسيان
+Forget every conversation? || Забыть все разговоры? || نسيان كل المحادثات؟
+Forget this conversation? The model won't remember it any more. || Забыть этот разговор? Модель больше не будет его помнить. || نسيان هذه المحادثة؟ لن يتذكرها النموذج بعد الآن.
+Notes and files || Заметки и файлы || الملاحظات والملفات
+The model looks these up before it answers, with older conversations and the deck's configuration. || Модель заглядывает в них перед ответом, а также в прошлые разговоры и настройки деки. || يرجع النموذج إليها قبل أن يجيب، مع المحادثات السابقة وإعدادات الجهاز.
+Title (optional) || Заголовок (необязательно) || العنوان (اختياري)
+Something the model should know, e.g. My Wi-Fi is called Home and my cat is Mingau. || То, что модели стоит знать, напр.: Мой Wi-Fi называется Home, а мою кошку зовут Mingau. || شيء يجب أن يعرفه النموذج، مثل: شبكة Wi-Fi عندي اسمها Home وقطتي اسمها Mingau.
+Add the note || Добавить заметку || إضافة الملاحظة
+Save the note || Сохранить заметку || حفظ الملاحظة
+Send a file || Отправить файл || إرسال ملف
+Text, Markdown, PDF or Word (.docx), up to 10 MB || Текст, Markdown, PDF или Word (.docx), до 10 МБ || نص أو Markdown أو PDF أو Word (.docx)، حتى 10 ميغابايت
+No notes yet. || Заметок пока нет. || لا توجد ملاحظات بعد.
+{1} pieces · {2} characters || фрагментов: {1} · символов: {2} || {1} أجزاء · {2} حرفًا
+Note added || Заметка добавлена || أُضيفت الملاحظة
+File added || Файл добавлен || أُضيف الملف
+Forget "{1}"? || Забыть «{1}»? || نسيان "{1}"؟
+Earlier turns sent with a prompt || Предыдущие реплики, отправляемые с промптом || الردود السابقة المرسلة مع الأمر
+New conversation after (minutes of quiet) || Новый разговор через (минут простоя) || محادثة جديدة بعد (دقائق من الهدوء)
+Look things up before answering || Искать в памяти перед ответом || البحث في الذاكرة قبل الإجابة
+Older conversations || Прошлые разговоры || المحادثات السابقة
+The deck's configuration || Настройки деки || إعدادات الجهاز
+Pieces at most || Фрагментов не больше || أقصى عدد من الأجزاء
+Embedding model (search by meaning) || Модель эмбеддингов (поиск по смыслу) || نموذج التضمين (البحث بالمعنى)
+Download it in Ollama || Скачать в Ollama || تنزيله في Ollama
+Index again || Индексировать заново || إعادة الفهرسة
+Indexing: {1} of {2} pieces || Индексация: {1} из {2} фрагментов || الفهرسة: {1} من {2} أجزاء
+{1} of {2} pieces searchable by meaning || {1} из {2} фрагментов доступны для поиска по смыслу || {1} من {2} أجزاء قابلة للبحث بالمعنى
+(searching by the words in common until it is downloaded) || (поиск по общим словам, пока модель не скачана) || (البحث بالكلمات المشتركة حتى يُنزَّل)
+Note or file || Заметка или файл || ملاحظة أو ملف
+Earlier conversation || Прошлый разговор || محادثة سابقة
+Deck configuration || Настройки деки || إعدادات الجهاز
+That conversation is gone || Этого разговора больше нет || لم تعد هذه المحادثة موجودة
+Wait: it is answering || Подождите: идёт ответ || انتظر: جارٍ الرد
+Write the note first || Сначала напишите заметку || اكتب الملاحظة أولًا
+That note is gone || Этой заметки больше нет || لم تعد هذه الملاحظة موجودة
+Send a text, Markdown, PDF or Word (.docx) file || Отправьте файл текста, Markdown, PDF или Word (.docx) || أرسل ملف نص أو Markdown أو PDF أو Word (.docx)
+The file is over 10 MB || Файл больше 10 МБ || الملف أكبر من 10 ميغابايت
+The PDF could not be read ({1}) || Не удалось прочитать PDF ({1}) || تعذّرت قراءة ملف PDF ({1})
+The Word file could not be read || Не удалось прочитать файл Word || تعذّرت قراءة ملف Word
+No text found in the file (a scanned PDF has pictures, not text) || В файле нет текста (в отсканированном PDF картинки, а не текст) || لا يوجد نص في الملف (ملف PDF الممسوح ضوئيًا يحتوي صورًا لا نصًا)
+The embedding model {1} is not downloaded || Модель эмбеддингов {1} не скачана || نموذج التضمين {1} غير مُنزَّل
+Ollama gave no embeddings || Ollama не вернула эмбеддинги || لم يُرجع Ollama أي تضمينات
+Turns: a number || Реплики: число || الأدوار: رقم
+Minutes: a number || Минуты: число || الدقائق: رقم
+Pieces: a number || Фрагменты: число || الأجزاء: رقم
+Prompts is locked || Промпты заблокированы || الأوامر النصية مقفلة
+Send a code to your deck, then type the 6 digits it shows. Prompts opens for this login only. || Отправьте код на deck и введите 6 цифр, которые он покажет. Промпты откроются только для этого входа. || أرسل رمزًا إلى جهاز deck ثم اكتب الأرقام الستة التي يعرضها. تُفتح الأوامر النصية لهذا الدخول فقط.
+Prompts opens only while your deck is online: connect it to the WiFi and wait for its next check. || Промпты открываются, только пока deck в сети: подключите его к WiFi и дождитесь следующей проверки. || لا تُفتح الأوامر النصية إلا وجهاز deck متصل: وصّله بشبكة WiFi وانتظر فحصه التالي.
+Open Prompts || Открыть промпты || افتح الأوامر النصية
+Prompts open || Промпты открыты || الأوامر النصية مفتوحة
+Prompts locked || Промпты заблокированы || تم قفل الأوامر النصية
+Prompts open - unlocked on the deck || Промпты открыты - разблокированы на deck || الأوامر النصية مفتوحة - فُتحت على جهاز deck
+Close Prompts now || Закрыть промпты сейчас || أغلق الأوامر النصية الآن
+Prompts is locked: send a code to the deck and type it here || Промпты заблокированы: отправьте код на deck и введите его здесь || الأوامر النصية مقفلة: أرسل رمزًا إلى جهاز deck واكتبه هنا
+Plug in your NDeck: Prompts opens only while the deck is online || Подключите NDeck: промпты открываются, только пока deck в сети || وصّل جهاز NDeck: لا تُفتح الأوامر النصية إلا والجهاز متصل

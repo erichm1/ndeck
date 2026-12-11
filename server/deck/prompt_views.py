@@ -2,21 +2,23 @@
 
 The deck (X-Api-Key, while someone is logged in to the manager):
   GET  /api/board/prompt/                  -> llm.deck_state(): the prompt now, its answer, what was heard
-  POST /api/board/prompt/?t=<text>         send a prompt
+  POST /api/board/prompt/?t=<text>         send a prompt (&n=1: on a new conversation, after NEW)
   POST /api/board/prompt/listen/           listen on this PC's microphone
   POST /api/board/prompt/speak/            read the last answer aloud (?w=pc|deck|both)
   POST /api/board/prompt/stop/             stop the answer, the voice, the listening
   GET  /api/board/prompt/audio/            the last answer as 8 kHz 8-bit sound (for the deck's speaker)
   GET  /api/board/geo/map/                 the minimap, RGB565
-The web panel (logged in): /api/prompts/... and /api/geo/...
+The web panel (logged in): /api/prompts/... (knowledge/: the notes and files the model looks up) and /api/geo/...
 Prompts are premium, like the Vault and Markets: admins only (on the deck too), and the panel on this PC only.
+Like Trading, the panel opens with a code from the deck (/api/prompts/gate/..., vault_views): for this login,
+while the deck is online, until it is unused for a while.
 """
 from django.http import HttpResponse
 from rest_framework.decorators import api_view
 from rest_framework.response import Response
 
-from . import geo, llm, lock, speech, vault
-from .models import Device, PromptSettings
+from . import geo, llm, lock, rag, speech, vault
+from .models import Conversation, Device, Knowledge, MemoryChunk, Prompt, PromptSettings
 from .vault_views import _who
 
 PREMIUM = "Prompts is a premium feature: only admins can use it for now"
@@ -48,8 +50,9 @@ def board_prompt(request):
         return no
     if request.method == "POST":
         text = request.query_params.get("t") or request.data.get("t") or ""
+        new = (request.query_params.get("n") or request.data.get("n")) == "1"
         try:
-            llm.ask(text, user=user, device=device, source="deck")
+            llm.ask(text, user=user, device=device, source="deck", new=new)
         except llm.LLMError as e:
             return _err(e)
     return Response(llm.deck_state())
@@ -132,6 +135,10 @@ def _admin(request):
         return None, Response({"error": "log in first"}, status=401)
     if not vault.is_admin(user):
         return None, Response({"error": PREMIUM}, status=403)
+    from .vault_views import prompts_guard
+    no = prompts_guard(request)
+    if no is not None:
+        return None, no
     return user, None
 
 
@@ -142,8 +149,10 @@ def prompts(request):
     if no:
         return no
     if request.method == "POST":
+        d = request.data
         try:
-            llm.ask(request.data.get("text", ""), user=user, device=Device.objects.first(), source="web")
+            llm.ask(d.get("text", ""), user=user, device=Device.objects.first(), source="web", new=bool(d.get("new")),
+                    conversation=d.get("conversation") or None)
         except llm.LLMError as e:
             return Response({"error": str(e)}, status=409)
     out = llm.panel_state(user)
@@ -178,18 +187,30 @@ def prompt_settings(request):
         cfg.voice = str(d["voice"])[:80]
     if d.get("lang") in langs:
         cfg.lang = d["lang"]
-    if "max_words" in d:
-        try:
-            cfg.max_words = max(20, min(400, int(d["max_words"])))
-        except (TypeError, ValueError):
-            return Response({"error": "Words: a number"}, status=400)
+    numbers = {"max_words": (20, 400, "Words"), "memory_turns": (0, 20, "Turns"),
+               "memory_minutes": (0, 1440, "Minutes"), "rag_k": (1, 10, "Pieces")}
+    for k, (lo, hi, name) in numbers.items():
+        if k in d:
+            try:
+                setattr(cfg, k, max(lo, min(hi, int(d[k]))))
+            except (TypeError, ValueError):
+                return Response({"error": f"{name}: a number"}, status=400)
+    for k in ("rag", "rag_chats", "rag_notes", "rag_config"):
+        if k in d:
+            setattr(cfg, k, bool(d[k]))
+    embed_was = cfg.embed_model
+    if "embed_model" in d:
+        cfg.embed_model = str(d["embed_model"]).strip()[:80] or cfg.embed_model
     cfg.save()
+    if cfg.embed_model != embed_was:
+        rag.kick()                                   # every piece gets the new model's embedding
     return Response(llm.panel_state())
 
 
 @api_view(["POST"])
 def prompt_action(request, what):
-    """listen, speak, stop, pull {model}, clear (the history), start (Ollama)."""
+    """listen, speak, stop, pull {model}, start (Ollama), new (conversation), forget {uid} (a conversation),
+    clear (every conversation), reindex (the memory, again)."""
     user, no = _admin(request)
     if no:
         return no
@@ -209,9 +230,22 @@ def prompt_action(request, what):
         elif what == "start":
             if not llm.ensure_running():
                 return Response({"error": "Ollama could not be started: is it installed?"}, status=409)
+        elif what == "new":
+            llm.new_conversation()
+        elif what == "forget":
+            conv = Conversation.objects.filter(uid=request.data.get("uid") or None).first()
+            if conv is None:
+                return Response({"error": "That conversation is gone"}, status=404)
+            if llm.busy() and llm.live()["conv"] == str(conv.uid):
+                return Response({"error": "Wait: it is answering"}, status=409)
+            conv.delete()
         elif what == "clear":
-            from .models import Prompt
-            Prompt.objects.exclude(state="run").delete()
+            running = llm.live()["conv"] if llm.busy() else None
+            Conversation.objects.exclude(uid=running).delete() if running else Conversation.objects.all().delete()
+            Prompt.objects.filter(conversation__isnull=True).exclude(state="run").delete()
+        elif what == "reindex":
+            MemoryChunk.objects.update(model="", vector=b"")
+            rag.kick()
         else:
             return Response({"error": "unknown"}, status=404)
     except (llm.LLMError, speech.SpeechError) as e:
@@ -220,6 +254,61 @@ def prompt_action(request, what):
     out["ollama"] = llm.status()
     out["pull"] = llm.pull_state()
     return Response(out)
+
+
+def _note_json(k):
+    return {"uid": str(k.uid), "kind": k.kind, "title": k.title, "state": k.state, "error": k.error}
+
+
+@api_view(["GET", "POST"])
+def knowledge(request):
+    """GET: the notes and files. POST {title, text}: a note; or a file (multipart "file"): its text."""
+    _, no = _admin(request)
+    if no:
+        return no
+    if request.method == "POST":
+        f = request.FILES.get("file")
+        if f is not None:
+            try:
+                text = rag.file_text(f.name, f.read(rag.MAX_FILE + 1))
+            except rag.RagError as e:
+                return Response({"error": str(e)}, status=400)
+            k = Knowledge.objects.create(kind="file", title=(request.data.get("title") or f.name)[:160],
+                                         filename=f.name[:200], size=f.size or 0, text=text)
+        else:
+            title, text = str(request.data.get("title", "")).strip(), str(request.data.get("text", "")).strip()
+            if not text:
+                return Response({"error": "Write the note first"}, status=400)
+            k = Knowledge.objects.create(kind="note", title=(title or text.split("\n")[0])[:160], text=text[:rag.MAX_TEXT])
+        rag.kick()
+        return Response(_note_json(k), status=201)
+    return Response(llm.panel_state()["knowledge"])
+
+
+@api_view(["POST", "DELETE"])
+def knowledge_item(request, uid):
+    """POST {title, text}: change a note (a file: its title). DELETE: forget it."""
+    _, no = _admin(request)
+    if no:
+        return no
+    k = Knowledge.objects.filter(uid=uid).first()
+    if k is None:
+        return Response({"error": "That note is gone"}, status=404)
+    if request.method == "DELETE":
+        k.delete()
+        rag.forget()
+        return Response(status=204)
+    if "title" in request.data:
+        k.title = str(request.data["title"]).strip()[:160] or k.title
+    if k.kind == "note" and "text" in request.data:
+        text = str(request.data["text"]).strip()
+        if not text:
+            return Response({"error": "Write the note first"}, status=400)
+        k.text = text[:rag.MAX_TEXT]
+    k.state = "wait"
+    k.save()
+    rag.kick()
+    return Response(_note_json(k))
 
 
 @api_view(["GET", "POST"])

@@ -604,7 +604,18 @@
   .pr-ol { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; border: 1px solid var(--line); border-radius: 20px; padding: 2px 10px; }
   .pr-ol i { width: 8px; height: 8px; border-radius: 50%; background: #8b8b93; } .pr-ol.ok i { background: #26c281; } .pr-ol.bad i { background: #ef5350; }
   .pr-now .pr-q { font-weight: 600; font-size: 15px; white-space: pre-wrap; margin-bottom: 8px; }
-  .pr-now .pr-a { white-space: pre-wrap; background: var(--bg2); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; min-height: 60px; max-height: 50vh; overflow-y: auto; }
+  .pr-now { max-height: 60vh; overflow-y: auto; }
+  .pr-now .pr-a { white-space: pre-wrap; background: var(--bg2); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
+  .pr-now .pr-turn.last .pr-a { min-height: 60px; }
+  .pr-turn + .pr-turn { margin-top: 14px; padding-top: 12px; border-top: 1px dashed var(--line); }
+  .pr-turn:not(.last) { opacity: .75; } .pr-turn:not(.last) .pr-q { font-size: 14px; }
+  .pr-srcs { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+  .pr-chip { display: inline-flex; align-items: center; gap: 4px; font-size: 11.5px; padding: 1px 8px; border-radius: 12px; background: var(--bg3); color: var(--bs-secondary-color); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pr-h-t { margin: 6px 0 2px 22px; } .pr-h-tq { font-weight: 600; font-size: 13px; white-space: pre-wrap; } .pr-h-t .pr-h-a { margin: 2px 0 0; }
+  .pr-note { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-top: 1px solid var(--line); }
+  .pr-note > i { font-size: 18px; color: var(--bs-secondary-color); } .pr-note-b { flex: 1; min-width: 0; }
+  .pr-note-t { font-weight: 600; font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pr-note .bad, .pr-h .bad, #prMem .bad { color: #ef5350; }
   .pr-now .pr-meta { font-size: 12px; color: var(--bs-secondary-color); margin-top: 6px; }
   .pr-now .bad, .pr-h .bad { color: #ef5350; }
   .pr-caret { display: inline-block; width: 7px; height: 14px; margin-left: 2px; background: currentColor; vertical-align: -2px; animation: prBlink 1s steps(2) infinite; }
@@ -915,6 +926,8 @@
 .log-client.phone { color: var(--acc); border-color: rgba(68,214,44,.35); }
 .log-client.api { color: #ff8a3d; border-color: rgba(255,138,61,.4); }
   /* ---- Vault (admins): the green neon locker, like the deck's ---- */
+  /* A page container with no open tab takes no room (Vault has its own container) */
+  .tab-content.container-fluid:not(:has(> .tab-pane.active)) { display: none; }
   .vault-premium { font-size: 10px; padding: 2px 8px; border-radius: 20px; vertical-align: middle; letter-spacing: .08em;
                    background: linear-gradient(90deg, #39ff6a, #1c9c3a); color: #04130a; font-weight: 800; }
   .vault-gate { max-width: 470px; margin: 32px auto; text-align: center; }
@@ -1597,13 +1610,13 @@
 <!-- ================= MARKETS ================= -->
 {% if user.is_staff and on_pc %}<div class="tab-pane fade" id="tabMarkets">
   <div class="d-flex align-items-center mb-2 gap-2 flex-wrap">
-    <div><h5 class="mb-0 text-uppercase" style="letter-spacing:.12em">Markets <span class="vault-premium">PREMIUM</span></h5>
-      <div class="muted">Charts, live prices, signals and a trading simulator. It opens with a code shown on your deck.</div></div>
-    <div class="ms-auto btn-group" role="group" aria-label="Show Markets on the deck">
+    <div><h2 class="pr-title"><i class="bi bi-graph-up-arrow"></i>Markets <span class="vault-premium">PREMIUM</span></h2>
+      <div class="muted prem-open d-none">Charts, live prices, signals and a trading simulator. It opens with a code shown on your deck.</div></div>
+    <div class="ms-auto btn-group prem-open d-none" role="group" aria-label="Show Markets on the deck">
       <button class="btn btn-ghost" data-deck-mkt="watch" title="The deck shows the chart alone: nothing to trade"><i class="bi bi-eye me-1"></i>Watch on deck</button>
       <button class="btn btn-ghost" data-deck-mkt="trade" title="The deck shows the chart, your position and Buy / Sell"><i class="bi bi-graph-up-arrow me-1"></i>Trade on deck</button>
     </div>
-    <div class="dropdown">
+    <div class="dropdown prem-open d-none">
       <button class="btn btn-ghost dropdown-toggle" id="mktHelpBtn" data-bs-toggle="dropdown" aria-expanded="false"><i class="bi bi-mortarboard me-1"></i>Guide</button>
       <ul class="dropdown-menu dropdown-menu-end">
         <li><button class="dropdown-item" data-mkt-help="tour"><i class="bi bi-cursor me-2"></i>Take the Markets tour</button></li>
@@ -1793,6 +1806,18 @@
           <label class="form-label">Password</label><input name="password" type="password" class="form-control mb-3">
           <button class="btn btn-ghost"><i class="bi bi-send me-1"></i>Send to the deck (it restarts)</button>
         </form>
+        {% if user.is_staff and on_pc %}
+        <div class="panel-b border-top" id="netsBox">
+          <h6 class="fc-h mb-1">Quick network change</h6>
+          <p class="muted small mb-2">Send this PC's saved WiFi networks to the deck: when its WiFi is lost (you moved the PC to another network), it joins whichever is in range by itself. On the deck: Settings &gt; Network &gt; Choose WiFi.</p>
+          <div id="netsList" class="mb-2"></div>
+          <div class="d-flex flex-wrap gap-2">
+            <button type="button" class="btn btn-sm btn-ghost" id="btnNetsLoad"><i class="bi bi-wifi me-1"></i>Show this PC's networks</button>
+            <button type="button" class="btn btn-sm btn-acc d-none" id="btnNetsSend"><i class="bi bi-send me-1"></i>Send to the deck</button>
+            <button type="button" class="btn btn-sm btn-ghost ms-auto" id="btnBleForget" title="The deck forgets the PCs it is paired with, so a new PC can add it"><i class="bi bi-bluetooth me-1"></i>Re-pair Bluetooth</button>
+          </div>
+        </div>
+        {% endif %}
       </div>
     </div>
     <div class="col-12">
@@ -1898,10 +1923,10 @@
 
 {% if user.is_staff and on_pc %}
 <!-- ================= VAULT (admins, this PC only: see deck/vault.py) ================= -->
-<div class="tab-content container-fluid px-3 pb-3 pt-0"><div class="tab-pane fade" id="tabVault">
+<div class="tab-content container-fluid px-3 py-3"><div class="tab-pane fade" id="tabVault">
   <div class="d-flex align-items-center mb-3 gap-2 flex-wrap">
-    <div><h5 class="mb-0 text-uppercase" style="letter-spacing:.12em">Vault <span class="vault-premium">PREMIUM</span></h5>
-      <div class="muted">Logins, passwords, cards and notes, encrypted on this PC. It opens with a code shown on your deck.</div></div>
+    <div><h2 class="pr-title"><i class="bi bi-shield-lock"></i>Vault <span class="vault-premium">PREMIUM</span></h2>
+      <div class="muted prem-open d-none">Logins, passwords, cards and notes, encrypted on this PC. It opens with a code shown on your deck.</div></div>
     <div class="ms-auto d-flex align-items-center gap-2 d-none" id="vaultOpenBar">
       <span class="muted small" id="vaultTimer"></span>
       <button class="btn btn-ghost" id="vaultLockBtn" title="Close the Vault now"><i class="bi bi-lock me-1"></i>Lock</button>
@@ -2452,6 +2477,42 @@ $('#wifiForm').onsubmit = async e => {
   try { const r = await api(`/api/devices/${device.id}/wifi/`, {method:'POST', json:{ssid:f.ssid.value, password:f.password.value}}); toast(r.result); }
   catch (err) { toast(err.message, true); }
 };
+// Quick network change: this PC's saved WiFi networks to the deck (deck/wlan.py), and Bluetooth re-pairing
+let netsMax = 5;
+async function netsLoad(method = 'GET', json) {
+  const box = $('#netsList');
+  box.innerHTML = '<span class="muted small"><span class="spinner-border spinner-border-sm me-1"></span>Reading this PC\'s networks…</span>';
+  let r;
+  try { r = await api(`/api/devices/${device.id}/networks/`, method === 'GET' ? {} : {method, json}); }
+  catch (e) { box.innerHTML = ''; toast(e.message, true); return false; }
+  netsMax = r.max || 5;
+  const onDeck = new Set((r.deck && r.deck.saved) || []);
+  const deckNow = r.deck && !r.deck.error ? `On the deck now: ${r.deck.current || 'no WiFi'}${r.deck.connected ? '' : ' (not connected)'}`
+    : 'The deck is not reachable now: send them while it is on the same WiFi as this PC.';
+  box.innerHTML = r.saved.length ? `<div class="muted small mb-1">${esc(deckNow)}</div>` + r.saved.map(n => `<label class="form-check d-flex align-items-center gap-2 mb-1">
+      <input class="form-check-input mt-0" type="checkbox" value="${esc(n.ssid)}"${!n.ok ? ' disabled' : (onDeck.size ? onDeck.has(n.ssid) : n.ssid === r.current) ? ' checked' : ''}>
+      <span>${esc(n.ssid)}</span><span class="muted small">${[n.ssid === r.current ? 'this PC is on it' : '', onDeck.has(n.ssid) ? 'on the deck' : '',
+        n.ok ? n.auth : 'Enterprise: the deck can\'t join it'].filter(Boolean).map(t => `<span>${esc(t)}</span>`).join(' · ')}</span></label>`).join('')
+    : '<span class="muted small">No WiFi network is saved on this PC.</span>';
+  $('#btnNetsSend').classList.toggle('d-none', !r.saved.length);
+  return true;
+}
+if ($('#netsBox')) {
+  $('#btnNetsLoad').onclick = () => netsLoad();
+  $('#netsList').addEventListener('change', e => {
+    if ($$('#netsList input:checked').length > netsMax) { e.target.checked = false; toast(`The deck keeps ${netsMax} networks at most`, true); }
+  });
+  $('#btnNetsSend').onclick = async () => {
+    const ssids = $$('#netsList input:checked').map(i => i.value);
+    if (!ssids.length) { toast('Choose a network first', true); return; }
+    if (await netsLoad('POST', {ssids})) toast(`Sent ${ssids.length} networks: the deck joins one by itself when its WiFi is lost`);
+  };
+  $('#btnBleForget').onclick = async () => {
+    if (!await ask('Make the deck forget the PCs it is paired with?\n\nThen add NDeck again in the new PC\'s Bluetooth settings.', {ok: 'Re-pair', danger: true})) return;
+    try { await api(`/api/devices/${device.id}/ble-forget/`, {method: 'POST'}); toast('The deck forgot its paired PCs: add NDeck in Bluetooth settings'); }
+    catch (e) { toast(e.message, true); }
+  };
+}
 $('#btnReset').onclick = async () => {
   if (!await ask('Make the deck forget the synced keys and show its built-in ones?', {ok: 'Reset', danger: true})) return;
   try { await api(`/api/devices/${device.id}/reset-board/`, {method:'POST'}); toast('The deck uses its built-in keys'); markDirty(); }
@@ -4420,6 +4481,7 @@ async function vaultRefresh() {
   $('#vaultGate').classList.toggle('d-none', open);
   $('#vaultMain').classList.toggle('d-none', !open);
   $('#vaultOpenBar').classList.toggle('d-none', !open);
+  $$('#tabVault .prem-open').forEach(e => e.classList.toggle('d-none', !open));
   if (open) { vaultLeft = st.open_s; if (!vaultEntries.length || vaultEntries.stale) await vaultLoad(); return; }
   vaultEntries = []; vaultSel = null;
   $('#vaultGateBadge').classList.toggle('is-off', !st.deck_online);
@@ -4955,6 +5017,7 @@ async function tradeRefresh() {
   $('#mkt').classList.toggle('d-none', !open);
   $('#mktFeed').classList.toggle('d-none', !open);
   $('#tradeOpenBar').classList.toggle('d-none', !open);
+  $$('#tabMarkets .prem-open').forEach(e => e.classList.toggle('d-none', !open));   // locked: only the name and the lock
   if (open) { tradeLeft = st.open_s; if (tradeShown()) openMarkets(); return; }
   if (markets) markets.pause();
   $('#tradeGateBadge').classList.toggle('is-off', !st.deck_online);

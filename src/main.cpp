@@ -236,12 +236,13 @@ volatile bool lockBusy = false, lockReady = false;       // a lock check (GET /a
 struct LockInfo { bool l = true; char u[17] = ""; char c[8] = ""; char cu[17] = ""; uint16_t ct = 0; char a = 0;
                   bool v = false; char vc[8] = ""; uint16_t vt = 0;      // v: a Vault is open; vc: its 2FA code to show
                   uint16_t vk = 0; char vu[17] = ""; uint32_t vn = 0;
-                  bool m = false; bool vp = false;
-                  float la = 0, lo = 0; uint32_t g = 0; };   // g: this PC's position (its map's version), la / lo   // vp: the code/keypad is for Trading, not the Vault                    // m: music is playing on the PC (purple note)  // vk: open the keypad (s left); vu: who asked;
+                  bool m = false; uint8_t vp = 0;
+                  float la = 0, lo = 0; uint32_t g = 0; };   // g: this PC's position (its map's version), la / lo   // vp: the code/keypad is for 1 Trading, 2 Prompts (0 the Vault)                    // m: music is playing on the PC (purple note)  // vk: open the keypad (s left); vu: who asked;
                                                                           // vn: the request's number
 bool vaultOn = false;                                     // the manager's Vault is open: green locker (bar, clock)
 bool musicOn = false;                                     // a player on the PC is playing: purple note (bar)
-bool vaultTrading = false;                               // the code/keypad asks for Trading (the Markets tab)
+uint8_t vaultKind = 0;                                   // the code/keypad opens 0 the Vault, 1 Trading, 2 Prompts
+const char* vaultName() { return vaultKind == 1 ? "Trading" : vaultKind == 2 ? "Prompts" : "Vault"; }
 char vaultCode[8] = "";                                   // the Vault's 2FA code to show ("" = none)
 uint32_t vaultCodeUntil = 0;
 bool vaultCodeMode = false;                               // the "Vault code" screen is showing
@@ -742,7 +743,7 @@ bool parseConfigBody(fs::File& input, String& err) {
     strlcpy(in.vu, lk["vu"] | "", sizeof(in.vu));
     in.vn = lk["vn"] | 0;
     in.m = (lk["m"] | 0) != 0;
-    in.vp = (lk["vp"] | 0) != 0;
+    in.vp = lk["vp"] | 0;
     lockNew = in;
     lockReady = true;                                  // applied by lockTick (it may redraw the screen)
   }
@@ -2465,7 +2466,11 @@ void settingsRelease() {
 bool apManual = false;                 // setup network opened from this screen (stays on while connected)
 uint32_t apManualAt = 0;
 static const uint32_t AP_MANUAL_MS = 10 * 60000UL;   // ...for 10 minutes
-enum { NB_NONE = -1, NB_SETUP, NB_REPAIR, NB_RESET, NB_BACK };
+enum { NB_NONE = -1, NB_SETUP, NB_REPAIR, NB_RESET, NB_BACK, NB_PICK };
+uint8_t netView = 0;                   // 0 the Network screen, 1 Choose WiFi (the picker)
+void drawWifiPick();
+void wifiPickTouch(int x, int y);
+void scanTick();
 int netArmed = NB_NONE;                // button waiting for its confirming tap
 uint32_t netArmedAt = 0;
 static const int NW_Y = 34, NW_H = 76, NB_Y = 116, NB_H = 58, NR_Y = 180, NR_H = 54;
@@ -2497,6 +2502,7 @@ void drawNetButton(int id, int x, int y, int w, int h, const char* label, bool e
 }
 
 void drawNetScreen() {
+  if (netView == 1) { drawWifiPick(); return; }
   pageOnScreen = false;
   tft.fillScreen(TFT_BLACK);
   drawSettingsHeader("Network");               // tap: back to Settings
@@ -2528,6 +2534,7 @@ void drawNetScreen() {
   // Setup network on/off. Off only when the home WiFi works (otherwise it reopens by itself).
   if (apActive) drawNetButton(NB_SETUP, NBTN_X, NW_Y + 8, NBTN_W, NBTN_H, wOk ? "Stop setup" : "Setup on", wOk);
   else          drawNetButton(NB_SETUP, NBTN_X, NW_Y + 8, NBTN_W, NBTN_H, "Setup WiFi");
+  drawNetButton(NB_PICK, NBTN_X, NW_Y + 42, NBTN_W, NBTN_H, "Choose WiFi");
 
   // Bluetooth
   bool bOk = ble.isConnected();
@@ -2560,6 +2567,7 @@ void drawNetScreen() {
 
 void enterNet() {
   netMode = true;
+  netView = 0;
   inSettings = false;
   netArmed = NB_NONE;
   toastUntil = 0;
@@ -2593,11 +2601,15 @@ void resetNetwork() {
   ESP.restart();
 }
 
+void scanStart(uint8_t who);
+extern int pickN;
 void netTouch(int x, int y) {
+  if (netView == 1) { wifiPickTouch(x, y); return; }
   if (y < BAR_H && x < 120) { exitNet(); return; }
   int b = NB_NONE;
   bool inBtnX = x >= NBTN_X - 6 && x < NBTN_X + NBTN_W + 4;
-  if (inBtnX && y >= NW_Y && y < NW_Y + NW_H / 2 + 8) b = NB_SETUP;
+  if (inBtnX && y >= NW_Y + 40 && y < NW_Y + NW_H) { netArmed = NB_NONE; netView = 1; pickN = -1; scanStart(2); drawNetScreen(); return; }
+  if (inBtnX && y >= NW_Y && y < NW_Y + 40) b = NB_SETUP;
   else if (inBtnX && y >= NB_Y && y < NB_Y + NB_H) b = NB_REPAIR;
   else if (y >= NR_Y - 2) b = NB_RESET;
   if (b == NB_NONE) return;
@@ -2633,7 +2645,8 @@ void netTouch(int x, int y) {
 void netTick() {
   if (netResetPending) { netResetPending = false; delay(400); resetNetwork(); }
   if (apManual && millis() - apManualAt > AP_MANUAL_MS) apManual = false;   // wifiTick closes it
-  if (!netMode) return;
+  scanTick();
+  if (!netMode || netView == 1) return;
   if (netArmed != NB_NONE && millis() - netArmedAt > 4000) { netArmed = NB_NONE; drawNetScreen(); }
   static uint32_t last = 0;                  // refresh the status (connected, pairings) every 3 s
   static String lastKey;
@@ -2643,6 +2656,139 @@ void netTick() {
   snprintf(k, sizeof(k), "%d,%d,%d,%d,%d", wifiLevel > 0, apActive, ble.isConnected(), bondCount(), (int)WiFi.RSSI() / 5);
   String key = k;
   if (key != lastKey) { lastKey = key; drawNetScreen(); }
+}
+
+// ---- Saved WiFi networks and Choose WiFi ----
+// The manager sends this PC's saved networks (POST /api/networks, its Network panel); a network joined on the
+// deck (Choose WiFi) is added too. When the WiFi is lost for 20 s the deck scans and joins the strongest saved
+// network in range, so moving the PC to another WiFi needs nothing on the deck. Kept in prefs "nets".
+static const int NETS_MAX = 5;
+String netS[NETS_MAX], netP[NETS_MAX];
+int netN = 0;
+void netsLoad() {
+  String all = prefs.getString("nets", "");
+  netN = 0;
+  int a = 0;
+  while (a < (int)all.length() && netN < NETS_MAX) {
+    int e = all.indexOf('\x1e', a), m = all.indexOf('\x1f', a);
+    if (e < 0) e = all.length();
+    if (m > a && m < e) { netS[netN] = all.substring(a, m); netP[netN] = all.substring(m + 1, e); netN++; }
+    a = e + 1;
+  }
+}
+void netsSave() {
+  String all;
+  for (int i = 0; i < netN; i++) { all += netS[i]; all += '\x1f'; all += netP[i]; all += '\x1e'; }
+  prefs.putString("nets", all);
+}
+int netsFind(const String& s) {                         // its index, -2: the network now (not in the list), -1: unknown
+  for (int i = 0; i < netN; i++) if (netS[i] == s) return i;
+  return s == staSsid ? -2 : -1;
+}
+String netsPass(const String& s) { int i = netsFind(s); return i >= 0 ? netP[i] : i == -2 ? staPass : String(); }
+void wifiBegin(const String& ssid, const String& pass) {
+  staSsid = ssid; staPass = pass;
+  prefs.putString("ssid", ssid); prefs.putString("pass", pass);
+  WiFi.disconnect(false);
+  WiFi.begin(ssid.c_str(), pass.c_str());
+  staStart = millis();
+  Serial.printf("Joining WiFi '%s'\n", ssid.c_str());
+}
+void wifiJoin(const String& ssid, const String& pass) {  // chosen on the deck: saved first in the list
+  String S[NETS_MAX], P[NETS_MAX];
+  int j = 0;
+  S[j] = ssid; P[j++] = pass;
+  for (int i = 0; i < netN && j < NETS_MAX; i++) if (netS[i] != ssid) { S[j] = netS[i]; P[j++] = netP[i]; }
+  for (int i = 0; i < j; i++) { netS[i] = S[i]; netP[i] = P[i]; }
+  netN = j;
+  netsSave();
+  wifiBegin(ssid, pass);
+  showToast("Joining " + ssid + "...", 0x2B0C);
+}
+
+uint8_t scanFor = 0;                                    // a scan running for 1 roaming, 2 Choose WiFi
+uint32_t roamAt = 0;
+static const int PICK_N = 7, PK_Y = 32, PK_H = 29;
+String pickS[PICK_N];
+int8_t pickR[PICK_N];
+bool pickLock[PICK_N];
+int pickN = -1;                                         // -1: looking
+void scanStart(uint8_t who) {
+  if (scanFor) { if (who == 2) scanFor = 2; return; }   // one running: the picker takes it
+  if (WiFi.scanNetworks(true) == WIFI_SCAN_FAILED) { if (who == 2) pickN = 0; return; }
+  scanFor = who;
+}
+void scanTick() {
+  if (!scanFor) return;
+  int n = WiFi.scanComplete();
+  if (n == WIFI_SCAN_RUNNING) return;
+  uint8_t who = scanFor;
+  scanFor = 0;
+  if (who == 1) {                                       // roaming: the strongest saved network in range
+    int best = -1;
+    for (int i = 0; i < n; i++)
+      if (netsFind(WiFi.SSID(i)) != -1 && (best < 0 || WiFi.RSSI(i) > WiFi.RSSI(best))) best = i;
+    if (best >= 0 && wifiLevel <= 0) { String s = WiFi.SSID(best); wifiBegin(s, netsPass(s)); }
+  } else {                                              // Choose WiFi: the strongest, each name once
+    pickN = 0;
+    for (int i = 0; i < n; i++) {
+      String s = WiFi.SSID(i);
+      int8_t r = WiFi.RSSI(i);
+      bool skip = !s.length();
+      for (int j = 0; j < pickN && !skip; j++) skip = pickS[j] == s;
+      if (skip) continue;
+      int at = pickN;
+      while (at > 0 && pickR[at - 1] < r) at--;
+      if (at >= PICK_N) continue;
+      for (int j = min(pickN, PICK_N - 1); j > at; j--) { pickS[j] = pickS[j - 1]; pickR[j] = pickR[j - 1]; pickLock[j] = pickLock[j - 1]; }
+      pickS[at] = s; pickR[at] = r; pickLock[at] = WiFi.encryptionType(i) != WIFI_AUTH_OPEN;
+      if (pickN < PICK_N) pickN++;
+    }
+    if (netMode && netView == 1) drawWifiPick();
+  }
+  if (n >= 0) WiFi.scanDelete();
+}
+
+String fitHead(const String& s, int w);
+void drawWifiPick() {
+  pageOnScreen = false;
+  tft.fillScreen(TFT_BLACK);
+  drawSettingsHeader("Choose WiFi");
+  tft.setTextFont(2);
+  tft.setTextDatum(MR_DATUM);
+  tft.setTextColor(pickN < 0 ? TXT_DIM : TFT_WHITE);
+  tft.drawString("Rescan", SCR_W - 8, BAR_H / 2);
+  tft.setTextDatum(MC_DATUM);
+  tft.setTextColor(TXT_DIM, TFT_BLACK);
+  if (pickN <= 0) { tft.drawString(pickN < 0 ? "Looking for networks..." : "No network found: tap Rescan", SCR_W / 2, 120); return; }
+  for (int i = 0; i < pickN; i++) {
+    int y = PK_Y + i * PK_H;
+    bool cur = pickS[i] == staSsid && wifiLevel > 0;
+    tft.fillRoundRect(4, y, SCR_W - 8, PK_H - 3, 6, CARD_BG);
+    tft.setTextFont(2);
+    tft.setTextDatum(ML_DATUM);
+    tft.setTextColor(cur ? OK_COL : TFT_WHITE, CARD_BG);
+    tft.drawString(fitHead(pickS[i], 186), 12, y + (PK_H - 3) / 2);
+    tft.setTextFont(1);
+    tft.setTextDatum(MR_DATUM);
+    tft.setTextColor(TXT_DIM, CARD_BG);
+    String r = cur ? "connected" : netsFind(pickS[i]) != -1 ? "saved" : pickLock[i] ? "password" : "open";
+    tft.drawString(r + "  " + String(pickR[i]) + " dBm", SCR_W - 12, y + (PK_H - 3) / 2);
+  }
+}
+
+void enterWifiPassword(const String& ssid);
+void wifiPickTouch(int x, int y) {
+  if (y < BAR_H) {
+    if (x < 120) { netView = 0; drawNetScreen(); }
+    else if (x > 220 && pickN >= 0) { pickN = -1; scanStart(2); drawWifiPick(); }
+    return;
+  }
+  int i = (y - PK_Y) / PK_H;
+  if (pickN <= 0 || y < PK_Y || i >= pickN) return;
+  String s = pickS[i];
+  if (netsFind(s) != -1 || !pickLock[i]) { wifiJoin(s, pickLock[i] ? netsPass(s) : String()); netView = 0; drawNetScreen(); return; }
+  enterWifiPassword(s);
 }
 
 void drawIdle();
@@ -4474,15 +4620,16 @@ void exitIdle() {
 
 // ---------------- Prompt view: write a prompt for the local AI on the PC, read (and hear) its answer ----------------
 // Opened by a "Prompt" key. The manager (deck/llm.py) asks a small model in Ollama on the PC:
-//   GET  <pcUrl>/api/board/prompt/          -> {id, st: idle|run|done|error|stop, q, a, e, m,
+//   GET  <pcUrl>/api/board/prompt/          -> {id, st: idle|run|done|error|stop, q, a, e, m, n: the turn,
 //                                               hs: 0 idle 1 listening 2 heard 3 failed 4 getting the model,
 //                                               h: heard text, hv: its version, hm: a message,
 //                                               au: a new answer to play here (its version), ax: stop playing, sp}
-//   POST <pcUrl>/api/board/prompt/?t=<text>  send    POST .../listen/  the PC's microphone (the deck has none)
+//   POST <pcUrl>/api/board/prompt/?t=<text>  send (&n=1 after NEW: a new conversation; else it goes on, with memory)
+//   POST .../listen/  the PC's microphone (the deck has none)
 //   POST .../speak/  read the answer aloud        POST .../stop/
 //   GET  .../audio/  the answer as 8 kHz 8-bit sound, played on the SPEAK connector (GPIO26, the built-in DAC)
 //  +--------------------------------------+
-//  | <  Prompt                 qwen2.5:1.5b|  header (status: Listening, Thinking...)
+//  | <  Prompt #2           (qwen2.5:1.5b)|  header: the turn, the model on an orange badge (or the status)
 //  | [ the text being written...        ] |  text box (the last two lines)
 //  | q  w  e  r  t  y  u  i  o  p         |  keyboard: letters, ?123, accents
 //  |  a  s  d  f  g  h  j  k  l           |
@@ -4504,7 +4651,7 @@ struct PrData {
   int32_t id = 0;
   char st[6] = "idle";
   String q, a, h, hm, e, m;
-  uint8_t hs = 0;
+  uint8_t hs = 0, n = 0;
   uint32_t hv = 0, au = 0, ax = 0;
   bool sp = false;
 };
@@ -4513,6 +4660,9 @@ volatile bool prBusy = false, prReady = false;
 volatile int prHttp = 0;
 String prUrl, prMethod;
 uint8_t prCmd = 0;                                      // waiting to be sent: 1 send, 2 listen, 3 speak, 4 stop
+bool prNewChat = false;                                 // NEW: the next prompt starts a new conversation
+bool prPass = false;                                    // the keyboard types a WiFi password (Choose WiFi)
+String prPassSsid, prKeep;                              // ...for this network; the prompt being written meanwhile
 String prCmdText;
 uint32_t prLast = 0;
 bool prDue = false, prFirst = true, prListening = false;
@@ -4541,6 +4691,7 @@ static const uint16_t KEY_COL = 0x3186, KEY_FN = 0x2104, KEY_LIT = 0x6B4D;
 static uint16_t prGreen() { return tft.color565(38, 166, 91); }
 static uint16_t prRed() { return tft.color565(229, 72, 77); }
 static uint16_t prAmber() { return tft.color565(245, 185, 66); }
+static uint16_t prOrange() { return tft.color565(232, 89, 12); }   // the model's badge
 
 bool prWorking() { return !strcmp(pr.st, "run") || pr.hs == 1 || pr.hs == 4 || prCmd || prAudioOn; }
 
@@ -4560,6 +4711,7 @@ void prTask(void*) {
         d.q = (const char*)(doc["q"] | "");
         d.a = (const char*)(doc["a"] | "");
         d.m = (const char*)(doc["m"] | "");
+        d.n = doc["n"] | 0;
         d.hs = doc["hs"] | 0;
         d.h = (const char*)(doc["h"] | "");
         d.hm = (const char*)(doc["hm"] | "");
@@ -4697,7 +4849,14 @@ void drawPrHeader() {
   tft.setTextFont(2);
   tft.setTextDatum(ML_DATUM);
   tft.setTextColor(TFT_WHITE, BAR_BG, false);
-  tft.drawString("Prompt", 28, cy);
+  if (prPass) {
+    tft.drawString("WiFi password", 28, cy);
+    tft.setTextDatum(MR_DATUM);
+    tft.setTextColor(TXT_DIM, BAR_BG, false);
+    tft.drawString(fitHead(prPassSsid, 150), SCR_W - 8, cy);
+    return;
+  }
+  tft.drawString(pr.n > 1 ? "Prompt #" + String(pr.n) : String("Prompt"), 28, cy);
   const char* what = nullptr;
   uint16_t col = TXT_DIM;
   if (pr.hs == 1) { what = "Listening..."; col = prRed(); }
@@ -4707,7 +4866,14 @@ void drawPrHeader() {
   else if (prHttp < 0 && !prFirst) { what = "Manager not reachable"; col = prRed(); }
   tft.setTextDatum(MR_DATUM);
   if (what) { tft.setTextColor(col, BAR_BG, false); tft.drawString(what, SCR_W - 8, cy); }
-  else if (pr.m.length()) { tft.setTextFont(1); tft.setTextColor(TXT_DIM, BAR_BG, false); tft.drawString(pr.m, SCR_W - 8, cy); }
+  else if (pr.m.length()) {                               // the model on an orange badge
+    String m = fitHead(pr.m, 150);
+    int bw = tft.textWidth(m) + 16, bx = SCR_W - 6 - bw;
+    tft.fillRoundRect(bx, cy - 9, bw, 19, 9, prOrange());
+    tft.setTextDatum(MC_DATUM);
+    tft.setTextColor(TFT_WHITE, prOrange(), false);
+    tft.drawString(m, bx + bw / 2, cy + 1);
+  }
 }
 
 void drawPrText() {
@@ -4716,10 +4882,10 @@ void drawPrText() {
   tft.setTextFont(2);
   tft.setTextDatum(TL_DATUM);
   const int x = 12, w = SCR_W - 26;
-  String heard = (pr.hs == 1 || pr.hs == 4) ? pr.h : String();
+  String heard = (!prPass && (pr.hs == 1 || pr.hs == 4)) ? pr.h : String();
   if (!prText.length() && !heard.length()) {
     tft.setTextColor(TXT_DIM, CARD_BG, false);
-    tft.drawString(prNoteUntil && millis() < prNoteUntil ? prNote : "Type a prompt, or tap the mic", x, PR_TY + 6);
+    tft.drawString(prNoteUntil && millis() < prNoteUntil ? prNote : prPass ? "Type the WiFi's password" : "Type a prompt, or tap the mic", x, PR_TY + 6);
     if (prNoteUntil && millis() < prNoteUntil) return;
     tft.fillRect(x, PR_TY + 26, 2, 14, prGreen());     // the cursor
     return;
@@ -4778,8 +4944,8 @@ void drawPrKey(int row, int i, bool lit) {
   prKeyRect(row, i, x, w);
   bool fn = (row == 2 && (i < 0 || i >= 7)) || (row == 3 && i != 3 && i != 4 && i != 5);
   uint16_t bg = lit ? KEY_LIT : fn ? KEY_FN : KEY_COL;
-  if (row == 3 && i == 6) bg = lit ? KEY_LIT : prText.length() && !prCmd && strcmp(pr.st, "run") ? prGreen() : KEY_FN;
-  if (row == 3 && i == 2 && (pr.hs == 1 || pr.hs == 4)) bg = prRed();
+  if (row == 3 && i == 6) bg = lit ? KEY_LIT : prText.length() && (prPass || (!prCmd && strcmp(pr.st, "run"))) ? prGreen() : KEY_FN;
+  if (row == 3 && i == 2 && !prPass && (pr.hs == 1 || pr.hs == 4)) bg = prRed();
   if (row == 2 && i < 0 && prShift && prLayer != 1) bg = lit ? KEY_LIT : 0x5AEB;
   tft.fillRect(x, y, w, KB_H, TFT_BLACK);
   tft.fillRoundRect(x + 2, y + 3, w - 4, KB_H - 6, 6, bg);
@@ -4800,11 +4966,11 @@ void drawPrKey(int row, int i, bool lit) {
     tft.drawLine(cx - 1, cy - 3, cx + 6, cy + 4, bg); tft.drawLine(cx + 6, cy - 3, cx - 1, cy + 4, bg);
   } else if (i == 0) { tft.setTextFont(1); tft.drawString(prLayer == 1 ? "abc" : "?123", cx, cy); }
   else if (i == 1) { tft.setTextFont(2); tft.drawString(prLayer == 2 ? "abc" : "\xC3\xA1\xC3\xA9", cx, cy); }
-  else if (i == 2) drawMicIcon(cx, cy, TFT_WHITE, bg);
+  else if (i == 2) drawMicIcon(cx, cy, prPass ? TXT_DIM : TFT_WHITE, bg);
   else if (i == 3) { tft.setTextFont(1); tft.drawString("space", cx, cy); }
   else if (i == 4) { tft.setTextFont(2); tft.drawString(".", cx, cy); }
   else if (i == 5) { tft.setTextFont(2); tft.drawString(",", cx, cy); }
-  else { tft.setTextFont(1); tft.drawString("SEND", cx, cy); }
+  else { tft.setTextFont(1); tft.drawString(prPass ? "JOIN" : "SEND", cx, cy); }
 }
 
 void drawPrKeys() {
@@ -4881,6 +5047,7 @@ void prSay(const char* m) {
 // ---- open, close, commands ----
 void enterPrompt() {
   if (lockMode) return;
+  if (prPass) { prPass = false; prText = prKeep; }
   prMode = true;
   playerMode = idleMode = netMode = aboutMode = inSettings = claudeMode = mktMode = false;
   toastUntil = 0;
@@ -4898,6 +5065,23 @@ void exitPrompt() {
   prMode = false;
   lastActivity = millis();
   drawPage();
+}
+
+void drawNetScreen();
+extern uint8_t netView;
+void enterWifiPassword(const String& ssid) {            // Choose WiFi: the keyboard, for the password
+  netMode = false;
+  prPass = true; prPassSsid = ssid; prKeep = prText; prText = "";
+  prMode = true; prView = 0; prLayer = 0; prShift = false;
+  lastActivity = millis();
+  drawPrView();
+}
+
+void exitWifiPassword() {                               // back to the Network screen
+  prPass = false; prMode = false;
+  prText = prKeep; prKeep = "";
+  netMode = true; netView = 0;
+  drawNetScreen();
 }
 
 void prCommand(uint8_t cmd) {
@@ -4940,6 +5124,7 @@ void prKeyTouch(int x, int y) {
     case 0: prLayer = prLayer == 1 ? 0 : 1; drawPrKeys(); break;
     case 1: prLayer = prLayer == 2 ? 0 : 2; drawPrKeys(); break;
     case 2:
+      if (prPass) break;                                  // no speaking a password
       if (pr.hs == 1 || pr.hs == 4) prCommand(4);         // listening: stop
       else { prListening = true; prCommand(2); }
       break;
@@ -4948,6 +5133,7 @@ void prKeyTouch(int x, int y) {
     case 5: prInsert(","); break;
     case 6:
       if (!prText.length()) { prSay("Write something first"); break; }
+      if (prPass) { String s = prPassSsid, p = prText; exitWifiPassword(); wifiJoin(s, p); break; }
       if (!strcmp(pr.st, "run")) { prSay("Wait: an answer is on its way"); break; }
       prCommand(1);
       pr.a = ""; pr.e = ""; pr.q = prText; strlcpy(pr.st, "run", sizeof(pr.st));
@@ -4958,16 +5144,16 @@ void prKeyTouch(int x, int y) {
 }
 
 void prTouch(int x, int y) {
-  if (y < PR_HDR) { if (x < 90) exitPrompt(); return; }
+  if (y < PR_HDR) { if (x < 90) { if (prPass) exitWifiPassword(); else exitPrompt(); } return; }
   if (prView == 0) {
     if (y >= KB_Y) prKeyTouch(x, y);
-    else if (pr.id && (pr.a.length() || !strcmp(pr.st, "run"))) { prView = 1; drawPrView(); }   // the text box: back to the answer
+    else if (!prPass && pr.id && (pr.a.length() || !strcmp(pr.st, "run"))) { prView = 1; drawPrView(); }   // the text box: back to the answer
     return;
   }
   if (y >= PRB_Y) {
     int b = constrain((x - 4) / 79, 0, 3);
     if (b == 0) { prView = 0; if (!prText.length()) prText = pr.q; drawPrView(); }
-    else if (b == 1) { prView = 0; prText = ""; prShift = true; prLayer = 0; drawPrView(); }
+    else if (b == 1) { prView = 0; prText = ""; prShift = true; prLayer = 0; prNewChat = true; pr.n = 0; drawPrView(); }
     else if (b == 2) { if (pr.a.length() && strcmp(pr.st, "run")) prCommand(3); }
     else prCommand(4);
     return;
@@ -5026,6 +5212,7 @@ void prTick() {
     if (prView == 0) drawPrKey(r, k, false);
   }
   if (prNoteUntil && millis() > prNoteUntil) { prNoteUntil = 0; if (prView == 0) drawPrText(); }
+  if (prPass) return;                                   // typing a WiFi password: no prompt traffic
   if (prReady && !prBusy) { prReady = false; prApply(); }
   static bool wasAudio = false;
   if (wasAudio != prAudioOn) { wasAudio = prAudioOn; drawPrHeader(); if (prView == 1) drawPrButtons(); }
@@ -5033,7 +5220,9 @@ void prTick() {
       lockBusy || netQuiet()) return;
   if (prCmd) {
     static const char* PATH[5] = {"", "", "listen/", "speak/", "stop/"};
-    prUrl = pcUrl + "/api/board/prompt/" + PATH[prCmd] + (prCmd == 1 ? "?t=" + urlEnc(prCmdText.c_str()) : String());
+    prUrl = pcUrl + "/api/board/prompt/" + PATH[prCmd] +
+            (prCmd == 1 ? "?t=" + urlEnc(prCmdText.c_str()) + (prNewChat ? "&n=1" : "") : String());
+    if (prCmd == 1) prNewChat = false;
     prMethod = "POST";
     prCmd = 0;
   } else {
@@ -5107,7 +5296,7 @@ void geoTick() {
 void geoApply(float la, float lo, uint32_t g) {
   bool moved = g != geoVer || fabsf(la - geoLat) > 1e-5f || fabsf(lo - geoLon) > 1e-5f;
   geoLat = la; geoLon = lo; geoVer = g;
-  if (!g) geoMapOk = false;
+  if (!g) { geoMapOk = false; geoMapVer = 0; }            // hidden (locked...): the map again when it is back
   if (moved && idleMode) { drawIdleClock(); drawIdleWeather(); }
 }
 
@@ -5774,6 +5963,10 @@ void startWifi() {
   }
 }
 
+extern int netN;
+extern uint32_t roamAt;
+void scanStart(uint8_t who);
+void scanTick();
 void wifiTick() {
   static uint32_t last = 0;
   if (millis() - last < 2000) return;
@@ -5796,6 +5989,11 @@ void wifiTick() {
   } else if (!apActive && (staSsid.length() == 0 || millis() - staStart > 20000)) {
     startAP();                     // can't reach home WiFi -> open setup network
   }
+  if (!up && netN && millis() - staStart > 20000 && millis() - roamAt > 30000) {
+    roamAt = millis();             // lost for 20 s: look for another saved network
+    scanStart(1);
+  }
+  scanTick();
   if (lvl != wifiLevel) {
     if (up && wifiLevel <= 0)
       Serial.printf("WiFi connected: %s  IP %s  http://%s.local\n", staSsid.c_str(),
@@ -5827,6 +6025,8 @@ void wifiTick() {
 //  POST /api/sd/scan      look for the microSD card now
 //  POST /api/markets      mode=watch|trade, i: open the Markets view on a clock screen stock
 //  POST /api/network/reset  forget WiFi + Bluetooth pairings, restart in setup mode
+//  GET|POST /api/networks  the saved WiFi networks (n, s0, p0...): joined by themselves when the WiFi is lost
+//  POST /api/ble/forget   forget the paired PCs (Bluetooth)
 // All /api POSTs and /wifi (unless sent over the setup AP) need header X-Api-Key.
 
 void syncShow();
@@ -6403,6 +6603,35 @@ void handleClaude() {
 }
 
 // POST /api/network/reset  -> forgets the WiFi and Bluetooth pairings, restarts in setup mode
+// GET/POST /api/networks: n, s0..s4, p0..p4 = this PC's saved WiFi networks (the manager's Network panel).
+// Answers {"current", "connected", "saved": [names]}: never the passwords.
+void handleNetworks() {
+  if (!requireAuth()) return;
+  if (server.method() == HTTP_POST) {
+    int n = constrain(server.arg("n").toInt(), 0, NETS_MAX);
+    netN = 0;
+    for (int i = 0; i < n; i++) {
+      String s = server.arg("s" + String(i));
+      if (s.length() && s.length() <= 32) { netS[netN] = s; netP[netN++] = server.arg("p" + String(i)); }
+    }
+    netsSave();
+  }
+  JsonDocument d;
+  d["current"] = staSsid;
+  d["connected"] = wifiLevel > 0;
+  JsonArray a = d["saved"].to<JsonArray>();
+  for (int i = 0; i < netN; i++) a.add(netS[i]);
+  sendJson(200, d);
+}
+
+// POST /api/ble/forget: forget the paired PCs (Bluetooth), so a new PC can pair with the deck
+void handleBleForget() {
+  if (!requireAuth()) return;
+  forgetPairings();
+  NimBLEDevice::startAdvertising();
+  sendOk();
+}
+
 void handleNetworkReset() {
   if (!requireAuth()) return;
   sendOk();
@@ -6618,7 +6847,7 @@ int8_t padPressed = -1;
 void vaultScreenTop(const char* title, const String& line) {     // app bar, shield, box: like the lock screen
   pageOnScreen = false;
   tft.fillScreen(LK_BG);
-  drawSettingsHeader(vaultTrading ? "Trading" : "Vault");
+  drawSettingsHeader(vaultName());
   drawShield(SCR_W / 2, LK_BADGE_Y, LK_GREEN, false);
   uint16_t fill = mix(LK_GREEN, LK_BG, 50);
   tft.fillRoundRect(14, LK_BOX_Y, SCR_W - 28, LK_BOX_H, 10, fill);
@@ -6638,7 +6867,7 @@ void drawVaultCodeLeft() {
   uint32_t left = vaultCode[0] && (int32_t)(vaultCodeUntil - millis()) > 0 ? (vaultCodeUntil - millis()) / 1000 : 0;
   vaultShownSec = left;
   char t[48];
-  snprintf(t, sizeof(t), "%s code%s%s  -  %u:%02u", vaultTrading ? "Trading" : "Vault", vaultFor[0] ? " for " : "", vaultFor, (unsigned)(left / 60), (unsigned)(left % 60));
+  snprintf(t, sizeof(t), "%s code%s%s  -  %u:%02u", vaultName(), vaultFor[0] ? " for " : "", vaultFor, (unsigned)(left / 60), (unsigned)(left % 60));
   tft.setTextFont(2);
   tft.setTextDatum(MC_DATUM);
   tft.setTextPadding(SCR_W - 104);
@@ -6726,7 +6955,7 @@ void padSay(const String& msg, uint16_t col) { padMsg = msg; padMsgCol = col; dr
 void drawVaultPad() {
   pageOnScreen = false;
   tft.fillScreen(LK_BG);
-  drawSettingsHeader(vaultTrading ? "Trading" : "Vault");
+  drawSettingsHeader(vaultName());
   drawShield(PAD_CX, BAR_H + 6, LK_GREEN, false);
   tft.setTextDatum(MC_DATUM);
   tft.setTextFont(2);
@@ -6795,7 +7024,7 @@ void padSend() {                                          // the 6 digits go to 
 }
 void vaultPadResult(int r) {                              // the manager's answer (launchFeedback)
   if (!vaultPadMode) return;
-  if (r == 200) { padSay(vaultTrading ? "Trading open" : "Vault open", LK_GREEN); padDoneAt = millis(); drawShield(PAD_CX, BAR_H + 6, LK_GREEN, true); return; }
+  if (r == 200) { padSay(String(vaultName()) + " open", LK_GREEN); padDoneAt = millis(); drawShield(PAD_CX, BAR_H + 6, LK_GREEN, true); return; }
   padLen = 0;
   padDigits[0] = 0;
   drawPadSlots();
@@ -6998,7 +7227,7 @@ void lockApply(const LockInfo& in) {
   resetUntil = resetCode[0] ? millis() + (uint32_t)in.ct * 1000UL : 0;
   setLock(in.l, "the manager says nobody is logged in");
   if (codeChanged && lockMode && !unlockPhase) drawLockInfo();
-  vaultTrading = !in.l && in.vp;
+  vaultKind = in.l ? 0 : in.vp;
   vaultApply(in.l ? false : in.v, in.l ? "" : in.vc, in.vt, in.l ? 0 : in.vk, in.vu, in.l ? 0 : in.vn);
   bool m = !in.l && in.m;
   if (m != musicOn) {
@@ -7027,7 +7256,7 @@ void lockTask(void*) {
       strlcpy(lockNew.vu, doc["vu"] | "", sizeof(lockNew.vu));
       lockNew.vn = doc["vn"] | 0;
       lockNew.m = (doc["m"] | 0) != 0;
-      lockNew.vp = (doc["vp"] | 0) != 0;
+      lockNew.vp = doc["vp"] | 0;
       lockNew.la = doc["la"] | 0.0f;
       lockNew.lo = doc["lo"] | 0.0f;
       lockNew.g = doc["g"] | 0;
@@ -7110,6 +7339,8 @@ void lockTick() {
 //                 (the manager, on login/logout, Vault codes...)
 void handleLock() {
   if (!requireAuth()) return;
+  String pc = server.arg("pc");                         // the PC's address now: after a WiFi change it moved
+  if (pc.startsWith("http://") && pc.length() < 80 && pc != pcUrl) { Serial.printf("PC now at %s\n", pc.c_str()); pcUrl = pc; }
   LockInfo in;
   in.l = server.arg("l") != "0";
   strlcpy(in.u, server.arg("u").c_str(), sizeof(in.u));
@@ -7124,7 +7355,7 @@ void handleLock() {
   strlcpy(in.vu, server.arg("vu").c_str(), sizeof(in.vu));
   in.vn = server.arg("vn").toInt();
   in.m = server.arg("m") == "1";
-  in.vp = server.arg("vp") == "1";
+  in.vp = server.arg("vp").toInt();
   in.la = server.arg("la").toFloat();
   in.lo = server.arg("lo").toFloat();
   in.g = server.arg("g").toInt();
@@ -7468,6 +7699,9 @@ void setupServer() {
   server.on("/api/sd/format", HTTP_POST, handleSdFormat);
   server.on("/api/sd/scan", HTTP_POST, handleSdScan);
   server.on("/api/network/reset", HTTP_POST, handleNetworkReset);
+  server.on("/api/networks", HTTP_GET, handleNetworks);
+  server.on("/api/networks", HTTP_POST, handleNetworks);
+  server.on("/api/ble/forget", HTTP_POST, handleBleForget);
   server.on("/api/player", HTTP_POST, handlePlayer);
   server.on("/api/claude", HTTP_POST, handleClaude);
   server.on("/api/markets", HTTP_POST, handleMarkets);
@@ -7520,6 +7754,7 @@ void setup() {
   brightnessPct = constrain(prefs.getUChar("bright", 100), 10, 100);
   staSsid = prefs.getString("ssid", WIFI_SSID);
   staPass = prefs.getString("pass", WIFI_PASSWORD);
+  netsLoad();
   apiKey  = DECK_API_KEY;
 
   ledcSetup(0, 5000, 8);

@@ -1,0 +1,26 @@
+Quick network change || Быстрая смена сети || تغيير سريع للشبكة
+Send this PC's saved WiFi networks to the deck: when its WiFi is lost (you moved the PC to another network), it joins whichever is in range by itself. On the deck: Settings > Network > Choose WiFi. || Отправьте на deck сети WiFi, сохранённые на этом ПК: когда он теряет WiFi (вы перенесли ПК в другую сеть), он сам подключается к доступной. На деке: Настройки > Сеть > Choose WiFi. || أرسل إلى الجهاز شبكات WiFi المحفوظة على هذا الحاسوب: عندما يفقد WiFi (نقلت الحاسوب إلى شبكة أخرى) ينضم وحده إلى الشبكة المتاحة. على الجهاز: الإعدادات > الشبكة > Choose WiFi.
+Show this PC's networks || Показать сети этого ПК || عرض شبكات هذا الحاسوب
+Send to the deck || Отправить на деку || إرسال إلى الجهاز
+Re-pair Bluetooth || Заново связать Bluetooth || إعادة إقران Bluetooth
+The deck forgets the PCs it is paired with, so a new PC can add it || Дека забывает связанные ПК, чтобы новый ПК мог её добавить || ينسى الجهاز الحواسيب المقترنة به ليتمكن حاسوب جديد من إضافته
+Reading this PC's networks… || Чтение сетей этого ПК… || جارٍ قراءة شبكات هذا الحاسوب…
+On the deck now: {1} || Сейчас на деке: {1} || على الجهاز الآن: {1}
+The deck is not reachable now: send them while it is on the same WiFi as this PC. || Дека сейчас недоступна: отправьте сети, пока она в том же WiFi, что и этот ПК. || لا يمكن الوصول إلى الجهاز الآن: أرسلها وهو على شبكة WiFi نفسها التي عليها هذا الحاسوب.
+this PC is on it || этот ПК подключён к ней || هذا الحاسوب متصل بها
+on the deck || на деке || على الجهاز
+Enterprise: the deck can't join it || Enterprise: дека не может подключиться || مؤسسية: لا يستطيع الجهاز الانضمام إليها
+No WiFi network is saved on this PC. || На этом ПК нет сохранённых сетей WiFi. || لا توجد شبكة WiFi محفوظة على هذا الحاسوب.
+The deck keeps {1} networks at most || Дека хранит не больше {1} сетей || يحفظ الجهاز {1} شبكات على الأكثر
+Choose a network first || Сначала выберите сеть || اختر شبكة أولًا
+Sent {1} networks: the deck joins one by itself when its WiFi is lost || Отправлено сетей: {1}. Дека сама подключится к одной, когда потеряет WiFi || أُرسلت {1} شبكات: ينضم الجهاز وحده إلى إحداها عندما يفقد WiFi
+Make the deck forget the PCs it is paired with? || Пусть дека забудет связанные ПК? || هل تريد أن ينسى الجهاز الحواسيب المقترنة به؟
+Then add NDeck again in the new PC's Bluetooth settings. || Затем снова добавьте NDeck в настройках Bluetooth нового ПК. || ثم أضف NDeck مجددًا في إعدادات Bluetooth على الحاسوب الجديد.
+Re-pair || Связать заново || إعادة الإقران
+The deck forgot its paired PCs: add NDeck in Bluetooth settings || Дека забыла связанные ПК: добавьте NDeck в настройках Bluetooth || نسي الجهاز الحواسيب المقترنة: أضف NDeck في إعدادات Bluetooth
+WiFi networks can be sent from this PC only || Сети WiFi можно отправлять только с этого ПК || لا يمكن إرسال شبكات WiFi إلا من هذا الحاسوب
+Only admins can send WiFi networks || Отправлять сети WiFi могут только админы || لا يستطيع إرسال شبكات WiFi إلا المشرفون
+The deck didn't take them: {1} || Дека их не приняла: {1} || لم يستلمها الجهاز: {1}
+{1} is not saved on this PC || {1} не сохранена на этом ПК || {1} غير محفوظة على هذا الحاسوب
+The deck can't join {1} ({2}): it needs a password network || Дека не может подключиться к {1} ({2}): нужна сеть с паролем || لا يستطيع الجهاز الانضمام إلى {1} ({2}): يحتاج إلى شبكة بكلمة مرور
+Reading the WiFi networks works on Windows only || Чтение сетей WiFi работает только в Windows || قراءة شبكات WiFi تعمل على Windows فقط

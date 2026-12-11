@@ -33,8 +33,9 @@ from .models import Device, VaultCode, VaultEntry
 SESSION_KEY = "ndeck_vault_until"          # in the login session: the vault is open until this time
 # Trading (the Markets tab, markets.py) is locked the same way, with its own time in the session:
 # both are premium (admins for now), both open with a code from the deck.
-SESSION_KEYS = {"vault": SESSION_KEY, "trading": "ndeck_trading_until"}
-NAMES = {"vault": "Vault", "trading": "Trading"}
+# Prompts (the Prompts tab, deck/llm.py) too.
+SESSION_KEYS = {"vault": SESSION_KEY, "trading": "ndeck_trading_until", "prompts": "ndeck_prompts_until"}
+NAMES = {"vault": "Vault", "trading": "Trading", "prompts": "Prompts"}
 DECK_ONLINE_S = 60                         # the deck counts as plugged in when it asked this recently
 FIELDS = ("title", "username", "password", "url", "notes", "folder", "fields")
 SECRET_FIELDS = ("password",)              # left out of the list: sent only when an entry is opened

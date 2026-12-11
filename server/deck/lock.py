@@ -80,8 +80,9 @@ def board_state():
         from . import vault
         code, ttl, pad, who, n = vault.board_code()
         out.update(v=int(vault.active()), vc=code, vt=ttl, vk=pad, vu=who[:16], vn=n)   # vk: open the keypad
-        if (code or pad) and vault.board_purpose() == "trading":
-            out["vp"] = 1                      # the deck says "Trading code" (and "Trading open" on its keypad)
+        vp = {"trading": 1, "prompts": 2}.get(vault.board_purpose()) if (code or pad) else None
+        if vp:
+            out["vp"] = vp                     # the deck says "Trading code" or "Prompts code" (and "... open")
         from . import nowplaying              # music playing on this PC: the purple note in the deck's bar
         out["m"] = int(nowplaying.is_playing())
         nowplaying.watch(push)                # from now on, a change is pushed at once (not in 15 s)
@@ -100,13 +101,21 @@ def deck_seen_seconds(device):
     return None if t is None else max(0, int(timezone.now().timestamp() - t))
 
 
+def board_port():
+    """The port this manager is served on, as the last sync saw it (8000 at first)."""
+    from . import board
+    return board.LAST_PORT
+
+
 def _send(data):
     """POST the state to every deck. True when every deck took it."""
     from .board import BoardClient, BoardError
     ok = True
     for d in Device.objects.all():
         try:
-            BoardClient(d)._request("POST", "/api/lock", data=data, timeout=4)
+            c = BoardClient(d)                   # pc: this PC's address now (the deck asks it after a WiFi change)
+            pc = d.pc_url or c.auto_pc_url(board_port())
+            c._request("POST", "/api/lock", data={**data, "pc": pc}, timeout=4)
         except BoardError as e:              # offline, or firmware without the lock: it asks by itself
             log.info("lock push to %s: %s", d, e)
             ok = False

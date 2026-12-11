@@ -575,7 +575,7 @@ class VaultCode(models.Model):
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="vault_codes")
     session_key = models.CharField(max_length=40)
     via = models.CharField(max_length=4, choices=VIA, default="deck")
-    PURPOSES = [("vault", "The Vault"), ("trading", "Trading (the Markets tab)")]
+    PURPOSES = [("vault", "The Vault"), ("trading", "Trading (the Markets tab)"), ("prompts", "Prompts")]
     purpose = models.CharField(max_length=8, choices=PURPOSES, default="vault")   # which lock it opens
     code = models.CharField(max_length=6)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -782,6 +782,17 @@ class PromptSettings(models.Model):
     voice = models.CharField(max_length=80, blank=True)                     # a Windows voice ("" = one for the language)
     lang = models.CharField(max_length=2, choices=LANGS, default="pt")      # speech to text, and the voice
     max_words = models.PositiveSmallIntegerField(default=120)               # answers short enough for the deck
+    # memory (deck/rag.py): the conversation, and what the model looks up before it answers
+    conversation = models.ForeignKey("Conversation", null=True, blank=True, on_delete=models.SET_NULL,
+                                     related_name="+")                       # the one prompts go on in now
+    memory_turns = models.PositiveSmallIntegerField(default=6)              # earlier turns sent again (0: none)
+    memory_minutes = models.PositiveSmallIntegerField(default=60)           # quiet this long: a new conversation
+    rag = models.BooleanField(default=True)                                 # look things up before answering
+    rag_chats = models.BooleanField(default=True)                           # in older conversations
+    rag_notes = models.BooleanField(default=True)                           # in the notes and files
+    rag_config = models.BooleanField(default=True)                          # in the deck's configuration
+    rag_k = models.PositiveSmallIntegerField(default=4)                     # pieces added to a prompt at most
+    embed_model = models.CharField(max_length=80, default="nomic-embed-text")
 
     @classmethod
     def get(cls):
@@ -802,6 +813,57 @@ class Prompt(models.Model):
     error = models.CharField(max_length=200, blank=True)
     created = models.DateTimeField(auto_now_add=True)
     finished = models.DateTimeField(null=True, blank=True)
+    conversation = models.ForeignKey("Conversation", null=True, blank=True, on_delete=models.CASCADE,
+                                     related_name="prompts")
+    sources = models.JSONField(default=list, blank=True)                    # what was looked up: [{kind, title, score}]
 
     class Meta:
         ordering = ["-created", "-id"]
+
+
+class Conversation(models.Model):
+    """Prompts that follow one another: each one is sent with the turns before it."""
+    uid = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL)
+    title = models.CharField(max_length=120, blank=True)
+    created = models.DateTimeField(auto_now_add=True)
+    updated = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-updated", "-id"]
+
+
+class Knowledge(models.Model):
+    """A note written in the Prompts tab, or the text of a file sent there: the model looks it up."""
+    KINDS = [("note", "Note"), ("file", "File")]
+    STATES = [("wait", "Waiting"), ("index", "Indexing"), ("ready", "Ready"), ("error", "Failed")]
+    uid = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
+    kind = models.CharField(max_length=4, choices=KINDS, default="note")
+    title = models.CharField(max_length=160)
+    text = models.TextField(blank=True)
+    filename = models.CharField(max_length=200, blank=True)
+    size = models.PositiveIntegerField(default=0)                           # bytes of the file sent
+    state = models.CharField(max_length=5, choices=STATES, default="wait")
+    error = models.CharField(max_length=200, blank=True)
+    created = models.DateTimeField(auto_now_add=True)
+    updated = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-updated", "-id"]
+
+
+class MemoryChunk(models.Model):
+    """A piece of what the model can look up (deck/rag.py), with its embedding (float32, normalised)."""
+    KINDS = [("note", "Note or file"), ("chat", "Conversation"), ("config", "Deck configuration")]
+    kind = models.CharField(max_length=6, choices=KINDS, db_index=True)
+    knowledge = models.ForeignKey(Knowledge, null=True, blank=True, on_delete=models.CASCADE, related_name="chunks")
+    prompt = models.ForeignKey(Prompt, null=True, blank=True, on_delete=models.CASCADE, related_name="chunks")
+    conversation = models.ForeignKey(Conversation, null=True, blank=True, on_delete=models.CASCADE, related_name="+")
+    title = models.CharField(max_length=160, blank=True)
+    text = models.TextField()
+    vector = models.BinaryField(blank=True, default=b"")
+    model = models.CharField(max_length=80, blank=True)                     # the embedding model ("": none yet)
+    created = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["id"]

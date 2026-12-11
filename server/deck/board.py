@@ -28,6 +28,7 @@ class BoardError(Exception):
 # and one that can't be reached is forgotten (the deck may have a new address).
 ADDR_FRESH_S = 60
 _addrs = {}                      # host -> (ip, monotonic time looked up)
+LAST_PORT = 8000                 # the port this manager is served on (a sync tells it): lock pushes carry it
 _addr_lock = threading.Lock()
 
 
@@ -217,6 +218,10 @@ class BoardClient:
         """Forget the WiFi and every Bluetooth pairing; the deck restarts in setup mode (firmware 2.7+)."""
         return self._request("POST", "/api/network/reset")
 
+    def ble_forget(self):
+        """Forget the paired PCs (firmware 7.1+)."""
+        return self._request("POST", "/api/ble/forget")
+
     def reset_to_builtin(self):
         return self._request("DELETE", "/api/config")
 
@@ -274,6 +279,8 @@ class BoardClient:
         return [slot for slot in ("keys", "clock") if want.get(slot) and have.get(slot) != want[slot]]
 
     def _sync(self, port):
+        global LAST_PORT
+        LAST_PORT = port or LAST_PORT
         pc_url = self.device.pc_url or self.auto_pc_url(port)
         config, icons = build_payload(self.device, pc_url)
         optimize = self.device.optimize

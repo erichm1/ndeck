@@ -9,18 +9,28 @@ from django.contrib.auth.models import User
 from django.test import Client, TestCase
 from PIL import Image
 
-from deck import geo, keymap, llm, speech
+from deck import geo, keymap, llm, rag, speech
 from deck.models import Button, Device, Prompt, PromptSettings
 
 _no_push = mock.patch("deck.lock.push")          # a login tells the deck in a thread: not in these tests
 
 
+_no_embed = mock.patch("deck.rag.embed", side_effect=rag.RagError("no embedding model in tests"))
+
+
+_open = mock.patch("deck.vault_views.prompts_guard", return_value=None)   # the code lock: tests_memory.LockTests
+
+
 def setUpModule():
     _no_push.start()
+    _no_embed.start()
+    _open.start()
 
 
 def tearDownModule():
     _no_push.stop()
+    _no_embed.stop()
+    _open.stop()
 
 
 class SyncThread:
@@ -216,7 +226,8 @@ class PanelTests(TestCase):
         self.assertEqual(r.status_code, 200)
         d = r.json()
         self.assertEqual((d["live"]["answer"], d["live"]["source"]), ("42", "web"))
-        self.assertEqual(d["history"][0]["text"], "Sentido da vida?")
+        self.assertEqual(d["thread"][0]["text"], "Sentido da vida?")
+        self.assertEqual(d["conversations"][0]["prompts"][0]["answer"], "42")
         r = self.c.post("/api/prompts/settings/", {"model": "llama3.2:1b", "speak": "both", "lang": "en", "max_words": 9999,
                                                    "ollama_url": "http://127.0.0.1:11434"}, content_type="application/json")
         s = r.json()["settings"]
@@ -276,21 +287,43 @@ class SpeechTests(TestCase):
 
 class GeoTests(TestCase):
     def setUp(self):
-        geo._s.update(lat=None, lon=None, acc=None, at=0.0, ver=0, error="")
+        import tempfile
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        o = self.settings(MAP_CACHE_DIR=tmp.name)
+        o.enable()
+        self.addCleanup(o.disable)
+        self.forget()
         geo._maps.clear()
+
+    def forget(self):
+        """As if the manager started again."""
+        geo._s.update(lat=None, lon=None, acc=None, at=0.0, ver=0, error="")
+        geo._loaded.clear()
 
     def test_a_new_map_only_when_it_moved(self):
         self.assertTrue(geo.set_position(-23.55, -46.63, 50))
-        self.assertEqual(geo.state()["ver"], 1)
+        first = geo.state()["ver"]
+        self.assertEqual(first, geo.version(-23.55, -46.63))
         self.assertFalse(geo.set_position(-23.5501, -46.6301, 50))     # about 15 m
+        self.assertEqual(geo.state()["ver"], first)
         self.assertTrue(geo.set_position(-23.56, -46.63, 50))          # about 1 km
-        self.assertEqual(geo.state()["ver"], 2)
+        self.assertNotIn(geo.state()["ver"], (0, first))
+
+    def test_a_restart_keeps_the_position_and_the_maps_version(self):
+        """The deck saw version 0 while the manager started again, and lost its map."""
+        dev = Device.objects.create(api_key="k" * 20)
+        geo.set_position(-25.48408, -49.29914, 100)
+        before = geo.board_fields(dev)
+        self.forget()
+        self.assertEqual(geo.board_fields(dev), before)
+        self.assertFalse(geo.set_position(-25.48410, -49.29915, 100))   # the same place: no new map
 
     def test_the_deck_hears_it_unless_turned_off(self):
         dev = Device.objects.create(api_key="k" * 20)
         self.assertEqual(geo.board_fields(dev), {"g": 0})
         geo.set_position(48.8584, 2.2945)
-        self.assertEqual(geo.board_fields(dev), {"la": 48.8584, "lo": 2.2945, "g": 1})
+        self.assertEqual(geo.board_fields(dev), {"la": 48.8584, "lo": 2.2945, "g": geo.version(48.8584, 2.2945)})
         dev.show_position = False
         self.assertEqual(geo.board_fields(dev), {"g": 0})
 
@@ -298,7 +331,7 @@ class GeoTests(TestCase):
         geo.set_position(48.8584, 2.2945, 80)
         with mock.patch("deck.geo._tile", return_value=Image.new("RGB", (256, 256), (240, 240, 240))) as tile:
             ver, data = geo.deck_map()
-            self.assertEqual((ver, len(data)), (1, geo.MAP_W * geo.MAP_H * 2))
+            self.assertEqual((ver, len(data)), (geo.version(48.8584, 2.2945), geo.MAP_W * geo.MAP_H * 2))
             geo.deck_map()
         n = tile.call_count
         self.assertGreater(n, 0)

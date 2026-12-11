@@ -6,8 +6,12 @@ web panel's Prompts tab.
   (the deck asks GET /api/board/prompt/ about every second while it waits).
 - The deck's fonts have ASCII and the Latin accents only: `deck_text()` turns the rest into plain letters.
 - Speech to text and text to speech: deck/speech.py.
+- Memory: a prompt goes on the conversation of the one before (PromptSettings.conversation; a new one after
+  memory_minutes of quiet, or NEW), and is sent with its last memory_turns turns. Before it answers, the
+  model gets what deck/rag.py finds in the notes, older conversations and the deck's configuration.
 """
 import json
+import logging
 import re
 import shutil
 import subprocess
@@ -19,7 +23,9 @@ from pathlib import Path
 import requests
 from django.utils import timezone
 
-from .models import Prompt, PromptSettings
+from .models import Conversation, Prompt, PromptSettings
+
+log = logging.getLogger(__name__)
 
 DECK_CHARS = set(chr(c) for c in range(0x20, 0x7F)) | set("áàâãéêíóôõúüçñÁÀÂÃÉÊÍÓÔÕÚÜÇÑ¿¡°·\n")   # tools/make_vlw.py LATIN
 SWAP = {"‘": "'", "’": "'", "“": '"', "”": '"', "–": "-", "—": "-", "…": "...",
@@ -31,7 +37,9 @@ MAX_TEXT = 2000
 SAVE_EVERY_S = 2.0
 _lock = threading.Lock()
 _live = {"id": None, "uid": "", "state": "idle", "text": "", "answer": "", "model": "", "error": "", "source": "",
-         "ver": 0, "started": 0.0}
+         "ver": 0, "started": 0.0, "conv": "", "turn": 0, "sources": []}
+HISTORY_CHARS = 5000          # of the earlier turns sent with a prompt (the small model's context)
+HISTORY_ANSWER = 800          # of each earlier answer
 _cancel = threading.Event()
 _pull = {"model": "", "status": "", "done": 0, "total": 0, "error": "", "on": False}
 
@@ -138,6 +146,9 @@ def pull(model):
         finally:
             with _lock:
                 _pull["on"] = False
+        if not _pull["error"] and model == PromptSettings.get().embed_model:
+            from . import rag
+            rag.kick()                               # the memory can be searched by meaning now
     threading.Thread(target=run, daemon=True, name="ollama-pull").start()
 
 
@@ -158,7 +169,7 @@ def system_prompt(cfg):
 def model_options(cfg):
     """Ollama options: small models loop ("Ningbo, Ningbo, …") and wander without them."""
     words = max(20, min(cfg.max_words, 400))
-    return {"temperature": 0.3, "repeat_penalty": 1.15, "repeat_last_n": 256,
+    return {"temperature": 0.3, "repeat_penalty": 1.15, "repeat_last_n": 256, "num_ctx": 4096,
             "num_predict": int(words * 2.5) + 40}     # tokens: about 2 per word, some room to finish
 
 
@@ -198,19 +209,52 @@ def busy():
     return live()["state"] == "run"
 
 
-def ask(text, user=None, device=None, source="deck"):
-    """Start answering `text`. Returns the Prompt. LLMError when another prompt is answering."""
+def current_conversation(cfg=None):
+    """The conversation prompts go on now, or None (a new one starts with the next prompt)."""
+    cfg = cfg or PromptSettings.get()
+    conv = cfg.conversation
+    if conv and cfg.memory_minutes and (timezone.now() - conv.updated).total_seconds() > cfg.memory_minutes * 60:
+        return None
+    return conv
+
+
+def new_conversation():
+    """NEW on the deck, or New conversation in the panel: the next prompt starts fresh."""
+    cfg = PromptSettings.get()
+    cfg.conversation = None
+    cfg.save(update_fields=["conversation"])
+    _bump(conv="", turn=0)
+
+
+def ask(text, user=None, device=None, source="deck", new=False, conversation=None):
+    """Start answering `text`, on the conversation now (or a new one: new=True, or another one: its uid).
+    Returns the Prompt. LLMError when another prompt is answering."""
     text = (text or "").strip()[:MAX_TEXT]
     if not text:
         raise LLMError("The prompt is empty")
     if busy():
         raise LLMError("Another prompt is being answered")
     cfg = PromptSettings.get()
+    conv = None
+    if conversation:
+        conv = Conversation.objects.filter(uid=conversation).first()
+        if conv is None:
+            raise LLMError("That conversation is gone")
+    elif not new:
+        conv = current_conversation(cfg)
+    if conv is None:
+        conv = Conversation.objects.create(user=user if getattr(user, "pk", None) else None, title=text[:120])
+    conv.updated = timezone.now()
+    conv.save(update_fields=["updated"])
+    if cfg.conversation_id != conv.pk:
+        cfg.conversation = conv
+        cfg.save(update_fields=["conversation"])
     p = Prompt.objects.create(user=user if getattr(user, "pk", None) else None, device=device, source=source,
-                              text=text, model=cfg.model, state="run")
+                              text=text, model=cfg.model, state="run", conversation=conv)
+    turn = conv.prompts.count()
     _cancel.clear()
     _bump(id=p.pk, uid=str(p.uid), state="run", text=text, answer="", model=cfg.model, error="", source=source,
-          started=time.time())
+          started=time.time(), conv=str(conv.uid), turn=turn, sources=[])
     threading.Thread(target=_answer, args=(p.pk,), daemon=True, name="prompt").start()
     return p
 
@@ -222,7 +266,17 @@ def _answer(pk):
     try:
         if not ensure_running(cfg):
             raise LLMError("Ollama is not running: install it or start it (Prompts tab)")
-        msgs = [{"role": "system", "content": system_prompt(cfg)}, {"role": "user", "content": p.text}]
+        msgs = [{"role": "system", "content": system_prompt(cfg)}] + history(p, cfg)
+        found = look_up(p, cfg)
+        if found:
+            Prompt.objects.filter(pk=pk).update(sources=[{k: h[k] for k in ("kind", "title", "score")} for h in found])
+            _bump(sources=[{k: h[k] for k in ("kind", "title", "score")} for h in found])
+        from . import rag
+        ctx = rag.context(found)
+        lang = dict(PromptSettings.LANGS).get(cfg.lang, "")
+        msgs.append({"role": "user", "content": f"{ctx}\n\nAnswer in the language of this question (usually {lang}), "
+                                                f"not in the language of the information above.\nQuestion: {p.text}"
+                     if ctx else p.text})
         with requests.post(_url("/api/chat", cfg), json={"model": cfg.model, "messages": msgs, "stream": True,
                                                         "options": model_options(cfg)},
                            stream=True, timeout=(5, 300)) as r:
@@ -259,6 +313,43 @@ def _answer(pk):
     if state == "done" and cfg.auto_speak and cfg.speak != "off" and answer.strip():
         from . import speech
         speech.say(answer, cfg)
+    if state == "done" and cfg.rag:                 # remembered for later conversations
+        try:
+            from . import rag
+            p.refresh_from_db()
+            rag.index_turn(p)
+            rag.kick()
+        except Exception:
+            log.exception("remembering the answer")
+
+
+def history(p, cfg):
+    """The turns before `p` on its conversation, as chat messages (the newest that fit)."""
+    if not p.conversation_id or not cfg.memory_turns:
+        return []
+    turns = list(Prompt.objects.filter(conversation_id=p.conversation_id, state="done", created__lte=p.created)
+                 .exclude(pk=p.pk).exclude(answer="").order_by("-created", "-id")[:cfg.memory_turns])
+    out, used = [], 0
+    for t in turns:                                  # newest first, so the oldest are left out
+        a = t.answer.strip()
+        a = a if len(a) <= HISTORY_ANSWER else a[:HISTORY_ANSWER] + " …"
+        used += len(t.text) + len(a)
+        if out and used > HISTORY_CHARS:
+            break
+        out[:0] = [{"role": "user", "content": t.text}, {"role": "assistant", "content": a}]
+    return out
+
+
+def look_up(p, cfg):
+    """What deck/rag.py finds for the prompt ([] when the memory is off or nothing helps)."""
+    if not cfg.rag:
+        return []
+    try:
+        from . import rag
+        return rag.search(p.text, cfg, exclude_conversation=p.conversation_id)
+    except Exception:                                # the memory never stops an answer
+        log.exception("looking up the memory")
+        return []
 
 
 def stop():
@@ -273,20 +364,40 @@ def deck_state():
     from . import speech
     s = live()
     out = {"id": s["id"] or 0, "st": s["state"], "q": deck_text(s["text"], DECK_TEXT),
-           "a": deck_text(s["answer"], DECK_ANSWER), "e": deck_text(s["error"], 90), "m": s["model"][:24]}
+           "a": deck_text(s["answer"], DECK_ANSWER), "e": deck_text(s["error"], 90), "m": s["model"][:24],
+           "n": s["turn"] if s["conv"] else 0}
     out.update(speech.deck_state())
     return out
 
 
+SETTINGS = ("ollama_url", "model", "system", "speak", "auto_speak", "voice", "lang", "max_words", "memory_turns",
+            "memory_minutes", "rag", "rag_chats", "rag_notes", "rag_config", "rag_k", "embed_model")
+
+
+def _prompt_json(p):
+    return {"uid": str(p.uid), "text": p.text, "answer": p.answer, "model": p.model, "state": p.state,
+            "error": p.error, "source": p.source, "created": p.created.isoformat(), "sources": p.sources or [],
+            "seconds": round((p.finished - p.created).total_seconds(), 1) if p.finished else None}
+
+
 def panel_state(user=None):
-    from . import speech
+    from . import rag, speech
+    from .models import Knowledge
     cfg = PromptSettings.get()
     s = live()
-    history = [{"uid": str(p.uid), "text": p.text, "answer": p.answer, "model": p.model, "state": p.state,
-                "error": p.error, "source": p.source, "created": p.created.isoformat(),
-                "seconds": round((p.finished - p.created).total_seconds(), 1) if p.finished else None}
-               for p in Prompt.objects.all()[:50]]
-    return {"live": s, "history": history, "speech": speech.panel_state(),
-            "settings": {k: getattr(cfg, k) for k in ("ollama_url", "model", "system", "speak", "auto_speak", "voice",
-                                                       "lang", "max_words")},
+    cur = current_conversation(cfg)
+    convs = []
+    for c in Conversation.objects.prefetch_related("prompts")[:30]:
+        ps = sorted(c.prompts.all(), key=lambda p: (p.created, p.id))
+        if ps:
+            convs.append({"uid": str(c.uid), "title": c.title, "updated": c.updated.isoformat(), "current": c == cur,
+                          "prompts": [_prompt_json(p) for p in ps]})
+    thread = next((c["prompts"] for c in convs if c["current"]), [])
+    notes = [{"uid": str(k.uid), "kind": k.kind, "title": k.title, "filename": k.filename, "size": k.size,
+              "chars": len(k.text), "state": k.state, "error": k.error, "updated": k.updated.isoformat(),
+              "text": k.text[:20000] if k.kind == "note" else "", "pieces": k.chunks.count()}
+             for k in Knowledge.objects.all()[:200]]
+    return {"live": s, "thread": thread, "conversations": convs, "conversation": str(cur.uid) if cur else "",
+            "knowledge": notes, "memory": rag.status(cfg), "speech": speech.panel_state(),
+            "settings": {k: getattr(cfg, k) for k in SETTINGS},
             "choices": {"speak": PromptSettings.SPEAK, "lang": PromptSettings.LANGS}}

@@ -9,7 +9,9 @@
 """
 import asyncio
 import io
+import json
 import math
+import zlib
 import threading
 import time
 from pathlib import Path
@@ -30,13 +32,48 @@ _lock = threading.Lock()
 _s = {"lat": None, "lon": None, "acc": None, "at": 0.0, "ver": 0, "error": "", "source": ""}
 _maps = {}
 _started = False
+_loaded = threading.Event()
 
 
 def cache_dir() -> Path:
     return Path(getattr(settings, "MAP_CACHE_DIR", Path(settings.BASE_DIR) / "map_cache"))
 
 
+def _saved_file() -> Path:
+    return cache_dir() / "position.json"
+
+
+def _load():
+    """The last position, kept across restarts: the deck keeps its map while the manager starts again."""
+    try:
+        d = json.loads(_saved_file().read_text(encoding="utf-8"))
+        lat, lon = float(d["lat"]), float(d["lon"])
+    except (OSError, ValueError, KeyError, TypeError):
+        return
+    with _lock:
+        if _s["lat"] is None:
+            _s.update(lat=lat, lon=lon, acc=d.get("acc"), at=float(d.get("at") or 0), ver=version(lat, lon),
+                      source=d.get("source") or "windows")
+
+
+def _save():
+    s = state()
+    try:
+        cache_dir().mkdir(parents=True, exist_ok=True)
+        _saved_file().write_text(json.dumps({k: s[k] for k in ("lat", "lon", "acc", "at", "source")}), encoding="utf-8")
+    except OSError:
+        pass
+
+
+def version(lat, lon):
+    """The map's version: from where it is (about 10 m), so it is the same after a restart."""
+    return (zlib.crc32(f"{lat:.4f},{lon:.4f}".encode()) & 0x7FFFFFFF) or 1
+
+
 def state():
+    if _s["lat"] is None and not _loaded.is_set():
+        _loaded.set()
+        _load()
     with _lock:
         return dict(_s)
 
@@ -50,13 +87,15 @@ def distance_m(a_lat, a_lon, b_lat, b_lon):
 
 
 def set_position(lat, lon, acc=None, source="windows"):
-    """A new reading: the map's version goes up when it moved more than MOVED_M (or is the first)."""
+    """A new reading: a new map (its version) when it moved more than MOVED_M (or is the first)."""
+    state()                                       # the saved position first
     with _lock:
         moved = _s["lat"] is None or distance_m(_s["lat"], _s["lon"], lat, lon) > MOVED_M
-        _s.update(lat=round(lat, 6), lon=round(lon, 6), acc=round(acc) if acc is not None else None,
-                  at=time.time(), error="", source=source)
-        if moved:
-            _s["ver"] += 1
+        if moved:                                 # within MOVED_M the map (and its centre) stays
+            _s.update(lat=round(lat, 6), lon=round(lon, 6), ver=version(lat, lon))
+        _s.update(acc=round(acc) if acc is not None else None, at=time.time(), error="", source=source)
+    if moved:
+        _save()
     return moved
 
 

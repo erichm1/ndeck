@@ -762,21 +762,30 @@ Prices come from Yahoo Finance through the manager (no API key). Some exchanges 
 ---
 
 ## Prompts (a local AI on the deck)
-**Premium, like the Vault and Markets:** admins only, and the **Prompts** tab only on this PC. A small language model answers on this PC through **[Ollama](https://ollama.com)** (free; the manager starts it when it is installed but not running). Nothing you type or say leaves the PC.
+**Premium, like the Vault and Markets:** admins only, and the **Prompts** tab only on this PC. Like Trading, the tab opens with a **code from the deck** (shown on the deck and typed in the tab, or shown in the tab and typed on the deck's keypad): for this login, while the deck is online, and it locks again after a while without use. The deck's own Prompt key needs only an admin logged in. A small language model answers on this PC through **[Ollama](https://ollama.com)** (free; the manager starts it when it is installed but not running). Nothing you type or say leaves the PC.
 
 - **Set up:** install Ollama, open the **Prompts** tab and download a model (**qwen2.5:1.5b** at first, about 1 GB; llama3.2:1b and gemma3:1b are small too). Add a key with the action **Prompt** in the **Keys** tab and sync.
-- **On the deck:** the key opens a keyboard: letters, **?123** for numbers and symbols, **áé** for accents (Shift for capitals), space, backspace, the **mic** and **SEND**. The answer appears with up / down to scroll, then **EDIT** (the same prompt), **NEW**, **SPEAK** and **STOP**. Tap **<** to go back; the prompt keeps waiting there.
+- **On the deck:** the key opens a keyboard: letters, **?123** for numbers and symbols, **áé** for accents (Shift for capitals), space, backspace, the **mic** and **SEND**. The answer appears with up / down to scroll, then **EDIT** (the same prompt), **NEW** (a new conversation), **SPEAK** and **STOP**. Tap **<** to go back; the prompt keeps waiting there. The header shows the turn (**Prompt #3**) and the model on an orange badge.
+- **Conversations:** each prompt goes on the conversation before it and is sent with its last turns (6 at first), so the model remembers what was said. A new one starts with **NEW** on the deck, **New conversation** in the tab, or after an hour without prompts. The tab shows the conversation now, and the older ones to **Continue** or **Forget**.
+- **Memory (RAG):** before it answers, the model looks up what helps in three places: the **notes and files** of the tab (write a note, or send a text, Markdown, PDF or Word file up to 10 MB), **older conversations**, and **the deck's configuration** (pages, keys and what they do, the clock's settings: ask *which key opens Discord?*). Each answer shows what it used. The pieces are searched by meaning with a small embedding model in Ollama (**nomic-embed-text**, 274 MB; download it in the tab's Memory settings) together with the words they share with the prompt; until it is downloaded, by the words alone. Everything stays in the manager's database on this PC.
 - **Speech to text:** the deck has no microphone, so its mic key (and **Speak** in the tab) listens on **this PC's microphone**. Vosk recognises it offline; the model of a language (about 50 MB) downloads from alphacephei.com the first time, into `server/speech_models/`. It stops after a short silence (20 s at most). The words go into the text, green while you speak.
 - **Text to speech:** a Windows voice reads the answer. **Read answers on**: PC speakers, the deck speaker, or both, and **Read every answer when it ends**. The deck plays it at 8 kHz on a small speaker wired to its **SPEAK** connector (GPIO26).
-- **Settings:** the model, the answer length (120 words at first, short enough for the deck), extra instructions, the Ollama address, the language (speech to text and voice) and the voice.
-- The deck shows Latin letters with the Portuguese and Spanish accents; anything else in an answer (other accents, emoji, other scripts) is written as plain letters or left out. One prompt answers at a time; the history keeps the last 50.
+- **Settings:** the model, the answer length (120 words at first, short enough for the deck), extra instructions, the Ollama address, the language (speech to text and voice) and the voice. **Memory:** the turns sent with a prompt, the minutes of quiet before a new conversation, what is looked up, how many pieces at most, and the embedding model.
+- The deck shows Latin letters with the Portuguese and Spanish accents; anything else in an answer (other accents, emoji, other scripts) is written as plain letters or left out. One prompt answers at a time; the tab lists the last 30 conversations.
 
 ---
 
 ## Settings on the deck
 
 Tap the ⚙ gear in the deck's top bar. Settings is a list, like Android's:
-- **Network & internet** and **Bluetooth** show their status. Tap either one for the Network screen: setup WiFi, re-pair, or reset the network.
+- **Network & internet** and **Bluetooth** show their status. Tap either one for the Network screen: setup WiFi, **Choose WiFi**, re-pair, or reset the network.
+  - **Choose WiFi** lists the networks in range (the strongest first, *saved* or *password*). Tap one: a saved or open network joins at once; otherwise the deck's keyboard opens for its password (**JOIN**). The network is saved on the deck.
+
+### Moving to another WiFi
+When the PC moves to another network, the deck (still on the old one) can't be reached to be told. So:
+- **Before, from the web panel:** **Device** tab > **Deck WiFi** > **Quick network change** > **Show this PC's networks**: tick up to 5 of the WiFi networks Windows has saved (the one the PC is on is ticked) and **Send to the deck**. The passwords are read from Windows when they are sent and kept only on the deck. When its WiFi is lost for 20 s, the deck scans and joins the strongest of them in range by itself. Admins, on this PC only.
+- **Or on the deck:** Settings > Network > **Choose WiFi**.
+- Then the manager finds the deck by its name again, and each lock push tells the deck the PC's new address, so it doesn't need a Sync. **Re-pair Bluetooth** (same panel, or Re-pair on the deck) makes the deck forget its paired PCs, to add it to a new PC.
 - **Brightness**: tap or drag the slider.
 - **Theme**: tap to switch to the next button theme. The dots show which one is on.
 - **Button labels**: the switch turns the text on the keys on or off.
@@ -854,10 +863,13 @@ The manager's API lives at `/api/` (Django REST Framework). The Django admin is 
 | `/api/trading/alerts/` · `alerts/delete/` · `alerts/fire/` | Price alerts: the waiting and fired ones, a new one `{symbol, side: buy\|sell, price, note}`, delete one, mark one as reached (open Trading) |
 | `/api/trading/bot/` · `bot/stop/` | The bot: its settings, what it thinks of each symbol, its trades and log; POST the settings, `{"on": true}` turns it on (open Trading). `bot/stop/` turns it off, `{close: true}` also exits its trades: an admin on this PC, even with Trading locked |
 | `/api/forecast/?s=NVDA` · `retrain/` · `simulate/?s=&scenario=&horizon=&target=` · `news/?s=` · `context/?s=&d=` · `feed/?symbols=NVDA,AMD` | [Forecasts](#forecasts-on-this-pc-only): the stock's forecast (built in the background the first time), train again, scenarios and targets, headlines, the market and the news of one day (a pattern's tooltip), the News section's feed with each stock's move after every headline (open Trading) |
+| `/api/devices/<id>/networks/` · `ble-forget/` | This PC's saved WiFi networks, sent to the deck (`{ssids}`, admins on this PC); forget the deck's Bluetooth pairings |
 | `/api/devices/<id>/show-markets/` · `sd-format/` · `sd-scan/` | Open the deck's Markets view (`mode` watch or trade, `i` 0–2); format or check its SD card (admins) |
 | `/api/board/…` · `/api/launch/<id>/` | Endpoints the deck calls. They need the deck's API key |
 | `/api/board/prompt/` (`listen/`, `speak/`, `stop/`, `audio/`) · `/api/board/geo/map/` | The deck's Prompt view (an admin logged in) and its minimap |
-| `/api/prompts/` (`settings/`, `listen/`, `speak/`, `stop/`, `pull/`, `start/`, `clear/`) | Prompts tab (admins, this PC) |
+| `/api/prompts/` (`settings/`, `listen/`, `speak/`, `stop/`, `pull/`, `start/`, `new/`, `forget/`, `clear/`, `reindex/`) | Prompts tab (admins, this PC, opened with a deck code) |
+| `/api/prompts/knowledge/` (`<uid>/`) | The notes and files the model looks up |
+| `/api/prompts/gate/` (`code/`, `unlock/`, `lock/`) | Prompts' code lock, like `/api/trading/` |
 | `/api/geo/` · `/api/geo/map.png` | This PC's position and its map (Clock screen tab) |
 | `/api/remote/…` · `/m/` | The phone remote: state, key pictures, press, page, brightness (login) |
 

@@ -58,11 +58,14 @@ def _push(session):
 
 
 PREMIUM = {"vault": "The Vault is a premium feature: only admins can use it for now",
-           "trading": "Trading is a premium feature: only admins can use it for now"}
+           "trading": "Trading is a premium feature: only admins can use it for now",
+           "prompts": "Prompts is a premium feature: only admins can use it for now"}
 OFFLINE = {"vault": "Plug in your NDeck: the Vault opens only while the deck is online",
-           "trading": "Plug in your NDeck: Trading opens only while the deck is online"}
+           "trading": "Plug in your NDeck: Trading opens only while the deck is online",
+           "prompts": "Plug in your NDeck: Prompts opens only while the deck is online"}
 LOCKED = {"vault": "The Vault is locked: send a code to the deck and type it here",
-          "trading": "Trading is locked: send a code to the deck and type it here"}
+          "trading": "Trading is locked: send a code to the deck and type it here",
+          "prompts": "Prompts is locked: send a code to the deck and type it here"}
 
 
 def _guard(request, need_open=True, purpose="vault"):
@@ -196,6 +199,34 @@ def trading_guard(request):
     if request.headers.get(PANEL_HEADER) != "1":
         return Response({"error": "Trading answers only the NDeck web panel"}, status=403)
     g = _guard(request, purpose="trading")
+    return g if isinstance(g, Response) else None
+
+
+# ---- Prompts (the Prompts tab): the same lock, its own time (deck/llm.py) ----
+@vault_api(["GET"])
+def prompts_status(request):
+    return _status(request, "prompts")
+
+
+@vault_api(["POST"])
+def prompts_code(request):
+    return _send_code(request, "prompts")
+
+
+@vault_api(["POST"])
+def prompts_unlock(request):
+    return _unlock(request, "prompts")
+
+
+@vault_api(["POST"])
+def prompts_lock(request):
+    return _lock(request, "prompts")
+
+
+def prompts_guard(request):
+    """None when this login may use the Prompts tab now (deck online, Prompts open), else the Response
+    saying why not. The deck's own Prompt key needs only an admin logged in (deck/prompt_views.py)."""
+    g = _guard(request, purpose="prompts")
     return g if isinstance(g, Response) else None
 
 

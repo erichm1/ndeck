@@ -270,6 +270,47 @@ class DeviceViewSet(viewsets.ModelViewSet):
         BoardClient(self.get_object()).set_wifi(s.validated_data["ssid"], s.validated_data["password"])
         return Response({"result": "sent; the board reboots and joins the new network"})
 
+    @action(detail=True, methods=["get", "post"])
+    def networks(self, request, pk=None):
+        """This PC's saved WiFi networks and the ones on the deck. POST {ssids: [...]}: send those (with their
+        passwords, read from Windows now) to the deck, which joins one in range by itself when its WiFi is lost.
+        Admins, on this PC only: it carries WiFi passwords."""
+        from django.contrib.auth import get_user
+        from . import wlan
+        if request.META.get("REMOTE_ADDR") not in LOCAL:
+            return Response({"error": "WiFi networks can be sent from this PC only"}, status=403)
+        if not getattr(get_user(request._request), "is_staff", False):
+            return Response({"error": "Only admins can send WiFi networks"}, status=403)
+        client = BoardClient(self.get_object())
+        if request.method == "POST":
+            ssids = [str(x) for x in (request.data.get("ssids") or [])][:wlan.DECK_MAX]
+            try:
+                nets = wlan.with_keys(ssids)
+            except wlan.WlanError as e:
+                return Response({"error": str(e)}, status=400)
+            data = {"n": len(nets)}
+            for i, (ssid, key) in enumerate(nets):
+                data[f"s{i}"], data[f"p{i}"] = ssid, key
+            try:
+                deck = client._request("POST", "/api/networks", data=data)
+            except BoardError as e:
+                return Response({"error": f"The deck didn't take them: {e}"}, status=502)
+        else:
+            try:
+                deck = client._request("GET", "/api/networks")
+            except BoardError as e:
+                deck = {"error": str(e)}
+        try:
+            pc = wlan.saved()
+        except wlan.WlanError as e:
+            return Response({"error": str(e), "deck": deck}, status=503)
+        return Response({"current": wlan.current(), "saved": pc, "deck": deck, "max": wlan.DECK_MAX})
+
+    @action(detail=True, methods=["post"], url_path="ble-forget")
+    def ble_forget(self, request, pk=None):
+        """Forget the PCs paired with the deck (Bluetooth): a new PC can pair with it."""
+        return _board_call(BoardClient(self.get_object()).ble_forget, request=request, action="ble-forget")
+
     @action(detail=True, methods=["post"], url_path="reset-board")
     def reset_board(self, request, pk=None):
         """Make the board forget pushed buttons and use the built-in ones again."""
