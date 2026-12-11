@@ -4,6 +4,13 @@ All notable changes to NDeck. The project follows [Semantic Versioning](https://
 New entries are written by the Release workflow (`tools/release.py`) from the commit messages on `main` (see [CONTRIBUTING.md](CONTRIBUTING.md)).
 The manager's version tracker shows this file.
 
+## [7.0.2](https://github.com/erichm1/ndeck/compare/v7.0.1...v7.0.2) (2026-12-11)
+
+
+### Bug Fixes
+
+* stop the local model from looping in prompt answers ([88fbeef](https://github.com/erichm1/ndeck/commit/88fbeef2e45dc7c9677465d6b1558422c461211f))
+
 ## [7.0.1](https://github.com/erichm1/ndeck/compare/v7.0.0...v7.0.1) (2026-12-11)
 
 
