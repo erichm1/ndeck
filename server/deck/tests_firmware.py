@@ -121,6 +121,46 @@ class UpdateFlowTests(FirmwareTestCase):
         calls, job = self.run_update(end_code=0)
         self.assertEqual(job["stage"], "done", job.get("error"))
 
+    def update_with_pc_url(self, have, sync_error=None):
+        calls, request = self.fake_deck()
+
+        def info_with_url(method, path, **kw):
+            r = request(method, path, **kw)
+            if path == "/api/info":
+                r = {**r, "deck": {"pc_url": have}}
+            return r
+        firmware._jobs[self.dev.pk] = {"stage": "building", "progress": 0, "error": "", "version": "3.4.0", "auto": False}
+
+        def build():
+            firmware._image.update(version="3.4.0", data=IMG, md5="abc")
+            return "3.4.0", IMG
+        sync = mock.Mock(side_effect=sync_error)
+        with mock.patch("deck.firmware.build", side_effect=build), \
+                mock.patch("deck.board.BoardClient._request", side_effect=info_with_url), \
+                mock.patch("deck.board.BoardClient.auto_pc_url", return_value="http://192.168.1.3:8000"), \
+                mock.patch("deck.board.BoardClient.sync", sync), \
+                mock.patch("deck.firmware.time.sleep"):
+            firmware._run(self.dev.pk)
+        return calls, sync, firmware.job(self.dev)
+
+    def test_a_deck_with_an_old_address_of_this_pc_is_synced_first(self):
+        """The PC moved to 192.168.1.3; the deck would download from .4 and get nothing."""
+        calls, sync, job = self.update_with_pc_url("http://192.168.1.4:8000")
+        self.assertEqual(job["stage"], "done", job.get("error"))
+        sync.assert_called_once_with(8000, source="api")
+
+    def test_no_sync_when_the_deck_has_this_pcs_address(self):
+        calls, sync, job = self.update_with_pc_url("http://192.168.1.3:8000/")
+        self.assertEqual(job["stage"], "done", job.get("error"))
+        sync.assert_not_called()
+
+    def test_a_failed_sync_stops_the_update_with_the_reason(self):
+        from .board import BoardError
+        calls, sync, job = self.update_with_pc_url("http://192.168.1.4:8000", sync_error=BoardError("timeout"))
+        self.assertEqual(job["stage"], "failed")
+        self.assertIn("old address", job["error"])
+        self.assertFalse([c for c in calls if c[:2] == ("POST", "/api/ota")])
+
     def test_a_bad_download_is_reported(self):
         calls, job = self.run_update(end_code=-12)
         self.assertEqual(job["stage"], "failed")

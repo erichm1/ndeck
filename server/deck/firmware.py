@@ -107,6 +107,31 @@ def start(device, auto=False):
     return job(device)
 
 
+def _fix_pc_url(client, info):
+    """The deck downloads the firmware from the PC address it got in its last sync. When this PC's
+    address changed since (another network, a new DHCP lease), it would get nothing and report
+    "the download kept stalling": sync first, so it has this PC's address now."""
+    from urllib.parse import urlsplit
+    from .board import BoardError
+    deck = (info or {}).get("deck")
+    if not isinstance(deck, dict) or "pc_url" not in deck:
+        return                                              # a firmware that doesn't say
+    have = deck.get("pc_url") or ""
+    try:
+        port = urlsplit(have).port or 8000
+    except ValueError:
+        port = 8000
+    want = client.device.pc_url or client.auto_pc_url(port)
+    if have.rstrip("/") == want.rstrip("/"):
+        return
+    log.info("the deck has %r as this PC's address, now %s: syncing before the update", have, want)
+    try:
+        client.sync(port, source="api")
+    except BoardError as e:
+        raise RuntimeError(f"the deck has an old address of this PC ({have or 'none'}) and the sync "
+                           f"to give it {want} failed: {e}") from e
+
+
 def _run(pk):
     from .board import BoardClient, BoardError
     from .models import Device
@@ -122,8 +147,9 @@ def _run(pk):
         if not info.get("ota_slot"):
             raise RuntimeError("the deck has no second firmware slot yet: flash it once over USB "
                                "(env\\Scripts\\python tools\\flash.py)")
+        _fix_pc_url(client, info)
         _set(pk, stage="sending")
-        t0 = time.monotonic()                               # a restart after this is the update's
+        t0 = time.monotonic()                              # a restart after this is the update's
         client._request("POST", "/api/ota", data={"v": version, "size": len(data), "md5": _image["md5"]}, timeout=10)
         _set(pk, stage="downloading")
         got, moved = 0, time.monotonic()
