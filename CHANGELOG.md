@@ -4,6 +4,18 @@ All notable changes to NDeck. The project follows [Semantic Versioning](https://
 New entries are written by the Release workflow (`tools/release.py`) from the commit messages on `main` (see [CONTRIBUTING.md](CONTRIBUTING.md)).
 The manager's version tracker shows this file.
 
+## [7.0.0](https://github.com/erichm1/ndeck/compare/v6.5.0...v7.0.0) (2026-12-11)
+
+
+### ⚠ BREAKING CHANGES
+
+* the deck firmware and the manager must be updated together. The deck's config and lock state carry new fields (prompt action, position, minimap), migration 0039 must run, and the manager needs the new requirements (vosk, sounddevice, winrt Speech and Geolocation). Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com> ([33cd582](https://github.com/erichm1/ndeck/commit/33cd582e7db9a48ccbf706dfcf17351706261b2b))
+
+
+### Features
+
+* prompts to a local AI from the deck, and the PC's position on the clock ([33cd582](https://github.com/erichm1/ndeck/commit/33cd582e7db9a48ccbf706dfcf17351706261b2b))
+
 ## [6.5.0](https://github.com/erichm1/ndeck/compare/v6.4.0...v6.5.0) (2026-12-11)
 
 
