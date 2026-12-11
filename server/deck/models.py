@@ -722,3 +722,43 @@ class PriceAlert(models.Model):
 
     class Meta:
         ordering = ["-created"]
+
+
+class TradingBot(models.Model):
+    """The Markets bot of one login (deck/bot.py): it trades the paper account by itself while `on`,
+    from the stocks' forecasts, confirmed by the trend. Only its own trades (via "bot")."""
+    HORIZONS = [("1w", "1 week"), ("1m", "1 month"), ("3m", "3 months")]
+    SKILLS = [("none", "Any forecast"), ("weak", "Weak skill or better"), ("some", "Some skill")]
+    PACES = [("careful", "Careful"), ("active", "Active"), ("always", "Always in the market")]
+    ROUNDS = [(1, "Every minute"), (5, "Every 5 minutes"), (15, "Every 15 minutes")]
+    user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="trading_bot")
+    on = models.BooleanField(default=False)
+    symbols = models.JSONField(default=list, blank=True)
+    horizon = models.CharField(max_length=2, choices=HORIZONS, default="1m")
+    min_chance = models.FloatField(default=0.58)            # the forecast's chance of a rise to buy (of a fall to sell)
+    min_skill = models.CharField(max_length=4, choices=SKILLS, default="none")
+    risk_pct = models.FloatField(default=1.0)               # of the equity lost if a stop loss is hit
+    max_alloc_pct = models.FloatField(default=20.0)         # of the equity in one symbol at most
+    max_positions = models.SmallIntegerField(default=5)
+    allow_short = models.BooleanField(default=False)
+    loss_limit_pct = models.FloatField(default=10.0)        # the bot turns itself off after losing this much
+    pace = models.CharField(max_length=8, choices=PACES, default="careful")   # how picky it is (deck/bot.py)
+    round_min = models.SmallIntegerField(choices=ROUNDS, default=1)          # a round every this many minutes
+    started = models.DateTimeField(null=True, blank=True)
+    start_equity = models.FloatField(null=True, blank=True)
+    last_run = models.DateTimeField(null=True, blank=True)
+    state = models.JSONField(default=dict, blank=True)      # what it thinks of each symbol now
+    error = models.CharField(max_length=200, blank=True)
+
+
+class BotLog(models.Model):
+    """What the bot did: on, off, buy, sell, close, skip, error. `data` holds the numbers behind it."""
+    bot = models.ForeignKey(TradingBot, on_delete=models.CASCADE, related_name="log")
+    at = models.DateTimeField(auto_now_add=True)
+    symbol = models.CharField(max_length=20, blank=True)
+    act = models.CharField(max_length=8)
+    note = models.CharField(max_length=40, blank=True)      # the reason, as a key the panel words
+    data = models.JSONField(default=dict, blank=True)
+
+    class Meta:
+        ordering = ["-at", "-id"]

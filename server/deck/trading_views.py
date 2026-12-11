@@ -1,7 +1,9 @@
 """The paper account's API (deck/paper.py).
 
-Web panel: /api/trading/account/, wallet/, alerts/, order/, close/, deposit/, reset/: the login's own account, while its
+Web panel: /api/trading/account/, wallet/, alerts/, bot/, order/, close/, deposit/, reset/: the login's own account, while its
 Trading is open (vault_views.trading_guard: admins, this PC, the panel's header, the deck online).
+/api/trading/bot/stop/ turns the bot off at any moment: an admin on this PC with the panel's header, even with Trading
+locked or the deck offline (GET: whether it is on, for the panel's top bar).
 
 Deck: /api/board/markets/ (one symbol's chart, price and position), order/, close/: the account of
 the admin logged in on the deck (the lock screen's user), with the deck's X-Api-Key only.
@@ -14,7 +16,7 @@ from rest_framework.response import Response
 from . import lock, markets, paper, vault
 from .models import Device
 from .stocks import StockError
-from .vault_views import _who, trading_guard
+from .vault_views import PANEL_HEADER, _who, trading_guard
 
 log = logging.getLogger(__name__)
 DECK_BARS = 48                       # bars the deck draws
@@ -231,3 +233,41 @@ def alert_fire(request):
     except (al.AlertError, ValueError) as e:
         return _fail(e)
     return _no_store(Response({"show": show, "alert": row}))
+
+
+@api_view(["GET", "POST"])
+def bot(request):
+    """GET: the bot's settings, what it thinks of each symbol, its trades and its log.
+    POST {symbols, horizon, min_chance, min_skill, risk_pct, max_alloc_pct, max_positions, allow_short,
+    loss_limit_pct, on}: change the settings; "on": true turns it on."""
+    from . import bot as tb
+    user, no = _panel(request)
+    if no:
+        return no
+    if request.method == "POST":
+        try:
+            tb.update(user, request.data)
+        except tb.BotError as e:
+            return _fail(e)
+        log.info("trading bot: %s settings %s", user, {k: v for k, v in request.data.items()})
+    return _no_store(Response(tb.status(user)))
+
+
+@api_view(["GET", "POST"])
+def bot_stop(request):
+    """Turn the bot off: POST {close: true} also exits its open trades. Allowed without Trading open, so the
+    bot can always be stopped. GET: {on, started} for the top bar."""
+    from . import bot as tb
+    if request.headers.get(PANEL_HEADER) != "1":
+        return _fail("Trading answers only the NDeck web panel", 403)
+    user = _who(request)[0]
+    if not vault.is_admin(user):
+        return _fail("Trading is a premium feature: only admins can use it for now", 403)
+    if request.method == "POST":
+        close_trades = request.data.get("close") in (True, "true", "1", 1)
+        b = tb.turn_off(user, close_trades=close_trades)
+        log.info("trading bot: %s turned it off%s", user, " and closed its trades" if close_trades else "")
+    else:
+        b = tb.bot_of(user)
+    return _no_store(Response({"on": b.on, "started": int(b.started.timestamp()) if b.started else None,
+                               "open": paper.account_of(user).trades.filter(via="bot", closed__isnull=True).count()}))

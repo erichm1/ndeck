@@ -517,7 +517,7 @@
   .mkt-watching #mktFc { display: none !important; }
   .mkt-fc { margin-left: auto; border-color: rgba(79,140,255,.5) !important; color: #9cc0ff !important; }
   .mkt-wl { margin-left: auto; } .mkt-wl + .mkt-fc { margin-left: 0; }
-  .mkt-al { margin-left: auto; } .mkt-al + .mkt-wl { margin-left: 0; } .mkt-al b { color: #f5b942; }
+  .mkt-al { margin-left: auto; } .mkt-al + .mkt-wl, .mkt-al + .mkt-bot { margin-left: 0; } .mkt-al b { color: #f5b942; }
   /* ---- price alerts: the alerts window and the window when one fires ---- */
   .mkt-overlay { position: fixed; inset: 0; z-index: 1060; background: rgba(0,0,0,.55); display: flex; align-items: center; justify-content: center; padding: 16px; }
   .mkt-dialog { background: var(--bg1); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; width: min(760px, 100%);
@@ -530,6 +530,20 @@
   .mkt-fire-big { font-size: 22px; font-weight: 800; margin: 2px 0 8px; }
   .mkt-fire p { margin-bottom: 6px; } .mkt-fire-b { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
   @keyframes mktFireIn { from { transform: scale(.92); opacity: 0; } to { transform: none; opacity: 1; } }
+  /* ---- All symbols (Market Watch): the catalog by kind and group ---- */
+  .mkt-browse { width: min(980px, 100%); display: flex; flex-direction: column; height: min(820px, calc(100vh - 32px)); overflow: hidden; }
+  .mkt-br-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 8px; }
+  .mkt-br-tabs { display: flex; flex-wrap: wrap; gap: 4px; } .mkt-br-tabs .mkt-chip { font-size: 12px; padding: 4px 12px; }
+  .mkt-br-bar input { flex: 1 1 200px; max-width: 320px; margin-left: auto; }
+  .mkt-br-list { flex: 1; overflow-y: auto; padding-right: 4px; } .mkt-br-list .fc-h { margin: 10px 0 6px; } .mkt-br-list .fc-h:first-child { margin-top: 0; }
+  .mkt-br-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 4px; }
+  .mkt-br-i { display: flex; background: var(--bg2); border: 1px solid var(--line); border-radius: 6px; min-width: 0; }
+  .mkt-br-i.cur { border-color: rgba(245,185,66,.6); }
+  .mkt-br-o { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; background: none; border: 0; color: inherit; padding: 4px 8px; text-align: left; font-size: 12px; }
+  .mkt-br-o span { width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #8b8b93; font-size: 11px; }
+  .mkt-br-o:hover b { text-decoration: underline; }
+  .mkt-br-a { flex: none; width: 30px; background: none; border: 0; border-left: 1px solid var(--line); color: #8b8b93; }
+  .mkt-br-a:hover { color: inherit; background: var(--bg3); } .mkt-br-a.on { color: #26c281; }
   .mkt-al-forms { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 8px; }
   .mkt-al-f { background: var(--bg2); border: 1px solid var(--line); border-radius: 10px; padding: 10px; }
   .mkt-al-f.up { border-left: 3px solid #26c281; } .mkt-al-f.down { border-left: 3px solid #ef5350; }
@@ -584,6 +598,39 @@
   @media (max-width: 760px) { .nf-item { grid-template-columns: 44px minmax(0, 1fr); } .nf-tags { grid-column: 1 / -1; justify-content: flex-start; max-width: none; } }
   /* ---- Wallet window ---- */
   #wlModal .modal-content { background: var(--bg1); }
+  /* the Markets bot (static/deck/bot.js) and its pill in the top bar */
+  #botModal .modal-content { background: var(--bg1); }
+  .bot { display: flex; flex-direction: column; gap: 12px; }
+  .bot .r { text-align: right; } .bot .up { color: #26c281; } .bot .down { color: #ef5350; } .bot .bot-warn { color: #f5b942; }
+  .bot-head { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; padding: 12px 16px; background: var(--bg2); border: 1px solid var(--line); border-radius: 10px; }
+  .bot-head.is-on { border-color: rgba(38,194,129,.45); }
+  .bot-state { display: flex; align-items: center; gap: 12px; } .bot-state b { display: block; font-size: 17px; } .bot-state small { display: block; }
+  .bot-dot { width: 12px; height: 12px; border-radius: 50%; background: #6b6b74; flex: none; }
+  .is-on .bot-dot, .bot-pill .bot-dot { background: #26c281; box-shadow: 0 0 0 0 rgba(38,194,129,.6); animation: botPulse 1.8s infinite; }
+  @keyframes botPulse { 70% { box-shadow: 0 0 0 7px rgba(38,194,129,0); } 100% { box-shadow: 0 0 0 0 rgba(38,194,129,0); } }
+  .bot-switch { margin-left: auto; display: flex; gap: 8px; flex-wrap: wrap; }
+  .bot-err { color: #ef5350; font-size: 13px; }
+  .bot .fc-h small { text-transform: none; letter-spacing: 0; font-weight: 400; margin-left: 8px; }
+  .bot-hero > div { display: flex; flex-direction: column; padding: 8px 14px; background: var(--bg2); border: 1px solid var(--line); border-radius: 10px; min-width: 130px; }
+  .bot-hero small, .bot-hero span { font-size: 12px; color: var(--bs-secondary-color); } .bot-hero b { font-size: 20px; }
+  .bot-set { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px 16px; }
+  .bot-f { display: flex; flex-direction: column; gap: 3px; font-size: 13px; } .bot-f > span { font-weight: 600; } .bot-f small { font-size: 11px; }
+  .bot-syms { grid-column: 1 / -1; } .bot-syms > div { display: flex; flex-wrap: wrap; gap: 6px 14px; }
+  .bot-sym { font-weight: 600; } .bot-chk { flex-direction: row; align-items: center; gap: 8px; }
+  .bot-actions { grid-column: 1 / -1; }
+  .bot-how { font-size: 13px; background: var(--bg2); border: 1px solid var(--line); border-radius: 10px; padding: 8px 14px; }
+  .bot-how summary { font-weight: 600; cursor: pointer; } .bot-how ul { margin: 6px 0; padding-left: 18px; } .bot-how p { margin: 6px 0; }
+  .bot-pill { display: inline-flex; align-items: center; gap: 7px; border: 1px solid rgba(38,194,129,.5); border-radius: 999px; background: rgba(38,194,129,.1);
+              color: #7be0b2; font-size: 12px; font-weight: 600; padding: 3px 10px 3px 8px; }
+  .bot-pill b { color: #ef8a88; } .bot-pill:hover { background: rgba(38,194,129,.18); }
+  .mkt-botbar { display: flex; align-items: center; gap: 6px 14px; flex-wrap: wrap; font-size: 12px; padding: 5px 8px; margin: 0 4px 6px;
+                border: 1px solid var(--line); border-radius: 8px; }
+  .mkt-botbar.is-on { border-color: rgba(38,194,129,.45); background: rgba(38,194,129,.06); }
+  .mkt-botbar.is-on .bot-dot { background: #26c281; animation: botPulse 1.8s infinite; } .mkt-botbar .bot-dot { width: 9px; height: 9px; }
+  .mkt-botbar .up { color: #26c281; } .mkt-botbar .down { color: #ef5350; }
+  #mktBotOrders { margin-top: 8px; } #mktBotOrders tr[data-sym] { cursor: pointer; } #mktBotOrders tr[data-sym]:hover td { background: rgba(255,255,255,.03); }
+  .mkt-botorders-h { font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: #7be0b2; padding: 4px 6px; }
+  .mkt-bot { border-color: rgba(38,194,129,.45) !important; } .mkt-bot.on { color: #7be0b2 !important; background: rgba(38,194,129,.12) !important; }
   .wl { display: flex; flex-direction: column; gap: 12px; }
   .wl .r { text-align: right; } .wl .up { color: #26c281; } .wl .down { color: #ef5350; }
   .wl-hero { display: flex; gap: 14px; flex-wrap: wrap; align-items: stretch; }
@@ -978,6 +1025,7 @@
         <span class="stat-pill"><span class="dot" id="hdrBt"></span>Bluetooth</span>
         <span class="lock-pill is-offline" id="lockPill" title="NDeck lock: the deck works while you are logged in">
           {% include "deck/auth/badge.html" with state="offline" size="sm" badge_id="lockBadge" %}<span id="lockTxt">Deck…</span></span>
+        {% if user.is_staff and on_pc %}<button type="button" class="bot-pill d-none" id="botPill" title="The Markets bot is trading the paper account by itself: click to turn it off"><span class="bot-dot"></span><span>Bot trading</span> <b>Stop</b></button>{% endif %}
       </div>
       <button class="btn btn-sm btn-ghost tb-icon" id="btnPw" type="button" title="Password generator: a random password here and on the deck for 30 s" aria-label="Password generator"><i class="bi bi-key"></i></button>
       <div data-lang-host></div>
@@ -1562,6 +1610,14 @@
         <span class="ms-3 small muted">Your paper account: what you hold and every buy and sell</span>
         <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button></div>
       <div class="modal-body" id="wlBody"></div>
+    </div></div>
+  </div>
+  <div class="modal fade" id="botModal" tabindex="-1" aria-labelledby="botTitle" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-scrollable modal-fullscreen-lg-down"><div class="modal-content">
+      <div class="modal-header"><h5 class="modal-title" id="botTitle"><i class="bi bi-robot me-2" style="color:var(--acc)"></i>Bot</h5>
+        <span class="ms-3 small muted">Buys and sells on the paper account by itself, from the forecasts, until you turn it off</span>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button></div>
+      <div class="modal-body" id="botBody"></div>
     </div></div>
   </div>
   <div class="modal fade" id="fcModal" tabindex="-1" aria-labelledby="fcTitle" aria-hidden="true">
@@ -4752,9 +4808,11 @@ function openMarkets() {
   if (!hasTrading()) return;
   if (!tradeSt || !tradeSt.open) { tradeRefresh(); return; }
   if (markets) { markets.resume(); if (newsFeed) newsFeed.resume(); return; }
+  if (!window.TradingBot) { const s = document.createElement('script'); s.src = '/static/deck/bot.js'; s.onload = openMarkets; document.head.appendChild(s); return; }
   if (!window.Markets) { const s = document.createElement('script'); s.src = '/static/deck/markets.js'; s.onload = openMarkets; document.head.appendChild(s); return; }
-  markets = Markets.mount($('#mkt'), {api: marketsApi, esc, toast, forecast: openForecast, wallet: openWallet, defaults: (device?.stocks || '').split(',').map(x => x.trim()).filter(Boolean)});
+  markets = Markets.mount($('#mkt'), {api: marketsApi, esc, toast, forecast: openForecast, wallet: openWallet, bot: openBot, defaults: (device?.stocks || '').split(',').map(x => x.trim()).filter(Boolean)});
   openNews();
+  botPoll();
 }
 // the News section under the chart window (static/deck/newsfeed.js): Market Watch's headlines and how each stock moved after them
 let newsFeed = null;
@@ -4786,6 +4844,37 @@ function openWallet() {
   }
   if (!wl) wl = Wallet.open($('#wlBody'), {api: marketsApi, esc, toast, chart: sym => { wlModal.hide(); if (markets) markets.open(sym); }});
   wlModal.show();
+}
+// the Bot window (static/deck/bot.js): the bot that trades the paper account by itself (deck/bot.py)
+let tbot = null, botModal = null;
+function openBot() {
+  if (!window.TradingBot) { const s = document.createElement('script'); s.src = '/static/deck/bot.js'; s.onload = openBot; document.head.appendChild(s); return; }
+  if (!botModal) {
+    botModal = new bootstrap.Modal('#botModal');
+    $('#botModal').addEventListener('hidden.bs.modal', () => { if (tbot) { tbot.close(); tbot = null; } botPoll(); });
+  }
+  if (!tbot) tbot = TradingBot.open($('#botBody'), {api: marketsApi, esc, toast, ask, symbols: () => markets ? markets.watchList() : [],
+                                                 chart: sym => { botModal.hide(); if (markets) markets.open(sym); }});
+  botModal.show();
+}
+// the top bar's "Bot trading · Stop": shown while the bot is on, even with Trading locked or the deck offline,
+// so it can always be turned off (/api/trading/bot/stop/ needs only an admin on this PC)
+let botOn = false;
+async function botPoll() {
+  if (!hasTrading()) return;
+  try { const r = await tapi('bot/stop/'); botOn = r.on; } catch (e) { return; }
+  $('#botPill').classList.toggle('d-none', !botOn);
+  if (markets) { markets.botState(botOn); markets.botNow(); }
+}
+async function botStop() {
+  let r;
+  try { r = await tapi('bot/stop/'); } catch (e) { toast(e.message, true); return; }
+  if (!r.on) { botPoll(); return; }
+  if (!await ask('Turn the Markets bot off?\n\nIt stops buying and selling now. Its open trades stay open, with their stop loss and take profit.', {ok: 'Turn off', danger: true})) return;
+  const closeAll = r.open > 0 && await ask(`Also close its ${r.open} open trades at the price now?`, {ok: 'Close them', danger: true});
+  try { await tapi('bot/stop/', {method: 'POST', json: {close: closeAll}}); toast(closeAll ? 'The bot is off and its trades are closed' : 'The bot is off: its trades stay open with their stops'); }
+  catch (e) { toast(e.message, true); }
+  botPoll();
 }
 let tradeOnline = null;
 function tradeDeck(online) {                         // from the lock poll: offline closes Trading (the server says so)
@@ -4866,6 +4955,9 @@ if (hasTrading()) {
     toast('Trading locked'); await tradeRefresh(); lockPoll();
   });
   document.querySelector('[data-bs-target="#tabMarkets"]').addEventListener('hidden.bs.tab', () => markets && markets.pause());
+  $('#botPill').addEventListener('click', botStop);
+  window.addEventListener('ndeck-bot', botPoll);
+  botPoll(); setInterval(botPoll, 30000);
 }
 
 // ---------- start ----------

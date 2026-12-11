@@ -489,6 +489,7 @@ const DRAWING = ['select', 'compare', 'similar', 'replay'];
 const HINTS = {select: 'Drag across the chart to select a range', compare: 'Drag range A, then range B',
                similar: 'Drag across a shape to find others like it', replay: 'Click the bar to start the replay from'};
 const SPEEDS = [1, 2, 5, 10];
+const MAX_WATCH = 40;                             // symbols in Market Watch (markets.MAX_WATCH)
 const UP = '#26a69a', DOWN = '#ef5350', LIVE_MS = 2000, WATCH_MS = 4000, REPLAY_MS = 900;
 const STORE = 'ndeck-markets', SIM_STORE = 'ndeck-markets-sim';
 const RATING_COL = {'Strong buy': '#26c281', 'Buy': '#5fd39a', 'Neutral': '#9a9aa3', 'Sell': '#f07a78', 'Strong sell': '#ef5350'};
@@ -511,7 +512,7 @@ function decimals(p, symbol) {
 }
 const tzShift = t => t - new Date(t * 1000).getTimezoneOffset() * 60;   // the chart shows the PC's local time
 
-function mount(el, {api, esc, toast, defaults = [], forecast = null, wallet = null}) {
+function mount(el, {api, esc, toast, defaults = [], forecast = null, wallet = null, bot = null}) {
   const saved = JSON.parse(localStorage.getItem(STORE) || '{}');
   const st = {
     watch: saved.watch || [...new Set([...defaults, 'BTC-USD', 'EURUSD=X', 'GC=F'])].slice(0, 12),
@@ -539,7 +540,8 @@ function mount(el, {api, esc, toast, defaults = [], forecast = null, wallet = nu
     <aside class="mkt-watch">
       <div class="mkt-h"><span>Market Watch</span><span class="mkt-live" title="Prices refresh every few seconds while this tab is open"><i></i>Live</span></div>
       <div class="mkt-add"><input class="form-control form-control-sm" id="mktQ" placeholder="Add a symbol" aria-label="Add a symbol">
-        <button class="btn btn-sm btn-ghost" id="mktGo" title="Search"><i class="bi bi-search"></i></button></div>
+        <button class="btn btn-sm btn-ghost" id="mktGo" title="Search"><i class="bi bi-search"></i></button>
+        <button class="btn btn-sm btn-ghost" id="mktBrowse" title="All symbols: stocks, ETFs, currencies and crypto by network"><i class="bi bi-grid-3x3-gap"></i></button></div>
       <div id="mktHits"></div>
       <table class="mkt-tbl"><thead><tr><th>Symbol</th><th class="r">Last</th><th class="r">Change</th></tr></thead><tbody id="mktRows"></tbody></table>
     </aside>
@@ -553,6 +555,7 @@ function mount(el, {api, esc, toast, defaults = [], forecast = null, wallet = nu
         <div class="mkt-grp" id="mktTf">${TFS.map(t => `<button type="button" data-tf="${t}">${t}</button>`).join('')}</div>
         <div class="mkt-grp" id="mktType">${TYPES.map(([id, ic, name]) => `<button type="button" data-type="${id}" title="${name}"><i class="bi ${ic}"></i></button>`).join('')}</div>
         <button type="button" class="mkt-chip mkt-al" id="mktAl" title="Price alerts: a window when a price falls to your buy level or rises to your sell level"><i class="bi bi-bell me-1"></i>Alerts <b id="mktAlN"></b></button>
+        ${bot ? `<button type="button" class="mkt-chip mkt-al mkt-bot" id="mktBot" title="A bot that buys and sells on the paper account by itself, from the forecasts, until you turn it off"><i class="bi bi-robot me-1"></i>Bot</button>` : ''}
         ${wallet ? `<button type="button" class="mkt-chip mkt-wl" id="mktWl" title="Your paper account as a wallet: what you hold, by kind of asset, and every buy and sell"><i class="bi bi-wallet2 me-1"></i>Wallet</button>` : ''}
         ${forecast ? `<button type="button" class="mkt-chip mkt-fc" id="mktFc" title="Chance of a rise, scenarios and targets, from a model trained on this stock (on this PC)"><i class="bi bi-cpu me-1"></i>Forecast</button>` : ''}
       </div>
@@ -599,8 +602,10 @@ function mount(el, {api, esc, toast, defaults = [], forecast = null, wallet = nu
             <button type="button" class="btn btn-sm btn-ghost" data-amt="25000000">25M</button>
             <button class="btn btn-sm btn-acc">Deposit</button>
           </form>
+          ${bot ? '<div class="mkt-botbar" id="mktBotBar" hidden></div>' : ''}
           <table class="mkt-pos"><thead><tr><th>Symbol</th><th>Type</th><th class="r">Volume</th><th class="r">Entry price</th><th class="r">S/L</th>
             <th class="r">T/P</th><th class="r">Price</th><th class="r">Profit</th><th></th></tr></thead><tbody id="mktPos"></tbody></table>
+          ${bot ? '<div id="mktBotOrders" hidden></div>' : ''}
         </div>
         <div class="mkt-pane" data-pane="history" hidden>
           <table class="mkt-pos"><thead><tr><th>Symbol</th><th>Type</th><th class="r">Volume</th><th class="r">Entry price</th><th class="r">Exit</th>
@@ -797,8 +802,9 @@ function mount(el, {api, esc, toast, defaults = [], forecast = null, wallet = nu
   async function pollWatch() {
     clearTimeout(watchT);
     if (!visible()) return;
-    const syms = [...new Set([...st.watch, ...alerts.active.map(a => a.symbol)])].slice(0, 20);   // and the alerts' symbols
+    const syms = [...new Set([...st.watch, ...alerts.active.map(a => a.symbol)])].slice(0, MAX_WATCH);   // and the alerts' symbols
     loadAcct();                                     // the account, valued at the prices now
+    if (bot && Date.now() - botAt > BOT_MS) loadBot();   // and what the bot did
     if (Date.now() - alertsAt > ALERTS_MS) await loadAlerts();
     try {
       const rows = await api('/api/stocks/watch/?symbols=' + encodeURIComponent(syms.join(',')));
@@ -833,12 +839,57 @@ function mount(el, {api, esc, toast, defaults = [], forecast = null, wallet = nu
         : '<div class="muted small p-1">Nothing found.</div>';
       $$('#mktHits [data-sym]').forEach(b => b.onclick = () => {
         if (!st.watch.includes(b.dataset.sym)) st.watch.unshift(b.dataset.sym);
-        st.watch = st.watch.slice(0, 20); save();
+        st.watch = st.watch.slice(0, MAX_WATCH); save();
         $('#mktHits').innerHTML = ''; $('#mktQ').value = '';
         renderWatch(); open(b.dataset.sym);
       });
     } catch (e) { $('#mktHits').innerHTML = ''; toast(e.message, true); }
   }
+  // ---- All symbols: the catalog (deck/symbols.py) by kind and group, crypto by network ----
+  let catalog = null, browseKind = 'stock';
+  const KINDS = [['stock', 'Stocks'], ['fund', 'ETFs & indexes'], ['fx', 'Currencies & commodities'], ['crypto', 'Crypto']];
+  function addWatch(sym) {                            // false: Market Watch is full
+    if (st.watch.includes(sym)) return true;
+    if (st.watch.length >= MAX_WATCH) { toast(`Market Watch is full (${MAX_WATCH} symbols): remove one first`, true); return false; }
+    st.watch.push(sym); save(); renderWatch(); return true;
+  }
+  async function openBrowse() {
+    const w = overlay('mkt-browse', `<div class="mkt-fire-h"><i class="bi bi-grid-3x3-gap"></i><div><small>Markets</small><b>All symbols</b></div>
+        <button type="button" class="btn-close btn-close-white ms-auto" data-x aria-label="Close"></button></div>
+      <div class="mkt-br-bar"><div class="mkt-br-tabs" role="tablist">${KINDS.map(([k, n]) =>
+          `<button type="button" class="mkt-chip" data-kind="${k}" role="tab">${n}</button>`).join('')}</div>
+        <input class="form-control form-control-sm" data-q placeholder="Filter by symbol or name" aria-label="Filter by symbol or name"></div>
+      <div class="mkt-br-list"><div class="muted small p-2">Loading…</div></div>
+      <p class="small muted mt-2 mb-0">Click a symbol to chart it; the + adds it to Market Watch (${MAX_WATCH} at most). For anything else on Yahoo Finance, use the search box.</p>`);
+    const box = w.o.querySelector('.mkt-dialog'), q = box.querySelector('[data-q]'), list = box.querySelector('.mkt-br-list');
+    box.querySelector('[data-x]').onclick = w.close;
+    try { catalog = catalog || await api('/api/stocks/catalog/'); }
+    catch (e) { list.innerHTML = `<div class="muted small p-2">${esc(e.message)}</div>`; return; }
+    const draw = () => {
+      const f = q.value.trim().toLowerCase();
+      box.querySelectorAll('[data-kind]').forEach(b => b.classList.toggle('on', !f && b.dataset.kind === browseKind));
+      const groups = catalog.filter(g => f || g.kind === browseKind).map(g => ({...g, items: f
+        ? g.items.filter(i => i.symbol.toLowerCase().includes(f) || i.name.toLowerCase().includes(f)) : g.items}))
+        .filter(g => g.items.length);
+      list.innerHTML = groups.length ? groups.map(g => `<h6 class="fc-h">${esc(g.group)} <small>${g.items.length}</small></h6>
+        <div class="mkt-br-grid">${g.items.map(i => { const on = st.watch.includes(i.symbol); return `<div class="mkt-br-i${i.symbol === st.symbol ? ' cur' : ''}">
+          <button type="button" class="mkt-br-o" data-open="${esc(i.symbol)}" title="${esc(i.symbol)} - ${esc(i.name)}"><b>${esc(i.symbol)}</b><span>${esc(i.name)}</span></button>
+          <button type="button" class="mkt-br-a${on ? ' on' : ''}" data-add="${esc(i.symbol)}" title="${on ? 'In Market Watch: click to remove' : 'Add to Market Watch'}"><i class="bi bi-${on ? 'check-lg' : 'plus-lg'}"></i></button></div>`; }).join('')}</div>`).join('')
+        : '<div class="muted small p-2">Nothing found. Try the search box: it finds anything on Yahoo Finance.</div>';
+    };
+    box.querySelectorAll('[data-kind]').forEach(b => b.onclick = () => { browseKind = b.dataset.kind; q.value = ''; draw(); list.scrollTop = 0; });
+    q.oninput = draw;
+    list.onclick = e => {
+      const a = e.target.closest('[data-add]'), o = e.target.closest('[data-open]');
+      if (a) {
+        const sym = a.dataset.add;
+        if (st.watch.includes(sym)) { st.watch = st.watch.filter(s => s !== sym); save(); renderWatch(); } else addWatch(sym);
+        draw();
+      } else if (o) { if (st.watch.length < MAX_WATCH) addWatch(o.dataset.open); w.close(); open(o.dataset.open); }
+    };
+    draw(); q.focus();
+  }
+  $('#mktBrowse').onclick = openBrowse;
   $('#mktGo').onclick = search;
   $('#mktQ').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); search(); } };
 
@@ -860,6 +911,7 @@ function mount(el, {api, esc, toast, defaults = [], forecast = null, wallet = nu
   }
   if (forecast) $('#mktFc').onclick = () => forecast(st.symbol);
   if (wallet) $('#mktWl').onclick = () => wallet();
+  if (bot) $('#mktBot').onclick = () => bot();
   $('#mktAl').onclick = openAlerts;
   $$('#mktMode [data-mode]').forEach(b => b.onclick = () => {
     if (st.mode === b.dataset.mode) return;
@@ -1197,7 +1249,7 @@ function mount(el, {api, esc, toast, defaults = [], forecast = null, wallet = nu
         const i = barAt(v, p.t);
         if (i >= 0 && !(p.exit == null && v[i].t < p.t - 86400 * 40))
           list.push({time: t[i], position: p.side > 0 ? 'belowBar' : 'aboveBar', color: p.side > 0 ? '#4ea1ff' : '#ff8a3d',
-                     shape: p.side > 0 ? 'arrowUp' : 'arrowDown', text: `${tr(p.side > 0 ? 'Buy' : 'Sell')} ${p.qty}`});
+                     shape: p.side > 0 ? 'arrowUp' : 'arrowDown', text: `${p.via === 'bot' ? tr('Bot') + ' ' : ''}${tr(p.side > 0 ? 'Buy' : 'Sell')} ${p.qty}`});
         if (p.exit != null && p.tExit && p.tExit <= end) {
           const j = barAt(v, p.tExit);
           if (j >= 0) list.push({time: t[j], position: 'aboveBar', color: p.profit >= 0 ? UP : DOWN, shape: 'square', size: 0.7,
@@ -1389,6 +1441,43 @@ function mount(el, {api, esc, toast, defaults = [], forecast = null, wallet = nu
   const rateOf = sym => acct && acct.prices[sym] ? acct.prices[sym].fx : sym === st.symbol && quote && quote.currency === 'USD' ? 1 : null;
   const openTrades = () => [...(acct ? acct.open : []), ...rpSim.positions];
   let acctBusy = false, acctSig = '';
+  // ---- the bot (deck/bot.py) in the Trade tab: is it on, and its latest buy and sell orders ----
+  let botSt = null, botAt = 0;
+  const BOT_MS = 15000, BOT_ORDERS = 12;
+  async function loadBot() {
+    if (!bot) return;
+    botAt = Date.now();
+    try { botSt = await api('/api/trading/bot/'); } catch (e) { return; }
+    const bb = $('#mktBot'); if (bb) bb.classList.toggle('on', botSt.on);
+    renderBot();
+  }
+  function renderBot() {
+    const bar = $('#mktBotBar'), box = $('#mktBotOrders');
+    if (!bar || !botSt) return;
+    const W = root.TradingBot || {}, NOTE = W.NOTE || {}, ACT = W.ACT || {};
+    const orders = botSt.log.filter(x => ['buy', 'sell', 'close'].includes(x.act)).slice(0, BOT_ORDERS);
+    const at = t => t ? new Date(t * 1000).toLocaleString(undefined, {dateStyle: 'short', timeStyle: 'short'}) : '-';
+    bar.hidden = !botSt.on && !orders.length;
+    bar.classList.toggle('is-on', botSt.on);
+    bar.innerHTML = `<span class="bot-dot"></span><b>${botSt.on ? 'The bot is trading' : 'The bot is off'}</b>
+      ${botSt.on ? `<span class="muted">${`Next round: ${at(botSt.next_run)}`}</span><span class="muted">${`Its open trades: ${botSt.open.length}`}</span>` : ''}
+      <span class="${cls(botSt.result.total)}">${`Bot result: ${money(botSt.result.total)} USD`}</span>
+      <button type="button" class="btn btn-sm btn-ghost ms-auto" data-botopen><i class="bi bi-robot me-1"></i>Open the bot</button>`;
+    bar.querySelector('[data-botopen]').onclick = () => bot();
+    box.hidden = !orders.length;
+    box.innerHTML = `<div class="mkt-botorders-h">Bot orders</div>
+      <table class="mkt-pos"><thead><tr><th>When</th><th>Symbol</th><th>Type</th><th class="r">Volume</th><th class="r">Price</th>
+        <th class="r">S/L</th><th class="r">T/P</th><th class="r">Profit</th><th>Why</th></tr></thead><tbody>
+      ${orders.map(x => {
+        const d = x.data || {}, side = x.act === 'buy' ? 'up' : x.act === 'sell' ? 'down' : '';
+        return `<tr data-sym="${esc(x.symbol)}"><td class="muted">${at(x.at)}</td><td><b>${esc(x.symbol)}</b> <span class="mkt-tag">Bot</span></td>
+          <td class="${side}">${ACT[x.act] || x.act}</td><td class="r">${d.qty != null ? d.qty : '-'}</td>
+          <td class="r">${d.price != null ? fmt(d.price, x.symbol) : '-'}</td><td class="r">${d.sl ? fmt(d.sl, x.symbol) : '-'}</td>
+          <td class="r">${d.tp ? fmt(d.tp, x.symbol) : '-'}</td><td class="r ${cls(d.profit)}">${d.profit != null ? money(d.profit) : '-'}</td>
+          <td class="small"><span>${NOTE[x.note] || esc(x.note || '')}</span></td></tr>`;
+      }).join('')}</tbody></table>`;
+    box.querySelectorAll('[data-sym]').forEach(tr => tr.onclick = () => open(tr.dataset.sym));
+  }
   async function loadAcct() {
     if (acctBusy) return;
     acctBusy = true;
@@ -1502,7 +1591,7 @@ function mount(el, {api, esc, toast, defaults = [], forecast = null, wallet = nu
     const trades = openTrades();
     $('#mktPos').innerHTML = trades.map(p => {
       const live = !p.replay, px = live ? p.price : curPrice(p.symbol, true), pr = live ? p.profit : px == null ? null : profit(p, px);
-      return `<tr><td><b>${esc(p.symbol)}</b>${p.replay ? ' <span class="mkt-tag">Replay</span>' : p.via === 'deck' ? ' <span class="mkt-tag">Deck</span>' : ''}</td>
+      return `<tr><td><b>${esc(p.symbol)}</b>${p.replay ? ' <span class="mkt-tag">Replay</span>' : p.via === 'deck' ? ' <span class="mkt-tag">Deck</span>' : p.via === 'bot' ? ' <span class="mkt-tag">Bot</span>' : ''}</td>
         <td class="${p.side > 0 ? 'up' : 'down'}">${p.side > 0 ? 'Buy' : 'Sell'}</td><td class="r">${p.qty}</td>
         <td class="r">${fmt(p.entry, p.symbol)}</td><td class="r">${p.sl ? fmt(p.sl, p.symbol) : '-'}</td><td class="r">${p.tp ? fmt(p.tp, p.symbol) : '-'}</td>
         <td class="r">${fmt(px, p.symbol)}</td><td class="r ${cls(pr)}">${money(pr)}</td>
@@ -1622,7 +1711,9 @@ function mount(el, {api, esc, toast, defaults = [], forecast = null, wallet = nu
     resume() { pollWatch(); clearTimeout(liveT); if (main) liveT = setTimeout(live, 100); else load(); if (rp) rpSchedule(); },
     pause() { clearTimeout(liveT); clearTimeout(watchT); if (rp) clearTimeout(rp.timer); },
     open(symbol) { if (symbol && symbol !== st.symbol) open(symbol); },     // the wallet's "Chart"
-    watchList() { return st.watch.slice(); },                                  // the news feed follows Market Watch
+    watchList() { return st.watch.slice(); },
+    botNow() { if (visible()) loadBot(); },
+    botState(on) { const b = $('#mktBot'); if (b) { b.classList.toggle('on', !!on); b.title = on ? tr('The bot is trading: click to see what it does') : tr('A bot that buys and sells on the paper account by itself, from the forecasts, until you turn it off'); } },                                  // the news feed follows Market Watch
   };
 }
 root.Markets = {mount};

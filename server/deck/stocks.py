@@ -7,6 +7,8 @@ import time
 
 import requests
 
+from .symbols import GROUPS, KINDS
+
 CHART_URL = "https://query1.finance.yahoo.com/v8/finance/chart/{symbol}"
 RANGES = {          # range -> (Yahoo interval, label)
     "1d": ("5m", "1 day"),
@@ -85,32 +87,12 @@ def board_summary(symbols: list[str], rng: str) -> dict:
     return {"range": RANGES.get(rng, RANGES["1d"])[1], "stocks": items, "t": int(time.time())}
 
 
-# ---- The list of stocks to pick from (any other Yahoo symbol can be found with search()) ----
-CATALOG = [
-    ("US tech", [("AAPL", "Apple"), ("MSFT", "Microsoft"), ("NVDA", "NVIDIA"), ("GOOGL", "Alphabet (Google)"),
-                 ("AMZN", "Amazon"), ("META", "Meta Platforms"), ("TSLA", "Tesla"), ("NFLX", "Netflix"),
-                 ("AMD", "AMD"), ("INTC", "Intel"), ("AVGO", "Broadcom"), ("ORCL", "Oracle"), ("CRM", "Salesforce"),
-                 ("ADBE", "Adobe"), ("IBM", "IBM"), ("PLTR", "Palantir"), ("UBER", "Uber"), ("SHOP", "Shopify")]),
-    ("US others", [("BRK-B", "Berkshire Hathaway"), ("JPM", "JPMorgan Chase"), ("V", "Visa"), ("MA", "Mastercard"),
-                   ("KO", "Coca-Cola"), ("PEP", "PepsiCo"), ("MCD", "McDonald's"), ("DIS", "Disney"),
-                   ("NKE", "Nike"), ("WMT", "Walmart"), ("JNJ", "Johnson & Johnson"), ("XOM", "Exxon Mobil"),
-                   ("BA", "Boeing")]),
-    ("Brazil (B3)", [("PETR4.SA", "Petrobras PN"), ("VALE3.SA", "Vale"), ("ITUB4.SA", "Itaú Unibanco PN"),
-                     ("BBDC4.SA", "Bradesco PN"), ("BBAS3.SA", "Banco do Brasil"), ("ABEV3.SA", "Ambev"),
-                     ("WEGE3.SA", "WEG"), ("B3SA3.SA", "B3"), ("MGLU3.SA", "Magazine Luiza"),
-                     ("ELET3.SA", "Eletrobras"), ("SUZB3.SA", "Suzano"), ("RENT3.SA", "Localiza"),
-                     ("BPAC11.SA", "BTG Pactual"), ("EMBR3.SA", "Embraer")]),
-    ("Europe & Asia", [("ASML", "ASML"), ("SAP", "SAP"), ("NVO", "Novo Nordisk"), ("TSM", "TSMC"),
-                       ("BABA", "Alibaba"), ("TM", "Toyota"), ("SONY", "Sony")]),
-    ("Indexes & ETFs", [("^GSPC", "S&P 500"), ("^IXIC", "Nasdaq Composite"), ("^DJI", "Dow Jones"),
-                        ("^BVSP", "Ibovespa"), ("^STOXX50E", "Euro Stoxx 50"), ("SPY", "SPDR S&P 500 ETF"),
-                        ("QQQ", "Invesco QQQ (Nasdaq 100)"), ("BOVA11.SA", "iShares Ibovespa ETF")]),
-    ("Crypto", [("BTC-USD", "Bitcoin (USD)"), ("ETH-USD", "Ethereum (USD)"), ("SOL-USD", "Solana (USD)"),
-                ("BTC-BRL", "Bitcoin (BRL)")]),
-    ("Currencies & commodities", [("USDBRL=X", "Dollar / Real"), ("EURBRL=X", "Euro / Real"),
-                                  ("EURUSD=X", "Euro / Dollar"), ("GC=F", "Gold"), ("CL=F", "Crude oil (WTI)")]),
-]
-CATALOG_NAMES = {s: n for _, items in CATALOG for s, n in items}
+# ---- The list of symbols to pick from (deck/symbols.py; any other Yahoo symbol can be found with search()) ----
+CATALOG = [(group, items) for _, group, items in GROUPS]
+CATALOG_NAMES = {}
+for _, items in CATALOG:
+    for s, n in items:
+        CATALOG_NAMES.setdefault(s, n)
 SEARCH_URL = "https://query1.finance.yahoo.com/v1/finance/search"
 
 

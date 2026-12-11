@@ -475,6 +475,13 @@ class StockPickerTests(TestCase):
         symbols = [i["symbol"] for g in groups for i in g["items"]]
         self.assertIn("AAPL", symbols)
         self.assertIn("PETR4.SA", symbols)
+        kinds = {g["kind"] for g in groups}
+        self.assertEqual(kinds, {"stock", "fund", "fx", "crypto"})
+        crypto = {g["group"]: [i["symbol"] for i in g["items"]] for g in groups if g["kind"] == "crypto"}
+        self.assertIn("ETH-USD", crypto["Layer 1 networks (their own coin)"])
+        self.assertIn("LINK-USD", crypto["Ethereum tokens (ERC-20)"])
+        self.assertTrue(any(s.startswith("JUP") for s in crypto["Solana tokens (SPL)"]))
+        self.assertGreater(len(symbols), 500)
         fake = mock.Mock()
         fake.json.return_value = {"quotes": [{"symbol": "NU", "longname": "Nu Holdings", "exchDisp": "NYSE",
                                               "typeDisp": "Equity", "isYahooFinance": True}]}
@@ -1475,3 +1482,21 @@ class MatrixAndRestartTests(TestCase):
             with self.assertRaises(BoardError) as e:
                 BoardClient(dev).info()
         self.assertNotIn("restarted", str(e.exception))
+
+
+class SymbolCatalogTests(TestCase):
+    def test_groups_are_clean(self):
+        from deck import stocks, symbols
+        kinds = {k for k, _ in symbols.KINDS}
+        names = [g for _, g, _ in symbols.GROUPS]
+        self.assertEqual(len(names), len(set(names)))                  # one entry per group
+        for kind, group, items in symbols.GROUPS:
+            self.assertIn(kind, kinds)
+            self.assertTrue(items, group)
+            syms = [s for s, _ in items]
+            self.assertEqual(len(syms), len(set(syms)), group)            # no symbol twice in a group
+            for s, n in items:
+                self.assertEqual(s, s.strip().upper(), s)                 # as markets.py looks them up
+                self.assertTrue(n.strip(), s)
+        self.assertEqual(stocks.CATALOG_NAMES["BTC-USD"], "Bitcoin")
+        self.assertEqual(len(stocks.CATALOG), len(symbols.GROUPS))

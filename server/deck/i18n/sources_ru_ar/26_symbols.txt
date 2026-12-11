@@ -1,0 +1,46 @@
+All symbols || Все символы || كل الرموز
+All symbols: stocks, ETFs, currencies and crypto by network || Все символы: акции, ETF, валюты и крипто по сетям || كل الرموز: الأسهم وصناديق ETF والعملات والعملات المشفرة حسب الشبكة
+ETFs & indexes || ETF и индексы || صناديق ETF والمؤشرات
+Currencies & commodities || Валюты и сырьё || العملات والسلع
+Filter by symbol or name || Фильтр по символу или названию || التصفية بالرمز أو الاسم
+Click a symbol to chart it; the + adds it to Market Watch ({1} at most). For anything else on Yahoo Finance, use the search box. || Нажмите на символ, чтобы открыть график; + добавляет его в Обзор рынка (не более {1}). Всё остальное на Yahoo Finance — через поиск. || انقر على رمز لعرض رسمه البياني؛ و+ تضيفه إلى مراقبة السوق ({1} كحد أقصى). لأي رمز آخر على Yahoo Finance استخدم مربع البحث.
+Market Watch is full ({1} symbols): remove one first || Обзор рынка заполнен ({1} символов): сначала удалите один || مراقبة السوق ممتلئة ({1} رمزًا): احذف واحدًا أولًا
+Add to Market Watch || Добавить в Обзор рынка || أضف إلى مراقبة السوق
+In Market Watch: click to remove || В Обзоре рынка: нажмите, чтобы удалить || في مراقبة السوق: انقر للحذف
+Nothing found. Try the search box: it finds anything on Yahoo Finance. || Ничего не найдено. Попробуйте поиск: он находит всё на Yahoo Finance. || لم يُعثر على شيء. جرّب مربع البحث: يجد أي شيء على Yahoo Finance.
+US: technology || США: технологии || الولايات المتحدة: التكنولوجيا
+US: semiconductors || США: полупроводники || الولايات المتحدة: أشباه الموصلات
+US: finance || США: финансы || الولايات المتحدة: المال
+US: health || США: здравоохранение || الولايات المتحدة: الصحة
+US: consumer || США: потребительский сектор || الولايات المتحدة: الاستهلاك
+US: energy & industry || США: энергетика и промышленность || الولايات المتحدة: الطاقة والصناعة
+US: communication & real estate || США: связь и недвижимость || الولايات المتحدة: الاتصالات والعقارات
+Canada (TSX) || Канада (TSX) || كندا (TSX)
+UK (LSE) || Великобритания (LSE) || المملكة المتحدة (LSE)
+Germany (XETRA) || Германия (XETRA) || ألمانيا (XETRA)
+France (Euronext Paris) || Франция (Euronext Париж) || فرنسا (يورونكست باريس)
+Netherlands, Switzerland & Nordics || Нидерланды, Швейцария и Скандинавия || هولندا وسويسرا ودول الشمال
+Italy & Spain || Италия и Испания || إيطاليا وإسبانيا
+Japan (Tokyo) || Япония (Токио) || اليابان (طوكيو)
+China & Hong Kong || Китай и Гонконг || الصين وهونغ كونغ
+Taiwan, Korea & India || Тайвань, Корея и Индия || تايوان وكوريا والهند
+Australia & Latin America || Австралия и Латинская Америка || أستراليا وأمريكا اللاتينية
+Indexes: Americas || Индексы: Америка || المؤشرات: الأمريكتان
+Indexes: Europe, Asia & Oceania || Индексы: Европа, Азия и Океания || المؤشرات: أوروبا وآسيا وأوقيانوسيا
+ETFs: broad market || ETF: широкий рынок || صناديق ETF: السوق الواسعة
+ETFs: sectors & themes || ETF: секторы и темы || صناديق ETF: القطاعات والمواضيع
+ETFs: bonds, gold & crypto || ETF: облигации, золото и крипто || صناديق ETF: السندات والذهب والعملات المشفرة
+Currencies: majors || Валюты: основные || العملات: الرئيسية
+Currencies: crosses & emerging || Валюты: кроссы и развивающиеся || العملات: التقاطعية والناشئة
+Commodities: metals & energy || Сырьё: металлы и энергия || السلع: المعادن والطاقة
+Commodities: farm || Сырьё: сельхозтовары || السلع: الزراعية
+Layer 1 networks (their own coin) || Сети первого уровня (своя монета) || شبكات الطبقة الأولى (عملتها الخاصة)
+Ethereum tokens (ERC-20) || Токены Ethereum (ERC-20) || رموز إيثريوم (ERC-20)
+Ethereum layer 2 networks || Сети второго уровня Ethereum || شبكات الطبقة الثانية لإيثريوم
+Solana tokens (SPL) || Токены Solana (SPL) || رموز سولانا (SPL)
+BNB Chain tokens (BEP-20) || Токены BNB Chain (BEP-20) || رموز BNB Chain (BEP-20)
+Cosmos & Polkadot ecosystems || Экосистемы Cosmos и Polkadot || منظومتا Cosmos وPolkadot
+Avalanche, TRON & TON tokens || Токены Avalanche, TRON и TON || رموز Avalanche وTRON وTON
+Stablecoins || Стейблкоины || العملات المستقرة
+Meme coins || Мем-коины || عملات الميم
+In other currencies || В других валютах || بعملات أخرى

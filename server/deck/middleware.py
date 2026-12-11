@@ -70,3 +70,18 @@ class LoginRequiredMiddleware:
             nxt = request.get_full_path()
             return redirect("/login/" + (f"?next={quote(nxt)}" if nxt not in ("/", "") else ""))
         return self.get_response(request)
+
+
+class TradingBotMiddleware:
+    """Starts the Markets bot's thread (deck/bot.py) with the manager's first request, so a bot left on
+    keeps trading after a restart even before the panel is opened (the deck asks every few seconds)."""
+    def __init__(self, get_response):
+        self.get_response = get_response
+        self.started = False
+
+    def __call__(self, request):
+        if not self.started:
+            self.started = True
+            from .bot import ensure_running
+            ensure_running()
+        return self.get_response(request)

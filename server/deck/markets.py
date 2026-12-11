@@ -31,7 +31,7 @@ TIMEFRAMES = {
 HISTORY_CACHE_S = 30
 LIVE_CACHE_S = 2
 LIVE_BARS = 5                 # bars a live update sends (the last one is still forming)
-MAX_WATCH = 20
+MAX_WATCH = 40
 _cache = {}                   # (symbol, interval, range) -> (time, data)
 _cache_lock = threading.Lock()
 

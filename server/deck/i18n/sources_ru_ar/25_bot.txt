@@ -1,0 +1,146 @@
+Bot || Бот || الروبوت
+Bot trading || Бот торгует || الروبوت يتداول
+Wait || Ждать || انتظار
+Turned on || Включён || تم التشغيل
+Turned off || Выключен || تم الإيقاف
+Skipped || Пропущено || تم التخطي
+None || Нет || لا شيء
+Some || Есть || بعض
+Sideways || Боковой || عرضي
+Any forecast || Любой прогноз || أي توقع
+Weak skill or better || Слабое умение или лучше || مهارة ضعيفة أو أفضل
+Chance of a rise || Шанс роста || فرصة الصعود
+Skill || Умение || المهارة
+Trend || Тренд || الاتجاه
+Decision || Решение || القرار
+Why || Почему || السبب
+Side || Сторона || الجهة
+When || Когда || الوقت
+Details || Подробности || التفاصيل
+Won {1} || Выиграно {1} || رابحة {1}
+Settings || Настройки || الإعدادات
+Log || Журнал || السجل
+Turn on || Включить || تشغيل
+Turn off || Выключить || إيقاف
+Close them || Закрыть их || إغلاقها
+Settings saved || Настройки сохранены || تم حفظ الإعدادات
+The bot is on || Бот включён || الروبوت يعمل
+The bot is trading || Бот торгует || الروبوت يتداول
+The bot is off || Бот выключен || الروبوت متوقف
+On since {1} || Включён с {1} || يعمل منذ {1}
+Next round: {1} || Следующий раунд: {1} || الجولة التالية: {1}
+Last round: {1} || Последний раунд: {1} || الجولة الأخيرة: {1}
+Turn it on to let it buy and sell by itself. || Включите его, чтобы он сам покупал и продавал. || شغّله ليشتري ويبيع بنفسه.
+Turn off and close its trades || Выключить и закрыть его сделки || إيقاف وإغلاق صفقاته
+The last round failed: || Последний раунд не удался: || فشلت الجولة الأخيرة:
+Bot result || Результат бота || نتيجة الروبوت
+Account since it was turned on || Счёт с момента включения || الحساب منذ تشغيله
+What it thinks now || Что он думает сейчас || ما يراه الآن
+Its open trades || Его открытые сделки || صفقاته المفتوحة
+You can change them while it runs. || Их можно менять, пока он работает. || يمكنك تغييرها أثناء عمله.
+Choose the symbols the bot may trade || Выберите символы, которыми может торговать бот || اختر الرموز التي يمكن للروبوت تداولها
+Choose the symbols the bot may trade, in the settings below. || Выберите символы, которыми может торговать бот, в настройках ниже. || اختر الرموز التي يمكن للروبوت تداولها، في الإعدادات أدناه.
+Waiting for the first round || Ожидание первого раунда || في انتظار الجولة الأولى
+The forecast's chance that the price is higher at the end of the horizon || Шанс по прогнозу, что в конце горизонта цена будет выше || فرصة أن يكون السعر أعلى في نهاية المدى حسب التوقع
+How well the model did in its walk-forward test || Как модель справилась в скользящем тесте || أداء النموذج في اختبار السير إلى الأمام
+The price and SMA 20 against SMA 50, daily || Цена и SMA 20 относительно SMA 50, дневной график || السعر و SMA 20 مقابل SMA 50، يوميًا
+Chance of a rise: {1}% || Шанс роста: {1}% || فرصة الصعود: {1}%
+Equity: {1} USD || Средства: {1} USD || حقوق الملكية: {1} USD
+Symbols it may trade || Символы для торговли || الرموز التي يمكنه تداولها
+({1} at most, from Market Watch) || (не более {1}, из Market Watch) || ({1} كحد أقصى، من Market Watch)
+Add symbols to Market Watch first. || Сначала добавьте символы в Market Watch. || أضف رموزًا إلى Market Watch أولًا.
+Forecast horizon || Горизонт прогноза || مدى التوقع
+Which forecast it follows; a trade is closed once this time has passed. || Какому прогнозу он следует; сделка закрывается, когда это время прошло. || أي توقع يتبعه؛ تُغلق الصفقة بعد مرور هذه المدة.
+Chance needed (%) || Нужный шанс (%) || الفرصة المطلوبة (%)
+Buy when the chance of a rise is at least this; sell short when the chance of a fall is. || Покупать, когда шанс роста не меньше этого; продавать в шорт, когда таков шанс падения. || الشراء عندما تكون فرصة الصعود بهذا القدر على الأقل؛ البيع على المكشوف عندما تكون فرصة الهبوط كذلك.
+Forecast skill needed || Нужное умение прогноза || مهارة التوقع المطلوبة
+A forecast with no skill gives history's own rate of rises. || Прогноз без умения даёт просто историческую долю роста. || التوقع بلا مهارة يعطي معدل الصعود التاريخي فقط.
+Risk per trade (% of equity) || Риск на сделку (% средств) || المخاطرة لكل صفقة (% من حقوق الملكية)
+What a trade loses if its stop loss is hit. || Сколько теряет сделка, если сработает стоп-лосс. || ما تخسره الصفقة إذا لُمس وقف الخسارة.
+Most in one symbol (% of equity) || Максимум в одном символе (% средств) || الحد الأقصى في رمز واحد (% من حقوق الملكية)
+A cap on the size of each trade. || Предел размера каждой сделки. || حد لحجم كل صفقة.
+Open positions at most || Открытых позиций не более || أقصى عدد للمراكز المفتوحة
+The strongest signals go first. || Сильнейшие сигналы идут первыми. || الإشارات الأقوى أولًا.
+Loss limit (% of equity) || Лимит убытка (% средств) || حد الخسارة (% من حقوق الملكية)
+It turns itself off and closes its trades after losing this much since it was turned on. || Он выключается и закрывает сделки, потеряв столько с момента включения. || يتوقف ويغلق صفقاته بعد خسارة هذا القدر منذ تشغيله.
+Sell short when a fall is likely || Продавать в шорт, когда вероятно падение || البيع على المكشوف عندما يُرجَّح الهبوط
+Save settings || Сохранить настройки || حفظ الإعدادات
+How it decides || Как он решает || كيف يقرر
+Each trade gets a stop loss 2 ATR away and a take profit 3 ATR away. Its size risks the share of the equity you set. || У каждой сделки стоп-лосс на расстоянии 2 ATR и тейк-профит на 3 ATR. Её размер рискует заданной вами долей средств. || لكل صفقة وقف خسارة على بُعد 2 ATR وجني أرباح على بُعد 3 ATR. يخاطر حجمها بالحصة التي حددتها من حقوق الملكية.
+No new trades while a market is closed. Symbols you trade yourself are left alone. || Новых сделок нет, пока рынок закрыт. Символы, которыми вы торгуете сами, он не трогает. || لا صفقات جديدة أثناء إغلاق السوق. الرموز التي تتداولها بنفسك لا يقترب منها.
+The forecasts are right only a little more often than a coin, and sometimes not even that: the skill column says how they did in their test. It is paper money: nothing is really bought or sold. || Прогнозы верны лишь немного чаще монетки, а иногда и этого нет: столбец «Умение» показывает, как они прошли тест. Это бумажные деньги: на самом деле ничего не покупается и не продаётся. || التوقعات تصيب أكثر بقليل فقط من رمي عملة، وأحيانًا ولا حتى ذلك: عمود المهارة يبيّن أداءها في الاختبار. إنها أموال افتراضية: لا شيء يُشترى أو يُباع فعلًا.
+Turn the bot on? || Включить бота? || تشغيل الروبوت؟
+It is paper money: nothing is really bought or sold. || Это бумажные деньги: на самом деле ничего не покупается и не продаётся. || إنها أموال افتراضية: لا شيء يُشترى أو يُباع فعلًا.
+Turn the bot off and close its open trades at the price now? || Выключить бота и закрыть его открытые сделки по текущей цене? || إيقاف الروبوت وإغلاق صفقاته المفتوحة بالسعر الحالي؟
+Turn off and close || Выключить и закрыть || إيقاف وإغلاق
+The bot is off and its trades are closed || Бот выключен, его сделки закрыты || الروبوت متوقف وصفقاته مغلقة
+The bot is off: its trades stay open with their stops || Бот выключен: его сделки остаются открытыми со своими стопами || الروبوت متوقف: صفقاته تبقى مفتوحة مع أوامر الإيقاف
+Turn the Markets bot off? || Выключить бота Markets? || إيقاف روبوت Markets؟
+It stops buying and selling now. Its open trades stay open, with their stop loss and take profit. || Он сразу перестаёт покупать и продавать. Открытые сделки остаются открытыми, со своими стоп-лоссом и тейк-профитом. || يتوقف عن الشراء والبيع الآن. تبقى صفقاته المفتوحة مفتوحة، مع وقف الخسارة وجني الأرباح.
+Also close its {1} open trades at the price now? || Также закрыть его открытые сделки ({1}) по текущей цене? || إغلاق صفقاته المفتوحة ({1}) أيضًا بالسعر الحالي؟
+The Markets bot is trading the paper account by itself: click to turn it off || Бот Markets сам торгует бумажным счётом: нажмите, чтобы выключить || روبوت Markets يتداول في الحساب الافتراضي بنفسه: انقر لإيقافه
+Buys and sells on the paper account by itself, from the forecasts, until you turn it off || Сам покупает и продаёт на бумажном счёте по прогнозам, пока вы его не выключите || يشتري ويبيع في الحساب الافتراضي بنفسه، وفق التوقعات، حتى توقفه
+A bot that buys and sells on the paper account by itself, from the forecasts, until you turn it off || Бот, который сам покупает и продаёт на бумажном счёте по прогнозам, пока вы его не выключите || روبوت يشتري ويبيع في الحساب الافتراضي بنفسه، وفق التوقعات، حتى توقفه
+The bot is trading: click to see what it does || Бот торгует: нажмите, чтобы увидеть, что он делает || الروبوت يتداول: انقر لترى ما يفعله
+The forecast gives a rise a good chance and the trend is up || Прогноз даёт хороший шанс роста, и тренд восходящий || التوقع يعطي الصعود فرصة جيدة والاتجاه صاعد
+The forecast gives a fall a good chance and the trend is down || Прогноз даёт хороший шанс падения, и тренд нисходящий || التوقع يعطي الهبوط فرصة جيدة والاتجاه هابط
+Its reasons still hold || Его причины ещё в силе || أسبابه لا تزال قائمة
+The forecast turned against it || Прогноз развернулся против неё || انقلب التوقع ضدها
+The trend turned against it || Тренд развернулся против неё || انقلب الاتجاه ضدها
+The forecast's horizon has passed || Горизонт прогноза прошёл || انقضى مدى التوقع
+Stop loss reached || Сработал стоп-лосс || تم بلوغ وقف الخسارة
+Take profit reached || Сработал тейк-профит || تم بلوغ جني الأرباح
+Stop out: the margin ran low || Стоп-аут: маржи не хватило || إغلاق قسري: نفد الهامش
+No forecast for this horizon || Нет прогноза для этого горизонта || لا توقع لهذا المدى
+Building the forecast (a minute or two) || Строится прогноз (минута-другая) || جارٍ إعداد التوقع (دقيقة أو اثنتان)
+The forecast failed: open it in Forecast to see why || Прогноз не удался: откройте его в «Прогнозе», чтобы узнать почему || فشل التوقع: افتحه في التوقعات لمعرفة السبب
+No prices right now || Сейчас нет цен || لا أسعار الآن
+The forecast's skill is under the one you chose || Умение прогноза ниже выбранного вами || مهارة التوقع أقل مما اخترته
+A rise is likely, but the trend is not up || Рост вероятен, но тренд не восходящий || الصعود مرجَّح، لكن الاتجاه ليس صاعدًا
+A fall is likely, but the trend is not down || Падение вероятно, но тренд не нисходящий || الهبوط مرجَّح، لكن الاتجاه ليس هابطًا
+Overbought (RSI over 75): waiting for a dip || Перекупленность (RSI выше 75): ждёт отката || تشبّع شرائي (RSI فوق 75): ينتظر تراجعًا
+Oversold (RSI under 25): waiting for a bounce || Перепроданность (RSI ниже 25): ждёт отскока || تشبّع بيعي (RSI تحت 25): ينتظر ارتدادًا
+A fall is likely, but selling short is off || Падение вероятно, но шорт выключен || الهبوط مرجَّح، لكن البيع على المكشوف متوقف
+No clear edge: the chance is close to 50% || Явного преимущества нет: шанс около 50% || لا أفضلية واضحة: الفرصة قريبة من 50%
+You hold it yourself: the bot leaves it alone || Вы держите его сами: бот его не трогает || تملكه بنفسك: الروبوت لا يقترب منه
+The market is closed: waiting for it to open || Рынок закрыт: ждёт открытия || السوق مغلق: في انتظار افتتاحه
+A trade here closed a few hours ago: waiting || Сделка здесь закрылась несколько часов назад: ждёт || أُغلقت صفقة هنا قبل ساعات: في الانتظار
+The most positions allowed are open || Открыто максимальное число позиций || المراكز المفتوحة بلغت الحد الأقصى
+Not enough free money for a trade || Недостаточно свободных денег для сделки || لا يوجد مال حر كافٍ لصفقة
+The order was refused || Ордер отклонён || تم رفض الأمر
+Turned off by you || Выключен вами || أوقفته أنت
+Loss limit reached: turned off and closed its trades || Достигнут лимит убытка: выключен, сделки закрыты || تم بلوغ حد الخسارة: توقف وأغلق صفقاته
+Bot signal || Сигнал бота || إشارة الروبوت
+Bot time out || Срок бота истёк || انتهاء مهلة الروبوت
+Bot stopped || Бот остановлен || الروبوت متوقف
+Loss limit || Лимит убытка || حد الخسارة
+At most {1} symbols || Не более {1} символов || {1} رموز كحد أقصى
+Unknown horizon || Неизвестный горизонт || مدى غير معروف
+Unknown skill || Неизвестное умение || مهارة غير معروفة
+Always in the market: the forecast leans up || Всегда в рынке: прогноз склоняется к росту || دائمًا في السوق: التوقع يميل إلى الصعود
+Always in the market: the forecast leans down || Всегда в рынке: прогноз склоняется к падению || دائمًا في السوق: التوقع يميل إلى الهبوط
+Careful: the daily trend || Осторожно: дневной тренд || حذر: الاتجاه اليومي
+Active: the hourly trend, more trades || Активно: часовой тренд, больше сделок || نشط: الاتجاه بالساعة، صفقات أكثر
+Always in the market || Всегда в рынке || دائمًا في السوق
+Every minute || Каждую минуту || كل دقيقة
+Every 5 minutes || Каждые 5 минут || كل 5 دقائق
+Every 15 minutes || Каждые 15 минут || كل 15 دقيقة
+Pace || Темп || الوتيرة
+Check every || Проверять каждые || الفحص كل
+Careful waits for the forecast and the daily trend to agree. Active reads the hourly chart: closer stops, more and shorter trades. Always in the market follows the forecast alone, with no trend filter: the most trades, on weaker signals. || «Осторожно» ждёт, пока прогноз и дневной тренд совпадут. «Активно» читает часовой график: стопы ближе, сделок больше и они короче. «Всегда в рынке» следует только прогнозу, без фильтра тренда: больше всего сделок, на более слабых сигналах. || «حذر» ينتظر توافق التوقع مع الاتجاه اليومي. «نشط» يقرأ الرسم بالساعة: أوامر إيقاف أقرب وصفقات أكثر وأقصر. «دائمًا في السوق» يتبع التوقع وحده، بلا مرشّح اتجاه: أكثر الصفقات، على إشارات أضعف.
+How often it looks at the prices. The forecasts themselves train again every 6 hours. || Как часто он смотрит на цены. Сами прогнозы переобучаются каждые 6 часов. || كم مرة ينظر إلى الأسعار. التوقعات نفسها يُعاد تدريبها كل 6 ساعات.
+It starts as soon as it is turned on. Then, every round (every minute at first), it reads each symbol's forecast (the chance that the price is higher at the end of the horizon) and the chart of its pace. || Он начинает сразу после включения. Затем в каждом раунде (сначала каждую минуту) читает прогноз каждого символа (шанс, что в конце горизонта цена будет выше) и график своего темпа. || يبدأ فور تشغيله. ثم في كل جولة (كل دقيقة في البداية) يقرأ توقع كل رمز (فرصة أن يكون السعر أعلى في نهاية المدى) والرسم البياني لوتيرته.
+Careful: it buys when the chance of a rise is at least the chance you set, the trend is up (the price and SMA 20 above SMA 50, daily) and the RSI is under 75. It sells short (if allowed) when the chance of a fall is that high and the trend is down. || Осторожно: покупает, когда шанс роста не ниже заданного, тренд восходящий (цена и SMA 20 выше SMA 50, дневной) и RSI ниже 75. Продаёт в шорт (если разрешено), когда шанс падения так же высок, а тренд нисходящий. || حذر: يشتري عندما تكون فرصة الصعود على الأقل بالقدر الذي حددته، والاتجاه صاعد (السعر و SMA 20 فوق SMA 50، يوميًا)، و RSI أقل من 75. يبيع على المكشوف (إن كان مسموحًا) عندما تكون فرصة الهبوط بهذا الارتفاع والاتجاه هابط.
+Active: the same on the hourly chart, with closer stops: more and shorter trades. || Активно: то же на часовом графике, со стопами ближе: больше сделок, и они короче. || نشط: الأمر نفسه على الرسم بالساعة، مع أوامر إيقاف أقرب: صفقات أكثر وأقصر.
+Always in the market: it buys whenever the chance of a rise is over 50%, and sells short (if allowed) when it is under, with no trend filter. || Всегда в рынке: покупает, когда шанс роста выше 50%, и продаёт в шорт (если разрешено), когда ниже, без фильтра тренда. || دائمًا في السوق: يشتري متى تجاوزت فرصة الصعود 50%، ويبيع على المكشوف (إن كان مسموحًا) عندما تقل عنها، بلا مرشّح اتجاه.
+It closes a trade when the forecast or the trend turns against it (always in the market: when the forecast crosses 50%), or when the horizon has passed. || Он закрывает сделку, когда прогноз или тренд разворачиваются против неё («всегда в рынке»: когда прогноз пересекает 50%) или когда горизонт прошёл. || يغلق الصفقة عندما ينقلب التوقع أو الاتجاه ضدها (دائمًا في السوق: عندما يعبر التوقع 50%)، أو عندما ينقضي المدى.
+It starts now and keeps buying and selling on the paper account by itself until you turn it off. It keeps trading while this page is closed, as long as the NDeck Manager runs. || Он начинает сейчас и сам покупает и продаёт на бумажном счёте, пока вы его не выключите. Он продолжает торговать и с закрытой страницей, пока работает NDeck Manager. || يبدأ الآن ويواصل الشراء والبيع في الحساب الافتراضي بنفسه حتى توقفه. يستمر في التداول وهذه الصفحة مغلقة، ما دام NDeck Manager يعمل.
+Starting: the first round… || Запуск: первый раунд… || بدء التشغيل: الجولة الأولى…
+The bot is on: {1} open trades || Бот включён: открытых сделок {1} || الروبوت يعمل: {1} صفقات مفتوحة
+The bot is on: no trade yet, see why in What it thinks now || Бот включён: сделок пока нет, причина — в «Что он думает сейчас» || الروبوت يعمل: لا صفقات بعد، انظر السبب في «ما يراه الآن»
+Its open trades: {1} || Его открытые сделки: {1} || صفقاته المفتوحة: {1}
+Bot result: {1} USD || Результат бота: {1} USD || نتيجة الروبوت: {1} USD
+Open the bot || Открыть бота || فتح الروبوت
+Bot orders || Ордера бота || أوامر الروبوت
+Unknown pace || Неизвестный темп || وتيرة غير معروفة
+A round every 1, 5 or 15 minutes || Раунд каждые 1, 5 или 15 минут || جولة كل 1 أو 5 أو 15 دقيقة

@@ -58,7 +58,8 @@ MIDDLEWARE = [
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'deck.middleware.LoginRequiredMiddleware',
-    'deck.clients.ClientSeenMiddleware',          # which apps use the deck: D / P / B on its screen
+    'deck.clients.ClientSeenMiddleware',
+    'deck.middleware.TradingBotMiddleware',       # starts the Markets bot's thread with the first request          # which apps use the deck: D / P / B on its screen
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
 ]
@@ -158,6 +159,8 @@ DECK_BUTTONS_H = DECK_ROOT / 'src' / 'buttons.h'
 DECK_HTTP_TIMEOUT = 8                           # seconds, requests to the board
 # keep the deck's address (its .local name is slow on Windows, deck/board.py); tests use the name
 DECK_ADDRESS_CACHE = sys.argv[1:2] != ["test"]
+# the Markets bot's background thread (deck/bot.py): not in the tests, which run its rounds themselves
+TRADING_BOT_THREAD = sys.argv[1:2] != ["test"]
 DECK_API_KEY = dotenv.required('DECK_API_KEY')  # .env: the key flashed into the deck, used for new devices
 DECK_HOSTNAME = os.environ.get('DECK_HOSTNAME', 'ndeck')      # .env: the deck's name on the network
 DECK_ENV_FILE = BASE_DIR.parent / '.env'

@@ -649,9 +649,10 @@ def stock_watch(request):
 
 @api_view(["GET"])
 def stock_catalog(request):
-    """The list of stocks to pick from: [{"group", "items": [{"symbol", "name"}]}]"""
-    return Response([{"group": g, "items": [{"symbol": s, "name": n} for s, n in items]}
-                     for g, items in stocks.CATALOG])
+    """The list of symbols to pick from: [{"kind", "group", "items": [{"symbol", "name"}]}]
+    (kind: stock, fund, fx or crypto; crypto is grouped by network)."""
+    return Response([{"kind": k, "group": g, "items": [{"symbol": s, "name": n} for s, n in items]}
+                     for k, g, items in stocks.GROUPS])
 
 
 @api_view(["GET"])

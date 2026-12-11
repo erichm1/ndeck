@@ -39,7 +39,8 @@ class SourceTests(SimpleTestCase):
         from django.contrib.auth import password_validation
         files = list((HERE / "templates").rglob("*.html")) + [HERE / "static" / "deck" / "i18n.js", HERE / "static" / "deck" / "markets.js",
                                                          HERE / "static" / "deck" / "forecast.js",
-                                                         HERE / "static" / "deck" / "wallet.js", HERE / "static" / "deck" / "newsfeed.js"]
+                                                         HERE / "static" / "deck" / "wallet.js", HERE / "static" / "deck" / "newsfeed.js",
+                                                         HERE / "static" / "deck" / "bot.js"]
         files += [f for f in HERE.glob("*.py") if not f.name.startswith("tests")]
         files += list((HERE / "forecast").glob("*.py"))                  # the forecasts' steps, scenarios, features
         files.append(pathlib.Path(password_validation.__file__))          # Django's password messages

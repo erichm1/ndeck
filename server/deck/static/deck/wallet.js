@@ -15,7 +15,7 @@ const ABOUT = {
   index: 'A basket of stocks followed as one number, such as the S&P 500',
 };
 const KIND = {start: 'Starting money', deposit: 'Deposit', reset: 'Reset'};
-const VIA = {panel: 'Panel', deck: 'Deck'};
+const VIA = {panel: 'Panel', deck: 'Deck', bot: 'Bot'};
 const REFRESH_S = 30;
 
 const num = (x, d = 2) => x == null ? '-' : Number(x).toLocaleString(undefined, {minimumFractionDigits: d, maximumFractionDigits: d});
