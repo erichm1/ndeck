@@ -1,7 +1,7 @@
 from django.urls import include, path
 from rest_framework.routers import DefaultRouter
 
-from . import auth_views, icon_helper, remote, user_profile, vault_views, version_report, views, trading_views, forecast_views
+from . import auth_views, icon_helper, remote, user_profile, vault_views, version_report, views, trading_views, forecast_views, prompt_views
 
 router = DefaultRouter()
 router.register("devices", views.DeviceViewSet)
@@ -66,6 +66,11 @@ urlpatterns = [
     path("api/trading/alerts/fire/", trading_views.alert_fire),
     path("api/trading/bot/", trading_views.bot),
     path("api/trading/bot/stop/", trading_views.bot_stop),
+    path("api/prompts/", prompt_views.prompts),
+    path("api/prompts/settings/", prompt_views.prompt_settings),
+    path("api/prompts/<str:what>/", prompt_views.prompt_action),
+    path("api/geo/", prompt_views.geo_state),
+    path("api/geo/map.png", prompt_views.geo_map_png),
     path("api/trading/order/", trading_views.order),
     path("api/trading/close/", trading_views.close),
     path("api/trading/deposit/", trading_views.deposit),
@@ -80,6 +85,12 @@ urlpatterns = [
     path("api/board/markets/", trading_views.board_markets),
     path("api/board/markets/order/", trading_views.board_order),
     path("api/board/markets/close/", trading_views.board_close),
+    path("api/board/prompt/", prompt_views.board_prompt),
+    path("api/board/prompt/listen/", prompt_views.board_listen),
+    path("api/board/prompt/speak/", prompt_views.board_speak),
+    path("api/board/prompt/stop/", prompt_views.board_stop),
+    path("api/board/prompt/audio/", prompt_views.board_audio),
+    path("api/board/geo/map/", prompt_views.board_geo_map),
     path("api/board/lock/", views.board_lock),
     path("api/board/firmware/", views.board_firmware),
     path("api/board/optimize/", views.board_optimize),

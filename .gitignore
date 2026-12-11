@@ -80,3 +80,6 @@ npm-debug.log*
 Thumbs.db
 desktop.ini
 $RECYCLE.BIN/
+# speech to text models (deck/speech.py) and map tiles (deck/geo.py), downloaded by the manager
+server/speech_models/
+server/map_cache/

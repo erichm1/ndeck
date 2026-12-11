@@ -598,6 +598,25 @@
   @media (max-width: 760px) { .nf-item { grid-template-columns: 44px minmax(0, 1fr); } .nf-tags { grid-column: 1 / -1; justify-content: flex-start; max-width: none; } }
   /* ---- Wallet window ---- */
   #wlModal .modal-content { background: var(--bg1); }
+  /* Prompts (static/deck/prompts.js) */
+  .pr-top { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 12px; }
+  .pr-title { font-size: 18px; font-weight: 700; margin: 0; display: flex; gap: 8px; align-items: center; }
+  .pr-ol { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; border: 1px solid var(--line); border-radius: 20px; padding: 2px 10px; }
+  .pr-ol i { width: 8px; height: 8px; border-radius: 50%; background: #8b8b93; } .pr-ol.ok i { background: #26c281; } .pr-ol.bad i { background: #ef5350; }
+  .pr-now .pr-q { font-weight: 600; font-size: 15px; white-space: pre-wrap; margin-bottom: 8px; }
+  .pr-now .pr-a { white-space: pre-wrap; background: var(--bg2); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; min-height: 60px; max-height: 50vh; overflow-y: auto; }
+  .pr-now .pr-meta { font-size: 12px; color: var(--bs-secondary-color); margin-top: 6px; }
+  .pr-now .bad, .pr-h .bad { color: #ef5350; }
+  .pr-caret { display: inline-block; width: 7px; height: 14px; margin-left: 2px; background: currentColor; vertical-align: -2px; animation: prBlink 1s steps(2) infinite; }
+  @keyframes prBlink { 50% { opacity: 0; } }
+  .pr-heard { display: flex; align-items: center; gap: 8px; margin-top: 6px; font-size: 13px; }
+  .pr-lvl { flex: none; width: 60px; height: 6px; border-radius: 3px; background: var(--bg3); overflow: hidden; } .pr-lvl i { display: block; height: 100%; background: #26c281; width: 0; transition: width .15s; }
+  #prMic.on, #prSpeak.on { border-color: #ef5350; color: #ef5350; }
+  .pr-h { border-bottom: 1px solid var(--line); padding: 6px 0; } .pr-h:last-child { border-bottom: 0; }
+  .pr-h summary { display: flex; gap: 8px; align-items: baseline; cursor: pointer; list-style: none; } .pr-h summary::-webkit-details-marker { display: none; }
+  .pr-h-q { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pr-h[open] .pr-h-q { white-space: normal; } .pr-h-a { white-space: pre-wrap; margin: 6px 0 2px 22px; font-size: 13px; }
+  .geo-map { display: block; max-width: 100%; border-radius: 8px; border: 1px solid var(--line); margin-top: 8px; }
   /* the Markets bot (static/deck/bot.js) and its pill in the top bar */
   #botModal .modal-content { background: var(--bg1); }
   .bot { display: flex; flex-direction: column; gap: 12px; }
@@ -1065,6 +1084,7 @@
       <li class="nav-item" role="presentation"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabDevice" type="button" role="tab" title="Device  (Alt+8)" aria-keyshortcuts="Alt+8"><i class="bi bi-cpu"></i><span class="lbl">Device</span></button></li>
       <li class="nav-item" role="presentation"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabLogs" type="button" role="tab" title="Logs  (Alt+9)" aria-keyshortcuts="Alt+9"><i class="bi bi-journal-text"></i><span class="lbl">Logs</span></button></li>
       <li class="nav-group" role="presentation" aria-hidden="true">Tools</li>
+      {% if user.is_staff and on_pc %}<li class="nav-item" role="presentation"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabPrompts" type="button" role="tab" title="Prompts: a small AI on this PC answers what you type or say on the deck (admins)"><i class="bi bi-chat-square-text"></i><span class="lbl">Prompts</span></button></li>{% endif %}
       {% if user.is_staff and on_pc %}<li class="nav-item d-none" role="presentation" id="marketsNav"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabMarkets" type="button" role="tab" title="Markets: charts, live prices, signals and a trading simulator (admins)"><i class="bi bi-graph-up-arrow"></i><span class="lbl">Markets</span></button></li>{% endif %}
       {% if user.is_staff and on_pc %}<li class="nav-item d-none" role="presentation" id="vaultNav"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabVault" type="button" role="tab" title="Vault: passwords, opened with a code from your deck (admins)"><i class="bi bi-shield-lock"></i><span class="lbl">Vault</span></button></li>{% endif %}
       <li class="nav-ink" id="navInk" aria-hidden="true"></li>
@@ -1416,6 +1436,20 @@
     </div>
     <div class="col-12">
       <div class="panel">
+        <div class="panel-h"><i class="bi bi-geo-alt"></i>Position</div>
+        <div class="panel-b">
+          <div class="form-check form-switch mb-2"><input class="form-check-input" type="checkbox" role="switch" name="show_position" id="posIdle">
+            <label class="form-check-label" for="posIdle">Show this PC's latitude and longitude and a minimap on the clock screen
+              <div class="muted">from Windows Location (Wi-Fi based, usually within tens of metres), read every 2 minutes; the map is made of OpenStreetMap tiles, which sees the area asked for, never who asks</div></label></div>
+          <div class="d-flex flex-wrap align-items-center gap-2"><span id="geoNow" class="muted">Loading…</span>
+            <button type="button" class="btn btn-ghost btn-sm" id="geoRead"><i class="bi bi-crosshair me-1"></i>Read it now</button></div>
+          <img id="geoMap" class="geo-map d-none" alt="Map around this PC" width="320" height="200">
+          <div class="muted small mt-1">Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors</div>
+        </div>
+      </div>
+    </div>
+    <div class="col-12">
+      <div class="panel">
         <div class="panel-h"><i class="bi bi-asterisk cl-spark"></i>Claude Code usage</div>
         <div class="panel-b">
           <div class="form-check form-switch mb-2"><input class="form-check-input" type="checkbox" role="switch" name="claude_on_idle" id="claudeIdle">
@@ -1555,6 +1589,9 @@
     </div>
   </div>
 </div>
+
+<!-- ================= PROMPTS (static/deck/prompts.js) ================= -->
+{% if user.is_staff and on_pc %}<div class="tab-pane fade" id="tabPrompts"></div>{% endif %}
 
 <!-- ================= DEVICE ================= -->
 <!-- ================= MARKETS ================= -->
@@ -2379,6 +2416,7 @@ function fillDeviceForms() {
   ['weather_city','idle_minutes','stock_range'].forEach(k => c[k].value = device[k] ?? '');
   c.fahrenheit.checked = device.fahrenheit;
   c.claude_on_idle.checked = !!device.claude_on_idle;
+  c.show_position.checked = device.show_position !== false;
   c.matrix_seconds.value = String(device.matrix_seconds || 0);
   $('#clIdle').checked = !!device.claude_on_idle;
   $('#musicForm').music_on_idle.checked = device.music_on_idle;
@@ -2403,7 +2441,7 @@ $('#clockForm').onsubmit = async e => {
   e.preventDefault(); const f = e.target, btn = f.querySelector('.btn-acc'); btn.disabled = true;
   try { await api(`/api/devices/${device.id}/`, {method:'PATCH', json:{weather_city:f.weather_city.value, idle_minutes:+f.idle_minutes.value || 0,
           fahrenheit:f.fahrenheit.checked, stocks:getStockSlots().join(', '), stock_range:f.stock_range.value,
-          claude_on_idle:f.claude_on_idle.checked, matrix_seconds:+f.matrix_seconds.value}});
+          claude_on_idle:f.claude_on_idle.checked, show_position:f.show_position.checked, matrix_seconds:+f.matrix_seconds.value}});
         toast('Clock screen saved - press "Sync to deck" to send it'); markDirty(); await loadDevices(device.id); }
   catch (err) { toast(err.message, true); }
   btn.disabled = false;
@@ -2863,6 +2901,7 @@ const ACTION_UI = {
   player: ['bi-music-player', 'Audio player', "What's playing on the PC"],
   claude: ['bi-asterisk', 'Claude Code', 'Usage view on the deck'],
   markets: ['bi-graph-up-arrow', 'Markets', 'Stock chart on the deck'],
+  prompt: ['bi-chat-square-text', 'Prompt', 'Ask the AI on this PC'],
   pc:    ['bi-usb-symbol', 'PC companion', 'USB serial script only'],
   none:  ['bi-slash-circle', 'Label only', 'Does nothing'],
 };
@@ -2871,6 +2910,7 @@ const ACTION_INFO = {
   player: 'Opens the audio player on the deck: cover, song, artist and album of what plays on the PC (Spotify, Deezer, Apple Music, a browser…), with play / pause, next, previous and volume. Tap "< Deck" to come back.',
   claude: 'Opens the Claude Code view on the deck: tokens today, this week and this month with the change, gauges counting down to the 5-hour, daily and weekly resets, your plan and the model in use. Tap "< NDeck" to come back.',
   markets: 'Opens the Markets view on the deck: one of the three stocks of the clock screen as live candles, with the M1 to MN ranges. In Trade mode it also shows your position with Buy and Sell; in Watch mode only the chart. Tap "<" to come back. Only an admin can trade.',
+  prompt: 'Opens a keyboard on the deck to write a prompt for the small AI model on this PC (Ollama). The mic key listens on the PC microphone; SEND asks, and the answer appears on the deck, with a key to read it aloud on the PC or on a speaker wired to the deck. Every prompt also shows in the Prompts tab. Tap "<" to come back.',
   pc: 'Only reports the press over USB serial (for the optional PC companion script).',
   none: 'Just a label: nothing happens when it is touched.',
 };
@@ -2897,6 +2937,7 @@ function setAction(a) {
   if (a === 'player' && !f.label.value) { f.label.value = 'Music'; if (!f.icon_name.value) f.icon_name.value = 'queue_music'; }
   if (a === 'claude' && !f.label.value) { f.label.value = 'Claude'; if (!f.icon_name.value) f.icon_name.value = 'auto_awesome'; }
   if (a === 'markets' && !f.label.value) { f.label.value = 'Markets'; if (!f.icon_name.value) f.icon_name.value = 'show_chart'; }
+  if (a === 'prompt' && !f.label.value) { f.label.value = 'Prompt'; if (!f.icon_name.value) f.icon_name.value = 'smart_toy'; }
   iconSuggestSoon();
 }
 function currentButton() { return btnAt(selPos); }
@@ -4789,9 +4830,30 @@ $$('[data-bs-toggle="tab"]').forEach(t => t.addEventListener('shown.bs.tab', e =
   if (id === '#tabDevice') { refreshStatus(true); loadServices(true); }
   if (id === '#tabLogs') loadLogs();
   if (id === '#tabWallpapers') loadWallpapers();
+  if (id === '#tabClock') loadGeo();
   if (id === '#tabMusic') pollNow();
   if (id === '#tabMarkets') openMarkets();
+  if (id === '#tabPrompts') openPrompts(); else if (prompts) prompts.hide();
 }));
+// ---------- Position (deck/geo.py): this PC's latitude and longitude, and the map the deck shows ----------
+async function loadGeo(read) {
+  try {
+    const g = await api('/api/geo/', read ? {method: 'POST'} : {});
+    const img = $('#geoMap');
+    if (g.lat == null) { $('#geoNow').textContent = g.error || 'No position yet'; img.classList.add('d-none'); return; }
+    $('#geoNow').innerHTML = `<b>${g.lat.toFixed(5)}, ${g.lon.toFixed(5)}</b> <span class="muted">± ${g.acc} m · ${g.age < 90 ? 'just now' : Math.round(g.age / 60) + ' min ago'}</span>`;
+    img.src = '/api/geo/map.png?v=' + g.ver; img.classList.remove('d-none');
+  } catch (e) { $('#geoNow').textContent = e.message; }
+}
+$('#geoRead').onclick = () => loadGeo(true);
+// ---------- Prompts (static/deck/prompts.js): the local model answers prompts from the deck or here ----------
+let prompts = null;
+function openPrompts() {
+  if (!window.Prompts) { const s = document.createElement('script'); s.src = '/static/deck/prompts.js'; s.onload = openPrompts; document.head.appendChild(s); return; }
+  if (!$('#tabPrompts')) return;                     // premium: admins, on this PC
+  if (!prompts) prompts = window.Prompts.mount($('#tabPrompts'), {api, esc, toast, ask});
+  prompts.show();
+}
 // ---------- Markets (admins, this PC only): opened like the Vault, with a code from the deck ----------
 // Trading is its own lock (deck/vault.py, purpose "trading"): the charts and Market Watch answer only
 // while it is open, and it closes after a while unused, with Lock, or when the deck goes offline.

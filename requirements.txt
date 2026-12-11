@@ -22,6 +22,14 @@ numpy==2.5.5                  # Markets forecasts: the models and the simulation
 cffi==2.1.1
 pycparser==3.12
 
+# ---- Prompts (deck/speech.py): speech to text on this PC's microphone, offline ----
+vosk==0.3.45
+sounddevice==0.5.6
+srt==3.5.3
+tqdm==4.70.1
+websockets==17.4
+colorama==0.4.6
+
 # ---- What plays on this PC (Spotify, browsers...): Windows only, skipped elsewhere ----
 winrt-runtime==4.2.1; sys_platform == 'win32'
 winrt-Windows.Foundation==4!10.0.28000.2957; sys_platform == 'win32'
@@ -32,6 +40,8 @@ winrt-Windows.Media.Core==4!10.0.28000.2957; sys_platform == 'win32'
 winrt-Windows.Media.Playback==4!10.0.28000.2957; sys_platform == 'win32'
 winrt-Windows.Storage==4!10.0.28000.2957; sys_platform == 'win32'
 winrt-Windows.Storage.Streams==4!10.0.28000.2957; sys_platform == 'win32'
+winrt-Windows.Media.SpeechSynthesis==4!10.0.28000.2957; sys_platform == 'win32'   # Prompts: the answers read aloud
+winrt-Windows.Devices.Geolocation==4!10.0.28000.2957; sys_platform == 'win32'     # the position on the clock screen
 
 # ---- Version & UI report (tools/version_report): screenshots and the PDF, through your Chrome or Edge ----
 playwright==1.65.3

@@ -236,7 +236,8 @@ volatile bool lockBusy = false, lockReady = false;       // a lock check (GET /a
 struct LockInfo { bool l = true; char u[17] = ""; char c[8] = ""; char cu[17] = ""; uint16_t ct = 0; char a = 0;
                   bool v = false; char vc[8] = ""; uint16_t vt = 0;      // v: a Vault is open; vc: its 2FA code to show
                   uint16_t vk = 0; char vu[17] = ""; uint32_t vn = 0;
-                  bool m = false; bool vp = false; };   // vp: the code/keypad is for Trading, not the Vault                    // m: music is playing on the PC (purple note)  // vk: open the keypad (s left); vu: who asked;
+                  bool m = false; bool vp = false;
+                  float la = 0, lo = 0; uint32_t g = 0; };   // g: this PC's position (its map's version), la / lo   // vp: the code/keypad is for Trading, not the Vault                    // m: music is playing on the PC (purple note)  // vk: open the keypad (s left); vu: who asked;
                                                                           // vn: the request's number
 bool vaultOn = false;                                     // the manager's Vault is open: green locker (bar, clock)
 bool musicOn = false;                                     // a player on the PC is playing: purple note (bar)
@@ -271,6 +272,8 @@ uint8_t matrixSlots = 2;     // ... for this many card turns of 10 s (the manage
 bool   matrixShowing = false;  // ...and it is on screen now
 bool   playerMode = false;   // the full-screen audio player is showing
 bool   claudeMode = false;
+extern bool prMode;                                     // the Prompt view (keyboard, the local AI's answer)
+extern bool posShow;                                    // the clock screen shows this PC's position and a minimap
 extern bool mktMode;                                   // the Markets view (a stock and paper trades)   // the full-screen Claude Code usage view is showing
 uint8_t autoPlayerMin = 4;   // music playing and no touch for N minutes: show the player (0 = never)
 bool   playerAuto = false;   // the player was opened by that timer (it closes when the music stops)
@@ -279,7 +282,7 @@ bool netMode = false;         // Network screen (Settings > WiFi / Bluetooth row
 bool aboutMode = false;       // About NDeck screen (Settings > About)
 bool lockMode = false;        // the lock screen shows (nobody is logged in to the manager)
 bool flashScreenOn = false;   // "Updating firmware" / "Update complete" fills the screen (drawFlashScreen)
-bool deckHidden() { return idleMode || playerMode || netMode || aboutMode || claudeMode || mktMode || lockMode || flashScreenOn || vaultCodeMode || vaultPadMode || pwMode; }   // the deck's top bar is not on screen
+bool deckHidden() { return idleMode || playerMode || netMode || aboutMode || claudeMode || mktMode || prMode || lockMode || flashScreenOn || vaultCodeMode || vaultPadMode || pwMode; }   // the deck's top bar is not on screen
 bool   iconsOnly = false;    // hide the text of every button that has an icon
 uint8_t keyAlpha = 255;      // key faces over the keys wallpaper: 255 solid, less shows the wallpaper through
 enum : uint8_t { TH_CLASSIC, TH_NEON, TH_GLOSSY, TH_LIGHT, TH_EINK, TH_HD, TH_COUNT };
@@ -665,7 +668,7 @@ void readPage(JsonObject p, RtPage& rp) {
       r.mmode = constrain((int)(b["mode"] | 0), 0, 4);
       if (r.macro.empty()) r.type = ACT_NONE;
     }
-    if (r.type > ACT_MARKETS) r.type = ACT_NONE;
+    if (r.type > ACT_PROMPT) r.type = ACT_NONE;
   }
 }
 
@@ -761,6 +764,7 @@ bool parseConfigBody(fs::File& input, String& err) {
     matrixSlots = mx > 0 ? constrain((mx + 5) / 10, 1, 18) : 2;
     claudeDue = true;
     autoPlayerMin = constrain((int)(idle["player"] | 4), 0, 240);
+    posShow = idle["pos"] | true;                        // the position and the minimap on the clock screen
     if (idle["tz"].is<int>()) tzOffset = idle["tz"].as<int>();
     if (idle["lat"].is<float>() && idle["lon"].is<float>()) {
       hasLocation = true;
@@ -1885,7 +1889,7 @@ void drawFlashScreen(const char* title, const String& sub, uint16_t col) {
 
 // "Updating firmware" with the sliding amber bar, for ms milliseconds
 void updatingScreen(uint32_t ms) {
-  idleMode = playerMode = inSettings = netMode = aboutMode = claudeMode = mktMode = false;
+  idleMode = playerMode = inSettings = netMode = aboutMode = claudeMode = mktMode = prMode = false;
   dimmed = false;
   setBacklight(255);
   drawFlashScreen("Updating firmware", "Do not unplug NDeck", FLASH_COL);
@@ -2649,12 +2653,15 @@ void enterClaude();
 void drawClaudeView();
 void drawMktView();
 void enterMarkets(int idx);
+void drawPrView();
+void enterPrompt();
 void setMktWatch(bool on);
 void redraw() {
   if (idleMode) drawIdle();
   else if (playerMode) drawPlayer();
   else if (claudeMode) drawClaudeView();
   else if (mktMode) drawMktView();
+  else if (prMode) drawPrView();
   else if (netMode) drawNetScreen();
   else if (aboutMode) drawAbout();
   else if (inSettings) drawSettings();
@@ -2935,6 +2942,7 @@ bool runAction(int pg, int idx, bool holdKeys = true) {
   if (b.type == ACT_PLAYER) { enterPlayer(); return true; }
   if (b.type == ACT_CLAUDE) { enterClaude(); return true; }
   if (b.type == ACT_MARKETS) { enterMarkets(-1); return true; }
+  if (b.type == ACT_PROMPT) { enterPrompt(); return true; }
   if (!ble.isConnected()) {
     setLed(true, false, false);  // red flash = not paired
     delay(80);
@@ -3276,6 +3284,11 @@ String mmss(int32_t s) {
   return b;
 }
 
+// the position on the clock screen (Position, below)
+bool geoHave();
+String geoText();
+void drawMiniMap(int x, int y);
+extern bool geoMapOk;
 // ---------------- Idle screen: clock & weather ----------------
 //  +--------------------------------------+
 //  | 14:35                     Sunday     |   time (NTP) + date
@@ -3368,7 +3381,11 @@ void drawIdleClock() {
     clockText(TXT_DIM);
     tft.drawString(wifiLevel > 0 ? "Getting the time..." : "No WiFi: no clock", SCR_W - 10, 30);
   }
-  if (wCity.length()) {
+  if (geoHave()) {                          // this PC's position (Windows Location) in place of the city
+    tft.setTextFont(2);
+    clockText(wpOn(WP_CLOCK) ? TXT_DIM : 0x6B4D);
+    tft.drawString(geoText(), SCR_W - 10, 62);
+  } else if (wCity.length()) {
     tft.setTextFont(2);
     clockText(wpOn(WP_CLOCK) ? TXT_DIM : 0x6B4D);
     tft.drawString(wCity, SCR_W - 10, 62);
@@ -3383,13 +3400,16 @@ void drawIdleClock() {
   idleShownMinute = ok ? t.tm_hour * 60 + t.tm_min : -2;
 }
 
+static const int MAP_X = SCR_W - 8 - 72, MAP_Y = WX_Y + 4;   // the minimap in the weather card (72 x 64)
+bool mapOnCard() { return geoHave() && geoMapOk; }
 void idleMessage(const char* l1, const char* l2) {
+  int cx = mapOnCard() ? (4 + MAP_X - 4) / 2 : SCR_W / 2;
   tft.setTextDatum(MC_DATUM);
   tft.setTextFont(2);
   tft.setTextColor(TFT_WHITE, CARD_BG, false);
-  tft.drawString(l1, SCR_W / 2, WX_Y + WX_H / 2 - 9);
+  tft.drawString(l1, cx, WX_Y + WX_H / 2 - 9);
   tft.setTextColor(TXT_DIM, CARD_BG, false);
-  tft.drawString(l2, SCR_W / 2, WX_Y + WX_H / 2 + 10);
+  tft.drawString(l2, cx, WX_Y + WX_H / 2 + 10);
 }
 
 // what the weather area currently says (to redraw it when that changes)
@@ -3403,6 +3423,7 @@ void drawIdleWeather() {
   idleShownWeather = weatherViewKey();
   wpRect(WP_CLOCK, 0, WX_Y, SCR_W, FC_Y - WX_Y, TFT_BLACK);
   tft.fillRoundRect(4, WX_Y, SCR_W - 8, WX_H, 10, CARD_BG);
+  if (mapOnCard()) drawMiniMap(MAP_X, MAP_Y);
   if (!hasLocation || !weather.ok) {
     if (!hasLocation)          idleMessage("Set your city in the NDeck Manager", "Clock screen tab, then Sync");
     else if (wifiLevel <= 0)   idleMessage("No WiFi", "The weather needs an internet connection");
@@ -3416,7 +3437,23 @@ void drawIdleWeather() {
   drawIconL(L.big, 12, WX_Y + 8, L.color, CARD_BG);
   int x = drawTemp(deg(weather.temp), 76, WX_Y + 12, 6, TFT_WHITE, CARD_BG, 4);
   tft.setTextFont(4);
-  tft.drawString(wFahrenheit ? "F" : "C", x, WX_Y + 12);
+  x += tft.drawString(wFahrenheit ? "F" : "C", x, WX_Y + 12);
+  if (mapOnCard()) {                        // the details in small text between the temperature and the map
+    int rx = max(x + 8, 150), w = MAP_X - 6 - rx;
+    tft.setTextFont(2);
+    tft.setTextDatum(TL_DATUM);
+    tft.setTextColor(TFT_WHITE, CARD_BG, false);
+    String cond = L.text;
+    while (cond.length() > 3 && tft.textWidth(cond) > w) cond.remove(cond.length() - 1);
+    tft.drawString(cond, rx, WX_Y + 6);
+    tft.setTextFont(1);
+    tft.setTextColor(TXT_DIM, CARD_BG, false);
+    tft.drawString("Feels " + deg(weather.feels) + "\xC2\xB0", rx, WX_Y + 28);
+    tft.drawString("Humidity " + String(weather.hum) + "%", rx, WX_Y + 42);
+    tft.drawString("Wind " + deg(weather.wind) + (wFahrenheit ? " mph" : " km/h"), rx, WX_Y + 56);
+    drawIdleBottom();
+    return;
+  }
 
   const int rx = 200;
   tft.setTextFont(2);
@@ -3920,7 +3957,7 @@ void drawClaudeView() {
 void enterClaude() {
   if (lockMode) return;
   claudeMode = true;
-  playerMode = idleMode = netMode = aboutMode = inSettings = mktMode = false;
+  playerMode = idleMode = netMode = aboutMode = inSettings = mktMode = prMode = false;
   toastUntil = 0;
   dimmed = false;
   setBacklight(fullBacklight());
@@ -3930,7 +3967,7 @@ void enterClaude() {
 }
 
 void exitClaude() {
-  claudeMode = mktMode = false;
+  claudeMode = mktMode = prMode = false;
   lastActivity = millis();
   drawPage();
 }
@@ -4418,7 +4455,7 @@ void mktTick() {
 void enterIdle() {
   if (lockMode) return;
   idleMode = true;
-  claudeMode = mktMode = false;
+  claudeMode = mktMode = prMode = false;
   claudeDue = true;                  // fresh Claude Code numbers for the card
   inSettings = false;
   netMode = aboutMode = false;
@@ -4433,6 +4470,660 @@ void exitIdle() {
   matrixShowing = false;
   lastActivity = millis();
   drawPage();
+}
+
+// ---------------- Prompt view: write a prompt for the local AI on the PC, read (and hear) its answer ----------------
+// Opened by a "Prompt" key. The manager (deck/llm.py) asks a small model in Ollama on the PC:
+//   GET  <pcUrl>/api/board/prompt/          -> {id, st: idle|run|done|error|stop, q, a, e, m,
+//                                               hs: 0 idle 1 listening 2 heard 3 failed 4 getting the model,
+//                                               h: heard text, hv: its version, hm: a message,
+//                                               au: a new answer to play here (its version), ax: stop playing, sp}
+//   POST <pcUrl>/api/board/prompt/?t=<text>  send    POST .../listen/  the PC's microphone (the deck has none)
+//   POST .../speak/  read the answer aloud        POST .../stop/
+//   GET  .../audio/  the answer as 8 kHz 8-bit sound, played on the SPEAK connector (GPIO26, the built-in DAC)
+//  +--------------------------------------+
+//  | <  Prompt                 qwen2.5:1.5b|  header (status: Listening, Thinking...)
+//  | [ the text being written...        ] |  text box (the last two lines)
+//  | q  w  e  r  t  y  u  i  o  p         |  keyboard: letters, ?123, accents
+//  |  a  s  d  f  g  h  j  k  l           |
+//  | ^  z  x  c  v  b  n  m  <x           |
+//  | ?123 ae mic [ space ] .  ,  SEND     |
+//  +--------------------------------------+
+// The answer: the prompt on top, the answer with up / down, then EDIT, NEW, SPEAK, STOP.
+#include <soc/rtc_io_reg.h>
+bool prMode = false;
+uint8_t prView = 0;                                     // 0 the keyboard, 1 the answer
+uint8_t prLayer = 0;                                    // 0 letters, 1 numbers and symbols, 2 accents
+bool prShift = true;                                    // one capital (on at the start of the text)
+String prText;                                          // what is being written
+static const int PR_MAX = 300;                          // bytes of a prompt (the URL carries it)
+static const int PR_HDR = 26, PR_TY = 28, PR_TH = 48, KB_Y = 80, KB_H = 40;
+static const int PRA_Y = 48, PRA_LH = 19, PRA_N = 8, PRA_W = 274, PRB_Y = 204;
+struct PrData {
+  bool ok = false;
+  int32_t id = 0;
+  char st[6] = "idle";
+  String q, a, h, hm, e, m;
+  uint8_t hs = 0;
+  uint32_t hv = 0, au = 0, ax = 0;
+  bool sp = false;
+};
+PrData pr, prNew;
+volatile bool prBusy = false, prReady = false;
+volatile int prHttp = 0;
+String prUrl, prMethod;
+uint8_t prCmd = 0;                                      // waiting to be sent: 1 send, 2 listen, 3 speak, 4 stop
+String prCmdText;
+uint32_t prLast = 0;
+bool prDue = false, prFirst = true, prListening = false;
+uint32_t prHvTaken = 0, prAuSeen = 0, prAxSeen = 0;
+char prNote[64] = "";                                   // a line under the text box (Nothing heard...)
+uint32_t prNoteUntil = 0;
+int8_t prKeyLit = -1, prKeyRow = -1;                    // the key drawn pressed, and when it lets go
+uint32_t prKeyAt = 0;
+uint16_t prLs[160], prLe[160];                          // the answer's lines (byte offsets)
+int prNL = 0, prTopLine = 0;
+bool prFollow = true;                                   // the answer scrolls with what comes in
+volatile bool prAudioOn = false, prAudioStop = false;
+String prAudioUrl;
+
+static const char* const KB[3][3][10] = {
+  {{"q","w","e","r","t","y","u","i","o","p"}, {"a","s","d","f","g","h","j","k","l"}, {"z","x","c","v","b","n","m"}},
+  {{"1","2","3","4","5","6","7","8","9","0"}, {"@","#","$","%","&","-","+","(",")"}, {"\"","'",":",";","!","?","/"}},
+  {{"\xC3\xA1","\xC3\xA0","\xC3\xA2","\xC3\xA3","\xC3\xA9","\xC3\xAA","\xC3\xAD","\xC3\xB3","\xC3\xB4","\xC3\xB5"},
+   {"\xC3\xBA","\xC3\xBC","\xC3\xA7","\xC3\xB1","\xC2\xBF","\xC2\xA1","\xC2\xB0","=","*"}, {"_","<",">","[","]","~","\\"}}};
+static const char* const KB_UP2[2][10] = {           // the accents with Shift
+  {"\xC3\x81","\xC3\x80","\xC3\x82","\xC3\x83","\xC3\x89","\xC3\x8A","\xC3\x8D","\xC3\x93","\xC3\x94","\xC3\x95"},
+  {"\xC3\x9A","\xC3\x9C","\xC3\x87","\xC3\x91","\xC2\xBF","\xC2\xA1","\xC2\xB0","=","*"}};
+static const int KB_N[3] = {10, 9, 7};
+static const int KB4_X[7] = {0, 44, 80, 120, 216, 244, 272}, KB4_W[7] = {44, 36, 40, 96, 28, 28, 48};
+static const uint16_t KEY_COL = 0x3186, KEY_FN = 0x2104, KEY_LIT = 0x6B4D;
+static uint16_t prGreen() { return tft.color565(38, 166, 91); }
+static uint16_t prRed() { return tft.color565(229, 72, 77); }
+static uint16_t prAmber() { return tft.color565(245, 185, 66); }
+
+bool prWorking() { return !strcmp(pr.st, "run") || pr.hs == 1 || pr.hs == 4 || prCmd || prAudioOn; }
+
+// ---- one request at a time: the state now, or a command (the answer is the state too) ----
+void prTask(void*) {
+  WiFiClient c;
+  int code = httpOpen(c, prMethod.c_str(), prUrl, 10000, true);
+  if (code > 0) {
+    JsonDocument doc;
+    if (!deserializeJson(doc, c)) {
+      PrData& d = prNew;
+      d.ok = code == 200;
+      d.e = (const char*)(doc["e"] | "");
+      if (doc["st"].is<const char*>()) {
+        d.id = doc["id"] | 0;
+        strlcpy(d.st, doc["st"] | "idle", sizeof(d.st));
+        d.q = (const char*)(doc["q"] | "");
+        d.a = (const char*)(doc["a"] | "");
+        d.m = (const char*)(doc["m"] | "");
+        d.hs = doc["hs"] | 0;
+        d.h = (const char*)(doc["h"] | "");
+        d.hm = (const char*)(doc["hm"] | "");
+        d.hv = doc["hv"] | 0;
+        d.au = doc["au"] | 0;
+        d.ax = doc["ax"] | 0;
+        d.sp = (doc["sp"] | 0) != 0;
+        d.ok = true;
+      }
+      prReady = true;
+    } else code = -2;
+  }
+  c.stop();
+  prHttp = code;
+  prBusy = false;
+  vTaskDelete(nullptr);
+}
+
+// ---- the answer on the speaker: 8 kHz 8-bit from the manager, on the DAC of GPIO26 (SPEAK) ----
+// A hardware timer writes one sample every 125 us from a ring buffer that the download fills. Only
+// DAC 2 (GPIO26) is used: DAC 1 is GPIO25, the touch controller's clock. (The I2S driver did the same
+// for 16 KB more flash.)
+static const int PR_RATE = 8000, RB_N = 4096;              // half a second of sound in RAM
+static uint8_t* volatile prRb = nullptr;                   // only while it plays (RAM is short)
+static volatile uint16_t prRbHead = 0, prRbTail = 0;
+hw_timer_t* prTimer = nullptr;
+void IRAM_ATTR prOnTimer() {
+  if (!prRb || prRbTail == prRbHead) return;
+  uint8_t v = prRb[prRbTail];
+  prRbTail = (prRbTail + 1) & (RB_N - 1);
+  SET_PERI_REG_BITS(RTC_IO_PAD_DAC2_REG, RTC_IO_PDAC2_DAC, v, RTC_IO_PDAC2_DAC_S);
+}
+void prAudioTask(void*) {
+  WiFiClient c;
+  int code = httpOpen(c, "GET", prAudioUrl, 8000, true);
+  uint8_t* rb = code == 200 ? (uint8_t*)malloc(RB_N) : nullptr;
+  if (rb) {
+    prRbHead = prRbTail = 0;
+    prRb = rb;
+    dacWrite(26, 128);                                    // DAC 2 on, at the middle
+    prTimer = timerBegin(1, 80, true);                    // 1 MHz
+    timerAttachInterrupt(prTimer, &prOnTimer, true);
+    timerAlarmWrite(prTimer, 1000000 / PR_RATE, true);
+    timerAlarmEnable(prTimer);
+    uint8_t in[256];
+    uint32_t quietSince = millis();
+    while (!prAudioStop && (c.connected() || c.available())) {
+      int room = (prRbTail - prRbHead - 1) & (RB_N - 1);
+      if (room < (int)sizeof(in)) { delay(10); continue; }
+      int n = c.available() ? c.read(in, sizeof(in)) : 0;
+      if (n <= 0) {
+        if (millis() - quietSince > 3000) break;          // the manager stopped sending
+        delay(2);
+        continue;
+      }
+      quietSince = millis();
+      for (int i = 0; i < n; i++) { prRb[prRbHead] = in[i]; prRbHead = (prRbHead + 1) & (RB_N - 1); }
+    }
+    while (!prAudioStop && prRbTail != prRbHead) delay(10);   // let the last half second play
+    timerAlarmDisable(prTimer);
+    timerDetachInterrupt(prTimer);
+    timerEnd(prTimer);
+    prTimer = nullptr;
+    dacDisable(26);
+    prRb = nullptr;
+    free(rb);
+  }
+  c.stop();
+  Serial.printf("prompt: audio http %d\n", code);
+  prAudioOn = false;
+  vTaskDelete(nullptr);
+}
+
+void prPlay() {
+  if (prAudioOn || !pcUrl.length()) return;
+  prAudioUrl = pcUrl + "/api/board/prompt/audio/";
+  prAudioStop = false;
+  prAudioOn = true;
+  if (xTaskCreate(prAudioTask, "praudio", 4096, nullptr, 2, nullptr) != pdPASS) prAudioOn = false;
+}
+
+// ---- text helpers (UTF-8) ----
+void utf8Pop(String& s) {                               // remove the last character
+  int n = s.length();
+  while (n > 0 && ((uint8_t)s[n - 1] & 0xC0) == 0x80) n--;
+  s.remove(n > 0 ? n - 1 : 0);
+}
+String fitTail(const String& s, int w) {                // the end of s that fits in w pixels
+  if (tft.textWidth(s) <= w) return s;
+  int i = 0;
+  while (i < (int)s.length()) {
+    i++;
+    while (i < (int)s.length() && ((uint8_t)s[i] & 0xC0) == 0x80) i++;
+    String t = "..." + s.substring(i);
+    if (tft.textWidth(t) <= w) return t;
+  }
+  return "";
+}
+String fitHead(const String& s, int w) {                // the start of s that fits in w pixels
+  if (tft.textWidth(s) <= w) return s;
+  String t = s;
+  while (t.length() && tft.textWidth(t + "...") > w) utf8Pop(t);
+  return t + "...";
+}
+// the lines of s at most w pixels wide (font loaded): byte offsets into s; returns how many
+int wrapLines(const String& s, int w, uint16_t* ls, uint16_t* le, int maxN) {
+  int n = 0, len = s.length(), i = 0;
+  while (i < len && n < maxN) {
+    int start = i, lastSpace = -1, j = i;
+    while (j < len && s[j] != '\n') {
+      int k = j + 1;
+      while (k < len && ((uint8_t)s[k] & 0xC0) == 0x80) k++;
+      if (tft.textWidth(s.substring(start, k)) > w) break;
+      if (s[j] == ' ') lastSpace = j;
+      j = k;
+    }
+    int end = j;
+    if (j < len && s[j] != '\n' && lastSpace > start) end = lastSpace;
+    if (end == start && j < len && s[j] != '\n') end = j > start ? j : j + 1;   // one long word
+    ls[n] = start; le[n] = end; n++;
+    i = end;
+    if (i < len && (s[i] == ' ' || s[i] == '\n')) i++;
+  }
+  return n;
+}
+
+// ---- drawing ----
+void drawPrHeader() {
+  tft.fillRect(0, 0, SCR_W, PR_HDR, BAR_BG);
+  int cx = 12, cy = PR_HDR / 2;
+  for (int d = 0; d < 2; d++) {
+    tft.drawLine(cx + 5 + d, cy - 6, cx - 1 + d, cy, TFT_WHITE);
+    tft.drawLine(cx - 1 + d, cy, cx + 5 + d, cy + 6, TFT_WHITE);
+  }
+  tft.setTextFont(2);
+  tft.setTextDatum(ML_DATUM);
+  tft.setTextColor(TFT_WHITE, BAR_BG, false);
+  tft.drawString("Prompt", 28, cy);
+  const char* what = nullptr;
+  uint16_t col = TXT_DIM;
+  if (pr.hs == 1) { what = "Listening..."; col = prRed(); }
+  else if (pr.hs == 4) { what = "Getting the speech model..."; col = prAmber(); }
+  else if (prCmd == 1 || !strcmp(pr.st, "run")) { what = "Thinking..."; col = prAmber(); }
+  else if (prAudioOn || pr.sp) { what = "Speaking..."; col = prGreen(); }
+  else if (prHttp < 0 && !prFirst) { what = "Manager not reachable"; col = prRed(); }
+  tft.setTextDatum(MR_DATUM);
+  if (what) { tft.setTextColor(col, BAR_BG, false); tft.drawString(what, SCR_W - 8, cy); }
+  else if (pr.m.length()) { tft.setTextFont(1); tft.setTextColor(TXT_DIM, BAR_BG, false); tft.drawString(pr.m, SCR_W - 8, cy); }
+}
+
+void drawPrText() {
+  tft.fillRect(0, PR_TY - 2, SCR_W, PR_TH + 4, TFT_BLACK);
+  tft.fillRoundRect(4, PR_TY, SCR_W - 8, PR_TH, 8, CARD_BG);
+  tft.setTextFont(2);
+  tft.setTextDatum(TL_DATUM);
+  const int x = 12, w = SCR_W - 26;
+  String heard = (pr.hs == 1 || pr.hs == 4) ? pr.h : String();
+  if (!prText.length() && !heard.length()) {
+    tft.setTextColor(TXT_DIM, CARD_BG, false);
+    tft.drawString(prNoteUntil && millis() < prNoteUntil ? prNote : "Type a prompt, or tap the mic", x, PR_TY + 6);
+    if (prNoteUntil && millis() < prNoteUntil) return;
+    tft.fillRect(x, PR_TY + 26, 2, 14, prGreen());     // the cursor
+    return;
+  }
+  String all = prText + (heard.length() ? (prText.length() ? " " : "") + heard : String());
+  uint16_t ls[24], le[24];
+  int n = wrapLines(all, w, ls, le, 24);
+  int first = n > 2 ? n - 2 : 0;
+  int split = prText.length();                          // the heard words are drawn green
+  for (int i = first; i < n; i++) {
+    int y = PR_TY + 6 + (i - first) * 20;
+    int a = ls[i], b = le[i], cx2 = x;
+    if (a < split) {
+      String t = all.substring(a, min(b, split));
+      tft.setTextColor(TFT_WHITE, CARD_BG, false);
+      cx2 += tft.drawString(t, cx2, y);
+    }
+    if (b > split) {
+      String t = all.substring(max(a, split), b);
+      tft.setTextColor(prGreen(), CARD_BG, false);
+      cx2 += tft.drawString(t, cx2, y);
+    }
+    if (i == n - 1 && !heard.length()) tft.fillRect(cx2 + 1, y + 1, 2, 14, prGreen());
+  }
+  if (prNoteUntil && millis() < prNoteUntil) {
+    tft.setTextFont(1);
+    tft.setTextDatum(BR_DATUM);
+    tft.setTextColor(prAmber(), CARD_BG, false);
+    tft.drawString(prNote, SCR_W - 10, PR_TY + PR_TH - 3);
+  }
+}
+
+const char* prKeyLabel(int row, int i) {
+  if (prLayer == 0) return KB[0][row][i];
+  if (prLayer == 2 && prShift && row < 2) return KB_UP2[row][i];
+  return KB[prLayer][row][i];
+}
+void prKeyRect(int row, int i, int& x, int& w) {
+  if (row == 0) { x = i * 32; w = 32; }
+  else if (row == 1) { x = 16 + i * 32; w = 32; }
+  else if (row == 2) { if (i < 0) { x = 0; w = 48; } else if (i >= 7) { x = 272; w = 48; } else { x = 48 + i * 32; w = 32; } }
+  else { x = KB4_X[i]; w = KB4_W[i]; }
+}
+
+void drawMicIcon(int cx, int cy, uint16_t col, uint16_t bg) {
+  tft.fillRoundRect(cx - 3, cy - 9, 7, 12, 3, col);
+  tft.drawArc(cx, cy - 2, 7, 6, 270, 360, col, bg, false);
+  tft.drawArc(cx, cy - 2, 7, 6, 0, 90, col, bg, false);
+  tft.drawFastVLine(cx, cy + 5, 4, col);
+  tft.drawFastHLine(cx - 3, cy + 9, 7, col);
+}
+
+// a key; i = -1 Shift, 7 Backspace on row 2; row 3: 0 ?123, 1 accents, 2 mic, 3 space, 4 ".", 5 ",", 6 SEND
+void drawPrKey(int row, int i, bool lit) {
+  int x, w, y = KB_Y + row * KB_H;
+  prKeyRect(row, i, x, w);
+  bool fn = (row == 2 && (i < 0 || i >= 7)) || (row == 3 && i != 3 && i != 4 && i != 5);
+  uint16_t bg = lit ? KEY_LIT : fn ? KEY_FN : KEY_COL;
+  if (row == 3 && i == 6) bg = lit ? KEY_LIT : prText.length() && !prCmd && strcmp(pr.st, "run") ? prGreen() : KEY_FN;
+  if (row == 3 && i == 2 && (pr.hs == 1 || pr.hs == 4)) bg = prRed();
+  if (row == 2 && i < 0 && prShift && prLayer != 1) bg = lit ? KEY_LIT : 0x5AEB;
+  tft.fillRect(x, y, w, KB_H, TFT_BLACK);
+  tft.fillRoundRect(x + 2, y + 3, w - 4, KB_H - 6, 6, bg);
+  int cx = x + w / 2, cy = y + KB_H / 2;
+  tft.setTextDatum(MC_DATUM);
+  tft.setTextColor(TFT_WHITE, bg, false);
+  if (row < 2 || (row == 2 && i >= 0 && i < 7)) {
+    tft.setTextFont(2);
+    String s = prKeyLabel(row, i);
+    if (prShift && prLayer == 0) s.toUpperCase();
+    tft.drawString(s, cx, cy);
+  } else if (row == 2 && i < 0) {                       // Shift: an arrow up
+    tft.fillTriangle(cx - 8, cy, cx + 8, cy, cx, cy - 9, TFT_WHITE);
+    tft.fillRect(cx - 4, cy, 9, 7, TFT_WHITE);
+  } else if (row == 2) {                                // Backspace
+    tft.fillTriangle(cx - 12, cy, cx - 5, cy - 7, cx - 5, cy + 7, TFT_WHITE);
+    tft.fillRect(cx - 5, cy - 7, 17, 15, TFT_WHITE);
+    tft.drawLine(cx - 1, cy - 3, cx + 6, cy + 4, bg); tft.drawLine(cx + 6, cy - 3, cx - 1, cy + 4, bg);
+  } else if (i == 0) { tft.setTextFont(1); tft.drawString(prLayer == 1 ? "abc" : "?123", cx, cy); }
+  else if (i == 1) { tft.setTextFont(2); tft.drawString(prLayer == 2 ? "abc" : "\xC3\xA1\xC3\xA9", cx, cy); }
+  else if (i == 2) drawMicIcon(cx, cy, TFT_WHITE, bg);
+  else if (i == 3) { tft.setTextFont(1); tft.drawString("space", cx, cy); }
+  else if (i == 4) { tft.setTextFont(2); tft.drawString(".", cx, cy); }
+  else if (i == 5) { tft.setTextFont(2); tft.drawString(",", cx, cy); }
+  else { tft.setTextFont(1); tft.drawString("SEND", cx, cy); }
+}
+
+void drawPrKeys() {
+  for (int r = 0; r < 2; r++) for (int i = 0; i < KB_N[r]; i++) drawPrKey(r, i, false);
+  tft.fillRect(0, KB_Y + KB_H, 16, KB_H, TFT_BLACK); tft.fillRect(304, KB_Y + KB_H, 16, KB_H, TFT_BLACK);
+  for (int i = -1; i <= 7; i++) drawPrKey(2, i, false);
+  for (int i = 0; i < 7; i++) drawPrKey(3, i, false);
+}
+
+void prLayoutAnswer() {
+  tft.setTextFont(2);
+  prNL = wrapLines(pr.a.length() ? pr.a : pr.e, PRA_W, prLs, prLe, 160);
+  int maxTop = max(0, prNL - PRA_N);
+  if (prFollow || prTopLine > maxTop) prTopLine = maxTop;
+}
+
+void drawPrAnswer() {
+  tft.fillRect(0, PR_HDR, SCR_W, PRB_Y - PR_HDR, TFT_BLACK);
+  tft.setTextFont(2);
+  tft.setTextDatum(TL_DATUM);
+  tft.setTextColor(TXT_DIM, TFT_BLACK, false);
+  tft.drawString(fitHead(pr.q, SCR_W - 16), 8, PR_HDR + 3);
+  tft.drawFastHLine(8, PRA_Y - 3, SCR_W - 16, 0x2945);
+  bool err = !pr.a.length() && pr.e.length();
+  if (!prNL) {
+    tft.setTextColor(TXT_DIM, TFT_BLACK, false);
+    tft.drawString(!strcmp(pr.st, "run") || prCmd == 1 ? "Thinking..." : "No answer", 8, PRA_Y + 2);
+  }
+  tft.setTextColor(err ? prRed() : TFT_WHITE, TFT_BLACK, false);
+  for (int i = 0; i < PRA_N && prTopLine + i < prNL; i++) {
+    int k = prTopLine + i;
+    tft.drawString(pr.a.length() ? pr.a.substring(prLs[k], prLe[k]) : pr.e.substring(prLs[k], prLe[k]), 8, PRA_Y + 2 + i * PRA_LH);
+  }
+  // up / down on the right
+  bool up = prTopLine > 0, down = prTopLine + PRA_N < prNL;
+  int ax = SCR_W - 22;
+  tft.fillRoundRect(ax - 10, PRA_Y, 28, 70, 6, up ? KEY_FN : TFT_BLACK);
+  tft.fillRoundRect(ax - 10, PRA_Y + 80, 28, 70, 6, down ? KEY_FN : TFT_BLACK);
+  if (up) tft.fillTriangle(ax - 3, PRA_Y + 40, ax + 11, PRA_Y + 40, ax + 4, PRA_Y + 30, TFT_WHITE);
+  if (down) tft.fillTriangle(ax - 3, PRA_Y + 110, ax + 11, PRA_Y + 110, ax + 4, PRA_Y + 120, TFT_WHITE);
+}
+
+void drawPrButtons() {
+  static const char* L[4] = {"EDIT", "NEW", "SPEAK", "STOP"};
+  bool running = !strcmp(pr.st, "run") || prCmd == 1;
+  bool speaking = prAudioOn || pr.sp;
+  for (int i = 0; i < 4; i++) {
+    int x = 4 + i * 79, w = 75;
+    uint16_t bg = KEY_FN;
+    if (i == 2 && !running && pr.a.length()) bg = prGreen();
+    if (i == 3 && (running || speaking || pr.hs == 1)) bg = prRed();
+    tft.fillRoundRect(x, PRB_Y, w, SCR_H - PRB_Y - 4, 8, bg);
+    tft.setTextFont(2);
+    tft.setTextDatum(MC_DATUM);
+    tft.setTextColor(TFT_WHITE, bg, false);
+    tft.drawString(L[i], x + w / 2, PRB_Y + (SCR_H - PRB_Y - 4) / 2);
+  }
+}
+
+void drawPrView() {
+  pageOnScreen = false;
+  tft.fillScreen(TFT_BLACK);
+  drawPrHeader();
+  if (prView == 0) { drawPrText(); drawPrKeys(); }
+  else { prLayoutAnswer(); drawPrAnswer(); drawPrButtons(); }
+}
+
+void prSay(const char* m) {
+  strlcpy(prNote, m, sizeof(prNote));
+  prNoteUntil = millis() + 4000;
+  if (prView == 0) drawPrText();
+}
+
+// ---- open, close, commands ----
+void enterPrompt() {
+  if (lockMode) return;
+  prMode = true;
+  playerMode = idleMode = netMode = aboutMode = inSettings = claudeMode = mktMode = false;
+  toastUntil = 0;
+  dimmed = false;
+  setBacklight(fullBacklight());
+  prFirst = true;
+  prDue = true;
+  prView = (!strcmp(pr.st, "run") && prText.length() == 0) ? 1 : 0;
+  if (!prText.length()) prShift = true;
+  lastActivity = millis();
+  drawPrView();
+}
+
+void exitPrompt() {
+  prMode = false;
+  lastActivity = millis();
+  drawPage();
+}
+
+void prCommand(uint8_t cmd) {
+  if (!pcUrl.length()) { prSay("No manager: sync the deck first"); return; }
+  prCmd = cmd;
+  if (cmd == 1) prCmdText = prText;
+  if (cmd == 4) prAudioStop = true;                     // stop playing here at once
+  drawPrHeader();
+}
+
+void prInsert(const char* s) {
+  if ((int)(prText.length() + strlen(s)) > PR_MAX) { prSay("The prompt is full"); return; }
+  String t = s;
+  if (prShift && prLayer == 0) t.toUpperCase();
+  prText += t;
+  if (prShift && prLayer != 1) { prShift = false; drawPrKeys(); }
+  drawPrText();
+}
+
+void prKeyTouch(int x, int y) {
+  int row = (y - KB_Y) / KB_H;
+  if (row < 0 || row > 3) return;
+  int hit = -2;
+  if (row == 0) hit = constrain(x / 32, 0, 9);
+  else if (row == 1) { if (x < 16 || x >= 304) return; hit = constrain((x - 16) / 32, 0, 8); }
+  else if (row == 2) hit = x < 48 ? -1 : x >= 272 ? 7 : constrain((x - 48) / 32, 0, 6);
+  else for (int i = 0; i < 7; i++) if (x >= KB4_X[i] && x < KB4_X[i] + KB4_W[i]) hit = i;
+  if (hit == -2) return;
+  drawPrKey(row, hit, true);
+  prKeyLit = hit; prKeyRow = row; prKeyAt = millis();
+  if (row < 2 || (row == 2 && hit >= 0 && hit < 7)) { prInsert(prKeyLabel(row, hit)); return; }
+  if (row == 2 && hit < 0) { prShift = !prShift; drawPrKeys(); return; }
+  if (row == 2) {                                         // Backspace
+    utf8Pop(prText);
+    if (!prText.length()) { prShift = true; drawPrKeys(); }
+    drawPrText();
+    return;
+  }
+  switch (hit) {
+    case 0: prLayer = prLayer == 1 ? 0 : 1; drawPrKeys(); break;
+    case 1: prLayer = prLayer == 2 ? 0 : 2; drawPrKeys(); break;
+    case 2:
+      if (pr.hs == 1 || pr.hs == 4) prCommand(4);         // listening: stop
+      else { prListening = true; prCommand(2); }
+      break;
+    case 3: if (prText.length() && !prText.endsWith(" ")) prInsert(" "); break;
+    case 4: prInsert("."); break;
+    case 5: prInsert(","); break;
+    case 6:
+      if (!prText.length()) { prSay("Write something first"); break; }
+      if (!strcmp(pr.st, "run")) { prSay("Wait: an answer is on its way"); break; }
+      prCommand(1);
+      pr.a = ""; pr.e = ""; pr.q = prText; strlcpy(pr.st, "run", sizeof(pr.st));
+      prFollow = true; prView = 1;
+      drawPrView();
+      break;
+  }
+}
+
+void prTouch(int x, int y) {
+  if (y < PR_HDR) { if (x < 90) exitPrompt(); return; }
+  if (prView == 0) {
+    if (y >= KB_Y) prKeyTouch(x, y);
+    else if (pr.id && (pr.a.length() || !strcmp(pr.st, "run"))) { prView = 1; drawPrView(); }   // the text box: back to the answer
+    return;
+  }
+  if (y >= PRB_Y) {
+    int b = constrain((x - 4) / 79, 0, 3);
+    if (b == 0) { prView = 0; if (!prText.length()) prText = pr.q; drawPrView(); }
+    else if (b == 1) { prView = 0; prText = ""; prShift = true; prLayer = 0; drawPrView(); }
+    else if (b == 2) { if (pr.a.length() && strcmp(pr.st, "run")) prCommand(3); }
+    else prCommand(4);
+    return;
+  }
+  if (x >= SCR_W - 34) {                                  // up / down
+    int maxTop = max(0, prNL - PRA_N);
+    if (y < PRA_Y + 75) prTopLine = max(0, prTopLine - (PRA_N - 1));
+    else prTopLine = min(maxTop, prTopLine + (PRA_N - 1));
+    prFollow = prTopLine >= maxTop;
+    drawPrAnswer();
+  }
+}
+
+void prApply() {
+  PrData old = pr;
+  bool first = prFirst;
+  pr = prNew;
+  if (!pr.ok && !pr.e.length() && prHttp != 200) pr = old;   // keep what is on screen
+  if (prHttp != 200 && prNew.e.length()) {             // locked, admins only (premium), busy...
+    prSay(prNew.e.c_str());
+    pr = old;
+    if (prHttp != 409 && !strcmp(pr.st, "run")) { strlcpy(pr.st, "error", sizeof(pr.st)); pr.a = ""; pr.e = prNew.e; }
+  }
+  if (first) { prAuSeen = pr.au; prAxSeen = pr.ax; prHvTaken = pr.hv; prFirst = false; }
+  // what was heard on the PC's microphone goes into the text
+  if (prListening && pr.hv != prHvTaken && (pr.hs == 2 || pr.hs == 3)) {
+    prHvTaken = pr.hv;
+    prListening = false;
+    if (pr.hs == 2 && pr.h.length()) {
+      if (prText.length() && !prText.endsWith(" ")) prText += " ";
+      prText += pr.h;
+      if ((int)prText.length() > PR_MAX) prText.remove(PR_MAX);
+      prShift = false;
+    } else prSay(pr.hm.length() ? pr.hm.c_str() : "Nothing heard");
+  }
+  if (pr.au != prAuSeen) { prAuSeen = pr.au; prPlay(); }
+  if (pr.ax != prAxSeen) { prAxSeen = pr.ax; prAudioStop = true; }
+  // redraw what changed
+  drawPrHeader();
+  if (prView == 0) {
+    if (old.hs != pr.hs || old.h != pr.h || prListening || old.hs == 1) drawPrText();
+    if (old.hs != pr.hs) drawPrKey(3, 2, false);
+    if (strcmp(old.st, pr.st)) drawPrKey(3, 6, false);
+  } else if (old.a != pr.a || old.e != pr.e || strcmp(old.st, pr.st) || old.q != pr.q) {
+    prLayoutAnswer(); drawPrAnswer(); drawPrButtons();
+  } else if (old.sp != pr.sp) drawPrButtons();
+}
+
+void prTick() {
+  if (!prMode) {
+    return;
+  }
+  if (prKeyLit != -1 && millis() - prKeyAt > 120) {      // the key lets go
+    int r = prKeyRow, k = prKeyLit;
+    prKeyLit = -1;
+    if (prView == 0) drawPrKey(r, k, false);
+  }
+  if (prNoteUntil && millis() > prNoteUntil) { prNoteUntil = 0; if (prView == 0) drawPrText(); }
+  if (prReady && !prBusy) { prReady = false; prApply(); }
+  static bool wasAudio = false;
+  if (wasAudio != prAudioOn) { wasAudio = prAudioOn; drawPrHeader(); if (prView == 1) drawPrButtons(); }
+  if (!pcUrl.length() || wifiLevel <= 0 || prBusy || mktBusy || claudeBusy || weatherBusy || stocksBusy || trackBusy ||
+      lockBusy || netQuiet()) return;
+  if (prCmd) {
+    static const char* PATH[5] = {"", "", "listen/", "speak/", "stop/"};
+    prUrl = pcUrl + "/api/board/prompt/" + PATH[prCmd] + (prCmd == 1 ? "?t=" + urlEnc(prCmdText.c_str()) : String());
+    prMethod = "POST";
+    prCmd = 0;
+  } else {
+    uint32_t every = prWorking() || pr.sp ? 800 : 4000;
+    if (!prDue && millis() - prLast < every) return;
+    prUrl = pcUrl + "/api/board/prompt/";
+    prMethod = "GET";
+  }
+  prDue = false;
+  prLast = millis();
+  prBusy = true;
+  if (xTaskCreate(prTask, "prompt", 8192, nullptr, 1, nullptr) != pdPASS) { prBusy = false; prLast = millis() - 3000; }
+}
+
+// ---------------- Position: this PC's latitude and longitude, and a minimap (deck/geo.py) ----------------
+// The lock poll brings la, lo and g (the map's version). A new g: the minimap is downloaded from
+//   GET <pcUrl>/api/board/geo/map/  -> MAP_W x MAP_H RGB565 (like a wallpaper), kept in LittleFS /map.bin
+// and drawn on the clock screen's weather card; the coordinates replace the city under the date.
+static const int MAP_W = 72, MAP_H = 64;
+bool posShow = true;                                    // the clock screen shows the position (manager setting)
+float geoLat = 0, geoLon = 0;
+uint32_t geoVer = 0, geoMapVer = 0;
+bool geoMapOk = false;
+volatile bool geoBusy = false, geoDone = false;
+volatile int geoHttp = 0;
+uint32_t geoLast = 0;
+String geoUrl;
+bool geoHave() { return posShow && geoVer > 0; }
+
+void geoTask(void*) {
+  WiFiClient c;
+  int code = httpOpen(c, "GET", geoUrl, 8000, true);
+  if (code == 200) {
+    File f = LittleFS.open("/map.tmp", "w");
+    uint8_t buf[512];
+    size_t got = 0, want = (size_t)MAP_W * MAP_H * 2;
+    uint32_t t0 = millis();
+    while (f && got < want && millis() - t0 < 8000 && (c.connected() || c.available())) {
+      int n = c.read(buf, min(sizeof(buf), want - got));
+      if (n > 0) { f.write(buf, n); got += n; } else delay(2);
+    }
+    if (f) f.close();
+    if (got == want) { LittleFS.remove("/map.bin"); LittleFS.rename("/map.tmp", "/map.bin"); }
+    else { LittleFS.remove("/map.tmp"); code = -3; }
+  }
+  c.stop();
+  geoHttp = code;
+  geoDone = true;
+  geoBusy = false;
+  vTaskDelete(nullptr);
+}
+
+void drawIdleWeather();
+void drawIdleClock();
+void geoTick() {
+  if (geoDone) {
+    geoDone = false;
+    if (geoHttp == 200) { geoMapOk = true; if (idleMode) drawIdleWeather(); }
+  }
+  if (!geoHave() || geoMapVer == geoVer || geoBusy || !pcUrl.length() || wifiLevel <= 0 || lockBusy || weatherBusy ||
+      stocksBusy || trackBusy || claudeBusy || prBusy || netQuiet()) return;
+  if (geoHttp != 200 && geoHttp != 0 && millis() - geoLast < 60000) return;   // failed: again in a minute
+  geoUrl = pcUrl + "/api/board/geo/map/";
+  geoLast = millis();
+  geoMapVer = geoVer;
+  geoBusy = true;
+  if (xTaskCreate(geoTask, "geo", 4096, nullptr, 1, nullptr) != pdPASS) { geoBusy = false; geoMapVer = 0; }
+}
+
+// a new position from the lock poll (or the manager's push)
+void geoApply(float la, float lo, uint32_t g) {
+  bool moved = g != geoVer || fabsf(la - geoLat) > 1e-5f || fabsf(lo - geoLon) > 1e-5f;
+  geoLat = la; geoLon = lo; geoVer = g;
+  if (!g) geoMapOk = false;
+  if (moved && idleMode) { drawIdleClock(); drawIdleWeather(); }
+}
+
+String geoText() {                                       // -23.55052, -46.63331
+  return String(geoLat, 5) + ", " + String(geoLon, 5);
+}
+
+void drawMiniMap(int x, int y) {
+  File f = LittleFS.open("/map.bin", "r");
+  if (!f || f.size() != (size_t)MAP_W * MAP_H * 2) { if (f) f.close(); return; }
+  for (int r = 0; r < MAP_H; r++) {
+    if (f.read((uint8_t*)lineBuf, MAP_W * 2) != (size_t)MAP_W * 2) break;
+    tft.pushImage(x, y + r, MAP_W, 1, lineBuf);
+  }
+  f.close();
+  tft.drawRoundRect(x - 1, y - 1, MAP_W + 2, MAP_H + 2, 4, 0x4208);
 }
 
 // ---------------- Matrix screen saver ----------------
@@ -4773,7 +5464,7 @@ void drawPlayer() {
 void enterPlayer() {
   if (lockMode) return;
   playerMode = true;
-  claudeMode = mktMode = false;
+  claudeMode = mktMode = prMode = false;
   netMode = aboutMode = inSettings = false;
   playerAuto = false;
   idleMode = false;
@@ -5016,11 +5707,14 @@ void serialTick() {
     } else if (line.startsWith("MKWATCH")) {   // debug: "MKWATCH 1" Watch, "MKWATCH 0" Trade
       mktWatch = line.endsWith("1"); prefs.putBool("mktWatch", mktWatch);
       Serial.println(mktWatch ? "MARKETS watch" : "MARKETS trade");
+    } else if (line == "PROMPT") {      // debug: open the Prompt view
+      enterPrompt();
+      Serial.println("PROMPT shown");
     } else if (line.startsWith("MARKETS")) {   // debug: open the Markets view ("MARKETS 1": the second stock)
       enterMarkets(line.length() > 8 ? line.substring(8).toInt() : -1);
       Serial.println("MARKETS shown");
     } else if (line == "CLOCK") {        // debug: open the clock screen
-      playerMode = claudeMode = mktMode = false;
+      playerMode = claudeMode = mktMode = prMode = false;
       enterIdle();
       Serial.println("CLOCK shown");
     } else if (line.startsWith("PIXELS ")) {   // debug: colours read back from the panel, "PIXELS x y w h"
@@ -5032,11 +5726,11 @@ void serialTick() {
           Serial.println();
         }
     } else if (line == "NETWORK") {      // debug: open the Network screen
-      idleMode = playerMode = claudeMode = mktMode = false;
+      idleMode = playerMode = claudeMode = mktMode = prMode = false;
       enterNet();
       Serial.println("NETWORK shown");
     } else if (line == "SETTINGS") {     // debug: open the status screen
-      idleMode = playerMode = claudeMode = mktMode = false;
+      idleMode = playerMode = claudeMode = mktMode = prMode = false;
       inSettings = true;
       drawSettings();
       Serial.println("SETTINGS shown");
@@ -5666,7 +6360,7 @@ void handlePage() {
   page = idx;
   inSettings = false;
   idleMode = false;
-  playerMode = claudeMode = mktMode = false;
+  playerMode = claudeMode = mktMode = prMode = false;
   lastActivity = millis();
   drawPage();
   sendOk();
@@ -6286,8 +6980,10 @@ void handlePassword() {
   enterPassword();
 }
 
+void geoApply(float la, float lo, uint32_t g);
 void lockApply(const LockInfo& in) {
   lockOkAt = millis();
+  geoApply(in.la, in.lo, in.l ? 0 : in.g);
   lockHeard = true;
   lockFails = 0;
   lockUser = in.u;
@@ -6332,6 +7028,9 @@ void lockTask(void*) {
       lockNew.vn = doc["vn"] | 0;
       lockNew.m = (doc["m"] | 0) != 0;
       lockNew.vp = (doc["vp"] | 0) != 0;
+      lockNew.la = doc["la"] | 0.0f;
+      lockNew.lo = doc["lo"] | 0.0f;
+      lockNew.g = doc["g"] | 0;
       if (lockNew.l != locked) Serial.printf("lock: poll says l=%d u=%s\n", (int)lockNew.l, lockNew.u);
       lockReady = true;
     } else code = -2;
@@ -6426,6 +7125,9 @@ void handleLock() {
   in.vn = server.arg("vn").toInt();
   in.m = server.arg("m") == "1";
   in.vp = server.arg("vp") == "1";
+  in.la = server.arg("la").toFloat();
+  in.lo = server.arg("lo").toFloat();
+  in.g = server.arg("g").toInt();
   Serial.printf("lock: pushed by %s: l=%s u=%s\n", server.client().remoteIP().toString().c_str(), server.arg("l").c_str(), in.u);
   sendOk(in.l ? "locked" : "unlocked");
   lockApply(in);
@@ -6604,7 +7306,7 @@ void otaTask(void*) {
 
 void otaScreen(int pct) {
   if (otaShownPct < 0) {
-    idleMode = playerMode = inSettings = netMode = aboutMode = claudeMode = mktMode = false;
+    idleMode = playerMode = inSettings = netMode = aboutMode = claudeMode = mktMode = prMode = false;
     dimmed = false;
     setBacklight(255);
     drawFlashScreen("Updating firmware", "v" + otaVersion + " over WiFi - do not unplug", FLASH_COL);
@@ -6906,6 +7608,8 @@ void loop() {
   stocksTick();
   claudeTick();
   mktTick();
+  prTick();
+  geoTick();
   sdTick(millis() - lastActivity);
   lockTick();
   wpTick();
@@ -6998,6 +7702,11 @@ void loop() {
       }
       return;
     }
+    if (prMode) {                            // Prompt view: its keyboard and buttons
+      pressedIdx = -99;
+      prTouch(x, y);
+      return;
+    }
     if (mktMode) {                           // Markets view: its own buttons
       pressedIdx = -99;
       mktTouch(x, y);
@@ -7050,6 +7759,9 @@ void loop() {
     } else if (hit >= 0 && pages[page].btn[hit].type == ACT_MARKETS) {
       Serial.printf("BTN %d %d %s\n", page, hit, pages[page].btn[hit].label.c_str());
       enterMarkets(-1);                      // "Markets" key: a stock and paper trades
+    } else if (hit >= 0 && pages[page].btn[hit].type == ACT_PROMPT) {
+      Serial.printf("BTN %d %d %s\n", page, hit, pages[page].btn[hit].label.c_str());
+      enterPrompt();                         // "Prompt" key: the keyboard for the local AI
     } else if (hit == HIT_SLEEP || (hit >= 0 && pages[page].btn[hit].type == ACT_SLEEP)) {
       if (hit >= 0) Serial.printf("BTN %d %d %s\n", page, hit, pages[page].btn[hit].label.c_str());
       enterIdle();                           // moon in the bar or a "Sleep" key: clock screen now
@@ -7088,7 +7800,7 @@ void loop() {
 
   uint32_t idleFor = millis() - lastActivity;
   if (idleMinutes > 0) {                     // clock & weather screen after N minutes
-    if (!idleMode && !playerMode && !claudeMode && !lockMode && !touched && pressedIdx < 0 && idleFor > (uint32_t)idleMinutes * 60000UL) enterIdle();
+    if (!idleMode && !playerMode && !claudeMode && !lockMode && !(prMode && prWorking()) && !touched && pressedIdx < 0 && idleFor > (uint32_t)idleMinutes * 60000UL) enterIdle();
   } else if (!dimmed && idleFor > DIM_AFTER_MS) {
     dimmed = true;
     setBacklight(fullBacklight() < BL_DIM ? fullBacklight() : BL_DIM);

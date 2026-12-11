@@ -17,6 +17,8 @@ from PIL import Image, ImageDraw, ImageFont
 ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_TTF = Path("C:/Windows/Fonts/NotoSansSC-VF.ttf")
 CHARS = [chr(c) for c in range(0x21, 0x7F)] + ["\u00b0", "\u00b7"]     # ASCII, degree, middle dot
+# the accents of Portuguese and Spanish: screen text (prompts and answers; the manager writes others plainly)
+LATIN = list("áàâãéêíóôõúüçñÁÀÂÃÉÊÍÓÔÕÚÜÇÑ¿¡")
 
 CLOCK_CHARS = list("0123456789:-")
 # name, pixel size, weight (100..900), what each is for, characters (None: CHARS)
@@ -25,7 +27,7 @@ FONTS = [
     ("HD_LABEL", 15, 600, "key labels", None),
     ("HD_SUB", 11, 450, "key sub-labels", None),
     ("HD_BIG", 22, 700, "text-only keys, titles (was font 4)", None),
-    ("UI_TEXT", 15, 500, "screen text (was font 2)", None),
+    ("UI_TEXT", 15, 500, "screen text (was font 2), with the Latin accents", CHARS + LATIN),
     ("UI_SMALL", 10, 500, "small screen text (was font 1)", None),
     ("UI_CLOCK", 48, 600, "the clock's time and the temperature (was the 7-segment font 7)", CLOCK_CHARS),
 ]

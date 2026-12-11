@@ -85,6 +85,9 @@ def board_state():
         from . import nowplaying              # music playing on this PC: the purple note in the deck's bar
         out["m"] = int(nowplaying.is_playing())
         nowplaying.watch(push)                # from now on, a change is pushed at once (not in 15 s)
+        from . import geo                     # this PC's position and the minimap's version (clock screen)
+        from .models import Device
+        out.update(geo.board_fields(Device.objects.first()))
     return out
 
 

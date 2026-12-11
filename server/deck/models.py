@@ -50,6 +50,9 @@ class Device(models.Model):
                                                   "the clock screen shows the song, artist and cover")
     claude_on_idle = models.BooleanField(default=False, verbose_name="Claude Code usage on the clock screen",
                                          help_text="Tokens used by Claude Code on this PC (current 5-hour block and today)")
+    show_position = models.BooleanField(default=True, verbose_name="Position and map on the clock screen",
+                                        help_text="This PC's latitude and longitude (Windows Location) and a small "
+                                                  "OpenStreetMap map around it")
     MATRIX_TIMES = [(0, "Disabled"), (30, "30 s"), (60, "1 min"), (180, "3 min")]
     matrix_seconds = models.PositiveSmallIntegerField(
         default=0, choices=MATRIX_TIMES, verbose_name="Matrix screen saver on the clock screen",
@@ -254,6 +257,7 @@ class Button(models.Model):
         ("player", "Audio player: what is playing on the PC"),
         ("claude", "Claude Code: usage view on the deck"),
         ("markets", "Markets: a stock's chart and paper trades on the deck"),
+        ("prompt", "Prompt: ask the local AI (Ollama) from the deck"),
         ("pc", "PC companion only (serial)"),
         ("none", "Label only"),
     ]
@@ -762,3 +766,42 @@ class BotLog(models.Model):
 
     class Meta:
         ordering = ["-at", "-id"]
+
+
+class PromptSettings(models.Model):
+    """Prompts (deck/llm.py): the local model that answers, and how prompts are spoken and heard.
+    One row (pk=1)."""
+    SPEAK = [("off", "Off"), ("pc", "PC speakers"), ("deck", "Deck speaker"), ("both", "PC and deck")]
+    LANGS = [("pt", "Português"), ("en", "English"), ("es", "Español"), ("fr", "Français"), ("de", "Deutsch"),
+             ("it", "Italiano")]
+    ollama_url = models.CharField(max_length=120, default="http://127.0.0.1:11434")
+    model = models.CharField(max_length=80, default="qwen2.5:1.5b")
+    system = models.TextField(max_length=1000, blank=True, default="")      # extra instructions for the model
+    speak = models.CharField(max_length=4, choices=SPEAK, default="pc")    # where answers are read aloud
+    auto_speak = models.BooleanField(default=False)                         # read every answer when it ends
+    voice = models.CharField(max_length=80, blank=True)                     # a Windows voice ("" = one for the language)
+    lang = models.CharField(max_length=2, choices=LANGS, default="pt")      # speech to text, and the voice
+    max_words = models.PositiveSmallIntegerField(default=120)               # answers short enough for the deck
+
+    @classmethod
+    def get(cls):
+        return cls.objects.get_or_create(pk=1)[0]
+
+
+class Prompt(models.Model):
+    """A prompt for the local model, typed (or spoken) on the deck or in the web panel, and its answer."""
+    STATES = [("wait", "Waiting"), ("run", "Answering"), ("done", "Done"), ("error", "Failed"), ("stop", "Stopped")]
+    uid = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL)
+    device = models.ForeignKey(Device, null=True, blank=True, on_delete=models.SET_NULL)
+    source = models.CharField(max_length=5, default="deck")                 # deck or web
+    text = models.TextField(max_length=2000)
+    answer = models.TextField(blank=True)
+    model = models.CharField(max_length=80, blank=True)
+    state = models.CharField(max_length=5, choices=STATES, default="wait")
+    error = models.CharField(max_length=200, blank=True)
+    created = models.DateTimeField(auto_now_add=True)
+    finished = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created", "-id"]

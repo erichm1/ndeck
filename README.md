@@ -68,6 +68,7 @@ Both are released together under one version. See [Releases and versions](#relea
   [clock & weather](#clock--weather-screen) ·
   [audio player](#audio-player-spotify-deezer-apple-music-any-player) ·
   [markets](#markets-charts-live-prices-and-signals) ·
+  [prompts](#prompts-a-local-ai-on-the-deck) ·
   [settings on the deck](#settings-on-the-deck) ·
   [USB companion](#optional-pc-companion-over-usb-older-alternative-to-program-buttons)
 - [REST API](#rest-api)
@@ -90,13 +91,14 @@ Both are released together under one version. See [Releases and versions](#relea
 | **Macros** | Record in the browser, edit the steps, play once, N times, as a toggle, while held or step by step. |
 | **6 themes** | Classic, Neon, Glossy, Light, E-ink and HD. All are anti-aliased: smooth key corners, icons, text (Noto Sans) and top bar, drawn without flicker. |
 | **Open programs** | Any Start-menu app, Store app, Steam game, file, folder or URL, with its own icon on the key. |
-| **Clock & weather** | Time, date, weather and a 4-day forecast from Open-Meteo, with no API key. Rotating cards for up to 3 stocks, the song playing and Claude Code usage, plus a Matrix screen saver (30 s, 1 or 3 min). |
+| **Clock & weather** | Time, date, weather and a 4-day forecast from Open-Meteo, with no API key. This PC's **latitude and longitude** (Windows Location) and a **minimap** around it. Rotating cards for up to 3 stocks, the song playing and Claude Code usage, plus a Matrix screen saver (30 s, 1 or 3 min). |
 | **Audio player** | Cover, song, artist and progress from any Windows player (Spotify, Deezer, Apple Music, VLC, browsers…), with media controls on the deck and in the web page. A badge in the player shows the source; a purple neon note in the deck's top bar while music plays. |
 | **Markets** (premium) | A chart window like a trading platform's in the web panel, opened with a code from the deck like the Vault: Market Watch with live prices, candles / bars / line on M1 to MN that move with the price, moving averages, Bollinger bands, volume, RSI, MACD, cross arrows, a buy / sell rating from eight indicators, candle and chart patterns explained with the market and the news of their day, a **news feed** tagging each headline with how its stocks moved after it, a trading simulator with a paper account, a **wallet** shared with the deck and a **bot** that trades it from the forecasts, and **forecasts**: a model per stock tested walk-forward, scenarios and target odds, trained on this PC. |
 | **Claude Code view** | Tokens today, this week and this month, 5-hour, daily and weekly gauges, your plan and the model in use, read locally from Claude Code's logs. |
 | **Version tracker** | A firmware badge that turns amber when the deck needs flashing, and every release's notes, read from [CHANGELOG.md](CHANGELOG.md). |
 | **Version & UI report** | One PDF comparing every release: each one's firmware compiled (flash and RAM), its web panel run and photographed, and what changed. Built from the version tracker, in the panel's language; it only ever adds the new releases. |
 | **Optimize** | Faster syncs: up to 4 chosen pages, a compact config, every new icon compressed in one upload, and no upload when the deck already has the config. E-ink only, with a pink neon **P** on the deck's bar. |
+| **Prompts** *(premium, admins)* | A **Prompt** key opens a keyboard on the deck to ask a small AI model running on this PC (Ollama): type, or tap the mic and speak (this PC's microphone, recognised offline), then SEND. The answer appears on the deck and is read aloud on the PC speakers, on a speaker wired to the deck, or both. The **Prompts** tab shows the prompt from the deck as it is answered, its history and the settings. Nothing leaves the PC. |
 | **Vault** *(premium, admins)* | A password vault in the web panel: logins, passwords, cards, WiFi, servers and notes, encrypted on your PC. It opens only with a code shown on the deck, and the deck shows a green neon locker while it is open. **Launch** opens a login's site and types its username and password for you. |
 | **Profile & settings** | Your account (email, profile photo, avatar colour, password), panel preferences (language, start tab, time format), security (Vault idle time, Vault Launch, other sessions, recent logins) and which notifications pop up. |
 | **Wallpaper presets** | Ready pictures for the deck: dandelion, roses, sky, mountains, snow, bubbles, aurora, ocean, starry night, forest, sunset, gradients and solid colours. |
@@ -633,6 +635,13 @@ The bottom row of the clock screen switches every 10 seconds between the 4-day f
 
 The deck can't use HTTPS, so the **NDeck Manager on your PC gets the prices** and passes them on. It refreshes them every 5 minutes. **Keep `start_manager.bat` running.** If the manager is not running, the card says *NDeck Manager not reachable*.
 
+### Position and minimap
+With **Show this PC's latitude and longitude and a minimap on the clock screen** on (the **Position** panel of the **Clock screen** tab, on at first), the clock screen shows this PC's coordinates under the date, in place of the city, and a 72 x 64 minimap in the weather card with a red dot where the PC is (and a blue ring for how sure Windows is).
+
+- The position comes from **Windows Location**: Wi-Fi based, usually within tens of metres. The manager reads it every 2 minutes; it must be on in Windows Settings > Privacy > Location. **Read it now** reads it at once, and the panel shows it with a bigger map.
+- The deck hears the position in its lock check (every 15 s, at once when it moves more than 25 m) and downloads a new minimap only when it moves.
+- The map is made of **OpenStreetMap** tiles (map data © OpenStreetMap contributors), downloaded by the manager and kept for a week in `server/map_cache/`. OpenStreetMap sees which area is asked for, never who asks. The weather still uses the city you chose.
+
 ### Matrix screen saver
 Choose how long the **Matrix** screen saver runs in the **Clock screen** tab (Claude Code usage panel): **30 s**, **1 min**, **3 min** or **Disabled**. Press **Save**, then **Sync to deck**. On the clock screen, after the last card (Claude Code, if it is on), green characters rain down over the whole screen for that long, then the clock and cards come back. (A deck with firmware older than 5.5 runs it for 20 s.) Each column has its own speed and trail, a white-green head that fades to dark green, and characters that flicker. A tap brings the deck back, as on the clock screen. Turn it off to keep the clock view all the time.
 
@@ -752,6 +761,18 @@ Prices come from Yahoo Finance through the manager (no API key). Some exchanges 
 
 ---
 
+## Prompts (a local AI on the deck)
+**Premium, like the Vault and Markets:** admins only, and the **Prompts** tab only on this PC. A small language model answers on this PC through **[Ollama](https://ollama.com)** (free; the manager starts it when it is installed but not running). Nothing you type or say leaves the PC.
+
+- **Set up:** install Ollama, open the **Prompts** tab and download a model (**qwen2.5:1.5b** at first, about 1 GB; llama3.2:1b and gemma3:1b are small too). Add a key with the action **Prompt** in the **Keys** tab and sync.
+- **On the deck:** the key opens a keyboard: letters, **?123** for numbers and symbols, **áé** for accents (Shift for capitals), space, backspace, the **mic** and **SEND**. The answer appears with up / down to scroll, then **EDIT** (the same prompt), **NEW**, **SPEAK** and **STOP**. Tap **<** to go back; the prompt keeps waiting there.
+- **Speech to text:** the deck has no microphone, so its mic key (and **Speak** in the tab) listens on **this PC's microphone**. Vosk recognises it offline; the model of a language (about 50 MB) downloads from alphacephei.com the first time, into `server/speech_models/`. It stops after a short silence (20 s at most). The words go into the text, green while you speak.
+- **Text to speech:** a Windows voice reads the answer. **Read answers on**: PC speakers, the deck speaker, or both, and **Read every answer when it ends**. The deck plays it at 8 kHz on a small speaker wired to its **SPEAK** connector (GPIO26).
+- **Settings:** the model, the answer length (120 words at first, short enough for the deck), extra instructions, the Ollama address, the language (speech to text and voice) and the voice.
+- The deck shows Latin letters with the Portuguese and Spanish accents; anything else in an answer (other accents, emoji, other scripts) is written as plain letters or left out. One prompt answers at a time; the history keeps the last 50.
+
+---
+
 ## Settings on the deck
 
 Tap the ⚙ gear in the deck's top bar. Settings is a list, like Android's:
@@ -835,6 +856,9 @@ The manager's API lives at `/api/` (Django REST Framework). The Django admin is 
 | `/api/forecast/?s=NVDA` · `retrain/` · `simulate/?s=&scenario=&horizon=&target=` · `news/?s=` · `context/?s=&d=` · `feed/?symbols=NVDA,AMD` | [Forecasts](#forecasts-on-this-pc-only): the stock's forecast (built in the background the first time), train again, scenarios and targets, headlines, the market and the news of one day (a pattern's tooltip), the News section's feed with each stock's move after every headline (open Trading) |
 | `/api/devices/<id>/show-markets/` · `sd-format/` · `sd-scan/` | Open the deck's Markets view (`mode` watch or trade, `i` 0–2); format or check its SD card (admins) |
 | `/api/board/…` · `/api/launch/<id>/` | Endpoints the deck calls. They need the deck's API key |
+| `/api/board/prompt/` (`listen/`, `speak/`, `stop/`, `audio/`) · `/api/board/geo/map/` | The deck's Prompt view (an admin logged in) and its minimap |
+| `/api/prompts/` (`settings/`, `listen/`, `speak/`, `stop/`, `pull/`, `start/`, `clear/`) | Prompts tab (admins, this PC) |
+| `/api/geo/` · `/api/geo/map.png` | This PC's position and its map (Clock screen tab) |
 | `/api/remote/…` · `/m/` | The phone remote: state, key pictures, press, page, brightness (login) |
 
 The web panel and its API need a login. From other devices on the network, the endpoints the deck calls (with its

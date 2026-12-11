@@ -1,0 +1,70 @@
+Prompts || Промпты || الأوامر النصية
+Prompts: a small AI on this PC answers what you type or say on the deck (admins) || Промпты: небольшой ИИ на этом ПК отвечает на то, что вы пишете или говорите на деке (админы) || الأوامر النصية: ذكاء اصطناعي صغير على هذا الحاسوب يجيب عمّا تكتبه أو تقوله على الجهاز (للمشرفين)
+Checking Ollama… || Проверка Ollama… || جارٍ التحقق من Ollama…
+Answered by a small model on this PC: nothing leaves it. || Отвечает небольшая модель на этом ПК: ничего не уходит наружу. || يجيب نموذج صغير على هذا الحاسوب: لا يخرج منه شيء.
+The prompt now || Текущий промпт || الأمر الحالي
+No prompt yet. Type one below, or open a Prompt key on the deck. || Промптов пока нет. Введите его ниже или откройте клавишу Prompt на деке. || لا يوجد أمر بعد. اكتب واحدًا بالأسفل أو افتح مفتاح Prompt على الجهاز.
+Read aloud || Прочитать вслух || اقرأ بصوت عالٍ
+Copy the answer || Копировать ответ || انسخ الإجابة
+New prompt || Новый промпт || أمر جديد
+Ask anything… (Ctrl+Enter sends) || Спросите что угодно… (Ctrl+Enter — отправить) || اسأل أي شيء… (Ctrl+Enter للإرسال)
+Speak your prompt: this PC's microphone, recognised offline || Продиктуйте промпт: микрофон этого ПК, распознавание без интернета || قل أمرك: ميكروفون هذا الحاسوب، يُتعرّف عليه دون إنترنت
+Speak || Говорить || تحدّث
+Send || Отправить || إرسال
+Model || Модель || النموذج
+Another model, e.g. llama3.2:1b || Другая модель, напр. llama3.2:1b || نموذج آخر، مثل llama3.2:1b
+Small models answer fast on a laptop: qwen2.5:1.5b, llama3.2:1b, gemma3:1b. || Небольшие модели быстро отвечают на ноутбуке: qwen2.5:1.5b, llama3.2:1b, gemma3:1b. || النماذج الصغيرة تجيب بسرعة على الحاسوب المحمول: qwen2.5:1.5b وllama3.2:1b وgemma3:1b.
+Answer length (words at most) || Длина ответа (не более слов) || طول الإجابة (أقصى عدد كلمات)
+Ollama address || Адрес Ollama || عنوان Ollama
+Extra instructions for the model || Дополнительные указания для модели || تعليمات إضافية للنموذج
+e.g. Answer like a friendly teacher. || напр. Отвечай как доброжелательный учитель. || مثال: أجب كمعلم ودود.
+Speech || Речь || الصوت
+Language (speech to text and voice) || Язык (распознавание речи и голос) || اللغة (تحويل الكلام إلى نص والصوت)
+Read answers on || Читать ответы через || اقرأ الإجابات على
+Voice || Голос || الصوت المستخدم
+Read every answer when it ends || Читать каждый ответ по окончании || اقرأ كل إجابة عند انتهائها
+The deck has no microphone: its mic key listens on this PC's microphone (Vosk, offline; the model of a language, about 50 MB, downloads the first time). The deck plays answers on a small speaker wired to its SPEAK connector. || У деки нет микрофона: её клавиша микрофона слушает через микрофон этого ПК (Vosk, без интернета; модель языка, около 50 МБ, скачивается в первый раз). Дека проигрывает ответы через небольшой динамик, подключённый к разъёму SPEAK. || لا يحتوي الجهاز على ميكروفون: مفتاح الميكروفون يستمع عبر ميكروفون هذا الحاسوب (Vosk، دون إنترنت؛ يُنزَّل نموذج اللغة، نحو 50 ميغابايت، في المرة الأولى). يشغّل الجهاز الإجابات على سماعة صغيرة موصولة بمنفذ SPEAK.
+Ollama {1} || Ollama {1} || Ollama {1}
+Start || Запустить || تشغيل
+One for the language || Подходящий языку || حسب اللغة
+Answering… || Отвечает… || جارٍ الرد…
+Failed || Ошибка || فشل
+Stopped || Остановлено || متوقف
+Listening… || Слушаю… || جارٍ الاستماع…
+Speak now… || Говорите… || تحدّث الآن…
+Nothing heard || Ничего не услышано || لم يُسمع شيء
+Delete every prompt in the history? || Удалить все промпты из истории? || حذف كل الأوامر من السجل؟
+Nothing asked yet. || Пока ничего не спрашивали. || لم يُسأل شيء بعد.
+not downloaded || не скачана || غير منزَّل
+Off || Выкл. || إيقاف
+PC speakers || Динамики ПК || سماعات الحاسوب
+Deck speaker || Динамик деки || سماعة الجهاز
+PC and deck || ПК и дека || الحاسوب والجهاز
+Ollama is not running || Ollama не запущена || Ollama لا يعمل
+Ollama is not installed || Ollama не установлена || Ollama غير مثبّت
+The prompt is empty || Промпт пуст || الأمر فارغ
+Another prompt is being answered || Сейчас отвечается другой промпт || يجري الرد على أمر آخر
+Ollama is not running: install it or start it (Prompts tab) || Ollama не запущена: установите или запустите её (вкладка Промпты) || Ollama لا يعمل: ثبّته أو شغّله (تبويب الأوامر النصية)
+The model {1} is not downloaded: download it in the Prompts tab || Модель {1} не скачана: скачайте её на вкладке Промпты || النموذج {1} غير منزَّل: نزّله من تبويب الأوامر النصية
+Not a model name || Это не имя модели || ليس اسم نموذج
+A model is downloading already || Модель уже скачивается || يجري تنزيل نموذج بالفعل
+Listening already || Уже слушаю || الاستماع جارٍ بالفعل
+Downloading the speech model (about 50 MB, once) || Скачивается речевая модель (около 50 МБ, один раз) || جارٍ تنزيل نموذج الكلام (نحو 50 ميغابايت، مرة واحدة)
+No answer to read || Нет ответа для чтения || لا توجد إجابة لقراءتها
+Ollama could not be started: is it installed? || Не удалось запустить Ollama: она установлена? || تعذّر تشغيل Ollama: هل هو مثبّت؟
+The Ollama address starts with http:// || Адрес Ollama начинается с http:// || يبدأ عنوان Ollama بـ http://
+Words: a number || Слова: число || الكلمات: رقم
+Prompts is a premium feature: only admins can use it for now || Промпты — премиум-функция: пока доступна только админам || الأوامر النصية ميزة مميزة: متاحة للمشرفين فقط حاليًا
+Position || Местоположение || الموقع
+Show this PC's latitude and longitude and a minimap on the clock screen || Показывать широту и долготу этого ПК и мини-карту на экране часов || عرض خط العرض وخط الطول لهذا الحاسوب وخريطة مصغّرة على شاشة الساعة
+from Windows Location (Wi-Fi based, usually within tens of metres), read every 2 minutes; the map is made of OpenStreetMap tiles, which sees the area asked for, never who asks || из службы геолокации Windows (по Wi-Fi, обычно с точностью до десятков метров), каждые 2 минуты; карта собрана из плиток OpenStreetMap, который видит запрошенную область, но не того, кто спрашивает || من خدمة الموقع في Windows (عبر Wi-Fi، بدقة عشرات الأمتار عادةً)، تُقرأ كل دقيقتين؛ الخريطة مكوّنة من مربعات OpenStreetMap الذي يرى المنطقة المطلوبة لا من يطلبها
+Read it now || Определить сейчас || اقرأه الآن
+Map around this PC || Карта вокруг этого ПК || خريطة حول هذا الحاسوب
+Map data © || Данные карты © || بيانات الخريطة ©
+contributors || участники || المساهمون
+No position yet || Местоположения пока нет || لا يوجد موقع بعد
+Location is off: turn it on in Windows Settings > Privacy > Location || Геолокация выключена: включите её в Параметры Windows > Конфиденциальность > Расположение || الموقع متوقف: شغّله من إعدادات Windows > الخصوصية > الموقع
+± {1} m · just now || ± {1} м · только что || ± {1} م · الآن
+± {1} m · {2} min ago || ± {1} м · {2} мин назад || ± {1} م · منذ {2} دقيقة
+Ask the AI on this PC || Спросить ИИ на этом ПК || اسأل الذكاء الاصطناعي على هذا الحاسوب
+Opens a keyboard on the deck to write a prompt for the small AI model on this PC (Ollama). The mic key listens on the PC microphone; SEND asks, and the answer appears on the deck, with a key to read it aloud on the PC or on a speaker wired to the deck. Every prompt also shows in the Prompts tab. Tap "<" to come back. || Открывает на деке клавиатуру, чтобы написать промпт для небольшой модели ИИ на этом ПК (Ollama). Клавиша микрофона слушает через микрофон ПК; SEND отправляет вопрос, ответ появляется на деке, с клавишей, чтобы прочитать его вслух на ПК или через динамик деки. Каждый промпт виден и на вкладке Промпты. Нажмите «<», чтобы вернуться. || يفتح لوحة مفاتيح على الجهاز لكتابة أمر لنموذج الذكاء الاصطناعي الصغير على هذا الحاسوب (Ollama). مفتاح الميكروفون يستمع عبر ميكروفون الحاسوب؛ SEND يرسل السؤال، وتظهر الإجابة على الجهاز مع مفتاح لقراءتها بصوت عالٍ على الحاسوب أو على سماعة موصولة بالجهاز. يظهر كل أمر أيضًا في تبويب الأوامر النصية. المس "<" للرجوع.
