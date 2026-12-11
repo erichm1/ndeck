@@ -4,6 +4,13 @@ All notable changes to NDeck. The project follows [Semantic Versioning](https://
 New entries are written by the Release workflow (`tools/release.py`) from the commit messages on `main` (see [CONTRIBUTING.md](CONTRIBUTING.md)).
 The manager's version tracker shows this file.
 
+## [6.4.0](https://github.com/erichm1/ndeck/compare/v6.3.0...v6.4.0) (2026-12-11)
+
+
+### Features
+
+* trading bot in Markets and a catalog of 650 symbols ([400b39d](https://github.com/erichm1/ndeck/commit/400b39db7831f3d4ddb6764517b6a36cdef510b1))
+
 ## [6.3.0](https://github.com/erichm1/ndeck/compare/v6.2.0...v6.3.0) (2026-12-10)
 
 
