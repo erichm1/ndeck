@@ -150,8 +150,37 @@ def pull_state():
 def system_prompt(cfg):
     words = max(20, min(cfg.max_words, 400))
     base = (f"You answer prompts sent from a small 320x240 touch screen. Answer in the language of the prompt, "
-            f"in plain text without Markdown, in at most {words} words.")
+            f"in plain text without Markdown, in at most {words} words. Never repeat yourself. "
+            f"If you are not sure of a fact, say so briefly instead of guessing.")
     return base + ("\n" + cfg.system.strip() if cfg.system.strip() else "")
+
+
+def model_options(cfg):
+    """Ollama options: small models loop ("Ningbo, Ningbo, …") and wander without them."""
+    words = max(20, min(cfg.max_words, 400))
+    return {"temperature": 0.3, "repeat_penalty": 1.15, "repeat_last_n": 256,
+            "num_predict": int(words * 2.5) + 40}     # tokens: about 2 per word, some room to finish
+
+
+_WORD = re.compile(r"\w+")
+
+
+def looping(answer):
+    """Where a loop starts when the answer ends repeating itself (the same 1 to 8 words, again and
+    again), or None. A loop is cut there: what came before it stays."""
+    words = [(m.group().lower(), m.start()) for m in _WORD.finditer(answer[-600:])]
+    base = max(0, len(answer) - 600)
+    for k in range(1, 9):
+        times = 5 if k == 1 else 3                      # "muito muito" is fine, five times is not
+        if len(words) < k * times:
+            continue
+        chunk = [w for w, _ in words[-k:]]
+        n = 1
+        while len(words) >= k * (n + 1) and [w for w, _ in words[-k * (n + 1):-k * n]] == chunk:
+            n += 1
+        if n >= times:
+            return base + words[-k * (n - 1)][1]        # the second time: keep the first one
+    return None
 
 
 def _bump(**kw):
@@ -194,7 +223,8 @@ def _answer(pk):
         if not ensure_running(cfg):
             raise LLMError("Ollama is not running: install it or start it (Prompts tab)")
         msgs = [{"role": "system", "content": system_prompt(cfg)}, {"role": "user", "content": p.text}]
-        with requests.post(_url("/api/chat", cfg), json={"model": cfg.model, "messages": msgs, "stream": True},
+        with requests.post(_url("/api/chat", cfg), json={"model": cfg.model, "messages": msgs, "stream": True,
+                                                        "options": model_options(cfg)},
                            stream=True, timeout=(5, 300)) as r:
             if r.status_code == 404:
                 raise LLMError(f"The model {cfg.model} is not downloaded: download it in the Prompts tab")
@@ -208,6 +238,11 @@ def _answer(pk):
                 if ev.get("error"):
                     raise LLMError(ev["error"][:200])
                 answer += (ev.get("message") or {}).get("content", "")
+                cut = looping(answer)
+                if cut is not None:                 # the model went round in circles: stop it there
+                    answer = answer[:cut].rstrip(" ,;:-") + " …"
+                    _bump(answer=answer)
+                    break
                 _bump(answer=answer)
                 if time.time() - saved > SAVE_EVERY_S:
                     Prompt.objects.filter(pk=pk).update(answer=answer)

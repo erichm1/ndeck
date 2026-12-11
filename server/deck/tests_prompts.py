@@ -85,6 +85,28 @@ class AskTests(TestCase):
         d = llm.deck_state()
         self.assertEqual((d["st"], d["a"], d["q"]), ("done", "Olá, tudo bem?", "Oi"))
 
+    def test_options_against_loops_and_for_the_length(self, _run):
+        with mock.patch("deck.llm.requests.post", return_value=ollama_reply(["Oi"])) as post:
+            llm.ask("Oi")
+        opts = post.call_args.kwargs["json"]["options"]
+        self.assertGreater(opts["repeat_penalty"], 1)
+        self.assertEqual(opts["num_predict"], 120 * 5 // 2 + 40)
+
+    def test_an_answer_that_loops_is_cut_where_the_loop_starts(self, _run):
+        """A real answer of qwen2.5:1.5b: 'Nanjing, Ningbo, Ningbo, Ningbo, …' without end."""
+        chunks = ["As províncias: Anhui, Hubei, Nanjing, Ningbo"] + [", Ningbo"] * 40
+        with mock.patch("deck.llm.requests.post", return_value=ollama_reply(chunks)):
+            p = llm.ask("Quais as províncias da China?")
+        p.refresh_from_db()
+        self.assertEqual((p.state, p.answer), ("done", "As províncias: Anhui, Hubei, Nanjing, Ningbo …"))
+
+    def test_loops_of_a_few_words_and_answers_that_dont_loop(self, _run):
+        cut = llm.looping("Sim. " + "eu acho que " * 4)
+        self.assertEqual(cut, len("Sim. eu acho que "))
+        for ok in ("muito muito bom", "Paris é a capital da França.", "um, dois, três, um, dois, quatro",
+                   "Ningbo, Ningbo, Ningbo, Ningbo"):
+            self.assertIsNone(llm.looping(ok), ok)
+
     def test_a_model_not_downloaded(self, _run):
         with mock.patch("deck.llm.requests.post", return_value=ollama_reply([], status=404)):
             p = llm.ask("Oi")
