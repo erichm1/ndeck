@@ -4,6 +4,13 @@ All notable changes to NDeck. The project follows [Semantic Versioning](https://
 New entries are written by the Release workflow (`tools/release.py`) from the commit messages on `main` (see [CONTRIBUTING.md](CONTRIBUTING.md)).
 The manager's version tracker shows this file.
 
+## [6.5.0](https://github.com/erichm1/ndeck/compare/v6.4.0...v6.5.0) (2026-12-11)
+
+
+### Features
+
+* the bot holds up to 30 positions by default ([5cdecad](https://github.com/erichm1/ndeck/commit/5cdecadb2565fb91e46def4021c11c59196e83dd))
+
 ## [6.4.0](https://github.com/erichm1/ndeck/compare/v6.3.0...v6.4.0) (2026-12-11)
 
 
