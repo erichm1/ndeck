@@ -739,7 +739,7 @@ class TradingBot(models.Model):
     min_skill = models.CharField(max_length=4, choices=SKILLS, default="none")
     risk_pct = models.FloatField(default=1.0)               # of the equity lost if a stop loss is hit
     max_alloc_pct = models.FloatField(default=20.0)         # of the equity in one symbol at most
-    max_positions = models.SmallIntegerField(default=5)
+    max_positions = models.SmallIntegerField(default=30)
     allow_short = models.BooleanField(default=False)
     loss_limit_pct = models.FloatField(default=10.0)        # the bot turns itself off after losing this much
     pace = models.CharField(max_length=8, choices=PACES, default="careful")   # how picky it is (deck/bot.py)
