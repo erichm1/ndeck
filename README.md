@@ -54,6 +54,7 @@ Both are released together under one version. See [Releases and versions](#relea
 - [WiFi](#wifi)
 - [NUI.os](#nuios)
 - [Phone remote (web app)](#phone-remote-web-app)
+- [Android app (NUI.os Remote)](#android-app-nuios-remote)
 - [Customise in code](#customise-in-code)
 - Feature reference:
   [help & firmware badge](#help-center-guided-tour-and-firmware-badge) ·
@@ -351,6 +352,36 @@ Notes:
 - The keys are the ones in the manager: sync after changing them, so the deck has the same.
 - `DECK_PHONE_REMOTE=0` in `.env` turns it off. It is never open while the login is off (`DECK_REQUIRE_LOGIN=0`).
 - Windows Firewall must let the phone reach port 8000. Allow Python on *private* networks when Windows asks.
+
+## Android app (NUI.os Remote)
+
+A native Android app for the deck, separate from the phone remote above: its own code in `android-remote/`
+(React Native with Expo, TypeScript), nothing shared with the `/m/` page. It talks to NUI.os on your PC, never
+to the deck.
+
+- **Get it:** every GitHub release from 8.2.0 on carries `NUIos-Remote-<version>.apk` (the **Android app**
+  workflow builds it). Open it on the phone and allow installing from your browser or file manager when
+  Android asks. A newer APK installs over the old one.
+- **Sign in:** NUI.os's address on your network with its port (`192.168.1.10:8000`, the same address as the
+  phone remote) and your NUI.os username or email and password. The phone keeps a token, in Android's secure
+  storage, never the password.
+- **What it does:** the deck's pages as tabs (or swipe between them), its 12 keys as the deck draws them
+  (press one; it vibrates, and a green or red ring says if the deck did it), *follow on the deck* (changing
+  the page here changes it on the deck), what plays on the PC with previous / play-pause / next, and the deck's
+  brightness. Upright it shows 3 x 4 keys, sideways 4 x 3.
+- **Safe:** the token opens only the remote's API (`/api/remote/`, `/api/nowplaying/`, `/api/app/`), never the
+  web panel, the Vault, Profile & settings or Trading. NUI.os keeps only its SHA-256. It doesn't unlock the deck
+  (a token lasts until you sign out, and a deck unlocked for months would be no lock): unlock it on NUI.os or
+  with the deck's code. **Sign out** in the app ends its token; **Log out** on NUI.os, or *Sign out other
+  sessions* in Profile & settings, ends the tokens of that login on every phone. Each sign-in is in the Security
+  list as *NUI.os remote app on <phone>*.
+- **Build it yourself:** `cd android-remote`, `npm ci`, then `npm run native` (writes `android/`) and build
+  with Android Studio or `cd android && ./gradlew assembleRelease`. Needs Node 22+, JDK 17 and the Android SDK.
+  `npm run icons` copies the NUI.os logo into `assets/` (run `tools/export_logo.py` first): the icons are not
+  kept in git.
+- **Signing:** set the repository secrets `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`,
+  `ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD`, and the release APK is signed with your key. Without them
+  it keeps React Native's public debug key, which installs and updates but which anyone has.
 
 ## Customise in code
 
@@ -886,6 +917,7 @@ The manager's API lives at `/api/` (Django REST Framework). The Django admin is 
 | `/api/geo/` · `/api/geo/map.png` | This PC's position and its map (Clock screen tab) |
 | `/api/geo/log/` | The Position log: `GET ?days=1\|7\|30`, `DELETE` empties it (admins, on this PC only) |
 | `/api/remote/…` · `/m/` | The phone remote: state, key pictures, press, page, brightness (login) |
+| `/api/app/` · `/api/app/login/` · `/api/app/logout/` | The [Android app](#android-app-nuios-remote): sign in for a token (`Authorization: Token …`), check it, end it |
 
 The web panel and its API need a login. From other devices on the network, the endpoints the deck calls (with its
 API key) and, with a login, the [phone remote and the web panel](#phone-remote-web-app) answer; the Vault, `/api/me/`
@@ -914,6 +946,7 @@ ndeck/
 │   ├── deckmanager/        settings, urls, .env loader
 │   └── deck/               models, API, sync to the board, templates, programs, stocks, weather,
 │                           now playing, Claude usage, macros, changelog, page templates, tests
+├── android-remote/         NUI.os Remote, the Android app (React Native + Expo, TypeScript)
 ├── companion/              optional USB-serial companion
 └── tools/                  build hooks (.env, flash screen), icon and font generators,
                             help screenshots, JavaScript check, WiFi over serial,

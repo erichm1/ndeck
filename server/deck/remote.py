@@ -16,7 +16,6 @@ import hashlib
 import io
 from functools import lru_cache
 
-from django.contrib.auth import get_user
 from django.http import HttpResponse
 from django.shortcuts import render
 from django.views.decorators.cache import never_cache
@@ -24,7 +23,7 @@ from PIL import Image, ImageDraw
 from rest_framework.decorators import api_view
 from rest_framework.response import Response
 
-from . import lock
+from . import app_tokens, lock
 from .board import BoardClient, BoardError
 from .icons import button_preview_png, key_opacity
 from .models import Button, Device
@@ -175,7 +174,7 @@ def state(request):
                    "firmware": (device.last_status or {}).get("firmware"),
                    "last_sync": device.last_sync},
         "lock": {"locked": s["locked"], "user": s["user"], "deck_online": seen is not None and seen < 60},
-        "you": get_user(request._request).get_username(),   # from the session (DRF's user is None here)
+        "you": app_tokens.who(request).get_username(),      # the session's or the Android app token's
         "pages": pages,
     })
 

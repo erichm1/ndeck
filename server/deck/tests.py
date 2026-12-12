@@ -1151,6 +1151,8 @@ class RenameTests(TestCase):
                  for p in (root / d).rglob("*") if p.suffix in (".py", ".h", ".cpp", ".html", ".js", ".ini", ".bat")]
         files += [root / "platformio.ini", root / ".env.example", *root.glob("*.md"), *root.glob(".github/**/*.y*ml"),
                   *root.glob(".github/*.md")]
+        app = root / "android-remote"                     # the Android app's own code (not node_modules)
+        files += [*app.glob("*.[jt]s*"), *app.glob("src/**/*.ts*"), *app.glob("scripts/*.js")]
         for f in files:
             text = f.read_text(encoding="utf-8", errors="ignore")
             for secret in secrets_:

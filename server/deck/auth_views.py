@@ -71,6 +71,8 @@ def logout_view(request):
     user = request.user
     if user.is_authenticated:
         Session.objects.filter(session_key__in=_sessions_of(user, but=request.session.session_key)).delete()
+        from .app_tokens import end_all
+        end_all(user)                                  # and the Android remote app on its phones
     auth.logout(request)
     still = lock.logged_in_user()                      # someone else is logged in: the deck stays open for them
     lock.push()

@@ -6,7 +6,7 @@ from django.http import JsonResponse
 LOCAL = {"127.0.0.1", "::1", "::ffff:127.0.0.1"}
 DECK_ONLY = ("/api/launch/", "/api/board/")         # deck -> manager calls (API key)
 # the phone remote (all of it needs a login: LoginRequiredMiddleware); off with DECK_PHONE_REMOTE=0
-PHONE = ("/m/", "/api/remote/", "/api/nowplaying/", "/login/", "/logout/", "/static/")
+PHONE = ("/m/", "/api/remote/", "/api/nowplaying/", "/api/app/", "/login/", "/logout/", "/static/")
 LAN_ALLOWED = DECK_ONLY + PHONE
 # the web panel on the phone (all of it needs a login too); off with DECK_PHONE_PANEL=0
 PANEL = ("/api/", "/media/", "/favicon.ico")
@@ -41,8 +41,11 @@ class LocalOnlyMiddleware:
             # From the network, a change needs the page's CSRF token (the deck's calls use its API key).
             # DRF checks CSRF only with SessionAuthentication, which this API doesn't use: another
             # site open on the phone could otherwise send a POST with the phone's login.
-            if (request.method not in ("GET", "HEAD", "OPTIONS")
-                    and not request.path.startswith(("/api/board/", "/api/launch/"))):
+            # The Android app (app_tokens.py) needs none: with its token the session is ignored, and its
+            # sign-in makes no cookie (its token is only in the answer, which another site can't read).
+            from .app_tokens import has_token
+            if (request.method not in ("GET", "HEAD", "OPTIONS") and not has_token(request)
+                    and not request.path.startswith(("/api/board/", "/api/launch/", "/api/app/login/"))):
                 from django.middleware.csrf import CsrfViewMiddleware
                 refused = CsrfViewMiddleware(self.get_response).process_view(request, None, (), {})
                 if refused is not None:
@@ -55,7 +58,7 @@ class LoginRequiredMiddleware:
     Open: the login / register / password-reset pages, static files, the admin (own login) and the
     endpoints the deck calls (they check the deck's API key instead)."""
     OPEN = ("/login/", "/register/", "/recover/", "/reset/", "/static/", "/admin/",
-            "/api/board/", "/api/launch/", "/favicon.ico", "/logo/")
+            "/api/board/", "/api/launch/", "/favicon.ico", "/logo/", "/api/app/login/")
 
     def __init__(self, get_response):
         self.get_response = get_response

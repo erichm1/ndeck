@@ -150,8 +150,9 @@ def sign_out_others(request):
         return Response({"error": "log in to NUI.os first"}, status=401)
     keys = _sessions_of(user, but=session.session_key)
     Session.objects.filter(session_key__in=keys).delete()
-    return Response({"result": f"Signed out {len(keys)} other session{'s' if len(keys) != 1 else ''}",
-                     "count": len(keys)})
+    from .app_tokens import end_all
+    n = len(keys) + end_all(user)                         # the Android remote app's phones too
+    return Response({"result": f"Signed out {n} other session{'s' if n != 1 else ''}", "count": n})
 
 
 # ---------------- profile photo ----------------

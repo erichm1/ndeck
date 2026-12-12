@@ -1,7 +1,7 @@
 from django.urls import include, path
 from rest_framework.routers import DefaultRouter
 
-from . import auth_views, icon_helper, remote, user_profile, vault_views, version_report, views, trading_views, forecast_views, prompt_views
+from . import app_tokens, auth_views, icon_helper, remote, user_profile, vault_views, version_report, views, trading_views, forecast_views, prompt_views
 
 router = DefaultRouter()
 router.register("devices", views.DeviceViewSet)
@@ -29,6 +29,9 @@ urlpatterns = [
     path("api/remote/press/", remote.press),
     path("api/remote/page/", remote.page),
     path("api/remote/brightness/", remote.brightness),
+    path("api/app/", app_tokens.me),                       # the Android remote app (android-remote/)
+    path("api/app/login/", app_tokens.login),
+    path("api/app/logout/", app_tokens.logout),
     path("logout/", auth_views.logout_view, name="logout"),
     path("register/", auth_views.register_view, name="register"),
     path("recover/", auth_views.recover_view, name="recover"),

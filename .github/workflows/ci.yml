@@ -80,6 +80,23 @@ jobs:
           python-version: "3.12"
       - run: python tools/check_js.py
 
+  android:
+    name: Android app (types and Expo checks)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: android-remote
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: android-remote/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npx expo-doctor
+
   firmware:
     name: Firmware build (CYD)
     runs-on: ubuntu-latest

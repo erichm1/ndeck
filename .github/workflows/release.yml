@@ -12,6 +12,7 @@
 # 5. The release is then checked (the firmware builds at the tag) and gets "how to update" notes.
 # 6. Its web panel is photographed on demo data and the pictures are attached to it (screens.yml): the
 #    README shows releases/latest/download/nuios-*.png, so it always shows the newest version.
+# 7. The Android remote app (android-remote/) is built and its APK attached to it (android.yml).
 #
 # No firmware file is attached: each build takes its WiFi, setup password and API key from the
 # builder's own .env. The manager builds it on the user's PC and sends it to the deck over WiFi
@@ -100,6 +101,14 @@ jobs:
     uses: ./.github/workflows/screens.yml
     with:
       tag: ${{ needs.release.outputs.tag }}
+
+  android:
+    needs: release
+    if: needs.release.outputs.released == 'true'
+    uses: ./.github/workflows/android.yml
+    with:
+      tag: ${{ needs.release.outputs.tag }}
+    secrets: inherit
 
   after-release:
     needs: release

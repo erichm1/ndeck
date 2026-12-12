@@ -884,3 +884,16 @@ class GeoLog(models.Model):
 
     class Meta:
         ordering = ["-at"]
+
+
+class AppToken(models.Model):
+    """A phone signed in to the Android remote app (deck/app_tokens.py). Only the token's SHA-256 is kept."""
+    KEEP = 10                                                           # per login: older ones end
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="ndeck_app_tokens")
+    key_hash = models.CharField(max_length=64, unique=True)
+    name = models.CharField(max_length=60, blank=True)                  # the phone, as the app names it
+    created = models.DateTimeField(auto_now_add=True)
+    last_used = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created"]

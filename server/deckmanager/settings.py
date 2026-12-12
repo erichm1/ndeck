@@ -57,6 +57,7 @@ MIDDLEWARE = [
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
+    'deck.app_tokens.AppTokenMiddleware',         # the Android remote app's token (only the remote's API)
     'deck.middleware.LoginRequiredMiddleware',
     'deck.clients.ClientSeenMiddleware',
     'deck.middleware.TradingBotMiddleware',       # starts the Markets bot's thread with the first request          # which apps use the deck: D / P / B on its screen
