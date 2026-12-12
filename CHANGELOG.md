@@ -4,6 +4,18 @@ All notable changes to NDeck. The project follows [Semantic Versioning](https://
 New entries are written by the Release workflow (`tools/release.py`) from the commit messages on `main` (see [CONTRIBUTING.md](CONTRIBUTING.md)).
 The manager's version tracker shows this file.
 
+## [8.3.1](https://github.com/erichm1/ndeck/compare/v8.3.0...v8.3.1) (2026-12-12)
+
+
+### Bug Fixes
+
+* the forecast's build shows a progress bar with the real time left on this PC, the scenarios stop reloading ([05535d9](https://github.com/erichm1/ndeck/commit/05535d9c466c3578403f7a42ae40b703956e9932))
+
+
+### Documentation
+
+* the version badge is written by the release, like firmware and NUI.os ([5704b55](https://github.com/erichm1/ndeck/commit/5704b55e716a8edce236546a41a61ed130c6a1e5))
+
 ## [8.3.0](https://github.com/erichm1/ndeck/compare/v8.2.0...v8.3.0) (2026-12-12)
 
 
