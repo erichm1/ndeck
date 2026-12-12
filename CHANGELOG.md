@@ -4,6 +4,20 @@ All notable changes to NDeck. The project follows [Semantic Versioning](https://
 New entries are written by the Release workflow (`tools/release.py`) from the commit messages on `main` (see [CONTRIBUTING.md](CONTRIBUTING.md)).
 The manager's version tracker shows this file.
 
+## [8.0.0](https://github.com/erichm1/ndeck/compare/v7.0.2...v8.0.0) (2026-12-12)
+
+
+### ⚠ BREAKING CHANGES
+
+* the Prompts tab and its API need an unlock code from the deck, and the deck needs this firmware for the new lock, network and map messages. Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com> ([1d44fda](https://github.com/erichm1/ndeck/commit/1d44fda699e0a8a8c00445cc203cd85b471edd06))
+
+
+### Features
+
+* prompt memory, Prompts lock, quick network change ([1d44fda](https://github.com/erichm1/ndeck/commit/1d44fda699e0a8a8c00445cc203cd85b471edd06))
+* NUI.os name, one code for all premium tools, Position log ([cdd8cd0](https://github.com/erichm1/ndeck/commit/cdd8cd02c3863e76e18de2e8214d8023bfd7c8e5))
+* prompts can act, with Confirm for every change ([fa5cdc5](https://github.com/erichm1/ndeck/commit/fa5cdc5fa9b60bf3e6f6aa7c2cb534607cc64482))
+
 ## [7.0.2](https://github.com/erichm1/ndeck/compare/v7.0.1...v7.0.2) (2026-12-11)
 
 
