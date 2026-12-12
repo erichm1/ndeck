@@ -4,6 +4,18 @@ All notable changes to NDeck. The project follows [Semantic Versioning](https://
 New entries are written by the Release workflow (`tools/release.py`) from the commit messages on `main` (see [CONTRIBUTING.md](CONTRIBUTING.md)).
 The manager's version tracker shows this file.
 
+## [8.2.0](https://github.com/erichm1/ndeck/compare/v8.1.1...v8.2.0) (2026-12-12)
+
+
+### Features
+
+* NUI.os Remote, a native Android app (React Native + Expo) ([de9cd7b](https://github.com/erichm1/ndeck/commit/de9cd7b7d93b49a658aacde90246a9f3e177c7d6))
+
+
+### Documentation
+
+* README calls the web UI NUI.os (badge, stack table, settings) ([5ac4605](https://github.com/erichm1/ndeck/commit/5ac46056739abd36a60e7997220f6d758ff09170))
+
 ## [8.1.1](https://github.com/erichm1/ndeck/compare/v8.1.0...v8.1.1) (2026-12-12)
 
 
