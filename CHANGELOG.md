@@ -4,6 +4,13 @@ All notable changes to NDeck. The project follows [Semantic Versioning](https://
 New entries are written by the Release workflow (`tools/release.py`) from the commit messages on `main` (see [CONTRIBUTING.md](CONTRIBUTING.md)).
 The manager's version tracker shows this file.
 
+## [8.1.0](https://github.com/erichm1/ndeck/compare/v8.0.1...v8.1.0) (2026-12-12)
+
+
+### Features
+
+* report after each deck update, README pictures of the latest release ([db8d8a0](https://github.com/erichm1/ndeck/commit/db8d8a0763a52d1f4cb6d095dea230141699c217))
+
 ## [8.0.1](https://github.com/erichm1/ndeck/compare/v8.0.0...v8.0.1) (2026-12-12)
 
 
