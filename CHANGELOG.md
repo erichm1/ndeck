@@ -4,6 +4,13 @@ All notable changes to NDeck. The project follows [Semantic Versioning](https://
 New entries are written by the Release workflow (`tools/release.py`) from the commit messages on `main` (see [CONTRIBUTING.md](CONTRIBUTING.md)).
 The manager's version tracker shows this file.
 
+## [8.5.1](https://github.com/erichm1/ndeck/compare/v8.5.0...v8.5.1) (2026-12-12)
+
+
+### Bug Fixes
+
+* remove vault icon ([d638c9c](https://github.com/erichm1/ndeck/commit/d638c9c566f2d685ac4801cbf23ddbd3c061b06d))
+
 ## [8.5.0](https://github.com/erichm1/ndeck/compare/v8.4.0...v8.5.0) (2026-12-12)
 
 
