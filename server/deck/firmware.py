@@ -181,6 +181,11 @@ def _run(pk):
                 if now.get("firmware") == version and up < time.monotonic() - t0 + 30:   # restarted, new one
                     _set(pk, stage="done", finished=timezone.now().isoformat())
                     log.info("firmware update of %s to v%s done", device, version)
+                    try:                                    # the Version & UI report gets the new release
+                        from . import version_report
+                        version_report.after_update(version)
+                    except Exception:
+                        log.exception("starting the Version & UI report")
                     return
             except BoardError:
                 pass                                        # still restarting

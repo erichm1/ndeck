@@ -22,8 +22,15 @@ keyboard** called `NDeck`, so its keys work on Windows, macOS, Linux, Android an
 deck's clock screen with weather, stocks, music and your Claude Code usage.
 
 <p align="center">
-  <img src="server/deck/static/deck/help/keys.png" alt="The Keys tab of NUI.os" width="80%">
+  <img src="https://github.com/erichm1/ndeck/releases/latest/download/nuios-keys.png" alt="The Keys tab of NUI.os, with the deck preview" width="80%">
 </p>
+<p align="center">
+  <img src="https://github.com/erichm1/ndeck/releases/latest/download/nuios-deck.png" alt="The deck preview in NUI.os" height="260">
+  <img src="https://github.com/erichm1/ndeck/releases/latest/download/nuios-music.png" alt="The Music tab of NUI.os" height="260">
+  <img src="https://github.com/erichm1/ndeck/releases/latest/download/nuios-phone.png" alt="The phone remote of NUI.os" height="260">
+</p>
+<p align="center"><sub>NUI.os in the latest release, on demo data. The release workflow takes these pictures for
+every new version (<a href="#releases-and-versions">Releases and versions</a>).</sub></p>
 
 | Part | Version | Where it shows |
 | --- | --- | --- |
@@ -374,6 +381,7 @@ To add a page, append another `{ "Name", { ...12 buttons... } }` block. Use `EMP
 - **Version tracker** (click the version badge): the version on the deck next to the newest in this project, and every release with what it added. Each version is tagged *on your deck*, *ran before* (with the first and last time the manager saw it) or *not flashed yet*. The manager notes the version each time the deck answers, so the history starts from the first time it saw the deck. It is only in the web page, not on the deck.
   - Each release shows its **Features**, **Bug Fixes**, **Performance** and **Breaking changes**, with the part each change touches (`firmware`, `manager`, `ui`…) and links to its commit and pull request. It also has a badge for the kind of release: *major*, *minor* or *patch*. The buttons on top filter by part.
   - The tracker reads [CHANGELOG.md](CHANGELOG.md), which each release writes. Versions are `MAJOR.MINOR.PATCH` ([semantic versioning](https://semver.org)); a deck with older firmware that reports `3.3` counts as `3.3.0`. See [CONTRIBUTING.md](CONTRIBUTING.md#releases-and-versions).
+- **README pictures:** they always show the latest release. After each release, `.github/workflows/screens.yml` runs that release's web panel on demo data (a throwaway database and placeholder `.env`), photographs it with `tools/release_screens.py` and attaches `nuios-keys.png`, `nuios-deck.png`, `nuios-music.png` and `nuios-phone.png` to the GitHub release. The README links `releases/latest/download/…`, so no picture is kept in git. To take them again for a release, run **Release screenshots** in GitHub Actions; to look at them first on your PC: `env\Scripts\python tools\release_screens.py shots v8.0.1`. This PC's position never shows in them: the browser that takes them blocks `/api/geo/`.
 - **Help pictures:** the pictures are in `server/deck/static/deck/help/`. To take them again after a UI change, start the manager and run `node tools/help_screenshots.js` (needs Node 22+ and Chrome). The script only opens tabs, and it hides the API key and the WiFi name.
 
 ---
@@ -820,6 +828,8 @@ the dialog and on the deck's screen for **30 seconds**, then fades away on both.
 
 A PDF that compares every release of NDeck: what it changed in the web panel and on the deck, its firmware's compiled size (flash and static RAM), the size of its code and tests, and screenshots of its web panel (the Keys tab with the deck preview, every other tab, the sign-in page and the phone views). Admins open it from the **version tracker** (click the version badge) on the PC: **Build report**, with a progress bar and the step it is on.
 
+- **Starts by itself after a firmware update.** When the manager finishes updating the deck, it fetches the tags from GitHub and adds the new release, in the language of the last build. With nothing new, or a build already going, nothing happens.
+- **Never your position.** The photographed manager still reads this PC's Windows Location, so the browser that takes the pictures blocks `/api/geo/`: no position or map is in a picture. (Pictures taken before this was added may show it: delete those releases' folders in `reports/cache/` to take them again.)
 - **Only new releases are added.** Each release (git tag) is processed once and kept in `reports/cache/`; a build handles only the releases that are not there yet, then rebuilds the one PDF, `reports/NDeck-versions-UI-report.pdf`. With nothing new the button says **Up to date**. Two builds never run at once.
 - **In the panel's language.** The PDF is made in the language the panel shows (`reports/NDeck-versions-UI-report.<lang>.pdf`; English keeps the plain name), right to left in Arabic. A language that has no PDF yet only needs the PDF step (a few seconds); when new releases are added, every language that already has a PDF is rebuilt too. The report's own text is in `tools/version_report/i18n/<lang>.json` (`ui`, by id, and the release notes under `notes`); the changelog and commit messages are quoted from git in English, and say so.
 - **What a new release costs:** its firmware is compiled (about 3 minutes) and, if its manager code changed, its web panel is run on a throwaway database and photographed (about 2 minutes). Releases with the same manager code share screenshots.
@@ -940,6 +950,12 @@ JavaScript check and the firmware build, with throw-away keys instead of your `.
   publishes the GitHub release. No release branch or pull request; nobody tags by hand.
 - No firmware file is attached to a release: each build carries its builder's own WiFi and API key, so everybody
   builds and flashes their own. To update, see [GUIDE.md](GUIDE.md).
+- **Pictures are attached instead:** after each release, the Release screenshots workflow photographs its web
+  panel on demo data and attaches `nuios-*.png` to it. The pictures at the top of this README come from the
+  latest release, so they always show the newest version.
+- **Version & UI report after an update:** when the manager finishes updating the deck's firmware, it starts the
+  [Version & UI report](#version--ui-report) by itself (it fetches the new release's tag first). If the report
+  is already up to date or a run is going, nothing happens.
 
 The details are in [CONTRIBUTING.md](CONTRIBUTING.md#releases-and-versions).
 

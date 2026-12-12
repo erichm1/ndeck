@@ -10,6 +10,8 @@
 # 4. It commits "chore: release X.Y.Z" on main, tags vX.Y.Z (one atomic push) and publishes the GitHub
 #    release with the changelog entry. That push doesn't start CI again (GITHUB_TOKEN pushes never do).
 # 5. The release is then checked (the firmware builds at the tag) and gets "how to update" notes.
+# 6. Its web panel is photographed on demo data and the pictures are attached to it (screens.yml): the
+#    README shows releases/latest/download/nuios-*.png, so it always shows the newest version.
 #
 # No firmware file is attached: each build takes its WiFi, setup password and API key from the
 # builder's own .env. The manager builds it on the user's PC and sends it to the deck over WiFi
@@ -91,6 +93,13 @@ jobs:
       - name: Commit, tag and publish on main
         if: steps.prepare.outputs.released == 'true'
         run: python3 tools/release.py publish
+
+  screens:
+    needs: release
+    if: needs.release.outputs.released == 'true'
+    uses: ./.github/workflows/screens.yml
+    with:
+      tag: ${{ needs.release.outputs.tag }}
 
   after-release:
     needs: release

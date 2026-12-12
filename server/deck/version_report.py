@@ -12,9 +12,13 @@ is what GET /api/report/ shows.
 
 Each takes ?lang= (the panel sends its own language; run.LANGS, English otherwise): the PDF is made
 per language. A language without a PDF yet is not up to date, and its run only builds the PDF.
+
+It also starts by itself right after a firmware update of the deck finishes (firmware._run ->
+after_update): the new release's tag is fetched, then it is added, in the language of the last run.
 """
 import importlib.util
 import json
+import logging
 import os
 import subprocess
 import sys
@@ -31,6 +35,7 @@ from rest_framework.response import Response
 
 _lock = threading.Lock()
 _mod = None
+log = logging.getLogger(__name__)
 
 
 def tool_dir():
@@ -114,6 +119,27 @@ def start(lang="en"):
                                   encoding="utf-8")
             raise ReportError(f"Could not start the report: {e}", 500)
         return mark
+
+
+def after_update(version):
+    """The deck now runs `version`: add the new release to the report, in the background. The tag of a
+    release is made on GitHub (release-please): fetch the tags first. Up to date, or a run already
+    going: nothing to do."""
+    def go():
+        try:
+            subprocess.run(["git", "-C", str(settings.DECK_ROOT), "fetch", "--tags", "--quiet"], capture_output=True,
+                           timeout=60, stdin=subprocess.DEVNULL, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        except (OSError, subprocess.TimeoutExpired):
+            pass                                        # offline: the tags the PC has
+        lang = (_last_progress(runner()) or {}).get("lang") or "en"
+        try:
+            start(lang)
+            log.info("Version & UI report started after the update to v%s (%s)", version, lang)
+        except ReportError as e:
+            log.info("Version & UI report after the update to v%s: %s", version, e)
+        except Exception:
+            log.exception("Version & UI report after the update to v%s", version)
+    threading.Thread(target=go, daemon=True, name="report-after-update").start()
 
 
 def _admin(request):

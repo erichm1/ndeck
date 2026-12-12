@@ -73,18 +73,26 @@ INIT = ("try{localStorage.setItem('ndeckTourDone','1');localStorage.setItem('nde
 TABS = """() => [...document.querySelectorAll('[data-bs-toggle="tab"],[data-bs-toggle="pill"]')]
   .filter(e => e.offsetParent !== null || e.getClientRects().length)
   .map(e => ({text: e.textContent.replace(/\\s+/g, ' ').trim(), target: e.getAttribute('data-bs-target') || e.getAttribute('href')}))"""
+
+
+def private(ctx):
+    """The throwaway manager still reads this PC's Windows Location: its position and map never reach a picture."""
+    ctx.route("**/api/geo/**", lambda route: route.abort())
+    return ctx
+
+
 try:
     with sync_playwright() as p:
         b = p.chromium.launch(executable_path=chrome)
         if info["login"]:
-            ctx = b.new_context(viewport={"width": 1440, "height": 900}, color_scheme="dark")
+            ctx = private(b.new_context(viewport={"width": 1440, "height": 900}, color_scheme="dark"))
             ctx.add_init_script(INIT)
             pg = ctx.new_page()
             pg.goto(base + "/login/")
             pg.wait_for_timeout(1500)
             pg.screenshot(path=f"{out}/login.png")
             ctx.close()
-        ctx = b.new_context(viewport={"width": 1440, "height": 900}, color_scheme="dark")
+        ctx = private(b.new_context(viewport={"width": 1440, "height": 900}, color_scheme="dark"))
         ctx.add_init_script(INIT)
         ctx.add_cookies([{"name": "sessionid", "value": sid, "url": base}])
         pg = ctx.new_page()
@@ -120,8 +128,8 @@ try:
             info["deck_keys"] = pg.evaluate("() => document.querySelectorAll('#grid .key').length")
         ctx.close()
         for path, name in (("/m/", "phone_remote"), ("/", "phone_panel")):
-            ctx = b.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2, is_mobile=True,
-                                has_touch=True, color_scheme="dark")
+            ctx = private(b.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2, is_mobile=True,
+                                has_touch=True, color_scheme="dark"))
             ctx.add_init_script(INIT)
             ctx.add_cookies([{"name": "sessionid", "value": sid, "url": base}])
             pg = ctx.new_page()

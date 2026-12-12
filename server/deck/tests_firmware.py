@@ -20,6 +20,9 @@ class FirmwareTestCase(TestCase):
         p = mock.patch("deck.firmware.latest", return_value="3.4.0")
         p.start()
         self.addCleanup(p.stop)
+        p = mock.patch("deck.version_report.after_update")      # never a real report from a test update
+        self.report = p.start()
+        self.addCleanup(p.stop)
         self.deck = Client(REMOTE_ADDR="192.168.1.13", HTTP_X_API_KEY="deck-key")
 
 
@@ -107,6 +110,7 @@ class UpdateFlowTests(FirmwareTestCase):
     def test_build_send_download_restart(self):
         calls, job = self.run_update()
         self.assertEqual(job["stage"], "done", job.get("error"))
+        self.report.assert_called_once_with("3.4.0")              # the Version & UI report, right after
         post = [c for c in calls if c[:2] == ("POST", "/api/ota")][0]
         self.assertEqual(post[2], {"v": "3.4.0", "size": len(IMG), "md5": "abc"})
 
@@ -114,6 +118,7 @@ class UpdateFlowTests(FirmwareTestCase):
         calls, job = self.run_update(ota_slot=0)
         self.assertEqual(job["stage"], "failed")
         self.assertIn("USB", job["error"])
+        self.report.assert_not_called()                          # no report for an update that did not happen
         self.assertFalse([c for c in calls if c[1] == "/api/ota"])
 
     def test_the_deck_restarted_before_the_manager_saw_it_written(self):
