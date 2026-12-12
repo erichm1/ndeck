@@ -46,7 +46,12 @@ SCENARIOS = [("base", "Base: the stock's usual moves, the market's trend"), ("cr
             [(f"news_{k}", f"{n} in the news") for k, n, _ in sources.THEMES]
 SCENARIO_NAMES = dict(SCENARIOS)
 
+TIMINGS = "timings.json"         # how long each part of a build took on this PC (see _Clock)
+GUESS_S = {"market": 8.0, "prices": 4.0, "sec": 6.0, "features": 3.0, "finish": 1.0}   # before the first build
+FALLBACK_PCT = {"start": 2, "market": 8, "prices": 30, "sec": 45, "features": 64, "train": 68, "finish": 96}
+
 _jobs = {}                       # symbol -> {"state", "step", "pct", "error", "t"}
+_clocks = {}                     # symbol -> the _Clock of its running build
 _jobs_lock = threading.Lock()
 _pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="forecast")
 _frames = {}                     # symbol -> the feature matrix of the last training (for the scenarios)
@@ -103,14 +108,105 @@ def clean_symbol(s):
 
 # ---------------- jobs ----------------
 def job(symbol):
+    """The build's state; while it runs, also its seconds so far ("elapsed") and left ("eta", None while
+    this PC's speed is not known yet), measured afresh at each call."""
     with _jobs_lock:
         j = _jobs.get(symbol)
-        return dict(j) if j else None
+        c = _clocks.get(symbol)
+        j = dict(j) if j else None
+    if j and c and j["state"] == "running":
+        j.update(c.status())
+    return j
 
 
 def _step(symbol, step, pct):
     with _jobs_lock:
         _jobs[symbol] = {"state": "running", "step": step, "pct": pct, "error": "", "t": time.time()}
+
+
+class _Clock:
+    """Where a build is and how long the rest takes on this PC. Each part (the downloads, the features, the
+    end) takes about what it took in the last builds (TIMINGS, kept between runs); the training takes its
+    rows to learn (model.work) times the seconds per row this PC needed, from the last builds until this
+    run has fitted its first model, then from this run. The first build ever has no time for the
+    training until its first model is fitted: eta is None meanwhile."""
+
+    def __init__(self, symbol, plan):
+        self.symbol = symbol
+        self.order = [p for p, _ in plan]
+        self.units = dict(plan)
+        self.known = _read(TIMINGS, default={}) or {}
+        self.t0 = self.part_t = time.monotonic()
+        self.part, self.took, self.done = "start", {}, 0
+
+    def begin(self, part, text):
+        now = time.monotonic()
+        if part != self.part:
+            self.took[self.part] = self.took.get(self.part, 0.0) + now - self.part_t
+            self.part, self.part_t = part, now
+            if part not in self.units:
+                self.order.append(part)
+                self.units[part] = 1
+        _step(self.symbol, text, FALLBACK_PCT.get(part, 50))
+
+    def tick(self, rows):
+        self.done += rows
+
+    def plan_train(self, rows):
+        self.units["train"] = rows
+
+    def _rate(self):
+        """Seconds per row learned: this run's once it fitted a model, else the last builds'."""
+        if self.done:
+            spent = self.took.get("train", 0.0) + (time.monotonic() - self.part_t if self.part == "train" else 0.0)
+            return spent / self.done
+        return self.known.get("train_row")
+
+    def _expect(self, part):
+        if part == "train":
+            r = self._rate()
+            return None if r is None else r * self.units.get("train", 0)
+        return self.known.get(part, GUESS_S.get(part, 1.0))
+
+    def status(self):
+        now = time.monotonic()
+        elapsed, in_part = now - self.t0, now - self.part_t
+        if self.part == "train":
+            r = self._rate()
+            left = None if r is None else r * max(0, self.units.get("train", 0) - self.done)
+        else:
+            e = self._expect(self.part)
+            left = max(e - in_part, 0.15 * e) if self.part in self.units else 0.0
+        if left is not None:
+            i = self.order.index(self.part) if self.part in self.order else -1
+            for p in self.order[i + 1:]:
+                e = self._expect(p)
+                if e is None:
+                    left = None
+                    break
+                left += e
+        if left is None:
+            base = FALLBACK_PCT.get(self.part, 50)
+            if self.part == "train" and self.units.get("train"):
+                base += 28 * min(1.0, self.done / self.units["train"])
+            pct = base
+        else:
+            pct = 100 * elapsed / max(1e-6, elapsed + left)
+        return {"elapsed": round(elapsed), "eta": None if left is None else max(1, round(left)),
+                "pct": int(max(1, min(99, pct)))}
+
+    def save(self):
+        """Keep this run's times for the next estimates (half the old figure, half this run's)."""
+        self.took[self.part] = self.took.get(self.part, 0.0) + time.monotonic() - self.part_t
+        known = _read(TIMINGS, default={}) or {}
+        for part, s in self.took.items():
+            if part in ("start", "done"):
+                continue
+            key, val = ("train_row", s / self.done) if part == "train" else (part, s)
+            if part == "train" and not self.done:
+                continue
+            known[key] = round(val if known.get(key) is None else 0.5 * known[key] + 0.5 * val, 9)
+        _write(known, TIMINGS)
 
 
 def start(symbol, force=False):
@@ -172,11 +268,18 @@ def _loop():
 
 
 # ---------------- ingest ----------------
+def _market_stale():
+    return _age_h(_read("market", "meta.json", default={}).get("prices_at")) >= MARKET_H
+
+
+def _sec_stale(sec):
+    return "cik" not in sec or (sec.get("cik") and _age_h(sec.get("at")) >= SEC_DAYS * 24)
+
+
 def _market(step):
-    """The S&P 500 and the VIX, shared by every stock."""
-    meta = _read("market", "meta.json", default={})
-    if _age_h(meta.get("prices_at")) >= MARKET_H:
-        step("Downloading the S&P 500 and the fear index", 8)
+    """The S&P 500 and the VIX, shared by every stock. step(part, text) says what it does."""
+    if _market_stale():
+        step("market", "Downloading the S&P 500 and the fear index")
         for sym in ("^GSPC", "^VIX"):
             rows = sources.yahoo_daily(sym)["rows"]
             _write({r["d"]: r["c"] for r in rows}, "market", _safe(sym) + ".json")
@@ -267,14 +370,14 @@ def news_status():
 def _stock(symbol, step):
     """The stock's daily prices and its reports (the news comes on the news thread)."""
     d = _safe(symbol)
-    step("Downloading the daily prices", 30)
+    step("prices", "Downloading the daily prices")
     px = sources.yahoo_daily(symbol)
     if len(px["rows"]) < features.WARMUP + 200:
         raise StockError(f"{symbol}: not enough daily history to learn from ({len(px['rows'])} days)")
     _write(px, "stocks", d, "prices.json")
     sec = _read("stocks", d, "sec.json", default={})
-    if "cik" not in sec or (sec.get("cik") and _age_h(sec.get("at")) >= SEC_DAYS * 24):
-        step("Reading the company's reports (SEC)", 45)
+    if _sec_stale(sec):
+        step("sec", "Reading the company's reports (SEC)")
         try:
             cik = sec.get("cik") if "cik" in sec else sources.sec_cik(symbol)
             sec = {"cik": cik, "at": _now(), "quarters": sources.sec_quarters(cik) if cik else []}
@@ -301,24 +404,51 @@ def frame(symbol):
 
 
 # ---------------- train ----------------
+def _plan(symbol):
+    """The parts a build of symbol will go through, with their size (the training: rows to learn)."""
+    d = _safe(symbol)
+    parts = [("market", 1)] if _market_stale() else []
+    parts.append(("prices", 1))
+    if _sec_stale(_read("stocks", d, "sec.json", default={}) or {}):
+        parts.append(("sec", 1))
+    px = _read("stocks", d, "prices.json") or {}
+    rows = sum(1 for r in px.get("rows") or [] if r["d"] >= TRAIN_FROM) or 4500    # a guess until the prices come
+    parts += [("features", 1), ("train", sum(model.work(rows - n, n) for n in features.HORIZONS.values())), ("finish", 1)]
+    return parts
+
+
 def build(symbol):
     symbol = clean_symbol(symbol)
-    step = lambda text, pct: _step(symbol, text, pct)       # noqa: E731
-    step("Starting", 2)
+    clock = _Clock(symbol, _plan(symbol))
+    with _jobs_lock:
+        _clocks[symbol] = clock
+    try:
+        result = _build(symbol, clock)
+        clock.save()
+        return result
+    finally:
+        with _jobs_lock:
+            _clocks.pop(symbol, None)
+
+
+def _build(symbol, clock):
+    step = clock.begin
+    step("start", "Starting")
     _market(step)
     px, sec, news = _stock(symbol, step)
-    step("Building the features", 64)
+    step("features", "Building the features")
     dates, X, names, close, labels = frame(symbol)
     start_i = next((i for i, d in enumerate(dates) if d >= TRAIN_FROM), 0)
     start_i = max(start_i, features.WARMUP)
     Xt = X[start_i:]
+    clock.plan_train(sum(model.work(int((~np.isnan(labels[h][start_i:])).sum()), n) for h, n in features.HORIZONS.items()))
     fits = {}
     for k, (h, n) in enumerate(features.HORIZONS.items()):
-        step(f"Training and testing: {features.HORIZON_NAMES[h]}", 68 + k * 9)
-        fits[h] = model.fit(Xt, labels[h][start_i:], n, names)
+        step("train", f"Training the forecast for {features.HORIZON_NAMES[h]} ahead ({k + 1} of {len(features.HORIZONS)})")
+        fits[h] = model.fit(Xt, labels[h][start_i:], n, names, tick=clock.tick)
     if not any(fits.values()):
         raise StockError(f"{symbol}: not enough history to train")
-    step("Checking past forecasts", 96)
+    step("finish", "Checking past forecasts")
     x_now = X[-1]
     horizons = {}
     for h, f in fits.items():

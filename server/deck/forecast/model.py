@@ -42,8 +42,18 @@ def skill_of(auc, edge):
     return "weak" if auc < 0.58 else "some"
 
 
-def fit(X, y, horizon_days, names):
-    """Walk-forward test, then a final model on every labelled row. None when there is too little data."""
+def work(n, horizon_days):
+    """The rows a fit of n labelled rows learns from, every walk-forward step and the final model: what
+    the training's time grows with (engine.py times it on this PC to say how long a build has left)."""
+    if n < MIN_ROWS:
+        return 0
+    return sum(tr_end for tr_end, _, _ in _folds(n, horizon_days)) + n
+
+
+def fit(X, y, horizon_days, names, tick=None):
+    """Walk-forward test, then a final model on every labelled row. None when there is too little data.
+    tick(rows) is called after each model is fitted, with the rows it learned from."""
+    tick = tick or (lambda rows: None)
     known = ~np.isnan(y)
     Xl, yl = X[known], y[known].astype(int)
     if len(yl) < MIN_ROWS or len(set(yl)) < 2:
@@ -52,8 +62,10 @@ def fit(X, y, horizon_days, names):
     for tr_end, te_start, te_end in _folds(len(yl), horizon_days):
         ytr = yl[:tr_end]
         if len(set(ytr)) < 2:
+            tick(tr_end)
             continue
         m = _clf().fit(Xl[:tr_end], ytr)
+        tick(tr_end)
         p = m.predict_proba(Xl[te_start:te_end])
         yt = yl[te_start:te_end]
         majority = 1 if ytr.mean() >= 0.5 else 0
@@ -71,6 +83,7 @@ def fit(X, y, horizon_days, names):
     if last is not None:
         drivers = importance(*last, names)
     final = _clf().fit(Xl, yl)
+    tick(len(yl))
     base_up = float(yl.mean())
     return {"model": final, "hit": round(hit, 4), "base": round(base, 4), "auc": round(auc, 4) if auc else None,
             "edge": round(hit - base, 4), "tested": int(len(yt)), "base_up": round(base_up, 4),

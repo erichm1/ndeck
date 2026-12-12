@@ -702,9 +702,13 @@
   #fcModal .modal-content { background: var(--bg1); }
   .fc-wrap { display: flex; flex-direction: column; gap: 10px; }
   .fc-msg { padding: 30px; text-align: center; }
-  .fc-build { max-width: 560px; margin: 40px auto; }
-  .fc-bar { height: 6px; border-radius: 3px; background: var(--bg3); overflow: hidden; }
-  .fc-bar i { display: block; height: 100%; background: rgb(79,140,255); transition: width .4s; }
+  .fc-build { width: min(560px, 100%); margin: 40px auto; }
+  .fc-busy { margin: 0; padding: 8px 14px; } .fc-busy .rp-bar { margin-top: 2px; }
+  .fc-sim-box { position: relative; min-height: 120px; }
+  .fc-loading { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; z-index: 3;
+                background: rgba(14,14,16,.55); border-radius: 8px; font-size: 13px; }
+  .fc-sim-box.fc-first .fc-loading { background: transparent; }
+  .fc-sim-box:not(:has(.fc-loading)) { min-height: 0; }
   .fc-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
   .fc-warn { font-size: 13px; padding: 8px 12px; border-radius: 8px; background: rgba(245,185,66,.08); border: 1px solid rgba(245,185,66,.3); color: #e9d6a8; }
   .fc-h { margin: 8px 0 2px; font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--bs-secondary-color); }

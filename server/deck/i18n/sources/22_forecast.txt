@@ -11,7 +11,10 @@ Downloading the S&P 500 and the fear index || Baixando o S&P 500 e o índice do 
 Downloading the daily prices || Baixando os preços diários || Descargando los precios diarios || Téléchargement des cours quotidiens || Tageskurse werden geladen || Download dei prezzi giornalieri || 日次価格をダウンロード中 || 正在下载日线价格
 Reading the company's reports (SEC) || Lendo os relatórios da empresa (SEC) || Leyendo los informes de la empresa (SEC) || Lecture des rapports de l'entreprise (SEC) || Berichte des Unternehmens werden gelesen (SEC) || Lettura dei report dell'azienda (SEC) || 企業の決算報告を読み込み中（SEC） || 正在读取公司财报（SEC）
 Building the features || Montando os dados do modelo || Preparando los datos del modelo || Préparation des données du modèle || Modelldaten werden aufgebaut || Preparazione dei dati del modello || 特徴量を作成中 || 正在构建特征
-Training and testing: {1} || Treinando e testando: {1} || Entrenando y probando: {1} || Entraînement et test : {1} || Training und Test: {1} || Addestramento e test: {1} || 学習とテスト：{1} || 训练与测试：{1}
+Training the forecast for {1} ahead ({2} of {3}) || Treinando a previsão para {1} à frente ({2} de {3}) || Entrenando la previsión a {1} vista ({2} de {3}) || Entraînement de la prévision à {1} ({2} sur {3}) || Training der Prognose für {1} voraus ({2} von {3}) || Addestramento della previsione a {1} ({2} di {3}) || {1}先の予測を学習中（{2}/{3}） || 正在训练 {1} 后的预测（第 {2}/{3} 个）
+{1} elapsed · about {2} left || {1} decorridos · faltam cerca de {2} || {1} transcurridos · quedan unos {2} || {1} écoulées · environ {2} restantes || {1} vergangen · noch etwa {2} || {1} trascorsi · circa {2} rimanenti || 経過 {1} · 残り約 {2} || 已用 {1} · 约剩 {2}
+{1} elapsed · timing this PC… || {1} decorridos · medindo este PC… || {1} transcurridos · midiendo este PC… || {1} écoulées · mesure de ce PC… || {1} vergangen · dieser PC wird gemessen… || {1} trascorsi · misurazione di questo PC… || 経過 {1} · このPCの速度を計測中… || 已用 {1} · 正在测量本机速度…
+Forecast progress || Progresso da previsão || Progreso de la previsión || Progression de la prévision || Fortschritt der Prognose || Avanzamento della previsione || 予測の進行状況 || 预测进度
 Checking past forecasts || Conferindo previsões anteriores || Comprobando previsiones anteriores || Vérification des prévisions passées || Frühere Prognosen werden geprüft || Verifica delle previsioni passate || 過去の予測を確認中 || 正在核对以往预测
 Forecast updated || Previsão atualizada || Previsión actualizada || Prévision mise à jour || Prognose aktualisiert || Previsione aggiornata || 予測を更新しました || 预测已更新
 Prices up to {1} · trained {2} min ago · {3} trading days since {4} || Preços até {1} · treinado há {2} min · {3} pregões desde {4} || Precios hasta {1} · entrenado hace {2} min · {3} sesiones desde {4} || Cours jusqu'au {1} · entraîné il y a {2} min · {3} séances depuis {4} || Kurse bis {1} · vor {2} Min. trainiert · {3} Handelstage seit {4} || Prezzi fino al {1} · addestrato {2} min fa · {3} sedute dal {4} || {1} までの価格 · {2} 分前に学習 · {4} 年以降 {3} 取引日 || 价格截至 {1} · {2} 分钟前训练 · 自 {4} 年起 {3} 个交易日
@@ -28,7 +31,6 @@ Target, a multiple of the price || Meta, um múltiplo do preço || Objetivo, un 
 1 week || 1 semana || 1 semana || 1 semaine || 1 Woche || 1 settimana || 1週間 || 1周
 3 months || 3 meses || 3 meses || 3 mois || 3 Monate || 3 mesi || 3か月 || 3个月
 3 years || 3 anos || 3 años || 3 ans || 3 Jahre || 3 anni || 3年 || 3年
-Simulating… || Simulando… || Simulando… || Simulation… || Simulation läuft… || Simulazione… || シミュレーション中… || 模拟中…
 Not enough history for this horizon. || Histórico insuficiente para este prazo. || No hay suficiente historial para este plazo. || Pas assez d'historique pour cet horizon. || Zu wenig Historie für diesen Zeitraum. || Storico insufficiente per questo orizzonte. || この期間には履歴が足りません。 || 该期限的历史数据不足。
 higher || mais alto || más alto || plus haut || höher || più alto || 上昇 || 上涨
 lower: {1} || mais baixo: {1} || más bajo: {1} || plus bas : {1} || tiefer: {1} || più basso: {1} || 下落：{1} || 下跌：{1}

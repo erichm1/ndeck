@@ -14,10 +14,12 @@ const BAND = '79,140,255';
 const pc = x => x == null ? '-' : Math.round(x * 100) + '%';
 const pc1 = x => x == null ? '-' : (x * 100).toFixed(1) + '%';
 const sgn = x => x == null ? '-' : (x >= 0 ? '+' : '') + (x * 100).toFixed(1) + '%';
+const clock = sec => { sec = Math.max(0, Math.round(sec)); const h = Math.floor(sec / 3600), m = Math.floor(sec / 60) % 60, s = sec % 60;
+  return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(s).padStart(2, '0'); };
 const num = (x, d = 2) => x == null ? '-' : Number(x).toLocaleString(undefined, {minimumFractionDigits: d, maximumFractionDigits: d});
 
 function open(el, {api, esc, toast, symbol}) {
-  const st = {symbol, res: null, scen: 'base', hz: '1m', target: null, poll: 0, sim: null, alive: true};
+  const st = {symbol, res: null, scen: 'base', hz: '1m', target: null, poll: 0, sim: null, alive: true, job: null, jobAt: 0, tick: 0};
   const $ = s => el.querySelector(s);
   const q = p => api(`/api/forecast/${p}`);
 
@@ -29,8 +31,13 @@ function open(el, {api, esc, toast, symbol}) {
     let d;
     try { d = await q(`?s=${encodeURIComponent(st.symbol)}`); } catch (e) { return fail(e.message); }
     st.scenarios = d.scenarios;
-    if (d.result) { st.res = d.result; render(d.job); }
-    else progress(d.job);
+    st.job = d.job; st.jobAt = Date.now();
+    if (d.result) {
+      // the page is drawn once per trained model: a poll while it trains again only moves the bar
+      const fresh = !st.res || st.res.trained_at !== d.result.trained_at || !$('#fcSim');
+      st.res = d.result;
+      if (fresh) render(d.job); else status(d.job);
+    } else progress(d.job);
     if (d.job && (d.job.state === 'queued' || d.job.state === 'running')) st.poll = setTimeout(load, 2000);
     else if (d.job && d.job.state === 'done' && st.wasBusy) { st.wasBusy = false; toast('Forecast updated'); }
   }
@@ -39,15 +46,53 @@ function open(el, {api, esc, toast, symbol}) {
       <button class="btn btn-sm btn-ghost" id="fcAgain"><i class="bi bi-arrow-repeat me-1"></i>Try again</button></div>`;
     $('#fcAgain').onclick = retrain;
   }
+  // ---------------- the build's progress (the Version & UI report's bar) ----------------
+  // The manager times every part of a build on this PC (forecast/engine.py _Clock): elapsed and eta come
+  // with each poll, and count on by the second in between.
+  function timeLeft(job) {
+    const dt = (Date.now() - st.jobAt) / 1000;
+    if (!job || job.state !== 'running' || job.elapsed == null) return '';
+    if (job.eta == null) return `${clock(job.elapsed + dt)} elapsed · timing this PC…`;
+    return `${clock(job.elapsed + dt)} elapsed · about ${clock(Math.max(1, job.eta - dt))} left`;
+  }
+  function bar(job, big) {
+    const pct = job ? job.pct || 0 : 0;
+    return `<div class="rp-card running ${big ? 'fc-build' : 'fc-busy'}" id="fcProg">
+      ${big ? `<h6><i class="bi bi-cpu"></i><span>Building the forecast of ${esc(st.symbol)}</span></h6>
+      <div class="muted small">The first time takes a minute or two: decades of daily prices, the company's reports and the news. After that, the manager keeps it trained by itself.</div>` : ''}
+      <div class="rp-bar" role="progressbar" aria-label="Forecast progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><i style="width:${pct}%"></i></div>
+      <div class="small d-flex flex-wrap gap-2"><span id="fcStep">${esc(job ? job.step : 'Starting')}</span><span class="muted ms-auto" data-no-t id="fcPct">${pct}%</span></div>
+      <div class="small muted" id="fcTime">${esc(timeLeft(job))}</div></div>`;
+  }
+  function moveBar(job) {                              // in place, so the bar slides instead of jumping
+    const p = $('#fcProg'); if (!p) return false;
+    const pct = job ? job.pct || 0 : 0;
+    p.querySelector('.rp-bar i').style.width = pct + '%';
+    p.querySelector('.rp-bar').setAttribute('aria-valuenow', pct);
+    $('#fcStep').textContent = job ? job.step : 'Starting';
+    $('#fcPct').textContent = pct + '%';
+    $('#fcTime').textContent = timeLeft(job);
+    return true;
+  }
+  function ticking(on) {
+    clearInterval(st.tick);
+    if (on) st.tick = setInterval(() => { const t = $('#fcTime'); if (t) t.textContent = timeLeft(st.job); else clearInterval(st.tick); }, 1000);
+  }
   function progress(job) {
-    if (job && job.state === 'error') return fail(job.error);
+    if (job && job.state === 'error') { ticking(false); return fail(job.error); }
     st.wasBusy = true;
-    const pct = job ? job.pct : 0;
-    el.innerHTML = `<div class="fc-wrap"><div class="fc-build">
-      <h6><i class="bi bi-cpu me-1"></i>Building the forecast of ${esc(st.symbol)}</h6>
-      <p class="muted">The first time takes a minute or two: decades of daily prices, the company's reports and the news. After that, the manager keeps it trained by itself.</p>
-      <div class="fc-bar"><i style="width:${pct}%"></i></div>
-      <div class="small mt-1">${esc(job ? job.step : 'Starting')}</div></div></div>`;
+    if (!$('#fcProg.fc-build') || !moveBar(job)) el.innerHTML = `<div class="fc-wrap">${bar(job, true)}</div>`;
+    ticking(true);
+  }
+  // training again while a forecast is shown: a slim bar under the title, the rest of the page stays
+  function status(job) {
+    const busy = job && (job.state === 'queued' || job.state === 'running');
+    if (busy) st.wasBusy = true;
+    const slot = $('#fcStatus'); if (!slot) return;
+    if (!busy) { slot.innerHTML = ''; ticking(false); }
+    else if (!moveBar(job)) slot.innerHTML = bar(job, false);
+    if (busy) ticking(true);
+    const b = $('#fcRetrain'); if (b) b.disabled = !!busy;
   }
   async function retrain() {
     try { await api('/api/forecast/retrain/', {method: 'POST', json: {s: st.symbol}}); st.wasBusy = true; load(); }
@@ -57,7 +102,6 @@ function open(el, {api, esc, toast, symbol}) {
   // ---------------- the forecast ----------------
   function render(job) {
     const r = st.res, busy = job && (job.state === 'queued' || job.state === 'running');
-    if (busy) st.wasBusy = true;
     const ago = Math.max(0, Math.round((Date.now() - Date.parse(r.trained_at)) / 60000));
     el.innerHTML = `<div class="fc-wrap">
       <div class="fc-head">
@@ -65,9 +109,9 @@ function open(el, {api, esc, toast, symbol}) {
           <div class="small muted">${ago < 60 ? `Prices up to ${esc(r.data_end)} · trained ${ago} min ago · ${r.rows.toLocaleString()} trading days since ${esc(r.from.slice(0, 4))}`
             : `Prices up to ${esc(r.data_end)} · trained ${Math.round(ago / 60)} h ago · ${r.rows.toLocaleString()} trading days since ${esc(r.from.slice(0, 4))}`}</div></div>
         <span class="ms-auto"></span>
-        ${busy ? `<span class="small muted"><span class="spinner-border spinner-border-sm me-1"></span>${esc(job.step)}</span>` : ''}
         <button class="btn btn-sm btn-ghost" id="fcRetrain" ${busy ? 'disabled' : ''} title="Download what is new and train again now"><i class="bi bi-arrow-repeat me-1"></i>Train again</button>
       </div>
+      <div id="fcStatus"></div>
       <div class="fc-warn"><i class="bi bi-info-circle me-1"></i>A forecast is a chance, not a promise. Prices move mostly at random: even the best funds are right only a little more often than not. This model says how often it was right; trust that number, not the chance alone.</div>
       <h6 class="fc-h">Chance of a higher price</h6>
       <div class="fc-cards">${HZ.map(([h, name]) => card(h, name)).join('')}</div>
@@ -79,13 +123,14 @@ function open(el, {api, esc, toast, symbol}) {
           <div class="fc-tg"><span>Target</span><div class="mkt-grp" id="fcTg">${TARGETS.map(t => `<button type="button" data-t="${t}" class="${t === st.target ? 'on' : ''}">${t}x</button>`).join('')}</div>
             <input type="number" min="1.01" max="100" step="0.1" id="fcTgIn" placeholder="x" aria-label="Target, a multiple of the price" value="${st.target && !TARGETS.includes(st.target) ? st.target : ''}"></div>
         </div>
-        <div id="fcSim"><div class="fc-msg"><span class="spinner-border spinner-border-sm me-2"></span>Simulating…</div></div>
+        <div id="fcSim" class="fc-sim-box"></div>
       </div>
       <div class="fc-cols">
         <div><h6 class="fc-h">The news now</h6><div id="fcNewsNow">${newsNow(r.news_now)}</div><div id="fcHeads" class="fc-heads"><div class="muted small">Loading the headlines…</div></div></div>
         <div><h6 class="fc-h">The data</h6>${sourcesBox(r.sources)}</div>
       </div></div>`;
     $('#fcRetrain').onclick = retrain;
+    status(job);
     $('#fcScen').onchange = e => { st.scen = e.target.value; simulate(); };
     el.querySelectorAll('#fcHz [data-h]').forEach(b => b.onclick = () => { st.hz = b.dataset.h; mark('#fcHz', 'h', st.hz); simulate(); });
     el.querySelectorAll('#fcTg [data-t]').forEach(b => b.onclick = () => {
@@ -151,12 +196,16 @@ function open(el, {api, esc, toast, symbol}) {
   async function simulate() {
     const my = (st.simSeq = (st.simSeq || 0) + 1);
     const box = $('#fcSim'); if (!box) return;
-    box.style.opacity = .5;
+    // Loading… over the last chart (or alone the first time) while the new paths are built
+    let wait = box.querySelector('.fc-loading');
+    if (!wait) { wait = document.createElement('div'); wait.className = 'fc-loading'; box.appendChild(wait); }
+    wait.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span><span>Loading…</span>';
+    box.classList.toggle('fc-first', !box.querySelector('.fc-sim-grid, .fc-msg'));
     let d;
     try { d = await q(`simulate/?s=${encodeURIComponent(st.symbol)}&scenario=${st.scen}&horizon=${st.hz}${st.target ? '&target=' + st.target : ''}`); }
-    catch (e) { box.style.opacity = 1; box.innerHTML = `<div class="fc-msg text-danger">${esc(e.message)}</div>`; return; }
+    catch (e) { if (my === st.simSeq && $('#fcSim')) { box.classList.remove('fc-first'); box.innerHTML = `<div class="fc-msg text-danger">${esc(e.message)}</div>`; } return; }
     if (my !== st.simSeq || !$('#fcSim')) return;
-    box.style.opacity = 1;
+    box.classList.remove('fc-first');
     if (!d.enough && d.nodata) {
       box.innerHTML = `<div class="fc-msg muted">The news for this theme is still being downloaded (GDELT answers slowly): try again in a while.</div>`;
       return;
@@ -229,7 +278,7 @@ function open(el, {api, esc, toast, symbol}) {
   load();
   return {
     symbol(s) { if (s && s !== st.symbol) { st.symbol = s; st.res = null; st.sim = null; el.innerHTML = ''; load(); } },
-    close() { st.alive = false; clearTimeout(st.poll); },
+    close() { st.alive = false; clearTimeout(st.poll); ticking(false); },
     resume() { st.alive = true; load(); },
   };
 }

@@ -204,6 +204,50 @@ class ForecastApiTests(TradingBase):
             n = self.c.get("/api/forecast/news/?s=TEST", **H).json()
             self.assertEqual(n["items"][0]["mood"], "Positive")
             self.assertIn("TEST", engine.tracked())
+            # the build timed its parts on this PC, for the next estimates
+            t = engine._read(engine.TIMINGS)
+            self.assertGreater(t["train_row"], 0)
+            self.assertIn("prices", t)
+            self.assertNotIn("TEST", engine._clocks)
+
+    def test_the_time_left_comes_from_this_pc(self):
+        """A build that runs: its job says the seconds so far and left, from the last builds' times, then
+        from this run's own speed once it has fitted a model."""
+        engine._write({"prices": 4.0, "features": 2.0, "finish": 1.0, "train_row": 0.001}, engine.TIMINGS)
+        c = engine._Clock("ABC", [("prices", 1), ("features", 1), ("train", 10_000), ("finish", 1)])
+        engine._clocks["ABC"] = c
+        self.addCleanup(engine._clocks.pop, "ABC", None)
+        c.begin("prices", "Downloading the daily prices")
+        j = engine.job("ABC")
+        self.assertEqual((j["state"], j["step"]), ("running", "Downloading the daily prices"))
+        self.assertAlmostEqual(j["eta"], 4 + 2 + 10 + 1, delta=1.5)        # 10,000 rows at 1 ms each
+        self.assertLess(j["pct"], 10)
+        c.begin("train", "Training")
+        c.part_t -= 30                                                   # 30 s into the training…
+        c.t0 -= 34
+        c.tick(5_000)                                                    # …for half the rows: 6 ms a row here
+        j = engine.job("ABC")
+        self.assertAlmostEqual(j["eta"], 30 + 1, delta=1.5)              # this run's speed, not the stored one
+        self.assertGreater(j["pct"], 40)
+
+    def test_the_first_build_has_no_time_until_it_trains(self):
+        c = engine._Clock("ABC", [("features", 1), ("train", 1000), ("finish", 1)])
+        engine._clocks["ABC"] = c
+        self.addCleanup(engine._clocks.pop, "ABC", None)
+        c.begin("train", "Training")
+        j = engine.job("ABC")
+        self.assertIsNone(j["eta"])
+        self.assertEqual(j["pct"], engine.FALLBACK_PCT["train"])
+        c.tick(500)
+        self.assertIsNotNone(engine.job("ABC")["eta"])
+
+    def test_the_work_grows_with_the_rows(self):
+        self.assertEqual(model.work(100, 5), 0)                          # too little to train
+        self.assertGreater(model.work(4000, 21), model.work(2000, 21) * 1.8)
+        seen = []
+        rng = np.random.default_rng(3)
+        model.fit(rng.normal(size=(900, 3)), (rng.random(900) < 0.5).astype(float), 5, ["a", "b", "c"], tick=seen.append)
+        self.assertEqual(sum(seen), model.work(900, 5))
 
     def test_the_day_of_a_pattern(self):
         self.open_trading()
