@@ -4,7 +4,7 @@
 
 The release is taken from git into a throwaway folder (with the version report's placeholder .env, so no
 real secret, database or account is seen) and photographed by tools/version_report/shoot.py. The
-pictures get fixed names (SHOTS) in <out>. The workflow .github/workflows/screens.yml attaches them to
+pictures get fixed names (SHOTS) in <out>, compressed (256-colour PNG: about a third of the size). The workflow .github/workflows/screens.yml attaches them to
 every GitHub release, and README.md shows releases/latest/download/<name>: the README always shows the
 newest version, and no picture is kept in git.
 
@@ -27,6 +27,14 @@ SHOTS = {
     "phone_remote.png": "nuios-phone.png",
     "tab:Music": "nuios-music.png",
 }
+
+
+def compress(src, dest):
+    """A 256-colour PNG, optimised: a flat UI keeps its look at about a third of the size."""
+    from PIL import Image
+    with Image.open(src) as im:
+        im.convert("RGB").quantize(256, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE).save(
+            dest, optimize=True)
 
 
 def chrome():
@@ -67,7 +75,7 @@ def main(argv):
                 i = tabs.index(src[4:]) if src[4:] in tabs else -1
                 src = f"tab_{i:02d}.png" if i >= 0 else ""
             if src and (shots / src).is_file():
-                shutil.copyfile(shots / src, out / name)
+                compress(shots / src, out / name)
                 saved.append(name)
         print(f"{tag}: " + ", ".join(saved))
         return 0 if "nuios-keys.png" in saved else 1

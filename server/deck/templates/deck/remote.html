@@ -58,6 +58,18 @@
   .chip svg.i { width: 18px; height: 18px; }
   .chip.locked { background: var(--md-error-container); color: var(--md-on-error-container); }
 
+  /* narrow phones: the deck's name keeps its room (the lock chip shows only its icon, its word stays for
+     screen readers and as its tooltip; slimmer buttons; no chevron on the language button) */
+  @media (max-width: 480px) {
+    .appbar-row { gap: 0; padding: 0 2px 0 10px; }
+    .appbar .logo { width: 28px; height: 28px; margin-right: 8px; }
+    .chip { padding: 0 7px; margin: 0 2px; }
+    .chip #lockText { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+    .icon-btn { width: 40px; }
+    .lang-btn { padding: 4px; }
+    .lang-btn .lang-chevron { display: none; }
+  }
+
   /* ---- tabs (primary, scrollable sideways only) ---- */
   .tabs { position: relative; display: flex; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; padding: 0 8px;
           border-bottom: 1px solid var(--md-outline-variant); flex: none; }
@@ -72,13 +84,13 @@
   /* ---- the keys: as large as fits, keeping the deck's key shape (container query units) ---- */
   [hidden] { display: none !important; }
   .keys { flex: 1; min-height: 0; container-type: size; display: grid; place-items: center; }
-  /* --nw / --nh: the grid's natural size (keys 80 x 76 like the deck, 8px gaps). It is as wide as fits, and
-     on tall phones up to 25% taller than natural (the key pictures are then cropped at their flat sides). */
+  /* --nw / --nh: the grid's natural size (keys 80 x 76 like the deck, 8px gaps). It is as large as fits and
+     keeps that shape, so a key's picture (its label too) is never cropped. */
   .grid { --cols: 3; --rows: 4; display: grid; gap: 8px; touch-action: pan-y;
           --nw: calc(var(--cols) * 80 + (var(--cols) - 1) * 8); --nh: calc(var(--rows) * 76 + (var(--rows) - 1) * 8);
           --w: min(100cqw, 100cqh * var(--nw) / var(--nh));
           grid-template-columns: repeat(var(--cols), 1fr); grid-template-rows: repeat(var(--rows), 1fr);
-          width: var(--w); height: min(100cqh, var(--w) * var(--nh) / var(--nw) * 1.25); }
+          width: var(--w); height: calc(var(--w) * var(--nh) / var(--nw)); }
   @media (orientation: landscape) { .grid { --cols: 4; --rows: 3; } }
   .key { border: 0; padding: 0; min-width: 0; min-height: 0; border-radius: var(--md-shape-m); background: var(--md-surface-container);
          color: #fff; transition: transform 120ms var(--md-ease), box-shadow 200ms var(--md-ease); }
@@ -250,7 +262,7 @@ function renderStatus() {
   const l = state.lock, lk = $('#lock');
   lk.classList.toggle('locked', l.locked);
   lk.querySelector('use').setAttribute('href', l.locked ? '#i-lock' : '#i-lock-open');
-  $('#lockText').textContent = l.locked ? 'Locked' : 'Unlocked';
+  $('#lockText').textContent = lk.title = l.locked ? 'Locked' : 'Unlocked';
   $('#online').classList.toggle('on', l.deck_online);
   $('#sub').classList.toggle('off', !l.deck_online);
   const fw = state.device.firmware ? ' · v' + state.device.firmware : '';
