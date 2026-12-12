@@ -4,6 +4,13 @@ All notable changes to NDeck. The project follows [Semantic Versioning](https://
 New entries are written by the Release workflow (`tools/release.py`) from the commit messages on `main` (see [CONTRIBUTING.md](CONTRIBUTING.md)).
 The manager's version tracker shows this file.
 
+## [8.1.1](https://github.com/erichm1/ndeck/compare/v8.1.0...v8.1.1) (2026-12-12)
+
+
+### Bug Fixes
+
+* phone remote header fits, key labels never cut, smaller README pictures ([ea895a3](https://github.com/erichm1/ndeck/commit/ea895a392ddb0fd40565f095a1dad9537e7da85e))
+
 ## [8.1.0](https://github.com/erichm1/ndeck/compare/v8.0.1...v8.1.0) (2026-12-12)
 
 
