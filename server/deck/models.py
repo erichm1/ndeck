@@ -943,3 +943,69 @@ class StrategyEvent(models.Model):
 
     class Meta:
         ordering = ["-at"]
+
+
+class Portfolio(models.Model):
+    """A paper portfolio for investing (deck/portfolio.py), apart from the trading account: target weights,
+    its own cash (deposits and monthly contributions, in USD), rebalanced on request."""
+    uid = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="portfolios")
+    name = models.CharField(max_length=60)
+    cash = models.FloatField(default=0)                                 # USD not invested
+    contributed = models.FloatField(default=0)                          # USD put in: deposits + contributions
+    realized = models.FloatField(default=0)                             # USD profit of what was sold
+    benchmark = models.CharField(max_length=20, default="^GSPC")
+    monthly = models.FloatField(default=0)                              # USD added every month (0: off)
+    monthly_day = models.PositiveSmallIntegerField(default=1)           # 1..28
+    last_monthly = models.DateField(null=True, blank=True)
+    last_snapshot = models.DateField(null=True, blank=True)
+    error = models.CharField(max_length=200, blank=True)
+    created = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["created"]
+
+
+class PortfolioTarget(models.Model):
+    portfolio = models.ForeignKey(Portfolio, on_delete=models.CASCADE, related_name="targets")
+    symbol = models.CharField(max_length=20)
+    weight = models.FloatField()                                        # % of the portfolio
+
+    class Meta:
+        ordering = ["-weight"]
+
+
+class PortfolioHolding(models.Model):
+    portfolio = models.ForeignKey(Portfolio, on_delete=models.CASCADE, related_name="holdings")
+    symbol = models.CharField(max_length=20)
+    qty = models.FloatField(default=0)
+    cost = models.FloatField(default=0)                                 # USD paid for the qty held (average cost)
+    currency = models.CharField(max_length=8, default="USD")
+
+
+class PortfolioTxn(models.Model):
+    """Every money move of a portfolio, with its own ID: deposit, contribution (monthly), buy, sell."""
+    uid = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
+    portfolio = models.ForeignKey(Portfolio, on_delete=models.CASCADE, related_name="txns")
+    at = models.DateTimeField(auto_now_add=True)
+    kind = models.CharField(max_length=12)
+    symbol = models.CharField(max_length=20, blank=True)
+    qty = models.FloatField(null=True, blank=True)
+    price = models.FloatField(null=True, blank=True)                    # in the symbol's currency
+    amount = models.FloatField()                                        # USD: + into the cash, - out of it
+    why = models.CharField(max_length=20, blank=True)                   # "invest", "rebalance", "monthly", "sell all"
+
+    class Meta:
+        ordering = ["-at", "-id"]
+
+
+class PortfolioSnapshot(models.Model):
+    """The portfolio's value once a day (the value-over-time chart and its comparison with the benchmark)."""
+    portfolio = models.ForeignKey(Portfolio, on_delete=models.CASCADE, related_name="snapshots")
+    day = models.DateField()
+    value = models.FloatField()                                         # USD: holdings + cash
+    contributed = models.FloatField()
+
+    class Meta:
+        ordering = ["day"]
+        constraints = [models.UniqueConstraint(fields=["portfolio", "day"], name="one_snapshot_a_day")]

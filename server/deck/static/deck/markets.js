@@ -512,7 +512,7 @@ function decimals(p, symbol) {
 }
 const tzShift = t => t - new Date(t * 1000).getTimezoneOffset() * 60;   // the chart shows the PC's local time
 
-function mount(el, {api, esc, toast, defaults = [], forecast = null, wallet = null, bot = null}) {
+function mount(el, {api, esc, toast, defaults = [], forecast = null, wallet = null, portfolio = null, bot = null}) {
   const saved = JSON.parse(localStorage.getItem(STORE) || '{}');
   const st = {
     watch: saved.watch || [...new Set([...defaults, 'BTC-USD', 'EURUSD=X', 'GC=F'])].slice(0, 12),
@@ -558,6 +558,7 @@ function mount(el, {api, esc, toast, defaults = [], forecast = null, wallet = nu
         <button type="button" class="mkt-chip mkt-al" id="mktAl" title="Price alerts: a window when a price falls to your buy level or rises to your sell level"><i class="bi bi-bell me-1"></i>Alerts <b id="mktAlN"></b></button>
         ${bot ? `<button type="button" class="mkt-chip mkt-al mkt-bot" id="mktBot" title="A bot that buys and sells on the paper account by itself, from the forecasts, until you turn it off"><i class="bi bi-robot me-1"></i>Bot</button>` : ''}
         ${wallet ? `<button type="button" class="mkt-chip mkt-wl" id="mktWl" title="Your paper account as a wallet: what you hold, by kind of asset, and every buy and sell"><i class="bi bi-wallet2 me-1"></i>Wallet</button>` : ''}
+        ${portfolio ? `<button type="button" class="mkt-chip mkt-pf" id="mktPf" title="Paper portfolios for investing: target weights, monthly money, rebalancing, a benchmark and a backtest"><i class="bi bi-pie-chart me-1"></i>Portfolio</button>` : ''}
         ${forecast ? `<button type="button" class="mkt-chip mkt-fc" id="mktFc" title="Chance of a rise, scenarios and targets, from a model trained on this stock (on this PC)"><i class="bi bi-cpu me-1"></i>Forecast</button>` : ''}
       </div>
       <div class="mkt-inds" id="mktInds">${INDICATORS.map(([id, name]) => `<button type="button" data-ind="${id}">${name}</button>`).join('')}</div>
@@ -916,6 +917,7 @@ function mount(el, {api, esc, toast, defaults = [], forecast = null, wallet = nu
   }
   if (forecast) $('#mktFc').onclick = () => forecast(st.symbol);
   if (wallet) $('#mktWl').onclick = () => wallet();
+  if (portfolio) $('#mktPf').onclick = () => portfolio();
   if (bot) $('#mktBot').onclick = () => bot();
   $('#mktAl').onclick = openAlerts;
   $$('#mktMode [data-mode]').forEach(b => b.onclick = () => {

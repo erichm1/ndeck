@@ -445,6 +445,11 @@ def _loop():
             strategies.run_due()
         except Exception:                            # noqa: BLE001
             log.exception("strategies")
+        try:                                         # the portfolios' monthly money and daily value (deck/portfolio.py)
+            from . import portfolio
+            portfolio.run_due()
+        except Exception:                            # noqa: BLE001
+            log.exception("portfolios")
         finally:
             close_old_connections()
         time.sleep(TICK_S)

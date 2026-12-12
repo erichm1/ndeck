@@ -321,3 +321,77 @@ def strategy_seen(request):
     except (TypeError, ValueError) as e:
         return _fail(e)
     return _no_store(Response({"marked": n}))
+
+
+# ---------------- paper portfolios for investing (deck/portfolio.py) ----------------
+@api_view(["GET", "POST"])
+def portfolios(request):
+    """GET: the portfolios at the prices now. POST {name, targets: [{symbol, weight}], amount, monthly, monthly_day,
+    benchmark}: a new one, its amount invested by the weights at once."""
+    from . import portfolio as pf
+    user, no = _panel(request)
+    if no:
+        return no
+    if request.method == "POST":
+        try:
+            p = pf.create(user, request.data)
+        except (pf.PortfolioError, StockError) as e:
+            return _fail(e)
+        return _no_store(Response({**pf.listing(user), "uid": str(p.uid)}))
+    return _no_store(Response(pf.listing(user)))
+
+
+@api_view(["GET"])
+def portfolio_detail(request):
+    """?uid=: holdings, the rebalancing it needs, its value over time against its benchmark, its transactions."""
+    from . import portfolio as pf
+    user, no = _panel(request)
+    if no:
+        return no
+    try:
+        return _no_store(Response(pf.detail(user, request.query_params.get("uid"))))
+    except (pf.PortfolioError, StockError) as e:
+        return _fail(e)
+
+
+@api_view(["POST"])
+def portfolio_action(request):
+    """{uid, action}: deposit {amount, invest}, invest (the cash), rebalance, settings {name, targets, monthly,
+    monthly_day, benchmark} or delete."""
+    from . import portfolio as pf
+    user, no = _panel(request)
+    if no:
+        return no
+    d, uid = request.data, request.data.get("uid")
+    act = d.get("action")
+    try:
+        extra = {}
+        if act == "deposit":
+            pf.deposit(user, uid, d.get("amount"), invest=d.get("invest", True) is not False)
+        elif act == "invest":
+            pf.invest_cash(user, uid)
+        elif act == "rebalance":
+            extra["trades"] = pf.rebalance(user, uid)[1]
+        elif act == "settings":
+            pf.settings_(user, uid, {k: v for k, v in d.items() if k in ("name", "targets", "monthly", "monthly_day", "benchmark")})
+        elif act == "delete":
+            pf.delete(user, uid)
+            return _no_store(Response(pf.listing(user)))
+        else:
+            return _fail("unknown action")
+        return _no_store(Response({**pf.detail(user, uid), **extra}))
+    except (pf.PortfolioError, StockError) as e:
+        return _fail(e)
+
+
+@api_view(["POST"])
+def portfolio_backtest(request):
+    """{targets, years, amount, monthly, rebalance: yearly|quarterly|never, benchmark}: the mix on weekly closes."""
+    from . import portfolio as pf
+    _, no = _panel(request)
+    if no:
+        return no
+    try:
+        return _no_store(Response(pf.backtest(request.data)))
+    except (pf.PortfolioError, StockError) as e:
+        return _fail(e)

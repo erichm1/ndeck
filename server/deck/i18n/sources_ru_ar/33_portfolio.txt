@@ -1,0 +1,100 @@
+# Markets: paper portfolios for investing, by target weights (portfolio.js, deck/portfolio.py)
+# en || ru || ar
+Portfolio || Портфель || المحفظة
+Invest paper money by target weights, add to it every month, rebalance and compare || Вкладывайте учебные деньги по целевым долям, пополняйте каждый месяц, ребалансируйте и сравнивайте || استثمر أموالًا تجريبية حسب الأوزان المستهدفة، وأضف إليها كل شهر، وأعد التوازن وقارن
+Paper portfolios for investing: target weights, monthly money, rebalancing, a benchmark and a backtest || Учебные портфели для инвестиций: целевые доли, ежемесячные взносы, ребалансировка, эталон и бэктест || محافظ تجريبية للاستثمار: أوزان مستهدفة، ومبلغ شهري، وإعادة توازن، ومؤشر مرجعي، واختبار رجعي
+The chart starts tomorrow: the value is written down once a day. || График начнётся завтра: стоимость записывается раз в день. || يبدأ الرسم البياني غدًا: تُسجَّل القيمة مرة واحدة في اليوم.
+New portfolio || Новый портфель || محفظة جديدة
+Paper money, apart from the trading account. Not advice. || Учебные деньги, отдельно от торгового счёта. Не является советом. || أموال تجريبية منفصلة عن حساب التداول. ليست نصيحة.
+No portfolio yet. || Портфелей пока нет. || لا توجد محفظة بعد.
+Same money in || Те же деньги в || المبلغ نفسه في
+Same money in {1} || Те же деньги в {1} || المبلغ نفسه في {1}
+Ahead by {1} || Впереди на {1} || متقدم بمقدار {1}
+Behind by {1} || Позади на {1} || متأخر بمقدار {1}
+Amount (USD) || Сумма (USD) || المبلغ (USD)
+invest it now || вложить сразу || استثمره الآن
+Invest the cash || Вложить наличные || استثمر النقد
+Weights and settings || Доли и настройки || الأوزان والإعدادات
+Backtest the mix || Бэктест набора || اختبار رجعي للمزيج
+Delete this portfolio || Удалить этот портфель || احذف هذه المحفظة
+Value over time || Стоимость во времени || القيمة عبر الزمن
++{1} USD on day {2} of each month || +{1} USD {2}-го числа каждого месяца || +{1} USD في اليوم {2} من كل شهر
+No monthly money || Без ежемесячных взносов || لا يوجد مبلغ شهري
+This portfolio || Этот портфель || هذه المحفظة
+Benchmark || Эталон || المؤشر المرجعي
+Since it started || С начала || منذ البداية
+Rebalance || Ребалансировать || إعادة التوازن
+Largest drift {1} points || Наибольшее отклонение {1} п. || أكبر انحراف {1} نقطة
+Now || Сейчас || الآن
+Rebalance now || Ребалансировать сейчас || أعد التوازن الآن
+On target: every asset is within a dollar of its weight. || По плану: каждый актив отличается от своей доли меньше чем на доллар. || على الهدف: كل أصل ضمن دولار واحد من وزنه.
+Prices drift the weights apart. Rebalancing sells what grew past its weight and buys what fell under it: it keeps the risk you chose. Many investors do it once a year. || Цены смещают доли. Ребалансировка продаёт то, что выросло выше своей доли, и покупает то, что упало ниже: так сохраняется выбранный риск. Многие инвесторы делают это раз в год. || تُبعِد الأسعار الأوزان عن أهدافها. تبيع إعادة التوازن ما تجاوز وزنه وتشتري ما انخفض دونه: فتحافظ على المخاطرة التي اخترتها. يفعل ذلك كثير من المستثمرين مرة في السنة.
+Holdings || Активы || الحيازات
+Transactions || Операции || المعاملات
+Nothing held yet: deposit money to invest it by the weights. || Пока ничего нет: внесите деньги, чтобы вложить их по долям. || لا توجد حيازات بعد: أودِع مالًا لاستثماره حسب الأوزان.
+Quantity || Количество || الكمية
+Value (USD) || Стоимость (USD) || القيمة (USD)
+Weight now · target || Доля сейчас · цель || الوزن الآن · الهدف
+{1}% now, {2}% target || {1}% сейчас, цель {2}% || {1}% الآن، الهدف {2}%
+Realized || Реализовано || المحقق
+Monthly money || Ежемесячный взнос || المبلغ الشهري
+What || Что || النوع
+Monthly || Ежемесячно || شهري
+Profit (USD) || Прибыль (USD) || الربح (USD)
+Return on the money put in || Доходность на вложенные деньги || العائد على المال المودَع
+Growth, new money taken out || Рост без учёта новых взносов || النمو دون احتساب الأموال الجديدة
+A year, on average || В среднем за год || في السنة، في المتوسط
+Volatility (a year) || Волатильность (годовая) || التقلب (سنويًا)
+Worst drop || Наибольшая просадка || أسوأ هبوط
+Measured on {1} day(s): these numbers settle after a few weeks. || Измерено за {1} дн.: эти числа устоятся через несколько недель. || قيس على {1} يوم: تستقر هذه الأرقام بعد بضعة أسابيع.
+My portfolio || Мой портфель || محفظتي
+The symbol it is compared with: the same money in it, at the same dates || Символ для сравнения: те же деньги в нём, в те же даты || الرمز الذي تُقارن به: المبلغ نفسه فيه، في التواريخ نفسها
+Examples: || Примеры: || أمثلة:
+Classic 60/40 || Классика 60/40 || الكلاسيكية 60/40
+Three funds || Три фонда || ثلاثة صناديق
+All weather || Всепогодный || لكل الأحوال
+Growth || Рост || النمو
+Dividends || Дивиденды || توزيعات الأرباح
+(well-known mixes of ETFs, not advice) || (известные наборы ETF, не совет) || (مزائج معروفة من صناديق المؤشرات، ليست نصيحة)
+Asset (Yahoo Finance symbol) || Актив (символ Yahoo Finance) || الأصل (رمز Yahoo Finance)
+Weight % || Доля % || الوزن %
+Add an asset || Добавить актив || أضف أصلًا
+Equal weights || Равные доли || أوزان متساوية
+The same weight for each asset || Одинаковая доля для каждого актива || الوزن نفسه لكل أصل
+The weights must add up to 100%. || Сумма долей должна быть 100%. || يجب أن يكون مجموع الأوزان 100%.
+Invest now (USD) || Вложить сейчас (USD) || استثمر الآن (USD)
+Every month (USD) || Каждый месяц (USD) || كل شهر (USD)
+on day || числа || في اليوم
+The monthly money is added and invested by the weights by itself, also with the panel closed. || Ежемесячный взнос вносится и вкладывается по долям сам, даже при закрытой панели. || يُضاف المبلغ الشهري ويُستثمر حسب الأوزان تلقائيًا، حتى واللوحة مغلقة.
+Changing the weights trades nothing: press Rebalance afterwards to follow them. || Изменение долей ничего не покупает и не продаёт: затем нажмите «Ребалансировать», чтобы следовать им. || تغيير الأوزان لا ينفذ أي صفقة: اضغط بعدها إعادة التوازن لاتباعها.
+Create and invest || Создать и вложить || أنشئ واستثمر
+{1} years || {1} лет || {1} سنوات
+Once a year || Раз в год || مرة في السنة
+Every 3 months || Раз в 3 месяца || كل 3 أشهر
+Never || Никогда || أبدًا
+This mix || Этот набор || هذا المزيج
+Worth at the end (in the assets’ currencies) || Стоимость в конце (в валютах активов) || القيمة في النهاية (بعملات الأصول)
+Best year || Лучший год || أفضل سنة
+Worst year || Худший год || أسوأ سنة
+Weekly closes from Yahoo Finance, each asset in its own currency (no exchange rates), no fees or taxes; it starts when every asset has prices. The past does not promise the future. || Недельные цены закрытия Yahoo Finance, каждый актив в своей валюте (без курсов обмена), без комиссий и налогов; начинается, когда у всех активов есть цены. Прошлое не обещает будущего. || أسعار إغلاق أسبوعية من Yahoo Finance، كل أصل بعملته (دون أسعار صرف)، دون رسوم أو ضرائب؛ يبدأ عندما تتوفر أسعار لكل الأصول. الماضي لا يضمن المستقبل.
++{1} a month || +{1} в месяц || +{1} شهريًا
+ID copied || ID скопирован || تم نسخ المعرّف
+Cash invested by the weights || Наличные вложены по долям || تم استثمار النقد حسب الأوزان
+Rebalanced || Ребалансировано || تمت إعادة التوازن
+Deposited and invested || Внесено и вложено || تم الإيداع والاستثمار
+Deposited || Внесено || تم الإيداع
+Portfolio created and invested || Портфель создан и вложен || تم إنشاء المحفظة واستثمارها
+Portfolio created || Портфель создан || تم إنشاء المحفظة
+Sell and buy to get back to the target weights? || Продать и купить, чтобы вернуться к целевым долям? || البيع والشراء للعودة إلى الأوزان المستهدفة؟
+Delete this portfolio and its history? || Удалить этот портфель и его историю? || حذف هذه المحفظة وسجلها؟
+Add at least one asset with a weight || Добавьте хотя бы один актив с долей || أضف أصلًا واحدًا على الأقل بوزن
+At most {1} assets || Не более {1} активов || {1} أصول كحد أقصى
+The weights add up to {1}%: they must make 100% || Сумма долей {1}%: должна быть 100% || مجموع الأوزان {1}%: يجب أن يكون 100%
+Not a symbol: {1} || Не символ: {1} || ليس رمزًا: {1}
+{1}: enter a number || {1}: введите число || {1}: أدخل رقمًا
+No such portfolio || Такого портфеля нет || لا توجد هذه المحفظة
+At most {1} portfolios: delete one first || Не более {1} портфелей: сначала удалите один || {1} محافظ كحد أقصى: احذف واحدة أولًا
+No cash to invest || Нет наличных для вложения || لا يوجد نقد للاستثمار
+Nothing to rebalance: every asset is within a dollar of its weight || Нечего ребалансировать: каждый актив отличается от своей доли меньше чем на доллар || لا شيء لإعادة التوازن: كل أصل ضمن دولار واحد من وزنه
+Not enough history together: {1} has prices only since {2} || Мало общей истории: у {1} цены есть только с {2} || لا يوجد تاريخ مشترك كافٍ: لـ {1} أسعار منذ {2} فقط
+{1}: no price right now || {1}: сейчас нет цены || {1}: لا يوجد سعر الآن

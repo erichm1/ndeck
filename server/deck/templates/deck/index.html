@@ -516,7 +516,7 @@
   .mkt.mkt-watching { grid-template-columns: 250px minmax(0, 1fr); }
   .mkt-watching #mktFc { display: none !important; }
   .mkt-fc { margin-left: auto; border-color: rgba(79,140,255,.5) !important; color: #9cc0ff !important; }
-  .mkt-wl { margin-left: auto; } .mkt-wl + .mkt-fc { margin-left: 0; }
+  .mkt-wl { margin-left: auto; } .mkt-wl + .mkt-fc, .mkt-pf + .mkt-fc { margin-left: 0; }
   .mkt-al { margin-left: auto; } .mkt-al + .mkt-wl, .mkt-al + .mkt-bot { margin-left: 0; } .mkt-al b { color: #f5b942; }
   /* ---- price alerts: the alerts window and the window when one fires ---- */
   .mkt-overlay { position: fixed; inset: 0; z-index: 1060; background: rgba(0,0,0,.55); display: flex; align-items: center; justify-content: center; padding: 16px; }
@@ -597,7 +597,50 @@
   .nf-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px; margin-top: 8px; }
   @media (max-width: 760px) { .nf-item { grid-template-columns: 44px minmax(0, 1fr); } .nf-tags { grid-column: 1 / -1; justify-content: flex-start; max-width: none; } }
   /* ---- Wallet window ---- */
-  #wlModal .modal-content { background: var(--bg1); }
+  #wlModal .modal-content, #pfModal .modal-content { background: var(--bg1); }
+  /* ---- Portfolio window (static/deck/portfolio.js) ---- */
+  .pf { display: flex; flex-direction: column; gap: 12px; }
+  .pf .r { text-align: right; } .pf .up { color: #26c281; } .pf .down { color: #ef5350; }
+  .pf .mkt-grp { margin-left: 0; }
+  .pf-msg { padding: 24px; text-align: center; }
+  .pf-tabs { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+  .pf-tabs .mkt-chip { font-size: 12px; padding: 4px 12px; } .pf-tabs .mkt-chip b { font-weight: 600; }
+  .pf-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
+  .pf-kpis > div { display: flex; flex-direction: column; padding: 8px 12px; background: var(--bg2); border: 1px solid var(--line); border-radius: 10px; }
+  .pf-kpis span { font-size: 12px; color: var(--bs-secondary-color); } .pf-kpis b { font-size: 18px; } .pf-kpis small { font-size: 12px; font-weight: 500; }
+  .pf-kpis > div:first-child b { font-size: 24px; }
+  .pf-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .pf-dep { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .pf input:not([type=checkbox]), .pf select { background: var(--bg2); border: 1px solid var(--line); border-radius: 6px; color: #e6e6ea; font-size: 13px; padding: 4px 8px; }
+  .pf-dep input[type=number] { width: 140px; }
+  .pf-grid2 { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 12px; }
+  @media (max-width: 900px) { .pf-grid2 { grid-template-columns: minmax(0, 1fr); } }
+  .pf-card { background: var(--bg2); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; min-width: 0; }
+  .pf-card h6 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; font-size: 14px; margin: 0 0 8px; }
+  .pf-note { font-size: 12px; color: var(--bs-secondary-color); margin-top: 8px; }
+  .pf-legend { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 12px; margin-bottom: 4px; }
+  .pf-legend span { display: inline-flex; align-items: center; gap: 6px; } .pf-legend i { display: inline-block; width: 14px; height: 3px; border-radius: 2px; }
+  .pf-chart { position: relative; } .pf-chart svg { width: 100%; height: 240px; display: block; }
+  .pf-grid { stroke: rgba(255,255,255,.06); } .pf-ax { fill: #8a8a93; font-size: 11px; } .pf-end { fill: #c9c9d1; font-size: 11px; font-weight: 600; }
+  .pf-cross { stroke: rgba(255,255,255,.25); stroke-width: 1; }
+  .pf-tip { position: absolute; pointer-events: none; background: var(--bg0); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; font-size: 12px; min-width: 180px; box-shadow: 0 8px 24px rgba(0,0,0,.45); }
+  .pf-tip div { display: flex; align-items: center; gap: 6px; } .pf-tip div b { margin-left: auto; } .pf-tip i { width: 10px; height: 3px; border-radius: 2px; display: inline-block; }
+  .pf-tbl { width: 100%; font-size: 13px; border-collapse: collapse; }
+  .pf-tbl th { font-weight: 600; font-size: 11px; color: var(--bs-secondary-color); padding: 4px 6px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  .pf-tbl td { padding: 5px 6px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  .pf-tbl a { color: #e6e6ea; text-decoration: none; } .pf-tbl a:hover b { color: var(--acc); }
+  .pf-tot td { border-bottom: 0; }
+  .pf-stats td:first-child { white-space: normal; }
+  .pf-w { position: relative; display: inline-block; vertical-align: middle; width: 90px; height: 8px; border-radius: 4px; background: var(--bg3); margin-right: 6px; }
+  .pf-w i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 4px; background: #4f8cff; }
+  .pf-w b { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; background: #e6e6ea; }
+  .pf-id { cursor: copy; color: #8a8a93; font-size: 11px; }
+  .pf-txns summary { cursor: pointer; font-size: 14px; font-weight: 600; } .pf-txns[open] summary { margin-bottom: 8px; }
+  .pf-txns > table { display: block; overflow-x: auto; }
+  .pf-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 8px 0; }
+  .pf-row label { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }
+  .pf-row #pfName { width: 220px; } .pf-row #pfBench { width: 110px; } .pf-row input[type=number] { width: 110px; } .pf-row #pfDay { width: 64px; }
+  .pf-rows { max-width: 560px; } .pf-rows td input:not([type=number]) { width: 100%; } .pf-rows td input[type=number] { width: 90px; text-align: right; }
   /* Prompts (static/deck/prompts.js) */
   .pr-top { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 12px; }
   .pr-title { font-size: 18px; font-weight: 700; margin: 0; display: flex; gap: 8px; align-items: center; }
@@ -1709,6 +1752,14 @@
         <span class="ms-3 small muted">Your paper account: what you hold and every buy and sell</span>
         <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button></div>
       <div class="modal-body" id="wlBody"></div>
+    </div></div>
+  </div>
+  <div class="modal fade" id="pfModal" tabindex="-1" aria-labelledby="pfTitle" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-scrollable modal-fullscreen-lg-down"><div class="modal-content">
+      <div class="modal-header"><h5 class="modal-title" id="pfTitle"><i class="bi bi-pie-chart me-2" style="color:var(--acc)"></i>Portfolio</h5>
+        <span class="ms-3 small muted">Invest paper money by target weights, add to it every month, rebalance and compare</span>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button></div>
+      <div class="modal-body pf" id="pfBody"></div>
     </div></div>
   </div>
   <div class="modal fade" id="botModal" tabindex="-1" aria-labelledby="botTitle" aria-hidden="true">
@@ -5055,7 +5106,7 @@ function openMarkets() {
   if (!window.TradingBot) { const s = document.createElement('script'); s.src = '/static/deck/bot.js?v=' + ASSET_V; s.onload = openMarkets; document.head.appendChild(s); return; }
   if (!window.MarketStudio) { const s = document.createElement('script'); s.src = '/static/deck/market_studio.js?v=' + ASSET_V; s.onload = openMarkets; document.head.appendChild(s); return; }
   if (!window.Markets) { const s = document.createElement('script'); s.src = '/static/deck/markets.js?v=' + ASSET_V; s.onload = openMarkets; document.head.appendChild(s); return; }
-  markets = Markets.mount($('#mkt'), {api: marketsApi, esc, toast, forecast: openForecast, wallet: openWallet, bot: openBot, defaults: (device?.stocks || '').split(',').map(x => x.trim()).filter(Boolean)});
+  markets = Markets.mount($('#mkt'), {api: marketsApi, esc, toast, forecast: openForecast, wallet: openWallet, portfolio: openPortfolio, bot: openBot, defaults: (device?.stocks || '').split(',').map(x => x.trim()).filter(Boolean)});
   openNews();
   botPoll();
 }
@@ -5089,6 +5140,17 @@ function openWallet() {
   }
   if (!wl) wl = Wallet.open($('#wlBody'), {api: marketsApi, esc, toast, chart: sym => { wlModal.hide(); if (markets) markets.open(sym); }});
   wlModal.show();
+}
+// the Portfolio window (static/deck/portfolio.js): paper portfolios for investing, by target weights (deck/portfolio.py)
+let pfw = null, pfModal = null;
+function openPortfolio() {
+  if (!window.Portfolio) { const s = document.createElement('script'); s.src = '/static/deck/portfolio.js?v=' + ASSET_V; s.onload = openPortfolio; document.head.appendChild(s); return; }
+  if (!pfModal) {
+    pfModal = new bootstrap.Modal('#pfModal');
+    $('#pfModal').addEventListener('hidden.bs.modal', () => { if (pfw) { pfw.close(); pfw = null; } });
+  }
+  if (!pfw) pfw = Portfolio.open($('#pfBody'), {api: marketsApi, esc, toast, chart: sym => { pfModal.hide(); if (markets) markets.open(sym); }});
+  pfModal.show();
 }
 // the Bot window (static/deck/bot.js): the bot that trades the paper account by itself (deck/bot.py)
 let tbot = null, botModal = null;
