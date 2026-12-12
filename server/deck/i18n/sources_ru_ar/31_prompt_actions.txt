@@ -1,0 +1,7 @@
+# Prompts that act (deck/actions.py)
+Actions || Действия || الإجراءات
+Confirm || Подтвердить || تأكيد
+Waiting for your Confirm || Ждёт вашего подтверждения || في انتظار تأكيدك
+Prompts can act on the deck, NUI.os and Windows || Промпты могут выполнять действия на деке, в NUI.os и в Windows || يمكن للأوامر التصرف على الجهاز وNUI.os وWindows
+A fixed list: Sync, brightness, a screen on the deck, media and volume keys, open an app or a site, lock the PC, the position on the clock. Reading runs at once; a change runs only after you tap Confirm, here or on the deck. || Фиксированный список: синхронизация, яркость, экран на деке, клавиши мультимедиа и громкости, открыть приложение или сайт, заблокировать ПК, местоположение на часах. Чтение выполняется сразу; изменение — только после нажатия «Подтвердить» здесь или на деке. || قائمة ثابتة: المزامنة، السطوع، شاشة على الجهاز، مفاتيح الوسائط والصوت، فتح تطبيق أو موقع، قفل الحاسوب، الموقع على الساعة. القراءة تُنفَّذ فورًا؛ والتغيير لا يُنفَّذ إلا بعد أن تضغط تأكيد، هنا أو على الجهاز.
+Nothing is waiting for Confirm || Ничто не ждёт подтверждения || لا شيء ينتظر التأكيد

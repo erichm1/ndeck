@@ -793,6 +793,7 @@ class PromptSettings(models.Model):
     rag_config = models.BooleanField(default=True)                          # in the deck's configuration
     rag_k = models.PositiveSmallIntegerField(default=4)                     # pieces added to a prompt at most
     embed_model = models.CharField(max_length=80, default="nomic-embed-text")
+    actions = models.BooleanField(default=True)                             # prompts may act (deck/actions.py)
 
     @classmethod
     def get(cls):
@@ -801,7 +802,8 @@ class PromptSettings(models.Model):
 
 class Prompt(models.Model):
     """A prompt for the local model, typed (or spoken) on the deck or in the web panel, and its answer."""
-    STATES = [("wait", "Waiting"), ("run", "Answering"), ("done", "Done"), ("error", "Failed"), ("stop", "Stopped")]
+    STATES = [("wait", "Waiting"), ("run", "Answering"), ("done", "Done"), ("error", "Failed"), ("stop", "Stopped"),
+              ("ask", "Waiting for Confirm")]
     uid = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
     user = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL)
     device = models.ForeignKey(Device, null=True, blank=True, on_delete=models.SET_NULL)
@@ -816,6 +818,7 @@ class Prompt(models.Model):
     conversation = models.ForeignKey("Conversation", null=True, blank=True, on_delete=models.CASCADE,
                                      related_name="prompts")
     sources = models.JSONField(default=list, blank=True)                    # what was looked up: [{kind, title, score}]
+    action = models.JSONField(null=True, blank=True)       # a change waiting for Confirm: {name, args, what, result}
 
     class Meta:
         ordering = ["-created", "-id"]

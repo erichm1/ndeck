@@ -59,6 +59,24 @@ def board_prompt(request):
 
 
 @api_view(["POST"])
+def board_confirm(request, ok=True):
+    """CONFIRM / CANCEL on the deck: the change the prompt waits for (deck/actions.py)."""
+    _, _, no = _deck(request)
+    if no:
+        return no
+    try:
+        llm.confirm(ok)
+    except llm.LLMError as e:
+        return _err(e)
+    return Response(llm.deck_state())
+
+
+@api_view(["POST"])
+def board_cancel(request):
+    return board_confirm(request._request, ok=False)
+
+
+@api_view(["POST"])
 def board_listen(request):
     _, _, no = _deck(request)
     if no:
@@ -195,7 +213,7 @@ def prompt_settings(request):
                 setattr(cfg, k, max(lo, min(hi, int(d[k]))))
             except (TypeError, ValueError):
                 return Response({"error": f"{name}: a number"}, status=400)
-    for k in ("rag", "rag_chats", "rag_notes", "rag_config"):
+    for k in ("rag", "rag_chats", "rag_notes", "rag_config", "actions"):
         if k in d:
             setattr(cfg, k, bool(d[k]))
     embed_was = cfg.embed_model
@@ -210,7 +228,7 @@ def prompt_settings(request):
 @api_view(["POST"])
 def prompt_action(request, what):
     """listen, speak, stop, pull {model}, start (Ollama), new (conversation), forget {uid} (a conversation),
-    clear (every conversation), reindex (the memory, again)."""
+    clear (every conversation), reindex (the memory, again), confirm / cancel {uid} (a change a prompt asks for)."""
     user, no = _admin(request)
     if no:
         return no
@@ -243,6 +261,8 @@ def prompt_action(request, what):
             running = llm.live()["conv"] if llm.busy() else None
             Conversation.objects.exclude(uid=running).delete() if running else Conversation.objects.all().delete()
             Prompt.objects.filter(conversation__isnull=True).exclude(state="run").delete()
+        elif what in ("confirm", "cancel"):           # the change a prompt waits for (deck/actions.py)
+            llm.confirm(what == "confirm", request.data.get("uid") or None)
         elif what == "reindex":
             MemoryChunk.objects.update(model="", vector=b"")
             rag.kick()

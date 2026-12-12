@@ -96,6 +96,8 @@ urlpatterns = [
     path("api/board/prompt/listen/", prompt_views.board_listen),
     path("api/board/prompt/speak/", prompt_views.board_speak),
     path("api/board/prompt/stop/", prompt_views.board_stop),
+    path("api/board/prompt/confirm/", prompt_views.board_confirm),
+    path("api/board/prompt/cancel/", prompt_views.board_cancel),
     path("api/board/prompt/audio/", prompt_views.board_audio),
     path("api/board/geo/map/", prompt_views.board_geo_map),
     path("api/board/lock/", views.board_lock),

@@ -23,6 +23,14 @@ class WlanError(Exception):
     pass
 
 
+def text(data: bytes) -> str:
+    """netsh writes in the console's code page ("oem", a codec Windows alone has; UTF-8 elsewhere)."""
+    try:
+        return data.decode("oem", errors="replace")
+    except LookupError:
+        return data.decode("utf-8", errors="replace")
+
+
 def _netsh(*args, timeout=20):
     if sys.platform != "win32":
         raise WlanError("Reading the WiFi networks works on Windows only")
@@ -37,7 +45,7 @@ def _netsh(*args, timeout=20):
 def current():
     """The WiFi this PC is on now ("" when none)."""
     try:
-        out = _netsh("show", "interfaces").stdout.decode("oem", errors="replace")
+        out = text(_netsh("show", "interfaces").stdout)
     except WlanError:
         return ""
     m = re.search(r"^\s*SSID\s*:\s*(.+?)\s*$", out, re.M)     # not BSSID: it starts the line

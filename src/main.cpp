@@ -4636,6 +4636,7 @@ void exitIdle() {
 //   POST <pcUrl>/api/board/prompt/?t=<text>  send (&n=1 after NEW: a new conversation; else it goes on, with memory)
 //   POST .../listen/  the PC's microphone (the deck has none)
 //   POST .../speak/  read the answer aloud        POST .../stop/
+//   POST .../confirm/ or .../cancel/  st "ask": a change waits (SPEAK / STOP read CONFIRM / CANCEL)
 //   GET  .../audio/  the answer as 8 kHz 8-bit sound, played on the SPEAK connector (GPIO26, the built-in DAC)
 //  +--------------------------------------+
 //  | <  Prompt #2           (qwen2.5:1.5b)|  header: the turn, the model on an orange badge (or the status)
@@ -5022,6 +5023,7 @@ void drawPrAnswer() {
   if (down) tft.fillTriangle(ax - 3, PRA_Y + 110, ax + 11, PRA_Y + 110, ax + 4, PRA_Y + 120, TFT_WHITE);
 }
 
+bool prAsks() { return !strcmp(pr.st, "ask"); }        // a change waits for CONFIRM (deck/actions.py)
 void drawPrButtons() {
   static const char* L[4] = {"EDIT", "NEW", "SPEAK", "STOP"};
   bool running = !strcmp(pr.st, "run") || prCmd == 1;
@@ -5030,12 +5032,12 @@ void drawPrButtons() {
     int x = 4 + i * 79, w = 75;
     uint16_t bg = KEY_FN;
     if (i == 2 && !running && pr.a.length()) bg = prGreen();
-    if (i == 3 && (running || speaking || pr.hs == 1)) bg = prRed();
+    if (i == 3 && (running || speaking || pr.hs == 1 || prAsks())) bg = prRed();
     tft.fillRoundRect(x, PRB_Y, w, SCR_H - PRB_Y - 4, 8, bg);
     tft.setTextFont(2);
     tft.setTextDatum(MC_DATUM);
     tft.setTextColor(TFT_WHITE, bg, false);
-    tft.drawString(L[i], x + w / 2, PRB_Y + (SCR_H - PRB_Y - 4) / 2);
+    tft.drawString(prAsks() && i >= 2 ? (i == 2 ? "CONFIRM" : "CANCEL") : L[i], x + w / 2, PRB_Y + (SCR_H - PRB_Y - 4) / 2);
   }
 }
 
@@ -5163,6 +5165,7 @@ void prTouch(int x, int y) {
     int b = constrain((x - 4) / 79, 0, 3);
     if (b == 0) { prView = 0; if (!prText.length()) prText = pr.q; drawPrView(); }
     else if (b == 1) { prView = 0; prText = ""; prShift = true; prLayer = 0; prNewChat = true; pr.n = 0; drawPrView(); }
+    else if (prAsks()) prCommand(b == 2 ? 5 : 6);         // CONFIRM / CANCEL
     else if (b == 2) { if (pr.a.length() && strcmp(pr.st, "run")) prCommand(3); }
     else prCommand(4);
     return;
@@ -5228,7 +5231,7 @@ void prTick() {
   if (!pcUrl.length() || wifiLevel <= 0 || prBusy || mktBusy || claudeBusy || weatherBusy || stocksBusy || trackBusy ||
       lockBusy || netQuiet()) return;
   if (prCmd) {
-    static const char* PATH[5] = {"", "", "listen/", "speak/", "stop/"};
+    static const char* PATH[7] = {"", "", "listen/", "speak/", "stop/", "confirm/", "cancel/"};
     prUrl = pcUrl + "/api/board/prompt/" + PATH[prCmd] +
             (prCmd == 1 ? "?t=" + urlEnc(prCmdText.c_str()) + (prNewChat ? "&n=1" : "") : String());
     if (prCmd == 1) prNewChat = false;

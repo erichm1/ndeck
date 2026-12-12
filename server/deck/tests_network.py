@@ -8,6 +8,12 @@ from django.test import Client, TestCase
 from deck import lock, wlan
 from deck.models import Device
 
+try:                                         # the console code page: on Windows only (CI also runs on Linux)
+    "".encode("oem")
+    OEM = "oem"
+except LookupError:
+    OEM = "utf-8"
+
 PROFILE = """<?xml version="1.0"?>
 <WLANProfile xmlns="http://www.microsoft.com/networking/WLAN/profile/v1">
   <name>{name}</name>
@@ -22,7 +28,7 @@ def fake_netsh(profiles, current="Casa"):
     def run(*args, timeout=20):
         r = mock.Mock(returncode=0)
         if args[:2] == ("show", "interfaces"):
-            r.stdout = f"    Nome                   : Wi-Fi\n    SSID                   : {current}\n    BSSID                  : aa:bb\n".encode("oem")
+            r.stdout = f"    Nome                   : Wi-Fi\n    SSID                   : {current}\n    BSSID                  : aa:bb\n".encode(OEM)
             return r
         folder = Path(next(a for a in args if a.startswith("folder="))[7:])
         clear = "key=clear" in args

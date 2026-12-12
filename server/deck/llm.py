@@ -163,13 +163,19 @@ def system_prompt(cfg):
     base = (f"You answer prompts sent from a small 320x240 touch screen. Answer in the language of the prompt, "
             f"in plain text without Markdown, in at most {words} words. Never repeat yourself. "
             f"If you are not sure of a fact, say so briefly instead of guessing.")
+    if cfg.actions:
+        base += ("\nYou run on the user's PC, next to NUI.os (the app that sets up the NDeck touch deck). When the user "
+                 "asks you to do something on the deck, in NUI.os or on Windows, or asks about them, call one of the "
+                 "tools. Call a tool only for such a request, never for a general question. A change only happens "
+                 "after the user confirms it: do not say it is done.")
     return base + ("\n" + cfg.system.strip() if cfg.system.strip() else "")
 
 
-def model_options(cfg):
-    """Ollama options: small models loop ("Ningbo, Ningbo, …") and wander without them."""
+def model_options(cfg, tools=False):
+    """Ollama options: small models loop ("Ningbo, Ningbo, …") and wander without them. The tools take
+    about 1500 tokens of the context."""
     words = max(20, min(cfg.max_words, 400))
-    return {"temperature": 0.3, "repeat_penalty": 1.15, "repeat_last_n": 256, "num_ctx": 4096,
+    return {"temperature": 0.3, "repeat_penalty": 1.15, "repeat_last_n": 256, "num_ctx": 6144 if tools else 4096,
             "num_predict": int(words * 2.5) + 40}     # tokens: about 2 per word, some room to finish
 
 
@@ -234,6 +240,10 @@ def ask(text, user=None, device=None, source="deck", new=False, conversation=Non
         raise LLMError("The prompt is empty")
     if busy():
         raise LLMError("Another prompt is being answered")
+    for w in Prompt.objects.filter(state="ask"):           # a new prompt: what waited for Confirm is dropped
+        w.state, w.action = "done", {**(w.action or {}), "result": "cancelled"}
+        w.answer = f"{(w.action or {}).get('what', 'The action')}: not done (a new prompt came)."
+        w.save(update_fields=["state", "action", "answer"])
     cfg = PromptSettings.get()
     conv = None
     if conversation:
@@ -259,10 +269,87 @@ def ask(text, user=None, device=None, source="deck", new=False, conversation=Non
     return p
 
 
+class _NoTools(Exception):
+    """The model can't use tools: ask again without them."""
+
+
+def _stream(cfg, msgs, tools, pk, saved):
+    """One answer from Ollama, streamed into live(). Returns (text, tool calls, saved)."""
+    body = {"model": cfg.model, "messages": msgs, "stream": True, "options": model_options(cfg, bool(tools))}
+    if tools:
+        body["tools"] = tools
+    answer, calls = "", []
+    with requests.post(_url("/api/chat", cfg), json=body, stream=True, timeout=(5, 300)) as r:
+        if r.status_code == 404:
+            raise LLMError(f"The model {cfg.model} is not downloaded: download it in the Prompts tab")
+        if r.status_code == 400 and tools and "tool" in r.text.lower():
+            raise _NoTools()
+        r.raise_for_status()
+        for line in r.iter_lines():
+            if _cancel.is_set():
+                break
+            if not line:
+                continue
+            ev = json.loads(line)
+            if ev.get("error"):
+                if tools and "tool" in ev["error"].lower():
+                    raise _NoTools()
+                raise LLMError(ev["error"][:200])
+            msg = ev.get("message") or {}
+            calls += msg.get("tool_calls") or []
+            answer += msg.get("content", "")
+            cut = looping(answer)
+            if cut is not None:                     # the model went round in circles: stop it there
+                answer = answer[:cut].rstrip(" ,;:-") + " …"
+                _bump(answer=answer)
+                break
+            _bump(answer=answer)
+            if time.time() - saved > SAVE_EVERY_S:
+                Prompt.objects.filter(pk=pk).update(answer=answer)
+                saved = time.time()
+            if ev.get("done"):
+                break
+    return answer, calls, saved
+
+
+TOOL_ROUNDS = 3                     # read actions the model may chain before it answers
+
+
+def _tool_calls(calls, msgs, lang=""):
+    """Run the read actions (their results go back to the model); return the first change asked for,
+    as {name, args, what}, without running it (it waits for Confirm), or None."""
+    from . import actions
+    pending = None
+    for c in calls:
+        f = c.get("function") or {}
+        name, args = f.get("name") or "", f.get("arguments") or {}
+        if isinstance(args, str):
+            try:
+                args = json.loads(args or "{}")
+            except ValueError:
+                args = {}
+        kind = actions.kind(name)
+        try:
+            if kind == "read":
+                out = actions.run(name, args)
+            elif kind == "change" and pending is None:
+                pending = {"name": name, "args": args, "what": actions.describe(name, args)}
+                continue
+            elif kind == "change":
+                out = "Only one change at a time: ask again after this one."
+            else:
+                out = f"There is no action {name}."
+        except actions.ActionError as e:
+            out = f"Not possible: {e}"
+        hint = f" (Answer the user in the language of their question, usually {lang}.)" if lang else ""
+        msgs.append({"role": "tool", "content": out + hint, "tool_name": name})
+    return pending
+
+
 def _answer(pk):
     cfg = PromptSettings.get()
     p = Prompt.objects.get(pk=pk)
-    answer, saved, err = "", time.time(), ""
+    answer, saved, err, pending = "", time.time(), "", None
     try:
         if not ensure_running(cfg):
             raise LLMError("Ollama is not running: install it or start it (Prompts tab)")
@@ -277,38 +364,28 @@ def _answer(pk):
         msgs.append({"role": "user", "content": f"{ctx}\n\nAnswer in the language of this question (usually {lang}), "
                                                 f"not in the language of the information above.\nQuestion: {p.text}"
                      if ctx else p.text})
-        with requests.post(_url("/api/chat", cfg), json={"model": cfg.model, "messages": msgs, "stream": True,
-                                                        "options": model_options(cfg)},
-                           stream=True, timeout=(5, 300)) as r:
-            if r.status_code == 404:
-                raise LLMError(f"The model {cfg.model} is not downloaded: download it in the Prompts tab")
-            r.raise_for_status()
-            for line in r.iter_lines():
-                if _cancel.is_set():
-                    break
-                if not line:
-                    continue
-                ev = json.loads(line)
-                if ev.get("error"):
-                    raise LLMError(ev["error"][:200])
-                answer += (ev.get("message") or {}).get("content", "")
-                cut = looping(answer)
-                if cut is not None:                 # the model went round in circles: stop it there
-                    answer = answer[:cut].rstrip(" ,;:-") + " …"
-                    _bump(answer=answer)
-                    break
-                _bump(answer=answer)
-                if time.time() - saved > SAVE_EVERY_S:
-                    Prompt.objects.filter(pk=pk).update(answer=answer)
-                    saved = time.time()
-                if ev.get("done"):
-                    break
+        from . import actions
+        tools = actions.tools() if cfg.actions else None
+        for n in range(TOOL_ROUNDS + 1):
+            try:
+                answer, calls, saved = _stream(cfg, msgs, tools if n < TOOL_ROUNDS else None, pk, saved)
+            except _NoTools:                        # this model has no tools: answer without them
+                tools = None
+                answer, calls, saved = _stream(cfg, msgs, None, pk, saved)
+            if not calls or _cancel.is_set():
+                break
+            msgs.append({"role": "assistant", "content": answer, "tool_calls": calls})
+            pending = _tool_calls(calls, msgs, lang)
+            if pending:                             # a change: it waits for Confirm (llm.confirm)
+                answer = f"{pending['what']}? Tap Confirm to do it, or Cancel."
+                break
     except LLMError as e:
         err = str(e)
     except (requests.RequestException, ValueError) as e:
         err = f"Ollama: {str(e)[:150]}"
-    state = "stop" if _cancel.is_set() else "error" if err else "done"
-    Prompt.objects.filter(pk=pk).update(answer=answer, state=state, error=err[:200], finished=timezone.now())
+    state = "stop" if _cancel.is_set() else "error" if err else "ask" if pending else "done"
+    Prompt.objects.filter(pk=pk).update(answer=answer, state=state, error=err[:200], finished=timezone.now(),
+                                        action=pending if state == "ask" else None)
     _bump(state=state, answer=answer, error=err)
     if state == "done" and cfg.auto_speak and cfg.speak != "off" and answer.strip():
         from . import speech
@@ -321,6 +398,39 @@ def _answer(pk):
             rag.kick()
         except Exception:
             log.exception("remembering the answer")
+
+
+def confirm(ok=True, uid=None):
+    """Confirm (ok) or Cancel the change a prompt waits for (the newest, or the prompt `uid`). It runs in
+    the background: the prompt shows "run", then what happened. LLMError when nothing waits."""
+    qs = Prompt.objects.filter(state="ask")
+    p = (qs.filter(uid=uid) if uid else qs.order_by("-created", "-id")).first()
+    if p is None:
+        raise LLMError("Nothing is waiting for Confirm")
+    a = p.action or {}
+    what = a.get("what") or "The action"
+    if not ok:
+        p.state, p.answer, p.action = "done", f"{what}: cancelled.", {**a, "result": "cancelled"}
+        p.save(update_fields=["state", "answer", "action"])
+        if live()["id"] == p.pk:
+            _bump(state="done", answer=p.answer)
+        return p
+    p.state, p.answer = "run", f"{what}…"
+    p.save(update_fields=["state", "answer"])
+    if live()["id"] == p.pk:
+        _bump(state="run", answer=p.answer)
+
+    def go():
+        from . import actions
+        try:
+            out, result = actions.run(a.get("name"), a.get("args")), "done"
+        except actions.ActionError as e:
+            out, result = f"Not done: {e}", "failed"
+        Prompt.objects.filter(pk=p.pk).update(state="done", answer=f"{what}: {out}", action={**a, "result": result})
+        if live()["id"] == p.pk:
+            _bump(state="done", answer=f"{what}: {out}")
+    threading.Thread(target=go, daemon=True, name="prompt-action").start()
+    return p
 
 
 def history(p, cfg):
@@ -371,12 +481,13 @@ def deck_state():
 
 
 SETTINGS = ("ollama_url", "model", "system", "speak", "auto_speak", "voice", "lang", "max_words", "memory_turns",
-            "memory_minutes", "rag", "rag_chats", "rag_notes", "rag_config", "rag_k", "embed_model")
+            "memory_minutes", "rag", "rag_chats", "rag_notes", "rag_config", "rag_k", "embed_model", "actions")
 
 
 def _prompt_json(p):
     return {"uid": str(p.uid), "text": p.text, "answer": p.answer, "model": p.model, "state": p.state,
             "error": p.error, "source": p.source, "created": p.created.isoformat(), "sources": p.sources or [],
+            "action": p.action,
             "seconds": round((p.finished - p.created).total_seconds(), 1) if p.finished else None}
 
 
