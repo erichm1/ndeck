@@ -4,6 +4,13 @@ All notable changes to NDeck. The project follows [Semantic Versioning](https://
 New entries are written by the Release workflow (`tools/release.py`) from the commit messages on `main` (see [CONTRIBUTING.md](CONTRIBUTING.md)).
 The manager's version tracker shows this file.
 
+## [8.3.0](https://github.com/erichm1/ndeck/compare/v8.2.0...v8.3.0) (2026-12-12)
+
+
+### Features
+
+* Device tab shows the phone remote's version, remote presses never draw over the deck's screen ([670c577](https://github.com/erichm1/ndeck/commit/670c57733a32c29c74ba28c21f6d2495c39ac6c0))
+
 ## [8.2.0](https://github.com/erichm1/ndeck/compare/v8.1.1...v8.2.0) (2026-12-12)
 
 
