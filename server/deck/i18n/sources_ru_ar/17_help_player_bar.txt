@@ -24,4 +24,4 @@ Settings on the deck: theme, brightness, network and About || Настройки
 WiFi: the bars show the signal, crossed out with no WiFi || WiFi: полоски показывают сигнал, перечёркнуто без WiFi || WiFi: تُظهر الأشرطة قوة الإشارة، ومشطوبة دون WiFi
 Bluetooth: green when the PC is connected, red when not || Bluetooth: зелёный, когда ПК подключён, красный — когда нет || Bluetooth: أخضر عند اتصال الكمبيوتر، وأحمر عند عدمه
 Page dots: the bright one is the page on screen || Точки страниц: яркая — страница на экране || نقاط الصفحات: النقطة الساطعة هي الصفحة المعروضة
-The badges (P, locker, note) keep their own colours on every theme, E-ink included. || Значки (P, замок, нота) сохраняют свои цвета в любой теме, включая E-ink. || تحتفظ الشارات (P، القفل، النوتة) بألوانها في كل السمات، بما فيها E-ink.
+The badges (P, note) keep their own colours on every theme, E-ink included. || Значки (P, нота) сохраняют свои цвета в любой теме, включая E-ink. || تحتفظ الشارات (P، النوتة) بألوانها في كل السمات، بما فيها E-ink.

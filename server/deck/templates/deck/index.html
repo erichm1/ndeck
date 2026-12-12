@@ -2746,7 +2746,7 @@ function renderPages() {
 // 320 x 28 deck pixels: [<] logo, apps tile (desktop / phone / plug), sync tile while syncing |
 // moon, gear, WiFi, Bluetooth tiles, page dots [>].
 // Tiles are 20 x 20 at y 4, radius 4, 4 apart; glyphs are the same Material icons, 12 px.
-let deckLive = {rssi: null, ble: null, apps: '', vault: false, sync: false};   // the deck's status, the lock poll; sync: this panel is syncing
+let deckLive = {rssi: null, ble: null, apps: '', sync: false};   // the deck's status, the lock poll; sync: this panel is syncing
 const MI = {                                           // Material Icons (Apache 2.0), 24-unit paths
   lock: 'M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zm-6 9c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zm3.1-9H8.9V6c0-1.71 1.39-3.1 3.1-3.1 1.71 0 3.1 1.39 3.1 3.1v2z',
   bedtime: 'M12.34 2.02C6.59 1.82 2 6.42 2 12c0 5.52 4.48 10 10 10 3.71 0 6.93-2.02 8.66-5.02-7.51-.25-12.09-8.43-8.32-14.96z',
@@ -2815,11 +2815,6 @@ function renderScreenBar() {
     out += tip('Optimize on: up to 4 pages, compressed syncs, E-ink', ox - 2, 24, `<rect x="${ox - 2}" y="2" width="24" height="24" rx="6" fill="#5a0c4a"/><rect x="${ox - 1}" y="3" width="22" height="22" rx="5" fill="#a41c94"/>` +
       `<rect x="${ox + .5}" y="4.5" width="19" height="19" rx="4" fill="#181418" stroke="#ff2bd6"/>` +
       barLetter(ox, 'P', '#ff8cf0', 'filter:drop-shadow(0 0 2px #ff2bd6)')); }
-  // a Vault is open: the green neon locker, left of the P (drawVaultIcon). Fixed colours on every theme.
-  if (deckLive.vault) { const vx = mn - (device.optimize ? 54 : 26);
-    out += tip('Vault open', vx - 2, 24, `<rect x="${vx - 2}" y="2" width="24" height="24" rx="6" fill="#0c4a1a"/><rect x="${vx - 1}" y="3" width="22" height="22" rx="5" fill="#1c9c3a"/>` +
-      `<rect x="${vx + .5}" y="4.5" width="19" height="19" rx="4" fill="#181418" stroke="#39ff6a"/>` +
-      `<svg x="${vx + 4}" y="8" width="12" height="12" viewBox="2 0 20 24"><path d="${MI.lock}" fill="#a8ffbe" style="filter:drop-shadow(0 0 1px #39ff6a)"/></svg>`); }
   // WiFi: the arcs as far as the signal reaches, the rest faded (rssi as the deck turns it into 1..4)
   const r = deckLive.rssi, wifiOn = r !== 0, lvl = r == null ? 4 : r > -55 ? 4 : r > -65 ? 3 : r > -75 ? 2 : 1;
   if (!wifiOn) out += tip('WiFi: not connected', wf, 20, iconTile(wf, DECK_BAD, MI.wifiOff, false));
@@ -4415,7 +4410,7 @@ async function lockPoll() {
   let st = null;
   try { st = await api('/api/lock/' + (device ? `?device=${device.id}` : '')); } catch (e) { return; }
   const state = !st.deck_online ? 'offline' : st.locked ? 'locked' : 'unlocked';
-  if (deckLive.apps !== (st.apps || '') || deckLive.vault !== !!st.vault) { deckLive.apps = st.apps || ''; deckLive.vault = !!st.vault; renderScreenBar(); }
+  if (deckLive.apps !== (st.apps || '')) { deckLive.apps = st.apps || ''; renderScreenBar(); }
   vaultDeck(!!st.deck_online);
   tradeDeck(!!st.deck_online);
   renderPhone(st.phone);
@@ -5389,7 +5384,7 @@ const HELP = [
   {id:'bar', icon:'bi-segmented-nav', title:'The deck\'s top bar', sum:'What each icon in the deck\'s bar means.', body: `
     <p class="lead">The bar at the top of the deck shows its state at a glance. From left to right:</p>
     <ul class="dk-bar">${DECK_BAR.map(([tile, text]) => `<li>${tile}<span>${text}</span></li>`).join('')}</ul>
-    ${tip('The badges (P, locker, note) keep their own colours on every theme, E-ink included.')}`},
+    ${tip('The badges (P, note) keep their own colours on every theme, E-ink included.')}`},
   {id:'clock', icon:'bi-clock', title:'Clock, weather & stocks', sum:'The screen the deck shows when idle.', tour:'clock', body: `
     ${fig('clock', 'Clock screen tab: city for the weather, the delay before it shows, and stocks.')}
     <ol><li>Type your city and press <b>Find</b>.</li><li>Choose after how many minutes the clock screen shows (0 = never).</li>

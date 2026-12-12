@@ -239,7 +239,7 @@ struct LockInfo { bool l = true; char u[17] = ""; char c[8] = ""; char cu[17] = 
                   bool m = false; uint8_t vp = 0;
                   float la = 0, lo = 0; uint32_t g = 0; };   // g: this PC's position (its map's version), la / lo   // vp: the code/keypad is for 1 Trading, 2 Prompts (0 the Vault)                    // m: music is playing on the PC (purple note)  // vk: open the keypad (s left); vu: who asked;
                                                                           // vn: the request's number
-bool vaultOn = false;                                     // the manager's Vault is open: green locker (bar, clock)
+bool vaultOn = false;                                     // the manager's Vault is open (not shown on the deck)
 bool musicOn = false;                                     // a player on the PC is playing: purple note (bar)
 uint8_t vaultKind = 0;                                   // the code/keypad opens 0 the Vault, 1 Trading, 2 Prompts
 const char* vaultName() { return vaultKind == 1 ? "Trading" : vaultKind == 2 ? "Prompts" : "Vault"; }
@@ -1492,12 +1492,11 @@ void btShapes(int x, uint16_t ink) {
   scn.line(cx + a, cy + a, cx - a, cy - a, hw, ink);
 }
 
-// Exclusive badges in the bar, left of the moon: Optimize (pink "P"), then the Vault (green locker).
-int barVaultX() { return optimizeOn ? barOptX() - NEON_GLOW - BAR_GAP - NEON_GLOW - BAR_ICON : barOptX(); }
-int barMusicX() { return vaultOn ? barVaultX() - NEON_GLOW - BAR_GAP - NEON_GLOW - BAR_ICON : barVaultX(); }
+// Exclusive badges in the bar, left of the moon: Optimize (pink "P"), then the music note.
+int barMusicX() { return optimizeOn ? barOptX() - NEON_GLOW - BAR_GAP - NEON_GLOW - BAR_ICON : barOptX(); }
 // the music note goes only where it fits: never over the apps tile or the macro's "M"
 // the note needs room left of the other badges; it keeps clear only of the M and the sync tile
-// that show now (it used to keep room for one always, so with an SD card and the Vault open it never fit)
+// that show now (it used to keep room for one always, so with an SD card it never fit)
 extern bool macroPlaying(); extern uint32_t syncUntil;
 bool musicFits() {
   int used = APPS_X + BAR_ICON + BAR_GAP;           // right of the apps tile
@@ -1513,8 +1512,6 @@ bool musicFits() {
 // so it costs nothing after it is drawn.
 static const uint16_t OPT_NEON = 0xF95A, OPT_NEON_INK = 0xFC7E, OPT_CORE = 0x18A2;   // #ff2bd6, #ff8cf0
 static const uint16_t OPT_GLOW_IN = 0xA0F2, OPT_GLOW_OUT = 0x5869;                   // the pink, dimmed
-// The Vault's green: #39ff6a tube, #a8ffbe glyph, the glow dimmed. Fixed on every theme, like the P.
-static const uint16_t VAULT_NEON = 0x3FED, VAULT_NEON_INK = 0xAFF7, VAULT_GLOW_IN = 0x1CE7, VAULT_GLOW_OUT = 0x0A43;
 // Music playing: purple, #b14dff tube, #dcb0ff glyph, the glow dimmed. Fixed on every theme too.
 static const uint16_t MUSIC_NEON = 0xB27F, MUSIC_NEON_INK = 0xDD9F, MUSIC_GLOW_IN = 0x6973, MUSIC_GLOW_OUT = 0x30A9;
 
@@ -1529,14 +1526,6 @@ void neonGlyphShapes(int x, int y, const uint8_t* glyph, uint16_t edge, uint16_t
   neonShapes(x, y, edge, glowIn, glowOut);
   int o = (BAR_ICON - ICON_BAR_SIZE) / 2;
   scn.glyph(glyph, ICON_BAR_SIZE, x + o, y + o, ink);
-}
-
-// the Vault's locker: IS_lock in its green neon tile at x, y. Here: the clock screen (its own
-// background, or its wallpaper, around it); in the bar it is part of the bar's scene.
-void drawVaultTile(int x, int y) {
-  scn.clear(TFT_BLACK, WP_CLOCK);
-  neonGlyphShapes(x, y, IS_lock, VAULT_NEON, VAULT_NEON_INK, VAULT_GLOW_IN, VAULT_GLOW_OUT);
-  scn.draw(x - 2, y - 2, BAR_ICON + 4, BAR_ICON + 4);
 }
 
 // deck bar layout: logo 24..44, apps tile 48..68, then the macro "M" tile while a macro plays,
@@ -1764,7 +1753,6 @@ void barShapes() {
     neonShapes(barOptX(), BAR_ICON_Y, OPT_NEON, OPT_GLOW_IN, OPT_GLOW_OUT);
     letterShapes('P', barOptX(), BAR_ICON_Y, OPT_NEON_INK);
   }
-  if (vaultOn) neonGlyphShapes(barVaultX(), BAR_ICON_Y, IS_lock, VAULT_NEON, VAULT_NEON_INK, VAULT_GLOW_IN, VAULT_GLOW_OUT);
   if (musicOn && musicFits())                       // music playing on the PC: a purple note
     neonGlyphShapes(barMusicX(), BAR_ICON_Y, IS_music_note, MUSIC_NEON, MUSIC_NEON_INK, MUSIC_GLOW_IN, MUSIC_GLOW_OUT);
 }
@@ -1789,7 +1777,7 @@ void drawAppsIcon() {
   if (!barShown() || lockMode) return;              // locked: no app, and "NDeck" is there
   barArea(APPS_X, APPS_X + BAR_ICON);
 }
-// the badges left of the moon (Optimize, Vault, music): they move when one comes or goes
+// the badges left of the moon (Optimize, music): they move when one comes or goes
 void drawBadges() {
   if (!barShown() || lockMode) return;
   barArea(APPS_X + BAR_ICON, barMoonX());
@@ -1797,7 +1785,6 @@ void drawBadges() {
 // right of the apps tile: the macro's M and the sync tile (it moves right while a macro plays)
 void drawBadgeArea() { drawBadges(); }              // the music note may come or go with them
 void drawMusicIcon() { drawBadges(); }
-void drawVaultIcon() { drawBadges(); }
 void drawOptIcon() { drawBadges(); }
 
 // short message over the top bar (e.g. "Opening Discord on the PC")
@@ -3540,13 +3527,6 @@ void drawIdleClock() {
     tft.setTextFont(2);
     clockText(wpOn(WP_CLOCK) ? TXT_DIM : 0x6B4D);
     tft.drawString(wCity, SCR_W - 10, 62);
-  }
-  if (vaultOn) {                            // a Vault is open: the green locker under the time
-    drawVaultTile(10, 68);
-    tft.setTextFont(2);
-    tft.setTextDatum(ML_DATUM);
-    clockText(VAULT_NEON);
-    tft.drawString("Vault open", 38, 78);
   }
   idleShownMinute = ok ? t.tm_hour * 60 + t.tm_min : -2;
 }
@@ -7117,11 +7097,9 @@ void vaultApply(bool on, const char* code, uint16_t ttl, uint16_t pad, const cha
   vaultReq = (code[0] || pad) ? req : 0;
   vaultPadWanted = pad > 0;
   vaultPadUntil = pad ? millis() + (uint32_t)pad * 1000UL : 0;
-  if (on != vaultOn) {
+  if (on != vaultOn) {                                  // nothing on screen shows it: only the log
     vaultOn = on;
     Serial.printf("vault: %s\n", on ? "open" : "closed");
-    if (idleMode && !matrixShowing) drawIdleClock();
-    else if (!deckHidden() && !inSettings) drawBar();
   }
   if (gone && !vaultPadWanted) leaveVaultCode();         // typed in (or expired)
   if (padGone && vaultPadMode && !padDoneAt) leaveVaultScreen();   // the request ended on the PC
@@ -7770,7 +7748,7 @@ int hitTest(int x, int y) {
     int gx = barGearX(), mx = barMoonX();
     if (x >= gx - BAR_GAP / 2 && x < barWifiX() + BAR_ICON / 2) return HIT_GEAR;
     if (sdCard.present && x >= barSdX() - BAR_GAP / 2 && x < mx - BAR_GAP / 2) return HIT_SD;
-    if (x >= mx - (sdCard.present || optimizeOn || vaultOn || musicOn ? BAR_GAP / 2 : BAR_GAP * 2) && x < gx - BAR_GAP / 2) return HIT_SLEEP;   // not over the badges
+    if (x >= mx - (sdCard.present || optimizeOn || musicOn ? BAR_GAP / 2 : BAR_GAP * 2) && x < gx - BAR_GAP / 2) return HIT_SLEEP;   // not over the badges
     if (x < NAV_W) return HIT_PREV;
     if (x > SCR_W - NAV_W) return HIT_NEXT;
     return HIT_NONE;

@@ -107,7 +107,7 @@ Both are released together under one version. See [Releases and versions](#relea
 | **Version & UI report** | One PDF comparing every release: each one's firmware compiled (flash and RAM), its web panel run and photographed, and what changed. Built from the version tracker, in the panel's language; it only ever adds the new releases. |
 | **Optimize** | Faster syncs: up to 4 chosen pages, a compact config, every new icon compressed in one upload, and no upload when the deck already has the config. E-ink only, with a pink neon **P** on the deck's bar. |
 | **Prompts** *(premium, admins)* | A **Prompt** key opens a keyboard on the deck to ask a small AI model running on this PC (Ollama): type, or tap the mic and speak (this PC's microphone, recognised offline), then SEND. The answer appears on the deck and is read aloud on the PC speakers, on a speaker wired to the deck, or both. The **Prompts** tab shows the prompt from the deck as it is answered, its history and the settings. Nothing leaves the PC. |
-| **Vault** *(premium, admins)* | A password vault in the web panel: logins, passwords, cards, WiFi, servers and notes, encrypted on your PC. It opens only with a code shown on the deck, and the deck shows a green neon locker while it is open. **Launch** opens a login's site and types its username and password for you. |
+| **Vault** *(premium, admins)* | A password vault in the web panel: logins, passwords, cards, WiFi, servers and notes, encrypted on your PC. It opens only with a code shown on the deck. **Launch** opens a login's site and types its username and password for you. |
 | **Profile & settings** | Your account (email, profile photo, avatar colour, password), panel preferences (language, start tab, time format), security (Vault idle time, Vault Launch, other sessions, recent logins) and which notifications pop up. |
 | **Wallpaper presets** | Ready pictures for the deck: dandelion, roses, sky, mountains, snow, bubbles, aurora, ocean, starry night, forest, sunset, gradients and solid colours. |
 | **Phone** | A phone remote (keys, now playing, brightness), and the whole web panel adapted to the phone. |
@@ -588,7 +588,7 @@ The same code opens **Markets** (Trading) and **Prompts** too: the three premium
 - The list never carries passwords or hidden fields: they are fetched only when you open or copy an entry.
 - Each admin sees only their own entries.
 
-**On the deck:** while a Vault is open, a **green neon locker** shows in the top bar, left of the moon (left of the pink **P** when [Optimize](#optimize-faster-syncs) is on). The neon badges sit 2 px further out than the other tiles, so their glow keeps the same 4 px gap. It also shows on the clock screen, under the time, with "Vault open". Like the **P**, its colours are fixed and stay the same on every theme.
+**On the deck:** an open Vault shows nothing on the deck's top bar or clock screen; the deck shows only the code and keypad screens above.
 
 **Security:**
 - Everything you type into an entry is encrypted with Fernet (AES-128 + HMAC-SHA256) using `DECK_VAULT_KEY` from `.env`. Only the kind, the star and the dates are stored as plain text. Without the key, the database is unreadable.
