@@ -867,3 +867,17 @@ class MemoryChunk(models.Model):
 
     class Meta:
         ordering = ["id"]
+
+
+class GeoLog(models.Model):
+    """One reading of this PC's position (deck/geo.py, every 2 minutes), with the street nearby.
+    Shown only in NUI.os on this PC, to admins; kept for geo.LOG_DAYS days."""
+    at = models.DateTimeField(auto_now_add=True, db_index=True)
+    lat = models.FloatField()
+    lon = models.FloatField()
+    acc = models.IntegerField(null=True, blank=True)                  # metres
+    street = models.CharField(max_length=200, blank=True)             # "" when not looked up
+    source = models.CharField(max_length=12, default="windows")
+
+    class Meta:
+        ordering = ["-at"]

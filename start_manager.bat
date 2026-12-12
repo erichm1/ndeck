@@ -1,5 +1,5 @@
 @echo off
-rem Starts the NDeck Manager so the deck can open programs on this PC.
+rem Starts NUI.os so the deck can open programs on this PC.
 rem It listens on the network (port 8000), but only /api/launch/ and /api/board/ answer other devices,
 rem and those calls need the deck's API key.
 rem The first time, Windows asks whether Python may use the network: allow "Private networks".

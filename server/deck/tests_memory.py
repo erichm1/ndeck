@@ -309,9 +309,12 @@ class LockTests(MemoryCase):
             r = self.c.post("/api/prompts/gate/unlock/", {"code": code}, content_type="application/json", HTTP_X_NDECK_PANEL="1")
             self.assertEqual(r.status_code, 200, r.content)
             self.assertEqual(self.c.get("/api/prompts/").status_code, 200)
-            self.assertEqual(self.c.get("/api/trading/", HTTP_X_NDECK_PANEL="1").json()["open"], False)   # its own lock
+            # the same code opened Trading and the Vault too
+            self.assertEqual(self.c.get("/api/trading/", HTTP_X_NDECK_PANEL="1").json()["open"], True)
+            self.assertTrue(self.c.get("/api/vault/", HTTP_X_NDECK_PANEL="1").json()["open"])
             self.c.post("/api/prompts/gate/lock/", HTTP_X_NDECK_PANEL="1")
             self.assertEqual(self.c.get("/api/prompts/").status_code, 423)
+            self.assertEqual(self.c.get("/api/trading/", HTTP_X_NDECK_PANEL="1").json()["open"], False)   # Lock closes all three
 
     def test_the_deck_is_told_which_lock_the_code_is_for(self):
         from deck import lock

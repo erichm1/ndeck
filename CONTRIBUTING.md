@@ -12,7 +12,7 @@ To set up and use a deck, see [GUIDE.md](GUIDE.md). For each feature, see [READM
 | Path | What it is |
 |---|---|
 | `src/` | Firmware (C++, Arduino on ESP32, PlatformIO). `main.cpp` is the deck, `buttons.h` the built-in pages, `fonts_hd.h` generated fonts |
-| `server/` | NDeck Manager: Django + Django REST Framework. The app is `server/deck/`; the web page is `server/deck/templates/deck/index.html` |
+| `server/` | NUI.os: Django + Django REST Framework. The app is `server/deck/`; the web page is `server/deck/templates/deck/index.html` |
 | `server/deck/tests.py` | Manager tests (also check the firmware version, the changelog and that no secret is in the code) |
 | `tools/` | Build scripts (`pio_dotenv.py`, `pio_flash_screen.py`), generators (`make_icons.py`, `make_vlw.py`), `check_js.py`, `set_wifi.py`, `flash.py`, `release.py` (the release on main) |
 | `companion/` | Optional USB-serial companion (older alternative to program keys) |

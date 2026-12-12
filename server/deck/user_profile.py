@@ -104,7 +104,7 @@ def _me(user, session):
 def me(request):
     user, session = _who(request)
     if not user.is_authenticated:
-        return Response({"error": "log in to the NDeck Manager first"}, status=401)
+        return Response({"error": "log in to NUI.os first"}, status=401)
     if request.method == "PATCH":
         if "email" in request.data:
             email = str(request.data.get("email") or "").strip()
@@ -128,7 +128,7 @@ def me(request):
 def change_password(request):
     user, session = _who(request)
     if not user.is_authenticated:
-        return Response({"error": "log in to the NDeck Manager first"}, status=401)
+        return Response({"error": "log in to NUI.os first"}, status=401)
     current, new = str(request.data.get("current") or ""), str(request.data.get("new") or "")
     if not user.check_password(current):
         return Response({"error": "The current password is wrong"}, status=400)
@@ -147,7 +147,7 @@ def change_password(request):
 def sign_out_others(request):
     user, session = _who(request)
     if not user.is_authenticated:
-        return Response({"error": "log in to the NDeck Manager first"}, status=401)
+        return Response({"error": "log in to NUI.os first"}, status=401)
     keys = _sessions_of(user, but=session.session_key)
     Session.objects.filter(session_key__in=keys).delete()
     return Response({"result": f"Signed out {len(keys)} other session{'s' if len(keys) != 1 else ''}",
@@ -187,7 +187,7 @@ def _photo_jpeg(upload):
 def photo(request):
     user, session = _who(request)
     if not user.is_authenticated:
-        return Response({"error": "log in to the NDeck Manager first"}, status=401)
+        return Response({"error": "log in to NUI.os first"}, status=401)
     st = settings_of(user)
     if request.method == "DELETE":
         st.photo, st.photo_at = None, None

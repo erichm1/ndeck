@@ -1,6 +1,6 @@
 {
-  "name": "NDeck Manager",
-  "short_name": "NDeck",
+  "name": "NUI.os",
+  "short_name": "NUI.os",
   "description": "Set up your NDeck: pages, keys, macros, themes and the deck itself",
   "start_url": "/",
   "scope": "/",

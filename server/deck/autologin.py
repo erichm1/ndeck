@@ -30,7 +30,7 @@ from django.core.cache import cache
 log = logging.getLogger(__name__)
 
 BROWSERS = {"chrome.exe", "msedge.exe", "firefox.exe", "brave.exe", "opera.exe", "vivaldi.exe", "iexplore.exe"}
-PANEL_TITLE = "NDeck Manager"              # the web panel's <title>: never type into it
+PANEL_TITLE = "NUI.os"              # the web panel's <title>: never type into it
 JOB_KEY = "ndeck-autologin-{}"
 JOB_TTL = 300
 MIN_DELAY, MAX_DELAY, DEFAULT_DELAY = 2, 15, 4

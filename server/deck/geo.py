@@ -6,6 +6,9 @@
   minimap when g changes: GET /api/board/geo/map/ -> MAP_W x MAP_H RGB565 (little-endian, like wallpapers).
 - The map is made of OpenStreetMap tiles (https://www.openstreetmap.org/copyright), cached in
   server/map_cache/ for a week: OpenStreetMap sees which area is asked for, never who asks.
+- Each reading is logged (GeoLog: coordinates, accuracy and the street nearby) for the Position log in
+  NUI.os. The street comes from OpenStreetMap Nominatim, which receives the coordinates: asked only
+  after a move of more than MOVED_M, and never when DECK_GEO_STREETS=0 in .env.
 """
 import asyncio
 import io
@@ -28,6 +31,9 @@ MAP_ZOOM = 15
 TILE_URL = "https://tile.openstreetmap.org/{z}/{x}/{y}.png"
 TILE_DAYS = 7
 UA = "Mozilla/5.0 (compatible; deck-minimap/1.0)"
+LOG_DAYS = 30                      # the Position log keeps this many days
+NOMINATIM = "https://nominatim.openstreetmap.org/reverse"
+GEOCODE_UA = "NUI.os position log"
 _lock = threading.Lock()
 _s = {"lat": None, "lon": None, "acc": None, "at": 0.0, "ver": 0, "error": "", "source": ""}
 _maps = {}
@@ -122,7 +128,54 @@ def refresh():
     if set_position(lat, lon, acc):
         from . import lock
         lock.push()                              # the deck hears the new position now (not in 15 s)
+    try:
+        log_point(lat, lon, acc)
+    except Exception:                            # the log never stops the position
+        pass
     return True
+
+
+# ---------------- the Position log ----------------
+_street = {"lat": None, "lon": None, "name": ""}      # the last street looked up, and where
+
+
+def street_name(lat, lon):
+    """The street near (lat, lon), e.g. "Avenue Anatole France, 5 · Gros-Caillou, Paris", or "".
+    Within MOVED_M of the last lookup the same name (Nominatim asks for one request a second at most:
+    this is one every 2 minutes at most, and only after a move)."""
+    if not getattr(settings, "DECK_GEO_STREETS", True):
+        return ""
+    if _street["lat"] is not None and distance_m(_street["lat"], _street["lon"], lat, lon) <= MOVED_M:
+        return _street["name"]
+    r = requests.get(NOMINATIM, params={"format": "jsonv2", "lat": f"{lat:.5f}", "lon": f"{lon:.5f}",
+                                        "zoom": 18, "addressdetails": 1},
+                     headers={"User-Agent": GEOCODE_UA}, timeout=10)
+    r.raise_for_status()
+    a = r.json().get("address") or {}
+    road = a.get("road") or a.get("pedestrian") or a.get("footway") or a.get("path") or ""
+    if road and a.get("house_number"):
+        road += ", " + a["house_number"]
+    area = ", ".join(x for x in (a.get("suburb") or a.get("neighbourhood") or a.get("quarter"),
+                                 a.get("city") or a.get("town") or a.get("village") or a.get("municipality")) if x)
+    name = " · ".join(x for x in (road, area) if x)[:200]
+    _street.update(lat=lat, lon=lon, name=name)
+    return name
+
+
+def log_point(lat, lon, acc=None, source="windows"):
+    """Save one reading in the Position log (and drop what is older than LOG_DAYS)."""
+    from datetime import timedelta
+
+    from django.utils import timezone
+
+    from .models import GeoLog
+    try:
+        street = street_name(lat, lon)
+    except Exception:                            # offline, Nominatim busy: the coordinates still go in
+        street = ""
+    GeoLog.objects.create(lat=round(lat, 6), lon=round(lon, 6), acc=round(acc) if acc is not None else None,
+                          street=street, source=source)
+    GeoLog.objects.filter(at__lt=timezone.now() - timedelta(days=LOG_DAYS)).delete()
 
 
 def _loop():

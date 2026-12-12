@@ -10,7 +10,7 @@
   spaces every call, and a busy answer (429) is retried once, later, then the old data stays.
 - RSS: today's headlines about the company (Yahoo Finance and Google News), shown with a sentiment.
 
-No personal detail goes out: the client names itself "NDeck Manager" only.
+No personal detail goes out: the client names itself "NUI.os" only.
 """
 import re
 import threading
@@ -24,8 +24,8 @@ import requests
 
 from ..stocks import CHART_URL, StockError
 
-UA = {"User-Agent": "Mozilla/5.0 (NDeck Manager)"}
-SEC_UA = {"User-Agent": "NDeck Manager research-client", "Accept-Encoding": "gzip"}
+UA = {"User-Agent": "Mozilla/5.0 (NUI.os)"}
+SEC_UA = {"User-Agent": "NUI.os research-client", "Accept-Encoding": "gzip"}
 GDELT_URL = "https://api.gdeltproject.org/api/v2/doc/doc"
 GDELT_START = date(2017, 1, 1)       # the GDELT news timelines begin here
 GDELT_GAP_S = 8                      # seconds between two GDELT calls (it asks for 5 at least)

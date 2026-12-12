@@ -143,21 +143,23 @@ class TradingLockTests(TradingBase):
         self.assertEqual(c.get("/api/stocks/candles/?symbol=NVDA&tf=D1", **H).status_code, 403)
         self.assertEqual(c.post("/api/trading/code/", {}, format="json", **H).status_code, 403)
 
-    def test_the_deck_says_trading_and_its_own_lock(self):
+    def test_the_deck_says_trading_and_the_code_opens_all_three(self):
         self.assertEqual(self.post("code/").status_code, 200)
         bs = lock.board_state()
         self.assertRegex(bs["vc"], r"^\d{6}$")
         self.assertEqual(bs.get("vp"), 1)                                  # "Trading code for boss"
         self.assertEqual(self.post("unlock/", {"code": bs["vc"]}).status_code, 200)
         self.assertNotIn("vp", lock.board_state())
-        self.assertFalse(self.c.get("/api/vault/", **H).json()["open"])    # the Vault stays locked
         self.assertTrue(self.c.get("/api/trading/", **H).json()["open"])
+        self.assertTrue(self.c.get("/api/vault/", **H).json()["open"])     # one code opens the Vault too
 
-    def test_the_vault_code_does_not_open_trading(self):
+    def test_the_vault_code_opens_trading_too(self):
         self.c.post("/api/vault/code/", {}, format="json", **H)
         bs = lock.board_state()
-        self.assertNotIn("vp", bs)
-        self.assertEqual(self.post("unlock/", {"code": bs["vc"]}).status_code, 409)
+        self.assertNotIn("vp", bs)                                        # the deck says "Vault code"
+        self.assertEqual(self.post("unlock/", {"code": bs["vc"]}).status_code, 409)   # typed in the wrong tab
+        self.assertEqual(self.c.post("/api/vault/unlock/", {"code": bs["vc"]}, format="json", **H).status_code, 200)
+        self.assertTrue(self.c.get("/api/trading/", **H).json()["open"])
 
     def test_lock_and_the_deck_going_offline_close_it(self):
         self.open_trading()
@@ -173,7 +175,7 @@ class TradingLockTests(TradingBase):
         r = self.c.post(f"/api/board/vault/?code={code}", HTTP_X_API_KEY=self.dev.api_key, REMOTE_ADDR="192.168.1.50")
         self.assertEqual(r.status_code, 200, r.content)
         self.assertTrue(self.c.get("/api/trading/", **H).json()["open"])
-        self.assertFalse(self.c.get("/api/vault/", **H).json()["open"])
+        self.assertTrue(self.c.get("/api/vault/", **H).json()["open"])
 
     def test_never_from_the_network(self):
         r = self.c.get("/api/trading/", REMOTE_ADDR="192.168.1.50", **H)

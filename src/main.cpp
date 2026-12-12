@@ -192,7 +192,7 @@ uint32_t toastUntil = 0;     // a message covers the top bar until then
 #endif
 bool tftInvert = DECK_TFT_INVERT;   // panel colour inversion (see setup)
 
-// NDeck lock: the deck works only while someone is logged in to the NDeck Manager (see lockTick).
+// NDeck lock: the deck works only while someone is logged in to NUI.os (see lockTick).
 // DECK_LOCK=0 in .env builds a deck without it.
 #ifndef DECK_LOCK
 #define DECK_LOCK 1
@@ -1496,7 +1496,15 @@ void btShapes(int x, uint16_t ink) {
 int barVaultX() { return optimizeOn ? barOptX() - NEON_GLOW - BAR_GAP - NEON_GLOW - BAR_ICON : barOptX(); }
 int barMusicX() { return vaultOn ? barVaultX() - NEON_GLOW - BAR_GAP - NEON_GLOW - BAR_ICON : barVaultX(); }
 // the music note goes only where it fits: never over the apps tile or the macro's "M"
-bool musicFits() { return barMusicX() - NEON_GLOW >= APPS_X + 2 * BAR_ICON + BAR_GAP + NEON_GLOW + BAR_GAP; }
+// the note needs room left of the other badges; it keeps clear only of the M and the sync tile
+// that show now (it used to keep room for one always, so with an SD card and the Vault open it never fit)
+extern bool macroPlaying(); extern uint32_t syncUntil;
+bool musicFits() {
+  int used = APPS_X + BAR_ICON + BAR_GAP;           // right of the apps tile
+  if (macroPlaying()) used += BAR_ICON + BAR_GAP + 2;
+  if (syncUntil) used += BAR_ICON + BAR_GAP;
+  return barMusicX() - NEON_GLOW >= used + NEON_GLOW;
+}
 
 // Optimize is on: a pink neon "P" tile left of the moon. A dark core with a bold pink P and a
 // pink glow around it (two rings, 2 px: it stays inside the gap to the next tile). An exclusive
@@ -1787,10 +1795,7 @@ void drawBadges() {
   barArea(APPS_X + BAR_ICON, barMoonX());
 }
 // right of the apps tile: the macro's M and the sync tile (it moves right while a macro plays)
-void drawBadgeArea() {
-  if (!barShown() || lockMode) return;
-  barArea(BADGE_X, BADGE_TILE_X + 2 * BAR_ICON + BAR_GAP + 2);
-}
+void drawBadgeArea() { drawBadges(); }              // the music note may come or go with them
 void drawMusicIcon() { drawBadges(); }
 void drawVaultIcon() { drawBadges(); }
 void drawOptIcon() { drawBadges(); }
@@ -2871,7 +2876,7 @@ void launchTask(void* arg) {
 }
 
 bool launchOnPc(const RtButton& b) {
-  if (pcUrl.isEmpty() || b.id == 0) { showToast("Sync from the NDeck Manager first", BAD_COL); return false; }
+  if (pcUrl.isEmpty() || b.id == 0) { showToast("Sync from NUI.os first", BAD_COL); return false; }
   if (wifiLevel <= 0)               { showToast("No WiFi - can't reach the PC", BAD_COL); return false; }
   if (launchBusy) return false;
   launchBusy = true;
@@ -2889,7 +2894,7 @@ bool launchOnPc(const RtButton& b) {
 // Settings > Optimize: the manager owns the setting (and the list of pages it sends). It saves the
 // switch and syncs the deck at once, so the new config (fewer pages, E-ink) turns the switch over.
 bool optimizeOnPc(bool on) {
-  if (pcUrl.isEmpty())  { showToast("Sync from the NDeck Manager first", BAD_COL); return false; }
+  if (pcUrl.isEmpty())  { showToast("Sync from NUI.os first", BAD_COL); return false; }
   if (wifiLevel <= 0)   { showToast("No WiFi - can't reach the PC", BAD_COL); return false; }
   if (launchBusy) return false;
   launchBusy = true;
@@ -2916,13 +2921,13 @@ void launchFeedback() {              // called from loop(): show how the launch 
     if (inSettings) drawSettingsRow(SR_OPT);
     if (r == 200)      showToast("Saved - the manager is syncing the deck", 0x2B0C);
     else if (r == 409) showToast("Choose the pages in the manager first (Keys tab)", BAD_COL);
-    else if (r < 0)    showToast("PC not reachable - is NDeck Manager running?", BAD_COL);
+    else if (r < 0)    showToast("PC not reachable - is NUI.os running?", BAD_COL);
     else if (r == 401) showToast("PC refused: API keys differ", BAD_COL);
     else               showToast("Optimize: the manager said " + String(r), BAD_COL);
     return;
   }
   if (r == 200)      return;          // the toast already says "Opening ..."
-  if (r < 0)        showToast("PC not reachable - is NDeck Manager running?", BAD_COL);
+  if (r < 0)        showToast("PC not reachable - is NUI.os running?", BAD_COL);
   else if (r == 401) showToast("PC refused: API keys differ", BAD_COL);
   else if (r == 404) showToast("Unknown button - sync again", BAD_COL);
   else               showToast("PC could not open it (" + String(r) + ")", BAD_COL);
@@ -3571,7 +3576,7 @@ void drawIdleWeather() {
   tft.fillRoundRect(4, WX_Y, SCR_W - 8, WX_H, 10, CARD_BG);
   if (mapOnCard()) drawMiniMap(MAP_X, MAP_Y);
   if (!hasLocation || !weather.ok) {
-    if (!hasLocation)          idleMessage("Set your city in the NDeck Manager", "Clock screen tab, then Sync");
+    if (!hasLocation)          idleMessage("Set your city in NUI.os", "Clock screen tab, then Sync");
     else if (wifiLevel <= 0)   idleMessage("No WiFi", "The weather needs an internet connection");
     else if (weatherHttp != 0) idleMessage("Weather service not reachable", "Trying again in a minute");
     else                       idleMessage("Loading the weather...", "");
@@ -3765,7 +3770,7 @@ void drawClaudeCard() {
     tft.setTextDatum(MC_DATUM);
     tft.setTextColor(TXT_DIM, CARD_BG, false);
     tft.drawString(claudeHttp == 0 || claudeBusy ? "Loading usage..." :
-                   claudeHttp == 200 ? "Claude Code not found on the PC" : "NDeck Manager not reachable",
+                   claudeHttp == 200 ? "Claude Code not found on the PC" : "NUI.os not reachable",
                    SCR_W / 2, FC_Y + 42);
     return;
   }
@@ -3869,14 +3874,18 @@ void drawStockCard(const Stock& s, int x, int y, int w, int h) {
   String sym = s.sym;
   int dot = sym.indexOf('.');                    // PETR4.SA -> PETR4
   if (dot > 0) sym.remove(dot);
-  tft.setTextFont(2);
-  tft.setTextDatum(TL_DATUM);
-  tft.setTextColor(TFT_WHITE, CARD_BG, false);
-  tft.drawString(sym, x + 6, y + 2);
+  String chg = String(up ? "+" : "") + String(s.change, fabsf(s.change) >= 10 ? 1 : 2) + "%";
   tft.setTextFont(1);
   tft.setTextDatum(TR_DATUM);
   tft.setTextColor(col, CARD_BG, false);
-  tft.drawString(String(up ? "+" : "") + String(s.change, fabsf(s.change) >= 10 ? 1 : 2) + "%", x + w - 5, y + 6);
+  int room = w - 6 - 5 - tft.drawString(chg, x + w - 5, y + 6) - 4;   // left of the change, a 4 px gap
+  // the symbol fits its room: the 16 px font, else the 8 px one, else cut short ("USDC-USD", "EURUSD=X")
+  bool big = tft.textWidth(sym, 2) <= room;
+  tft.setTextFont(big ? 2 : 1);
+  while (sym.length() > 1 && tft.textWidth(sym) > room) sym.remove(sym.length() - 1);
+  tft.setTextDatum(TL_DATUM);
+  tft.setTextColor(TFT_WHITE, CARD_BG, false);
+  tft.drawString(sym, x + 6, big ? y + 2 : y + 6);
   tft.setTextFont(2);
   tft.setTextDatum(TL_DATUM);
   tft.setTextColor(TFT_WHITE, CARD_BG, false);
@@ -3913,10 +3922,10 @@ void drawStocks() {
     tft.setTextColor(TFT_WHITE, CARD_BG, false);
     bool waiting = stocksHttp == 0 || stocksBusy;
     tft.drawString(waiting ? "Loading stock prices..." :
-                   stocksHttp == 200 ? "No prices for these symbols" : "NDeck Manager not reachable",
+                   stocksHttp == 200 ? "No prices for these symbols" : "NUI.os not reachable",
                    SCR_W / 2, FC_Y + FC_H / 2 - 8);
     tft.setTextColor(TXT_DIM, CARD_BG, false);
-    tft.drawString(stocksHttp == 200 || waiting ? "" : "Stock prices come through the NDeck Manager",
+    tft.drawString(stocksHttp == 200 || waiting ? "" : "Stock prices come through NUI.os",
                    SCR_W / 2, FC_Y + FC_H / 2 + 10);
     return;
   }
@@ -4091,8 +4100,8 @@ void drawClaudeView() {
                    SCR_W / 2, 118);
     tft.setTextFont(2);
     tft.setTextColor(TXT_DIM, TFT_BLACK, false);
-    tft.drawString(loading ? "asking the NDeck Manager" : claudeHttp == 200 ? "no Claude Code logs on the PC"
-                   : "start the NDeck Manager on the PC", SCR_W / 2, 148);
+    tft.drawString(loading ? "asking NUI.os" : claudeHttp == 200 ? "no Claude Code logs on the PC"
+                   : "start NUI.os on the PC", SCR_W / 2, 148);
     return;
   }
   for (int i = 0; i < 3; i++) drawClaudeTile(i);
@@ -5611,7 +5620,7 @@ void drawPlayerTrack() {
     tft.setTextFont(2);
     tft.setTextColor(dim, bg);
     if (noPc) {
-      tft.drawString("Start the NDeck Manager", PL_TX, PL_ART_Y + 36);
+      tft.drawString("Start NUI.os", PL_TX, PL_ART_Y + 36);
       tft.drawString("(start_manager.bat) and sync", PL_TX, PL_ART_Y + 54);
     } else if (trackHttp == 200) {
       tft.drawString("Play music in Spotify, Deezer,", PL_TX, PL_ART_Y + 36);
@@ -6534,7 +6543,7 @@ void handleIconsPrune() {
 
 bool refuseLocked() {
   if (!locked) return false;
-  server.send(423, "application/json", "{\"error\":\"the deck is locked: log in to the NDeck Manager\"}");
+  server.send(423, "application/json", "{\"error\":\"the deck is locked: log in to NUI.os\"}");
   return true;
 }
 
@@ -6675,14 +6684,14 @@ void handleBrightness() {
   sendOk();
 }
 
-// ---------------- Lock: the deck works only while someone is logged in to the NDeck Manager ----------------
+// ---------------- Lock: the deck works only while someone is logged in to NUI.os ----------------
 //  [logo] NDeck                                   wifi  bt
 //                      (red shield + padlock)
 //   +--------------------------------------------------+
 //   |                NDeck locked                       |
-//   |      Log in to the NDeck Manager to unlock        |
+//   |             Log in to NUI.os to unlock            |
 //   +--------------------------------------------------+
-//            On your PC, open the NDeck Manager / reset code
+//            On your PC, open NUI.os / reset code
 // The deck asks the manager (GET /api/board/lock/) every 3 s while locked and every 5 s while
 // unlocked; logging in or out also pushes the new state (POST /api/lock). No answer for 20 s
 // (manager closed, PC off, WiFi gone) locks it again. Unlocking plays: the badge turns green and
@@ -6737,7 +6746,7 @@ void drawLockBox(bool open) {
   tft.setTextFont(2);
   tft.setTextColor(open ? 0xC7F8 : LK_PINK, fill);
   String l2 = open ? (lockUser.length() ? "Welcome, " + lockUser : String("Welcome back"))
-                   : String("Log in to the NDeck Manager to unlock");
+                   : String("Log in to NUI.os to unlock");
   tft.drawString(fitText(l2, SCR_W - 44), SCR_W / 2, LK_BOX_Y + 43);
 }
 
@@ -6765,11 +6774,11 @@ void drawLockInfo() {
   }
   const char* a;
   const char* b;
-  if (wifiLevel <= 0)          { a = "No WiFi";                         b = "The deck must reach the NDeck Manager"; }
-  else if (!pcUrl.length())    { a = "Not set up yet";                  b = "Sync once from the NDeck Manager on your PC"; }
+  if (wifiLevel <= 0)          { a = "No WiFi";                         b = "The deck must reach NUI.os"; }
+  else if (!pcUrl.length())    { a = "Not set up yet";                  b = "Sync once from NUI.os on your PC"; }
   else if (lockHttp != 200 && lockHttp != 0)
-                               { a = "NDeck Manager not reachable";     b = "Start it on your PC (start_manager.bat)"; }
-  else                         { a = "On your PC, open the NDeck Manager"; b = "and log in: the deck unlocks by itself"; }
+                               { a = "NUI.os not reachable";     b = "Start it on your PC (start_manager.bat)"; }
+  else                         { a = "On your PC, open NUI.os"; b = "and log in: the deck unlocks by itself"; }
   tft.setTextFont(2);
   tft.setTextColor(TFT_WHITE, LK_BG);
   tft.drawString(a, SCR_W / 2, LK_INFO_Y + 20);
@@ -7323,7 +7332,7 @@ void lockTick() {
     appsOn = 0;                                        // no manager, no apps
     vaultApply(false, "", 0, 0, "", 0);                // no manager, no Vault
     Serial.printf("lock: no answer from the manager for %lu ms (last http %d)\n", (unsigned long)(millis() - lockOkAt), lockHttp);
-    setLock(true, "the NDeck Manager stopped answering");
+    setLock(true, "NUI.os stopped answering");
   }
   if (!pcUrl.length() || wifiLevel <= 0 || lockBusy || weatherBusy || stocksBusy || trackBusy || claudeBusy) return;
   if (millis() - lockLast < (locked ? LOCK_EVERY_LOCKED : LOCK_EVERY)) return;

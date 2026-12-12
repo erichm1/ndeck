@@ -313,11 +313,60 @@ class GeoTests(TestCase):
     def test_a_restart_keeps_the_position_and_the_maps_version(self):
         """The deck saw version 0 while the manager started again, and lost its map."""
         dev = Device.objects.create(api_key="k" * 20)
-        geo.set_position(-25.48408, -49.29914, 100)
+        geo.set_position(48.85837, 2.29448, 100)
         before = geo.board_fields(dev)
         self.forget()
         self.assertEqual(geo.board_fields(dev), before)
-        self.assertFalse(geo.set_position(-25.48410, -49.29915, 100))   # the same place: no new map
+        self.assertFalse(geo.set_position(48.85839, 2.29449, 100))   # the same place: no new map
+
+    def test_the_panel_shows_the_map(self):
+        """The Position card's image: it failed (500) for everyone while the login check wanted a DRF request."""
+        c = Client()
+        self.assertEqual(c.get("/api/geo/map.png").status_code, 401)
+        c.force_login(User.objects.create_user("ana", password="x"))
+        self.assertEqual(c.get("/api/geo/map.png").status_code, 404)               # no position yet
+        geo.set_position(48.8584, 2.2945, 80)
+        with mock.patch("deck.geo._tile", return_value=Image.new("RGB", (256, 256), (240, 240, 240))):
+            r = c.get("/api/geo/map.png?v=1")
+        self.assertEqual((r.status_code, r["Content-Type"]), (200, "image/png"))
+        self.assertEqual(Image.open(io.BytesIO(r.content)).format, "PNG")
+
+    def _nominatim(self, road="Avenue Anatole France"):
+        r = mock.Mock()
+        r.json.return_value = {"address": {"road": road, "house_number": "5", "suburb": "Gros-Caillou", "city": "Paris"}}
+        return r
+
+    def test_the_position_log_names_the_street_once_per_place(self):
+        from deck.models import GeoLog
+        geo._street.update(lat=None, lon=None, name="")
+        with mock.patch("deck.geo.requests.get", return_value=self._nominatim()) as get:
+            geo.log_point(48.85837, 2.29448, 99)
+            geo.log_point(48.85840, 2.29449, 80)               # about 4 m: the same street, no new lookup
+        self.assertEqual(get.call_count, 1)
+        self.assertEqual(get.call_args.kwargs["headers"]["User-Agent"], geo.GEOCODE_UA)
+        self.assertEqual(list(GeoLog.objects.values_list("street", flat=True)),
+                         ["Avenue Anatole France, 5 · Gros-Caillou, Paris"] * 2)
+        with mock.patch("deck.geo.requests.get", side_effect=OSError("offline")):
+            geo.log_point(48.87, 2.31, 50)                       # far, and offline: logged without a street
+        self.assertEqual(GeoLog.objects.first().street, "")
+        with self.settings(DECK_GEO_STREETS=False), mock.patch("deck.geo.requests.get") as get:
+            geo.log_point(48.90, 2.35, 50)
+        get.assert_not_called()
+        self.assertEqual(GeoLog.objects.count(), 4)
+
+    def test_the_position_log_only_for_admins_on_this_pc(self):
+        from deck.models import GeoLog
+        GeoLog.objects.create(lat=48.85837, lon=2.29448, acc=99, street="Avenue Anatole France, 5")
+        c = Client()
+        self.assertEqual(c.get("/api/geo/log/").status_code, 401)
+        c.force_login(User.objects.create_user("bia", password="x"))
+        self.assertEqual(c.get("/api/geo/log/").status_code, 403)                  # not an admin
+        c.force_login(User.objects.create_user("ana", password="x", is_staff=True))
+        self.assertEqual(c.get("/api/geo/log/", REMOTE_ADDR="192.168.1.50").status_code, 403)   # the phone
+        r = c.get("/api/geo/log/?days=7").json()
+        self.assertEqual((r["days"], len(r["items"]), r["items"][0]["street"]), (7, 1, "Avenue Anatole France, 5"))
+        self.assertEqual(c.delete("/api/geo/log/").status_code, 200)
+        self.assertEqual(GeoLog.objects.count(), 0)
 
     def test_the_deck_hears_it_unless_turned_off(self):
         dev = Device.objects.create(api_key="k" * 20)

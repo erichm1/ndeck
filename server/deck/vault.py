@@ -78,18 +78,23 @@ def is_open(session, purpose="vault"):
 
 
 def open_for(session, purpose="vault"):
-    session[SESSION_KEYS[purpose]] = time.time() + minutes(session) * 60
+    """One code opens every premium tool (Vault, Trading, Prompts) together, with one timer."""
+    until = time.time() + minutes(session) * 60
+    for key in SESSION_KEYS.values():
+        session[key] = until
 
 
 def touch(session, purpose="vault"):
-    """Each use keeps it open for another VAULT_MINUTES."""
+    """Each use keeps them all open for another VAULT_MINUTES."""
     if is_open(session, purpose):
         open_for(session, purpose)
 
 
 def close(session, purpose="vault"):
+    """Lock in any of them locks all of them."""
     was = is_open(session, purpose)
-    session.pop(SESSION_KEYS[purpose], None)
+    for key in SESSION_KEYS.values():
+        session.pop(key, None)
     return was
 
 

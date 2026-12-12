@@ -169,6 +169,9 @@ DECK_ENV_FILE = BASE_DIR.parent / '.env'
 # stays open without use, in minutes (see deck/vault.py)
 DECK_VAULT_KEY = os.environ.get('DECK_VAULT_KEY', '')
 DECK_VAULT_MINUTES = int(os.environ.get('DECK_VAULT_MINUTES', '15') or 15)
+# Position log (deck/geo.py): look up the street of each new place at OpenStreetMap Nominatim
+# (it receives the coordinates). 0: coordinates only
+DECK_GEO_STREETS = os.environ.get('DECK_GEO_STREETS', '1') != '0'
 
 
 # Email

@@ -18,7 +18,7 @@ unsupported key {1} || неподдерживаемая клавиша {1} || م
 unknown key '{1}' || неизвестная клавиша '{1}' || مفتاح غير معروف '{1}'
 key is required || требуется клавиша || المفتاح مطلوب
 the Deck Manager only accepts this from the PC it runs on || менеджер деки принимает это только с ПК, на котором работает || لا يقبل مدير الجهاز هذا إلا من الكمبيوتر الذي يعمل عليه
-log in to the NDeck Manager first || сначала войдите в менеджер NDeck || سجّل الدخول إلى مدير NDeck أولًا
+log in to NUI.os first || сначала войдите в NUI.os || سجّل الدخول إلى NUI.os أولًا
 refused: reload the page and try again (CSRF) || отказано: перезагрузите страницу и попробуйте снова (CSRF) || مرفوض: أعد تحميل الصفحة وحاول مجددًا (CSRF)
 the macro is empty || макрос пуст || الماكرو فارغ
 the deck holds at most {1} pages: delete one first || дека вмещает не более {1} страниц: сначала удалите одну || يتسع الجهاز لـ {1} صفحات كحد أقصى: احذف واحدة أولًا

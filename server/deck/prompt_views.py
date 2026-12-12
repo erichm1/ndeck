@@ -322,6 +322,36 @@ def geo_state(request):
     return Response({**s, "age": None if not s["at"] else round(__import__("time").time() - s["at"])})
 
 
+LOCAL = {"127.0.0.1", "::1", "::ffff:127.0.0.1"}
+
+
+@api_view(["GET", "DELETE"])
+def geo_log(request):
+    """The Position log: admins, in NUI.os on this PC only (not the phone remote, not the deck).
+    GET ?days=1|7|30 -> {"items": [...newest first], "days", "streets"}; DELETE: empty it."""
+    from .models import GeoLog
+    user = _user(request)
+    if user is None:
+        return Response({"error": "log in first"}, status=401)
+    if not user.is_staff or request.META.get("REMOTE_ADDR") not in LOCAL:
+        return Response({"error": "The Position log opens only in NUI.os on this PC, for admins"}, status=403)
+    if request.method == "DELETE":
+        n, _ = GeoLog.objects.all().delete()
+        return Response({"result": f"{n} positions deleted"})
+    try:
+        days = min(max(int(request.GET.get("days") or 1), 1), geo.LOG_DAYS)
+    except ValueError:
+        days = 1
+    from datetime import timedelta
+
+    from django.utils import timezone
+    rows = GeoLog.objects.filter(at__gte=timezone.now() - timedelta(days=days))[:1000]
+    from django.conf import settings
+    return Response({"days": days, "streets": bool(getattr(settings, "DECK_GEO_STREETS", True)),
+                     "items": [{"at": r.at.isoformat(), "lat": r.lat, "lon": r.lon, "acc": r.acc, "street": r.street}
+                               for r in rows]})
+
+
 def geo_map_png(request):
     if _user(request) is None:
         return HttpResponse(status=401)

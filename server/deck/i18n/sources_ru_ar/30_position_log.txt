@@ -1,0 +1,21 @@
+# The Position log (Logs tab, admins on this PC)
+Position log || Журнал местоположения || سجل الموقع
+Which log || Какой журнал || أي سجل
+This PC's position every 2 minutes, with the street nearby. Only here, in NUI.os on this PC: not on the phone, not on the deck. || Местоположение этого ПК каждые 2 минуты, с ближайшей улицей. Только здесь, в NUI.os на этом ПК: не на телефоне и не на деке. || موقع هذا الحاسوب كل دقيقتين، مع الشارع القريب. هنا فقط، في NUI.os على هذا الحاسوب: لا على الهاتف ولا على الجهاز.
+Period || Период || الفترة
+Last 24 hours || Последние 24 часа || آخر 24 ساعة
+Last 7 days || Последние 7 дней || آخر 7 أيام
+Last 30 days || Последние 30 дней || آخر 30 يومًا
+Delete the whole Position log || Удалить весь журнал местоположения || حذف سجل الموقع بالكامل
+Delete the whole Position log? || Удалить весь журнал местоположения? || حذف سجل الموقع بالكامل؟
+No positions yet: Windows Location must be on. A position comes every 2 minutes. || Пока нет местоположений: должно быть включено определение местоположения Windows. Новое приходит каждые 2 минуты. || لا توجد مواقع بعد: يجب تشغيل خدمة الموقع في Windows. يصل موقع كل دقيقتين.
+Coordinates || Координаты || الإحداثيات
+Accuracy || Точность || الدقة
+Street || Улица || الشارع
+Copy the coordinates || Скопировать координаты || نسخ الإحداثيات
+Open on OpenStreetMap || Открыть в OpenStreetMap || فتح في OpenStreetMap
+Coordinates copied || Координаты скопированы || تم نسخ الإحداثيات
+Street names come from OpenStreetMap Nominatim, asked only after a move of more than 25 m. Kept for 30 days. || Названия улиц берутся из OpenStreetMap Nominatim, запрос только после перемещения более чем на 25 м. Хранится 30 дней. || أسماء الشوارع من OpenStreetMap Nominatim، ولا يُسأل إلا بعد تحرك أكثر من 25 م. يُحفظ 30 يومًا.
+Street names are off (DECK_GEO_STREETS=0 in .env): coordinates only. Kept for 30 days. || Названия улиц отключены (DECK_GEO_STREETS=0 в .env): только координаты. Хранится 30 дней. || أسماء الشوارع متوقفة (DECK_GEO_STREETS=0 في .env): الإحداثيات فقط. يُحفظ 30 يومًا.
+The Position log opens only in NUI.os on this PC, for admins || Журнал местоположения открывается только в NUI.os на этом ПК, для администраторов || يُفتح سجل الموقع فقط في NUI.os على هذا الحاسوب، للمسؤولين
+{1} positions deleted || Удалено местоположений: {1} || تم حذف {1} من المواقع

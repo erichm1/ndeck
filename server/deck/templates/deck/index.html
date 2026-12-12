@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="csrf-token" content="{{ csrf_token }}">
 <meta name="theme-color" content="#0b0b0c">
-<title>NDeck Manager</title>
+<title>NUI.os</title>
 <link rel="icon" type="image/svg+xml" href="/static/deck/ndeck.svg">
 <link rel="icon" type="image/png" sizes="32x32" href="/logo/ndeck-32.png">
 <link rel="icon" type="image/png" sizes="192x192" href="/logo/ndeck-192.png">
@@ -1029,9 +1029,9 @@
 {% endif %}
 
 <!-- ================= top bar ================= -->
-<nav class="topbar" aria-label="NDeck Manager">
+<nav class="topbar" aria-label="NUI.os">
   <div class="tb-top">
-    <a class="brand" href="/" title="NDeck Manager"><img src="/static/deck/ndeck.svg" alt="" class="brand-logo">NDECK</a>
+    <a class="brand" href="/" title="NUI.os"><img src="/static/deck/ndeck.svg" alt="" class="brand-logo">NUI.os</a>
     <span class="tb-sep"></span>
     <div class="tb-ctx">
       <select id="deviceSel" class="form-select form-select-sm" style="width:auto;max-width:220px" title="Device" aria-label="Device"></select>
@@ -1609,15 +1609,15 @@
 <!-- ================= DEVICE ================= -->
 <!-- ================= MARKETS ================= -->
 {% if user.is_staff and on_pc %}<div class="tab-pane fade" id="tabMarkets">
-  <div class="d-flex align-items-center mb-2 gap-2 flex-wrap">
-    <div><h2 class="pr-title"><i class="bi bi-graph-up-arrow"></i>Markets <span class="vault-premium">PREMIUM</span></h2>
-      <div class="muted prem-open d-none">Charts, live prices, signals and a trading simulator. It opens with a code shown on your deck.</div></div>
-    <div class="ms-auto btn-group prem-open d-none" role="group" aria-label="Show Markets on the deck">
-      <button class="btn btn-ghost" data-deck-mkt="watch" title="The deck shows the chart alone: nothing to trade"><i class="bi bi-eye me-1"></i>Watch on deck</button>
-      <button class="btn btn-ghost" data-deck-mkt="trade" title="The deck shows the chart, your position and Buy / Sell"><i class="bi bi-graph-up-arrow me-1"></i>Trade on deck</button>
+  <div class="pr-top">
+    <h2 class="pr-title"><i class="bi bi-graph-up-arrow"></i>Markets <span class="vault-premium">PREMIUM</span></h2>
+    <span class="muted small ms-auto prem-open d-none">Charts, live prices, signals and a trading simulator. It opens with a code shown on your deck.</span>
+    <div class="btn-group prem-open d-none" role="group" aria-label="Show Markets on the deck">
+      <button class="btn btn-sm btn-ghost" data-deck-mkt="watch" title="The deck shows the chart alone: nothing to trade"><i class="bi bi-eye me-1"></i>Watch on deck</button>
+      <button class="btn btn-sm btn-ghost" data-deck-mkt="trade" title="The deck shows the chart, your position and Buy / Sell"><i class="bi bi-graph-up-arrow me-1"></i>Trade on deck</button>
     </div>
     <div class="dropdown prem-open d-none">
-      <button class="btn btn-ghost dropdown-toggle" id="mktHelpBtn" data-bs-toggle="dropdown" aria-expanded="false"><i class="bi bi-mortarboard me-1"></i>Guide</button>
+      <button class="btn btn-sm btn-ghost dropdown-toggle" id="mktHelpBtn" data-bs-toggle="dropdown" aria-expanded="false"><i class="bi bi-mortarboard me-1"></i>Guide</button>
       <ul class="dropdown-menu dropdown-menu-end">
         <li><button class="dropdown-item" data-mkt-help="tour"><i class="bi bi-cursor me-2"></i>Take the Markets tour</button></li>
         <li><button class="dropdown-item" data-mkt-help="markets"><i class="bi bi-graph-up-arrow me-2"></i>Markets: start here</button></li>
@@ -1628,7 +1628,7 @@
     </div>
     <div class="d-flex align-items-center gap-2 d-none" id="tradeOpenBar">
       <span class="muted small" id="tradeTimer"></span>
-      <button class="btn btn-ghost" id="tradeLockBtn" title="Close Trading now"><i class="bi bi-lock me-1"></i>Lock</button>
+      <button class="btn btn-sm btn-ghost" id="tradeLockBtn" title="Close Trading now"><i class="bi bi-lock me-1"></i>Lock</button>
     </div>
   </div>
   <div class="panel vault-gate" id="tradeGate"><div class="panel-b py-4">
@@ -1849,6 +1849,27 @@
 
 <!-- ================= SYNC LOGS ================= -->
 <div class="tab-pane fade" id="tabLogs">
+  {% if user.is_staff and on_pc %}
+  <div class="btn-group mb-3" role="group" aria-label="Which log">
+    <button type="button" class="btn btn-sm btn-ghost active" data-logview="sync"><i class="bi bi-arrow-repeat me-1"></i>Sync logs</button>
+    <button type="button" class="btn btn-sm btn-ghost" data-logview="geo"><i class="bi bi-geo-alt me-1"></i>Position log</button>
+  </div>
+  <div id="geoLogView" class="d-none">
+    <div class="d-flex align-items-center mb-3 gap-2 flex-wrap">
+      <div><h5 class="mb-0 text-uppercase" style="letter-spacing:.12em">Position log</h5>
+        <div class="muted">This PC's position every 2 minutes, with the street nearby. Only here, in NUI.os on this PC: not on the phone, not on the deck.</div></div>
+      <div class="ms-auto d-flex align-items-center gap-2">
+        <select class="form-select form-select-sm" id="geoLogDays" style="width:auto" aria-label="Period">
+          <option value="1">Last 24 hours</option><option value="7">Last 7 days</option><option value="30">Last 30 days</option></select>
+        <button class="btn btn-sm btn-ghost" type="button" id="geoLogRefresh" title="Refresh"><i class="bi bi-arrow-clockwise"></i></button>
+        <button class="btn btn-sm btn-ghost text-danger" type="button" id="geoLogDelete" title="Delete the whole Position log"><i class="bi bi-trash"></i></button>
+      </div>
+    </div>
+    <div class="panel"><div id="geoLogBody"><div class="empty-state"><i class="bi bi-geo-alt"></i>Loading…</div></div></div>
+    <div class="muted small mt-2" id="geoLogNote"></div>
+  </div>
+  {% endif %}
+  <div id="syncLogView">
   <div class="d-flex align-items-center mb-3">
     <div><h5 class="mb-0 text-uppercase" style="letter-spacing:.12em">Sync logs</h5>
       <div class="muted">Every <b>Sync to deck</b> (from this page, the admin or the API): each request to the deck, how long it took and why it failed.</div></div>
@@ -1918,18 +1939,19 @@
     <span class="muted" id="logCount"></span>
     <nav><ul class="pagination pagination-sm mb-0" id="logPager"></ul></nav>
   </div>
+  </div>
 </div>
 </div>
 
 {% if user.is_staff and on_pc %}
 <!-- ================= VAULT (admins, this PC only: see deck/vault.py) ================= -->
 <div class="tab-content container-fluid px-3 py-3"><div class="tab-pane fade" id="tabVault">
-  <div class="d-flex align-items-center mb-3 gap-2 flex-wrap">
-    <div><h2 class="pr-title"><i class="bi bi-shield-lock"></i>Vault <span class="vault-premium">PREMIUM</span></h2>
-      <div class="muted prem-open d-none">Logins, passwords, cards and notes, encrypted on this PC. It opens with a code shown on your deck.</div></div>
-    <div class="ms-auto d-flex align-items-center gap-2 d-none" id="vaultOpenBar">
+  <div class="pr-top">
+    <h2 class="pr-title"><i class="bi bi-shield-lock"></i>Vault <span class="vault-premium">PREMIUM</span></h2>
+    <span class="muted small ms-auto prem-open d-none">Logins, passwords, cards and notes, encrypted on this PC. It opens with a code shown on your deck.</span>
+    <div class="d-flex align-items-center gap-2 d-none" id="vaultOpenBar">
       <span class="muted small" id="vaultTimer"></span>
-      <button class="btn btn-ghost" id="vaultLockBtn" title="Close the Vault now"><i class="bi bi-lock me-1"></i>Lock</button>
+      <button class="btn btn-sm btn-ghost" id="vaultLockBtn" title="Close the Vault now"><i class="bi bi-lock me-1"></i>Lock</button>
     </div>
   </div>
   <div class="panel vault-gate" id="vaultGate"><div class="panel-b py-4">
@@ -4073,6 +4095,50 @@ function logDetail(l) {
     <pre class="mono">${esc(JSON.stringify(l.details, null, 2))}</pre>
   </div>`;
 }
+// ---------- Position log (deck/geo.py, GeoLog): admins, in NUI.os on this PC only ----------
+let logView = 'sync';
+$$('[data-logview]').forEach(b => b.addEventListener('click', () => {
+  logView = b.dataset.logview;
+  $$('[data-logview]').forEach(x => x.classList.toggle('active', x === b));
+  $('#syncLogView').classList.toggle('d-none', logView !== 'sync');
+  $('#geoLogView')?.classList.toggle('d-none', logView !== 'geo');
+  logView === 'geo' ? loadGeoLog() : loadLogs();
+}));
+async function loadGeoLog() {
+  if (!$('#geoLogView')) return;
+  const body = $('#geoLogBody');
+  try {
+    const r = await api('/api/geo/log/?days=' + $('#geoLogDays').value);
+    $('#geoLogNote').textContent = r.streets ? 'Street names come from OpenStreetMap Nominatim, asked only after a move of more than 25 m. Kept for 30 days.'
+                                             : 'Street names are off (DECK_GEO_STREETS=0 in .env): coordinates only. Kept for 30 days.';
+    if (!r.items.length) {
+      body.innerHTML = `<div class="empty-state"><i class="bi bi-geo-alt"></i>${esc('No positions yet: Windows Location must be on. A position comes every 2 minutes.')}</div>`;
+      return;
+    }
+    body.innerHTML = `<table class="table table-sm mb-0 logs-table"><thead><tr><th>${esc('When')}</th><th>${esc('Coordinates')}</th><th>${esc('Accuracy')}</th><th>${esc('Street')}</th><th></th></tr></thead><tbody>`
+      + r.items.map(i => {
+          const ll = `${i.lat.toFixed(5)}, ${i.lon.toFixed(5)}`;
+          const osm = `https://www.openstreetmap.org/?mlat=${i.lat}&mlon=${i.lon}#map=18/${i.lat}/${i.lon}`;
+          return `<tr><td class="text-nowrap">${esc(new Date(i.at).toLocaleString())}</td><td class="mono text-nowrap">${esc(ll)}</td>`
+            + `<td class="muted text-nowrap">${i.acc == null ? '' : '± ' + i.acc + ' m'}</td><td>${esc(i.street || '-')}</td>`
+            + `<td class="text-end text-nowrap"><button class="btn btn-sm btn-ghost" data-geocopy="${esc(ll)}" title="${esc('Copy the coordinates')}"><i class="bi bi-clipboard"></i></button>`
+            + `<a class="btn btn-sm btn-ghost" href="${osm}" target="_blank" rel="noopener noreferrer" title="${esc('Open on OpenStreetMap')}"><i class="bi bi-box-arrow-up-right"></i></a></td></tr>`;
+        }).join('') + '</tbody></table>';
+  } catch (e) { body.innerHTML = `<div class="empty-state"><i class="bi bi-exclamation-triangle"></i>${esc(e.message)}</div>`; }
+}
+if ($('#geoLogView')) {
+  $('#geoLogDays').addEventListener('change', loadGeoLog);
+  $('#geoLogRefresh').addEventListener('click', loadGeoLog);
+  $('#geoLogBody').addEventListener('click', e => {
+    const b = e.target.closest('[data-geocopy]');
+    if (b) navigator.clipboard.writeText(b.dataset.geocopy).then(() => toast('Coordinates copied'));
+  });
+  $('#geoLogDelete').addEventListener('click', async () => {
+    if (!await ask('Delete the whole Position log?', {ok: 'Delete', danger: true})) return;
+    try { const r = await api('/api/geo/log/', {method: 'DELETE'}); toast(r.result); loadGeoLog(); }
+    catch (e) { toast(e.message, true); }
+  });
+}
 async function loadLogs(pageNo) {
   if (pageNo) logPage = pageNo;
   const q = $('#logForm').q.value.trim();
@@ -4890,7 +4956,7 @@ $$('[data-bs-toggle="tab"]').forEach(t => t.addEventListener('shown.bs.tab', e =
   if (id === '#tabProfiles') refreshProfiles().then(renderProfileCards);
   if (id === '#tabMacros') loadMacros();             // refresh the list, keep what is being edited
   if (id === '#tabDevice') { refreshStatus(true); loadServices(true); }
-  if (id === '#tabLogs') loadLogs();
+  if (id === '#tabLogs') logView === 'geo' ? loadGeoLog() : loadLogs();
   if (id === '#tabWallpapers') loadWallpapers();
   if (id === '#tabClock') loadGeo();
   if (id === '#tabMusic') pollNow();
@@ -4917,7 +4983,7 @@ function openPrompts() {
   prompts.show();
 }
 // ---------- Markets (admins, this PC only): opened like the Vault, with a code from the deck ----------
-// Trading is its own lock (deck/vault.py, purpose "trading"): the charts and Market Watch answer only
+// Trading opens with the same code as the Vault and Prompts (deck/vault.py: one code opens all three): the charts and Market Watch answer only
 // while it is open, and it closes after a while unused, with Lock, or when the deck goes offline.
 let markets = null, tradeSt = null, tradeLeft = 0, tradeCodeLeft = 0;
 const hasTrading = () => !!$('#tabMarkets');
@@ -5412,7 +5478,7 @@ document.addEventListener('keydown', e => {
 
 // ---- guided tour: highlights one part of the app at a time ----
 const TOUR = [
-  {t:['all','start'], title:'Welcome to NDeck 👋', text:'A quick tour of the manager: where everything is and how a change reaches your deck. Use the arrow keys or the buttons; Esc skips it.'},
+  {t:['all','start'], title:'Welcome to NUI.os 👋', text:'A quick tour of the manager: where everything is and how a change reaches your deck. Use the arrow keys or the buttons; Esc skips it.'},
   {t:['all','device'], sel:'#deviceSel', title:'Your deck', text:'The deck you are editing. Its connection settings are in the Device tab.'},
   {t:['all','device'], sel:'#fwBadge', title:'Firmware version', text:'The firmware your deck runs, like v2.4. Green: up to date. Amber: this project has a newer one: click it, then Update now (or let it update by itself).'},
   {t:['all','start'], sel:'#profPill', title:'Start with a profile', text:'Each profile has its own pages, keys, theme, clock screen and music settings. Switch or create profiles from here.'},

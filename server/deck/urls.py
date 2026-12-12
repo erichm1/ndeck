@@ -77,6 +77,7 @@ urlpatterns = [
     path("api/prompts/<str:what>/", prompt_views.prompt_action),
     path("api/geo/", prompt_views.geo_state),
     path("api/geo/map.png", prompt_views.geo_map_png),
+    path("api/geo/log/", prompt_views.geo_log),
     path("api/trading/order/", trading_views.order),
     path("api/trading/close/", trading_views.close),
     path("api/trading/deposit/", trading_views.deposit),

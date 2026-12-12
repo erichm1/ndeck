@@ -195,7 +195,7 @@ class ApiTests(TestCase):
 
     def test_index_page(self):
         r = self.c.get("/")
-        self.assertContains(r, "NDeck Manager")
+        self.assertContains(r, "NUI.os")
 
 
 @override_settings(MEDIA_ROOT=MEDIA_TMP)

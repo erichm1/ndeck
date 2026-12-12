@@ -3,7 +3,7 @@
 This guide takes you through the whole setup once, in order. Allow about 30 minutes.
 [README.md](README.md) is the reference for every feature. If you want to change the code, read [CONTRIBUTING.md](CONTRIBUTING.md).
 
-**What you get:** a 12-key touch deck with several pages. Your PC sees it as a Bluetooth keyboard, so its keys work on Windows, macOS, Linux, Android and iOS without any software. An optional web app on your PC, the **NDeck Manager**, edits the keys and adds the clock & weather screen, stock prices, a music player, opening programs, and Claude Code usage.
+**What you get:** a 12-key touch deck with several pages. Your PC sees it as a Bluetooth keyboard, so its keys work on Windows, macOS, Linux, Android and iOS without any software. An optional web app on your PC, **NUI.os**, edits the keys and adds the clock & weather screen, stock prices, a music player, opening programs, and Claude Code usage.
 
 ---
 

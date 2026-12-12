@@ -18,17 +18,17 @@
 
 NDeck turns the ESP32-2432S028R into a multi-page touch macro pad. It shows up on your computer as a **Bluetooth
 keyboard** called `NDeck`, so its keys work on Windows, macOS, Linux, Android and iOS without any software on the PC.
-The **NDeck Manager**, a small web app on your PC, edits pages and keys, records macros, opens programs, and feeds the
+**NUI.os**, a small web app on your PC, edits pages and keys, records macros, opens programs, and feeds the
 deck's clock screen with weather, stocks, music and your Claude Code usage.
 
 <p align="center">
-  <img src="server/deck/static/deck/help/keys.png" alt="The Keys tab of the NDeck Manager" width="80%">
+  <img src="server/deck/static/deck/help/keys.png" alt="The Keys tab of NUI.os" width="80%">
 </p>
 
 | Part | Version | Where it shows |
 | --- | --- | --- |
 | **Firmware** (`src/`) | **7.0.2** <!-- x-release-please-version --> | `FW_VERSION` in `src/main.cpp`, the deck's start and ⚙ screens, `http://ndeck.local/api/info` |
-| **NDeck Manager** (`server/`) | **7.0.2** <!-- x-release-please-version --> | `version.txt`, the firmware badge and version tracker in the web page |
+| **NUI.os** (`server/`) | **7.0.2** <!-- x-release-please-version --> | `version.txt`, the firmware badge and version tracker in the web page |
 
 Both are released together under one version. See [Releases and versions](#releases-and-versions).
 
@@ -45,7 +45,7 @@ Both are released together under one version. See [Releases and versions](#relea
 - [Getting started](#getting-started)
 - [Configuration (.env)](#configuration-env)
 - [WiFi](#wifi)
-- [NDeck Manager](#ndeck-manager)
+- [NUI.os](#nuios)
 - [Phone remote (web app)](#phone-remote-web-app)
 - [Customise in code](#customise-in-code)
 - Feature reference:
@@ -191,7 +191,7 @@ python manage.py runserver 0.0.0.0:8000   # 0.0.0.0: the deck must reach it (Cla
 ```
 
 Open <http://127.0.0.1:8000>, choose a profile, edit your keys and press **Sync to deck**. More in
-[NDeck Manager](#ndeck-manager).
+[NUI.os](#nuios).
 
 ---
 
@@ -225,6 +225,7 @@ Nothing private is written in the code. The WiFi details, the setup network's pa
 | `DJANGO_SECRET_KEY` | manager | Django's secret key. Long and random |
 | `DJANGO_DEBUG`, `DJANGO_ALLOWED_HOSTS` | manager | Debug mode, and the host names the manager answers to |
 | `DECK_VAULT_KEY` | manager | The key that encrypts the [Vault](#vault-passwords-admins-only). Leave it blank: the manager makes one on first use and writes it here. Back up `.env`: without this key the vault can't be read |
+| `DECK_GEO_STREETS` | manager | `1` (default): the Position log looks up street names at OpenStreetMap Nominatim; `0`: coordinates only |
 | `DECK_VAULT_MINUTES` | manager | How long the Vault stays open without use (default 15). Each user can change it in [Profile & settings](#profile--settings) |
 | `DECK_PHONE_REMOTE`, `DECK_PHONE_PANEL` | manager | `0` turns off the [phone remote](#phone-remote-web-app), or only the web panel on the phone (both on by default) |
 
@@ -247,7 +248,7 @@ To make a random value, run: `python -c "import secrets; print(secrets.token_url
 
 ---
 
-## NDeck Manager
+## NUI.os
 
 This is a web app for editing pages and buttons, uploading your own icons, and seeing live CPU, memory and storage stats.
 
@@ -537,7 +538,7 @@ The **Vault** tab keeps logins, passwords, payment cards, WiFi networks, servers
    - **Code on this PC:** the Vault tab shows the code, and the deck opens a **numeric keypad** by itself. Type the 6 digits on the deck; it sends them to the manager at the 6th digit (or **OK**). The tab notices within 2 seconds and opens. **New code** in the tab opens the keypad again.
    - The arrow in the deck screen's app bar hides it (a tap anywhere hides the code screen). The code still works until it expires.
 
-The Vault then stays open for this login until it sits unused for `DECK_VAULT_MINUTES` (15 by default), until you click **Lock** or log out, or until the deck goes offline.
+The same code opens **Markets** (Trading) and **Prompts** too: the three premium tools open and lock together. The Vault then stays open for this login until it sits unused for `DECK_VAULT_MINUTES` (15 by default), until you click **Lock** in any of the three or log out, or until the deck goes offline.
 
 **Entries** have a kind (login, payment card, WiFi, server, secure note, other), a title, username, password, address, folder, notes, any number of extra fields (each can be hidden like a password) and a favourite star.
 - Search them, filter them by kind, and copy a username or password in one click.
@@ -633,7 +634,7 @@ Choose up to **3 stocks** in **Device settings → Stocks on the clock screen**,
 
 The bottom row of the clock screen switches every 10 seconds between the 4-day forecast and one card per stock. Each card shows the symbol, the change in % (green when up, red when down), the price and a line chart. The dotted line in the chart marks the previous close (1 day) or the start of the span. If no city is set, the stocks stay on screen all the time.
 
-The deck can't use HTTPS, so the **NDeck Manager on your PC gets the prices** and passes them on. It refreshes them every 5 minutes. **Keep `start_manager.bat` running.** If the manager is not running, the card says *NDeck Manager not reachable*.
+The deck can't use HTTPS, so **NUI.os on your PC gets the prices** and passes them on. It refreshes them every 5 minutes. **Keep `start_manager.bat` running.** If the manager is not running, the card says *NUI.os not reachable*.
 
 ### Position and minimap
 With **Show this PC's latitude and longitude and a minimap on the clock screen** on (the **Position** panel of the **Clock screen** tab, on at first), the clock screen shows this PC's coordinates under the date, in place of the city, and a 72 x 64 minimap in the weather card with a red dot where the PC is (and a blue ring for how sure Windows is).
@@ -641,6 +642,7 @@ With **Show this PC's latitude and longitude and a minimap on the clock screen**
 - The position comes from **Windows Location**: Wi-Fi based, usually within tens of metres. The manager reads it every 2 minutes; it must be on in Windows Settings > Privacy > Location. **Read it now** reads it at once, and the panel shows it with a bigger map.
 - The deck hears the position in its lock check (every 15 s, at once when it moves more than 25 m) and downloads a new minimap only when it moves.
 - The map is made of **OpenStreetMap** tiles (map data © OpenStreetMap contributors), downloaded by the manager and kept for a week in `server/map_cache/`. OpenStreetMap sees which area is asked for, never who asks. The weather still uses the city you chose.
+- **Position log:** each reading (every 2 minutes) is kept for 30 days with its coordinates, accuracy and the street nearby. See it in the **Logs** tab > **Position log**: only in NUI.os on this PC, for admins (not on the phone remote, not on the deck). Copy a position or open it on OpenStreetMap; the bin empties the log. The street comes from **OpenStreetMap Nominatim**, which receives the coordinates, asked only after a move of more than 25 m; `DECK_GEO_STREETS=0` in `.env` keeps coordinates only.
 
 ### Matrix screen saver
 Choose how long the **Matrix** screen saver runs in the **Clock screen** tab (Claude Code usage panel): **30 s**, **1 min**, **3 min** or **Disabled**. Press **Save**, then **Sync to deck**. On the clock screen, after the last card (Claude Code, if it is on), green characters rain down over the whole screen for that long, then the clock and cards come back. (A deck with firmware older than 5.5 runs it for 20 s.) Each column has its own speed and trail, a white-green head that fades to dark green, and characters that flicker. A tap brings the deck back, as on the clock screen. Turn it off to keep the clock view all the time.
@@ -672,7 +674,7 @@ The gauges compare with **your own** busiest block, day and week. They are not y
 
 ## Audio player (Spotify, Deezer, Apple Music, any player)
 
-The deck shows what plays on your PC: the cover, song, artist, album and progress. It works with any player that Windows shows in its volume pop-up: Spotify, Deezer, Apple Music, iTunes, TIDAL, VLC, or YouTube and SoundCloud in a browser. The NDeck Manager reads this from Windows and passes it to the deck, so **keep `start_manager.bat` running**.
+The deck shows what plays on your PC: the cover, song, artist, album and progress. It works with any player that Windows shows in its volume pop-up: Spotify, Deezer, Apple Music, iTunes, TIDAL, VLC, or YouTube and SoundCloud in a browser. NUI.os reads this from Windows and passes it to the deck, so **keep `start_manager.bat` running**.
 
 - **On the deck:** add a key with the **Audio player** action (`PLAYER()` in `buttons.h`). The player has buttons for previous, play/pause, next and volume. They send Bluetooth media keys, so they work with any player. Without Bluetooth, play/pause, next and previous go through the manager. Tap **< Deck** to go back.
 - **By itself:** when music plays and nobody has touched the deck for **4 minutes**, the player takes the screen, also over the clock screen. When nothing plays (stopped, paused, or the PC is off) and nobody has touched the player for 20 seconds, the clock & weather screen comes back. This also happens when you opened the player with a key. Change the delay in **Music → Open the player by itself**; `0` turns it off.
@@ -693,7 +695,7 @@ The deck's fonts have no accents, so "Beyoncé" is shown as "Beyonce". Titles in
 
 The web panel's **Markets** tab (under *Tools*) is a chart window in the style of MetaTrader 4/5, for any Yahoo Finance symbol: stocks (`NVDA`, `PETR4.SA`), indexes (`^GSPC`), currencies (`EURUSD=X`), commodities (`GC=F`) and crypto (`BTC-USD`).
 
-**Trading lock (premium, like the Vault).** Markets is for admins, on this PC only. It opens with a 6-digit code, either way: **Code on the deck** (the deck shows *Trading code for …*, type it in the panel) or **Code on this PC** (type it on the deck's keypad, which opens by itself and says *Trading open*). The deck must be online. Trading is a lock of its own: opening it does not open the Vault, and the other way round. It closes after the Vault's idle minutes without use, with **Lock**, at logout, or when the deck goes offline; until then the candles and Market Watch answer `423`.
+**Trading lock (premium, like the Vault).** Markets is for admins, on this PC only. It opens with a 6-digit code, either way: **Code on the deck** (the deck shows *Trading code for …*, type it in the panel) or **Code on this PC** (type it on the deck's keypad, which opens by itself and says *Trading open*). The deck must be online. **One code opens all three premium tools:** the Vault, Trading and Prompts open together, whichever tab asked for the code, and share one timer. They close together after the Vault's idle minutes without use, with **Lock**, at logout, or when the deck goes offline; until then the candles and Market Watch answer `423`.
 
 - **Market Watch** (left): last price and change since yesterday's close, refreshed every 4 s; a price that moves flashes green or red. Search to add any Yahoo Finance symbol, or **All symbols** (the grid button) to browse about 650 checked ones: **Stocks** by market and sector (US, Brazil, Canada, UK, Germany, France, the Netherlands, Switzerland and the Nordics, Italy and Spain, Japan, China and Hong Kong, Taiwan, Korea and India, Australia and Latin America), **ETFs & indexes**, **Currencies & commodities** and **Crypto by network** (layer 1 coins, Ethereum ERC-20 tokens, Ethereum layer 2s, Solana SPL, BNB Chain BEP-20, Cosmos and Polkadot, Avalanche, TRON and TON, stablecoins, meme coins). Filter by symbol or name; click a symbol to chart it, + to add it. Market Watch holds 40 symbols; click one to chart it, hover a row to remove it. It starts with the deck's clock-screen stocks. The deck's stock picker uses the same list.
 - **Chart** (middle): timeframes **M1, M5, M15, M30, H1, H4, D1, W1, MN**; candles, bars or a line. The last bars refresh every 2 s while the tab is open, so the forming candle moves with the price. Indicators to switch on and off: SMA 20, SMA 50, EMA 9 / 21, Bollinger bands (20, 2), volume, RSI (14) and MACD (12, 26, 9) in their own panes, and **cross signals**: Buy / Sell arrows where SMA 20 crosses SMA 50. Hover an indicator's button for a card that says what it is, how to read it, a tip and links to learn more (Investopedia, Wikipedia). Times are the PC's local time.
@@ -762,7 +764,7 @@ Prices come from Yahoo Finance through the manager (no API key). Some exchanges 
 ---
 
 ## Prompts (a local AI on the deck)
-**Premium, like the Vault and Markets:** admins only, and the **Prompts** tab only on this PC. Like Trading, the tab opens with a **code from the deck** (shown on the deck and typed in the tab, or shown in the tab and typed on the deck's keypad): for this login, while the deck is online, and it locks again after a while without use. The deck's own Prompt key needs only an admin logged in. A small language model answers on this PC through **[Ollama](https://ollama.com)** (free; the manager starts it when it is installed but not running). Nothing you type or say leaves the PC.
+**Premium, like the Vault and Markets:** admins only, and the **Prompts** tab only on this PC. Like Trading, the tab opens with a **code from the deck** (shown on the deck and typed in the tab, or shown in the tab and typed on the deck's keypad): for this login, while the deck is online, and it locks again after a while without use. The same code opens the Vault and Markets, and **Lock** closes all three. The deck's own Prompt key needs only an admin logged in. A small language model answers on this PC through **[Ollama](https://ollama.com)** (free; the manager starts it when it is installed but not running). Nothing you type or say leaves the PC.
 
 - **Set up:** install Ollama, open the **Prompts** tab and download a model (**qwen2.5:1.5b** at first, about 1 GB; llama3.2:1b and gemma3:1b are small too). Add a key with the action **Prompt** in the **Keys** tab and sync.
 - **On the deck:** the key opens a keyboard: letters, **?123** for numbers and symbols, **áé** for accents (Shift for capitals), space, backspace, the **mic** and **SEND**. The answer appears with up / down to scroll, then **EDIT** (the same prompt), **NEW** (a new conversation), **SPEAK** and **STOP**. Tap **<** to go back; the prompt keeps waiting there. The header shows the turn (**Prompt #3**) and the model on an orange badge.
@@ -871,6 +873,7 @@ The manager's API lives at `/api/` (Django REST Framework). The Django admin is 
 | `/api/prompts/knowledge/` (`<uid>/`) | The notes and files the model looks up |
 | `/api/prompts/gate/` (`code/`, `unlock/`, `lock/`) | Prompts' code lock, like `/api/trading/` |
 | `/api/geo/` · `/api/geo/map.png` | This PC's position and its map (Clock screen tab) |
+| `/api/geo/log/` | The Position log: `GET ?days=1\|7\|30`, `DELETE` empties it (admins, on this PC only) |
 | `/api/remote/…` · `/m/` | The phone remote: state, key pictures, press, page, brightness (login) |
 
 The web panel and its API need a login. From other devices on the network, the endpoints the deck calls (with its
@@ -896,7 +899,7 @@ ndeck/
 │   ├── buttons.h           built-in pages and the KEYS / MEDIA / TEXT… macros
 │   ├── wifi_config.h       values from .env, passed in at build time
 │   └── icons.h · fonts_hd.h  generated icons and HD fonts
-├── server/                 NDeck Manager (Django project, manage.py)
+├── server/                 NUI.os (Django project, manage.py)
 │   ├── deckmanager/        settings, urls, .env loader
 │   └── deck/               models, API, sync to the board, templates, programs, stocks, weather,
 │                           now playing, Claude usage, macros, changelog, page templates, tests

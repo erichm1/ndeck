@@ -19,7 +19,7 @@ Pages change on the deck too || As páginas mudam no deck também || Las página
 Pages change only on this phone || As páginas mudam só neste celular || Las páginas cambian solo en este móvil || Les pages ne changent que sur ce téléphone || Seiten wechseln nur auf diesem Handy || Le pagine cambiano solo su questo telefono || この端末でのみページが切り替わります || 仅在此手机上切换页面
 # login and account pages
 Log in || Entrar || Iniciar sesión || Se connecter || Anmelden || Accedi || ログイン || 登录
-NDECK MANAGER || NDECK MANAGER || NDECK MANAGER || NDECK MANAGER || NDECK MANAGER || NDECK MANAGER || NDECK MANAGER || NDECK MANAGER
+NUI.os || NUI.os || NUI.os || NUI.os || NUI.os || NUI.os || NUI.os || NUI.os
 Log in to unlock your deck. || Entre para desbloquear seu deck. || Inicia sesión para desbloquear tu deck. || Connectez-vous pour déverrouiller votre deck. || Melde dich an, um dein Deck zu entsperren. || Accedi per sbloccare il tuo deck. || ログインしてデッキのロックを解除します。 || 登录以解锁你的设备。
 Your deck unlocks as soon as you're in. || Seu deck desbloqueia assim que você entra. || Tu deck se desbloquea en cuanto entras. || Votre deck se déverrouille dès que vous êtes connecté. || Dein Deck wird entsperrt, sobald du drin bist. || Il tuo deck si sblocca appena entri. || ログインするとすぐにデッキのロックが解除されます。 || 登录后设备会立即解锁。
 You logged out. The deck is locked. || Você saiu. O deck está bloqueado. || Has cerrado sesión. El deck está bloqueado. || Vous êtes déconnecté. Le deck est verrouillé. || Du hast dich abgemeldet. Das Deck ist gesperrt. || Sei uscito. Il deck è bloccato. || ログアウトしました。デッキはロックされています。 || 你已退出登录。设备已锁定。

@@ -46,7 +46,7 @@ def vault_api(methods):
 
 def _who(request):
     """(user, session). From the session: DRF set request.user to None (no DRF authentication)."""
-    dj = request._request
+    dj = getattr(request, "_request", request)        # a DRF Request, or a plain Django view's own
     return get_user(dj), dj.session
 
 

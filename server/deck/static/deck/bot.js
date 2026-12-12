@@ -216,7 +216,7 @@ function open(el, {api, esc, toast, ask, symbols, chart}) {
     const on = $('[data-on]');
     if (on) on.onclick = async () => {
       if (!$('#botSet').querySelector('[name=sym]:checked')) { toast('Choose the symbols the bot may trade', true); return; }
-      const ok = await ask('Turn the bot on?\n\nIt starts now and keeps buying and selling on the paper account by itself until you turn it off. It keeps trading while this page is closed, as long as the NDeck Manager runs.\n\nIt is paper money: nothing is really bought or sold.', {ok: 'Turn on'});
+      const ok = await ask('Turn the bot on?\n\nIt starts now and keeps buying and selling on the paper account by itself until you turn it off. It keeps trading while this page is closed, as long as NUI.os runs.\n\nIt is paper money: nothing is really bought or sold.', {ok: 'Turn on'});
       if (!ok) return;
       on.disabled = true;                              // the first round runs now: prices and forecasts take a few seconds
       on.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span><span>Starting: the first round…</span>';

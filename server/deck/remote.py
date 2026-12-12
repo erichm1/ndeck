@@ -53,7 +53,7 @@ def app(request):
 def manifest(request):
     import json
     data = {
-        "name": "NDeck Remote", "short_name": "NDeck", "start_url": "/m/", "scope": "/m/",
+        "name": "NUI.os Remote", "short_name": "NUI.os", "start_url": "/m/", "scope": "/m/",
         "display": "standalone", "orientation": "any", "background_color": "#0f1511", "theme_color": "#0f1511",
         "description": "Use your NDeck from your phone",
         "icons": [{"src": f"/m/icon-{s}.png", "sizes": f"{s}x{s}", "type": "image/png", "purpose": "any"}
@@ -65,7 +65,7 @@ def manifest(request):
     return HttpResponse(json.dumps(data), content_type="application/manifest+json")
 
 
-SW = """// NDeck Remote: keeps the app's shell for a quick start; everything live comes from the manager.
+SW = """// NUI.os Remote: keeps the app's shell for a quick start; everything live comes from the manager.
 const CACHE = 'ndeck-remote-v1';
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(['/m/'])).catch(() => {})); self.skipWaiting(); });
 self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));

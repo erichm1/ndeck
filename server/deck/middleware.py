@@ -67,7 +67,7 @@ class LoginRequiredMiddleware:
         if (getattr(settings, "DECK_REQUIRE_LOGIN", True) and not request.user.is_authenticated
                 and not request.path.startswith(self.OPEN)):
             if request.path.startswith("/api/") or request.path.startswith("/media/"):
-                return JsonResponse({"error": "log in to the NDeck Manager first", "login": "/login/"}, status=401)
+                return JsonResponse({"error": "log in to NUI.os first", "login": "/login/"}, status=401)
             nxt = request.get_full_path()
             return redirect("/login/" + (f"?next={quote(nxt)}" if nxt not in ("/", "") else ""))
         return self.get_response(request)

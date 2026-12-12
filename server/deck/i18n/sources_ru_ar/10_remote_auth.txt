@@ -18,7 +18,7 @@ No deck set up yet. Open the manager on the PC. || Дека ещё не наст
 Pages change on the deck too || Страницы меняются и на деке || تتغير الصفحات على الجهاز أيضًا
 Pages change only on this phone || Страницы меняются только на этом телефоне || تتغير الصفحات على هذا الهاتف فقط
 Log in || Войти || تسجيل الدخول
-NDECK MANAGER || МЕНЕДЖЕР NDECK || مدير NDECK
+NUI.os || NUI.os || NUI.os
 Log in to unlock your deck. || Войдите, чтобы разблокировать деку. || سجّل الدخول لفتح جهازك.
 Your deck unlocks as soon as you're in. || Дека разблокируется, как только вы войдёте. || يُفتح جهازك بمجرد دخولك.
 You logged out. The deck is locked. || Вы вышли. Дека заблокирована. || سجّلت الخروج. الجهاز مقفل.

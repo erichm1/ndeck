@@ -352,7 +352,7 @@ class LaunchTests(VaultBase):
     def test_launch_types_the_login_into_the_browser(self):
         from . import autologin
         typed, pressed = [], []
-        shown = iter([("chrome.exe", "NDeck Manager - Google Chrome")] * 3 + [("chrome.exe", "Mail - Sign in")] * 200)
+        shown = iter([("chrome.exe", "NUI.os - Google Chrome")] * 3 + [("chrome.exe", "Mail - Sign in")] * 200)
         with mock.patch.object(autologin, "supported", return_value=True), \
              mock.patch.object(autologin, "webbrowser") as wb, \
              mock.patch.object(autologin, "_foreground", side_effect=lambda: next(shown)), \
@@ -372,7 +372,7 @@ class LaunchTests(VaultBase):
 
     def test_never_types_into_the_panel_or_another_program(self):
         from . import autologin
-        for front in (("chrome.exe", "NDeck Manager - Google Chrome"), ("discord.exe", "Discord"), ("", "")):
+        for front in (("chrome.exe", "NUI.os - Google Chrome"), ("discord.exe", "Discord"), ("", "")):
             with mock.patch.object(autologin, "_foreground", return_value=front), \
                  mock.patch.object(autologin, "EXTRA_WAIT", 0), mock.patch.object(autologin.time, "sleep"):
                 self.assertFalse(autologin._wait_for_page(autologin.time.monotonic(), 0), front)

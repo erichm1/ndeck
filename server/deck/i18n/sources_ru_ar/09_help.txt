@@ -112,7 +112,7 @@ to the deck over the USB serial monitor. The deck keeps the setting. || на д�
 The deck shows the built-in keys || Дека показывает встроенные клавиши || يعرض الجهاز المفاتيح المدمجة
 : press || : нажмите || : اضغط
 again. || снова. || مرة أخرى.
-Welcome to NDeck 👋 || Добро пожаловать в NDeck 👋 || مرحبًا بك في NDeck 👋
+Welcome to NUI.os 👋 || Добро пожаловать в NUI.os 👋 || مرحبًا بك في NUI.os 👋
 A quick tour of the manager: where everything is and how a change reaches your deck. Use the arrow keys or the buttons; Esc skips it. || Краткий тур по менеджеру: где что находится и как изменения попадают на деку. Используйте стрелки или кнопки; Esc — пропустить. || جولة سريعة في المدير: أين يوجد كل شيء وكيف يصل التغيير إلى جهازك. استخدم مفاتيح الأسهم أو الأزرار؛ Esc يتخطاها.
 Your deck || Ваша дека || جهازك
 The deck you are editing. Its connection settings are in the Device tab. || Дека, которую вы редактируете. Её настройки подключения — на вкладке «Устройство». || الجهاز الذي تعدّله. إعدادات اتصاله في تبويب الجهاز.

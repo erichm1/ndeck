@@ -90,7 +90,7 @@ class AccessTests(RemoteTestCase):
     def test_the_login_page_hides_pc_only_links_on_the_phone(self):
         html = self.phone.get("/login/?next=/m/").content.decode()
         self.assertNotIn('href="/register/"', html)
-        self.assertIn("NDeck Remote", html)                                   # the phone's own login page
+        self.assertIn("NUI.os Remote", html)                                   # the phone's own login page
         self.assertIn('href="/register/"', Client().get("/login/").content.decode())
 
     def test_too_many_wrong_passwords_wait(self):
