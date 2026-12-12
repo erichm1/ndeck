@@ -130,7 +130,7 @@ class PhoneRemoteTests(TestCase):
         return self.c.get(f"/api/lock/?device={self.dev.pk}").json()["phone"]
 
     def test_not_open(self):
-        self.assertEqual(self.lock_state(), {"open": False, "seen_s": None, "ip": "",
+        self.assertEqual(self.lock_state(), {"open": False, "seen_s": None, "ip": "", "version": "", "remotes": [],
                                              "url": "http://192.168.1.20:8000/m/"})
 
     def test_the_phone_asking_shows_it_connected_with_its_address(self):

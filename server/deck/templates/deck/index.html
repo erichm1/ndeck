@@ -925,6 +925,15 @@
 .log-client.desktop { color: #7cc4ff; border-color: rgba(124,196,255,.35); }
 .log-client.phone { color: var(--acc); border-color: rgba(68,214,44,.35); }
 .log-client.api { color: #ff8a3d; border-color: rgba(255,138,61,.4); }
+/* the phone remote's version in the Device tab: a badge (v1 / v2) and a tag (Browser / Android app) */
+.remote-ver { display: inline-flex; align-items: center; gap: 4px; margin-left: 6px; vertical-align: middle; }
+.remote-ver .rv-badge { font-size: 10px; font-weight: 700; letter-spacing: .06em; border-radius: 20px; padding: 1px 7px; color: #000; }
+.remote-ver.v1 .rv-badge { background: #39b2ff; }
+.remote-ver.v2 .rv-badge { background: var(--acc); }
+.remote-ver .rv-tag { font-size: 11px; border: 1px solid; border-radius: 4px; padding: 0 6px; }
+.remote-ver.v1 .rv-tag { color: #7cc4ff; border-color: rgba(124,196,255,.4); }
+.remote-ver.v2 .rv-tag { color: var(--acc); border-color: rgba(68,214,44,.4); }
+.remote-ver.off { opacity: .55; }
   /* ---- Vault (admins): the green neon locker, like the deck's ---- */
   /* A page container with no open tab takes no room (Vault has its own container) */
   .tab-content.container-fluid:not(:has(> .tab-pane.active)) { display: none; }
@@ -4335,8 +4344,12 @@ function renderPhone(ph) {
   if (!el || !ph) return;
   const state = ph.open ? `connected${ph.ip ? ' · ' + esc(ph.ip) : ''} · seen ${agoShort(ph.seen_s)}`
     : ph.seen_s != null ? `not open · last seen ${agoShort(ph.seen_s)}` : 'not open';
-  el.innerHTML = `<span title="The phone app (/m/): counts as connected while it asks this manager, every 3 to 8 s while on screen">
-      <span class="dot ${ph.open ? 'on' : 'off'}"></span><i class="bi bi-phone me-1"></i>Phone remote: ${state}</span>`
+  // which remote: v1 the browser remote (/m/), v2 the Android app; both when both asked lately
+  const vers = (ph.remotes || []).map(r => `<span class="remote-ver ${r.version}${r.open ? '' : ' off'}"
+      title="${r.version === 'v2' ? 'The Android app (NUI.os Remote)' : 'The browser remote (/m/)'}: ${r.open ? 'connected' : 'last seen ' + agoShort(r.seen_s)}${r.ip ? ' · ' + esc(r.ip) : ''}">
+      <span class="rv-badge" data-no-t>${r.version.toUpperCase()}</span><span class="rv-tag">${r.version === 'v2' ? 'Android app' : 'Browser'}</span></span>`).join('');
+  el.innerHTML = `<span title="The phone remote: the browser remote (/m/, v1) or the Android app (v2). It counts as connected while it asks this manager, every few seconds while on screen">
+      <span class="dot ${ph.open ? 'on' : 'off'}"></span><i class="bi bi-phone me-1"></i>Phone remote: ${state}</span>${vers}`
     + (ph.url ? `<span class="ms-auto muted">Open on the phone: <a class="mono" href="${esc(ph.url)}" target="_blank" rel="noopener" data-no-t>${esc(ph.url)}</a></span>` : '');
 }
 

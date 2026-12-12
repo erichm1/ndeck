@@ -12,7 +12,7 @@ PASSWORD = "deck-pass-2026!"
 PHONE = "192.168.1.50"
 
 
-class AppTokenTests(TestCase):
+class AppTestCase(TestCase):
     def setUp(self):
         p = mock.patch("deck.lock.push")                 # never call a real deck
         p.start()
@@ -38,6 +38,9 @@ class AppTokenTests(TestCase):
 
     def post(self, path, token, body):
         return self.app.post(path, body, content_type="application/json", HTTP_AUTHORIZATION=f"Token {token}")
+
+
+class AppTokenTests(AppTestCase):
 
     def test_signing_in_gives_a_token_for_the_remote(self):
         key = self.token()
@@ -110,3 +113,39 @@ class AppTokenTests(TestCase):
         self.assertEqual(AppToken.objects.count(), AppToken.KEEP)
         self.assertEqual(self.get("/api/remote/", keys[0]).status_code, 401)
         self.assertEqual(self.get("/api/remote/", keys[-1]).status_code, 200)
+
+
+class RemoteVersionTests(AppTestCase):
+    """The Device tab tells the phone remotes apart: v1 the browser remote (/m/), v2 the Android app."""
+    def status(self):
+        pc = Client()
+        pc.force_login(self.user)
+        return pc.get(f"/api/lock/?device={self.dev.pk}").json()["phone"]
+
+    def test_the_android_app_is_v2(self):
+        self.get("/api/remote/", self.token())
+        ph = self.status()
+        self.assertEqual(ph["version"], "v2")
+        self.assertEqual([(r["version"], r["label"], r["open"], r["ip"]) for r in ph["remotes"]],
+                         [("v2", "Android app", True, PHONE)])
+
+    def test_the_browser_remote_is_v1(self):
+        browser = Client(REMOTE_ADDR=PHONE)
+        browser.force_login(self.user)
+        browser.get("/api/remote/")
+        ph = self.status()
+        self.assertEqual((ph["version"], [r["version"] for r in ph["remotes"]]), ("v1", ["v1"]))
+
+    def test_both_remotes_the_latest_first(self):
+        browser = Client(REMOTE_ADDR=PHONE)
+        browser.force_login(self.user)
+        browser.get("/api/remote/")
+        with mock.patch("deck.clients.time.time", return_value=__import__("time").time() + 5):
+            self.get("/api/remote/", self.token())
+            ph = self.status()
+        self.assertEqual([r["version"] for r in ph["remotes"]], ["v2", "v1"])
+        self.assertEqual(ph["version"], "v2")
+
+    def test_no_remote_yet(self):
+        ph = self.status()
+        self.assertEqual((ph["version"], ph["remotes"], ph["open"]), ("", [], False))

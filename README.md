@@ -369,6 +369,9 @@ to the deck.
   (press one; it vibrates, and a green or red ring says if the deck did it), *follow on the deck* (changing
   the page here changes it on the deck), what plays on the PC with previous / play-pause / next, and the deck's
   brightness. Upright it shows 3 x 4 keys, sideways 4 x 3.
+- **Which remote:** the Device tab's *Phone remote* line says which one is in use, with a badge and a tag:
+  **V1 · Browser** for the browser remote (`/m/`), **V2 · Android app** for this app (both when both were used
+  in the last 10 minutes; a faded one is no longer open). The deck's top bar shows **P** for either.
 - **Safe:** the token opens only the remote's API (`/api/remote/`, `/api/nowplaying/`, `/api/app/`), never the
   web panel, the Vault, Profile & settings or Trading. NUI.os keeps only its SHA-256. It doesn't unlock the deck
   (a token lasts until you sign out, and a deck unlocked for months would be no lock): unlock it on NUI.os or

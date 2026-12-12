@@ -6559,7 +6559,9 @@ void handlePress() {
     return;
   }
   bool sent = runAction(pg, idx, false);
-  if (!inSettings && !idleMode && pg == page) {   // flash the button on screen
+  // flash the key only while its page is what the deck shows: never over the clock, the player,
+  // Claude, Markets, Prompts, a lock or a code screen (or a screen the key itself just opened)
+  if (!inSettings && !deckHidden() && pg == page) {
     drawButton(idx, true); delay(120); drawButton(idx, false);
   }
   sendOk(sent ? "pressed" : "not sent (bluetooth not connected or empty button)");
