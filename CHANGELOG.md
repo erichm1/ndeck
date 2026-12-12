@@ -4,6 +4,13 @@ All notable changes to NDeck. The project follows [Semantic Versioning](https://
 New entries are written by the Release workflow (`tools/release.py`) from the commit messages on `main` (see [CONTRIBUTING.md](CONTRIBUTING.md)).
 The manager's version tracker shows this file.
 
+## [8.5.0](https://github.com/erichm1/ndeck/compare/v8.4.0...v8.5.0) (2026-12-12)
+
+
+### Features
+
+* paper portfolios for investing, by target weights, with monthly money, rebalancing, a benchmark and a backtest ([f64f672](https://github.com/erichm1/ndeck/commit/f64f6724030396602bc4481ae8db9e8b5522d4c9))
+
 ## [8.4.0](https://github.com/erichm1/ndeck/compare/v8.3.1...v8.4.0) (2026-12-12)
 
 
