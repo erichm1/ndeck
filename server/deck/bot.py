@@ -440,6 +440,11 @@ def _loop():
             run_due()
         except Exception:                            # noqa: BLE001
             log.exception("trading bots")
+        try:                                         # the strategies drawn on the charts (deck/strategies.py)
+            from . import strategies
+            strategies.run_due()
+        except Exception:                            # noqa: BLE001
+            log.exception("strategies")
         finally:
             close_old_connections()
         time.sleep(TICK_S)

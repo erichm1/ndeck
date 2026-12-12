@@ -529,6 +529,7 @@ function mount(el, {api, esc, toast, defaults = [], forecast = null, wallet = nu
   let liveT = null, watchT = null, loading = 0, markersApi = null, plines = [];
   let tool = 'cursor', sel = {A: null, B: null, S: []}, drag = null, cmpNext = 'A', pats = [], ana = null;
   let rp = null;                                  // the replay: {i, playing, speed, timer}
+  let studio = null;                              // the drawings, the analysis and the strategies (market_studio.js)
   let shown = null, anim = 0, animTo = null, introT = 0, lastDir = 1;
   const lastPx = {};
   const watching = () => st.mode === 'watch';
@@ -563,6 +564,7 @@ function mount(el, {api, esc, toast, defaults = [], forecast = null, wallet = nu
       <div class="mkt-tools">
         <div class="mkt-grp mkt-grp-l" id="mktToolGrp">${TOOLS.map(([id, ic, name]) => `<button type="button" data-tool="${id}" title="${name}"><i class="bi ${ic}"></i></button>`).join('')}</div>
         <button type="button" class="mkt-chip" id="mktPat" title="Mark the candle patterns on the chart"><i class="bi bi-stars me-1"></i>Patterns</button>
+        <span class="mkt-studio-tools" id="mktStudioTools"></span>
         <div class="mkt-replay" id="mktReplay" hidden>
           <button type="button" data-rp="play" title="Play / pause"><i class="bi bi-pause-fill"></i></button>
           <button type="button" data-rp="step" title="Next bar"><i class="bi bi-skip-end-fill"></i></button>
@@ -573,13 +575,14 @@ function mount(el, {api, esc, toast, defaults = [], forecast = null, wallet = nu
         <span class="mkt-hint" id="mktHint"></span>
       </div>
       <div class="mkt-chart-wrap"><div class="mkt-chart" id="mktChart"></div>
-        <div class="mkt-bands" id="mktBands"></div><div class="mkt-pulse" id="mktPulse" hidden></div>
+        <div class="mkt-bands" id="mktBands"></div><svg class="mkt-studio" id="mktStudio" data-no-t aria-label="Drawings and analysis"></svg><div class="mkt-pulse" id="mktPulse" hidden></div>
         <div class="mkt-ohlc" id="mktOhlc"></div><div class="mkt-loading" id="mktLoading" hidden>Loading…</div>
         <div class="mkt-msg" id="mktMsg" hidden></div><div class="mkt-ptip" id="mktPTip" hidden></div></div>
       <div class="mkt-term">
         <div class="mkt-tabs">
           <button type="button" data-term="trade" class="on">Trade</button><button type="button" data-term="history">History</button>
           <button type="button" data-term="analysis">Analysis</button>
+          <button type="button" data-term="strategies"><i class="bi bi-bezier2 me-1"></i>Strategies</button><button type="button" data-term="insights"><i class="bi bi-lightbulb me-1"></i>Insights</button>
           <span class="mkt-acct" id="mktAcct"></span>
         </div>
         <div class="mkt-pane" data-pane="trade">
@@ -612,6 +615,8 @@ function mount(el, {api, esc, toast, defaults = [], forecast = null, wallet = nu
             <th>Closed</th><th class="r">Profit</th></tr></thead><tbody id="mktHist"></tbody></table>
         </div>
         <div class="mkt-pane" data-pane="analysis" hidden><div id="mktAna"></div></div>
+        <div class="mkt-pane" data-pane="strategies" hidden><div id="mktStrat"></div></div>
+        <div class="mkt-pane" data-pane="insights" hidden><div id="mktInsights"></div></div>
       </div>
     </section>
     <aside class="mkt-side">
@@ -1285,6 +1290,7 @@ function mount(el, {api, esc, toast, defaults = [], forecast = null, wallet = nu
   }
   function placeOverlays() {
     placePulse();
+    if (studio) studio.redraw();
     const box = $('#mktBands');
     if (!chart) { box.innerHTML = ''; return; }
     try { box.style.height = chart.panes()[0].getHeight() + 'px'; } catch (e) { /* the whole chart */ }
@@ -1307,6 +1313,7 @@ function mount(el, {api, esc, toast, defaults = [], forecast = null, wallet = nu
   // ---- the tools: select, compare, similar shapes, replay ----
   const chartEl = $('#mktChart');
   function setTool(t) {
+    if (studio) studio.cancel();
     if (t === 'replay' && rp) { stopReplay(); t = 'cursor'; }
     if (t !== tool && DRAWING.includes(t)) {            // another tool starts afresh
       sel = {A: null, B: null, S: []};
@@ -1696,6 +1703,7 @@ function mount(el, {api, esc, toast, defaults = [], forecast = null, wallet = nu
     $('#mktCounts').innerHTML = s ? `<span class="up">Buy ${s.buy}</span><span>Neutral ${s.neutral}</span><span class="down">Sell ${s.sell}</span>` : '';
     $('#mktVotes').innerHTML = s ? s.votes.map(x => `<tr><td>${x.name}<div class="muted">${x.why}</div></td>
       <td class="r ${cls(x.vote)}">${x.vote > 0 ? 'Buy' : x.vote < 0 ? 'Sell' : 'Neutral'}</td></tr>`).join('') : '';
+    if (studio) studio.data();
   }
   function dataWindow(time) {
     const v = view(), raw = time != null ? v.find(x => tzShift(x.t) === time) : v[v.length - 1];
@@ -1706,10 +1714,17 @@ function mount(el, {api, esc, toast, defaults = [], forecast = null, wallet = nu
     $('#mktOhlc').innerHTML = `<b>${esc(st.symbol)}, ${st.tf}</b> O <span>${fmt(raw.o)}</span> H <span>${fmt(raw.h)}</span> L <span>${fmt(raw.l)}</span> C <span class="${raw.c >= raw.o ? 'up' : 'down'}">${fmt(raw.c)}</span>`;
   }
 
+  if (root.MarketStudio) studio = root.MarketStudio.attach({
+    $, esc, api, toast, overlay, beep, fmt: p => fmt(p), prec: () => precOf(), visible, showTerm,
+    chart: () => chart, main: () => main, bars: () => view(), symbol: () => st.symbol, tf: () => st.tf,
+    setCursor: () => { if (tool !== 'cursor') setTool('cursor'); },
+    open: (symbol, tf) => { if (tf && tf !== st.tf) { st.tf = tf; save(); renderBar(); } if (symbol !== st.symbol) open(symbol); else load(); },
+    refresh: () => loadAcct(),
+  });
   renderBar(); renderWatch(); renderTerminal(); renderAnalysis(); applyMode(); load(); loadAlerts();
   return {
-    resume() { pollWatch(); clearTimeout(liveT); if (main) liveT = setTimeout(live, 100); else load(); if (rp) rpSchedule(); },
-    pause() { clearTimeout(liveT); clearTimeout(watchT); if (rp) clearTimeout(rp.timer); },
+    resume() { pollWatch(); clearTimeout(liveT); if (main) liveT = setTimeout(live, 100); else load(); if (rp) rpSchedule(); if (studio) studio.resume(); },
+    pause() { clearTimeout(liveT); clearTimeout(watchT); if (rp) clearTimeout(rp.timer); if (studio) studio.pause(); },
     open(symbol) { if (symbol && symbol !== st.symbol) open(symbol); },     // the wallet's "Chart"
     watchList() { return st.watch.slice(); },
     botNow() { if (visible()) loadBot(); },

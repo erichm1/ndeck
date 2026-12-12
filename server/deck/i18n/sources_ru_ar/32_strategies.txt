@@ -1,0 +1,108 @@
+# Markets: drawings, strategies drawn on the chart, their backtest, and the automatic analysis (market_studio.js)
+# en || ru || ar
+Strategies || Стратегии || الاستراتيجيات
+Insights || Аналитика || التحليلات
+Pullback || Откат || ارتداد
+Trendline || Линия тренда || خط اتجاه
+price || цена || السعر
+optional || необязательно || اختياري
+Backtest || Бэктест || اختبار رجعي
+New || Новая || جديدة
+Profit factor || Профит-фактор || عامل الربح
+Average R || Средний R || متوسط R
+In || Вход || دخول
+Out || Выход || خروج
+Strategy || Стратегия || الاستراتيجية
+State || Состояние || الحالة
+Support || Поддержка || دعم
+Resistance || Сопротивление || مقاومة
+Touches || Касания || اللمسات
+Forming || Формируется || قيد التكوّن
+Key levels || Ключевые уровни || المستويات الرئيسية
+Fibonacci || Фибоначчи || فيبوناتشي
+Chart shapes || Графические фигуры || أشكال الرسم البياني
+Expected range || Ожидаемый диапазон || النطاق المتوقع
+Reached || Достигнута || تم بلوغها
+Not reached yet || Ещё не достигнута || لم تُبلغ بعد
+editing || редактирование || قيد التعديل
+draw it || нарисуйте её || ارسمه
+Save changes || Сохранить изменения || حفظ التغييرات
+Save and run || Сохранить и запустить || حفظ وتشغيل
+Turn it off || Выключить || إيقاف
+Turn it on || Включить || تشغيل
+Drawings and analysis || Рисунки и анализ || الرسوم والتحليل
+Draw a trendline: drag along the chart || Нарисовать линию тренда: проведите по графику || ارسم خط اتجاه: اسحب على الرسم البياني
+Draw a level: click the chart at the price || Нарисовать уровень: нажмите на графике на нужной цене || ارسم مستوى: انقر على الرسم البياني عند السعر
+Delete the drawings of this chart || Удалить рисунки этого графика || احذف رسوم هذا الرسم البياني
+Drag along the chart, or click its two points || Проведите по графику или нажмите две её точки || اسحب على الرسم البياني أو انقر نقطتيه
+Click the chart at the price || Нажмите на графике на нужной цене || انقر على الرسم البياني عند السعر
+Esc to stop || Esc — остановить || Esc للإيقاف
+Enter when the price crosses the entry line in the trade's direction || Входить, когда цена пересекает линию входа в направлении сделки || الدخول عندما يعبر السعر خط الدخول في اتجاه الصفقة
+Enter when the price comes back to the entry line against the trade's direction || Входить, когда цена возвращается к линии входа против направления сделки || الدخول عندما يعود السعر إلى خط الدخول عكس اتجاه الصفقة
+Drag along the chart: a trendline || Проведите по графику: линия тренда || اسحب على الرسم البياني: خط اتجاه
+Again after each trade || Снова после каждой сделки || من جديد بعد كل صفقة
+Run it on this chart's bars || Прогнать на барах этого графика || شغّلها على شموع هذا الرسم البياني
+The manager trades it on the paper account, also with this page closed, and the deck shows each entry and exit. Paper money only. || Менеджер торгует ею на учебном счёте, даже при закрытой странице, а дека показывает каждый вход и выход. Только виртуальные деньги. || ينفّذها المدير على الحساب التجريبي حتى مع إغلاق هذه الصفحة، ويعرض الجهاز كل دخول وخروج. أموال وهمية فقط.
+Draw the entry line first || Сначала нарисуйте линию входа || ارسم خط الدخول أولًا
+Strategy saved || Стратегия сохранена || تم حفظ الاستراتيجية
+Strategy saved: the manager watches it now || Стратегия сохранена: менеджер теперь следит за ней || تم حفظ الاستراتيجية: المدير يراقبها الآن
+{1} bars of this chart || {1} баров этого графика || {1} شمعة من هذا الرسم البياني
+Worst drawdown || Макс. просадка || أسوأ تراجع
+Its entry was never reached on these bars. || На этих барах вход ни разу не был достигнут. || لم يُبلغ الدخول أبدًا على هذه الشموع.
+In the price's currency, for the volume set. Past bars only: it fills at the line (or the bar's opening when it gapped past it), the stop loss first when a bar reaches both. || В валюте цены, для заданного объёма. Только прошлые бары: исполнение по линии (или по открытию бара, если он перепрыгнул её гэпом), стоп-лосс первым, если бар достиг обоих. || بعملة السعر، للحجم المحدد. الشموع السابقة فقط: التنفيذ عند الخط (أو عند افتتاح الشمعة إذا قفزت فوقه بفجوة)، ووقف الخسارة أولًا إذا بلغت شمعة الاثنين.
+No strategy yet. Draw an entry line (and a stop loss and take profit if you like), then Save and run. || Стратегий пока нет. Нарисуйте линию входа (и, если хотите, стоп-лосс и тейк-профит), затем нажмите «Сохранить и запустить». || لا توجد استراتيجية بعد. ارسم خط دخول (ووقف خسارة وجني ربح إن شئت)، ثم «حفظ وتشغيل».
+Waiting for its entry || Ждёт входа || بانتظار الدخول
+In a trade || В сделке || في صفقة
+Open its chart and edit it || Открыть её график и изменить || افتح رسمها البياني وعدّلها
+Backtest it on its chart || Бэктест на её графике || اختبار رجعي على رسمها البياني
+Waits for its next entry after each trade || После каждой сделки ждёт следующего входа || تنتظر الدخول التالي بعد كل صفقة
+Delete this strategy? || Удалить эту стратегию? || حذف هذه الاستراتيجية؟
+Its open trade stays on the paper account. || Её открытая сделка останется на учебном счёте. || تبقى صفقتها المفتوحة في الحساب التجريبي.
+A strategy traded || Стратегия совершила сделку || نفّذت استراتيجية صفقة
+Your strategies traded || Ваши стратегии совершили сделки || نفّذت استراتيجياتك صفقات
+Not enough bars on this chart. || На этом графике недостаточно баров. || لا توجد شموع كافية في هذا الرسم البياني.
+On the chart || На графике || على الرسم البياني
+Show on the chart || Показать на графике || اعرض على الرسم البياني
+From the price || От цены || من السعر
+No price was turned at twice on this chart. || На этом графике цена ни разу не разворачивалась дважды на одном уровне. || لم ينعكس السعر مرتين عند أي مستوى في هذا الرسم البياني.
+Broke out upwards || Пробой вверх || اختراق صعودي
+Broke out downwards || Пробой вниз || اختراق هبوطي
+Quality {1}% || Качество {1}% || الجودة {1}%
+Target zone {1} – {2} || Целевая зона {1} – {2} || منطقة الهدف {1} – {2}
+On this chart it reached its target {1} of {2} times || На этом графике цель достигалась {1} раз из {2} || في هذا الرسم البياني بلغت هدفها {1} من {2} مرات
+Not seen before on this chart || Раньше на этом графике не встречалась || لم تظهر من قبل في هذا الرسم البياني
+Counting its past breakouts… || Подсчёт прошлых пробоев… || جارٍ عدّ الاختراقات السابقة…
+No shape is forming now. || Сейчас не формируется ни одна фигура. || لا يتكوّن أي شكل الآن.
+Last move up: {1} → {2} || Последнее движение вверх: {1} → {2} || آخر حركة صاعدة: {1} → {2}
+Last move down: {1} → {2} || Последнее движение вниз: {1} → {2} || آخر حركة هابطة: {1} → {2}
+ABCD up: BC pulled back {1}% of AB, D zone {2} – {3} || ABCD вверх: BC откатилась на {1}% от AB, зона D {2} – {3} || ABCD صاعد: ارتد BC بنسبة {1}% من AB، منطقة D {2} – {3}
+ABCD down: BC pulled back {1}% of AB, D zone {2} – {3} || ABCD вниз: BC откатилась на {1}% от AB, зона D {2} – {3} || ABCD هابط: ارتد BC بنسبة {1}% من AB، منطقة D {2} – {3}
+No swing yet. || Колебаний пока нет. || لا يوجد تأرجح بعد.
+Next bar: {1} – {2} · in 10 bars: {3} – {4} (±{5}%) || Следующий бар: {1} – {2} · через 10 баров: {3} – {4} (±{5}%) || الشمعة التالية: {1} – {2} · بعد 10 شموع: {3} – {4} (±{5}%)
+Found by the browser from this chart's bars. Clues, not signals: not financial advice. || Найдено браузером по барам этого графика. Подсказки, а не сигналы: не финансовый совет. || وجدها المتصفح من شموع هذا الرسم البياني. مؤشرات لا إشارات: ليست نصيحة مالية.
+Prices the market turned at several times. Many traders watch them: the price often pauses or turns there again, and moves fast once it breaks through. || Цены, на которых рынок разворачивался несколько раз. За ними следят многие трейдеры: цена часто снова останавливается или разворачивается там и быстро движется после пробоя. || أسعار انعكس عندها السوق عدة مرات. يراقبها كثير من المتداولين: كثيرًا ما يتوقف السعر أو ينعكس عندها مجددًا، ويتحرك بسرعة متى اخترقها.
+Triangles, wedges, channels, rectangles and flags drawn through the last swing highs and lows while they form. The shaded box is where a breakout usually goes: the shape's height, from the line it breaks. || Треугольники, клинья, каналы, прямоугольники и флаги, проведённые через последние максимумы и минимумы по мере формирования. Затенённая область — куда обычно идёт пробой: высота фигуры от пробитой линии. || مثلثات وأوتاد وقنوات ومستطيلات وأعلام تُرسم عبر آخر القمم والقيعان أثناء تكوّنها. المربع المظلل هو حيث يذهب الاختراق عادةً: ارتفاع الشكل من الخط الذي يخترقه.
+After a move, prices often pull back about 38.2%, 50% or 61.8% of it before going on. An ABCD repeats a move AB from C: D is where CD would be as long as AB. || После движения цена часто откатывается примерно на 38,2%, 50% или 61,8% от него, а затем продолжает. ABCD повторяет движение AB от точки C: D — там, где CD равно AB. || بعد الحركة كثيرًا ما يرتد السعر نحو 38.2% أو 50% أو 61.8% منها قبل أن يواصل. نموذج ABCD يكرر الحركة AB من C: النقطة D حيث يكون طول CD مساويًا لـ AB.
+Where the price will likely be in the next 10 bars, from how much it moved lately: inside the band about two times in three. || Где цена, вероятно, будет в следующие 10 баров, судя по недавним колебаниям: внутри полосы примерно в двух случаях из трёх. || أين سيكون السعر على الأرجح في الشموع العشر التالية، بحسب تحركاته الأخيرة: داخل النطاق نحو مرتين من كل ثلاث.
+Ascending triangle || Восходящий треугольник || مثلث صاعد
+Descending triangle || Нисходящий треугольник || مثلث هابط
+Symmetrical triangle || Симметричный треугольник || مثلث متماثل
+Rising wedge || Восходящий клин || وتد صاعد
+Falling wedge || Нисходящий клин || وتد هابط
+Channel up || Восходящий канал || قناة صاعدة
+Channel down || Нисходящий канал || قناة هابطة
+Rectangle || Прямоугольник || مستطيل
+Bull flag || Бычий флаг || علم صاعد
+Bear flag || Медвежий флаг || علم هابط
+Broadening || Расширяющаяся формация || نموذج متسع
+A flat top and rising lows: buyers keep paying more while sellers hold one price. It usually breaks upwards. || Плоская вершина и растущие минимумы: покупатели платят всё больше, а продавцы держат одну цену. Обычно пробивается вверх. || قمة مستوية وقيعان صاعدة: المشترون يدفعون أكثر فأكثر بينما يتمسك البائعون بسعر واحد. عادةً ما يخترق صعودًا.
+A flat bottom and falling highs: sellers keep asking less while buyers hold one price. It usually breaks downwards. || Плоское дно и снижающиеся максимумы: продавцы просят всё меньше, а покупатели держат одну цену. Обычно пробивается вниз. || قاع مستوٍ وقمم هابطة: البائعون يطلبون أقل فأقل بينما يتمسك المشترون بسعر واحد. عادةً ما يخترق هبوطًا.
+Lower highs and higher lows meeting at a point: a pause before a move either way, more often the way the trend went before. || Снижающиеся максимумы и растущие минимумы сходятся в точку: пауза перед движением в любую сторону, чаще — по прежнему тренду. || قمم أدنى وقيعان أعلى تلتقي في نقطة: توقف قبل حركة في أي اتجاه، وغالبًا في اتجاه الترند السابق.
+Both lines rise and come together: the rise is losing strength. It usually breaks downwards. || Обе линии растут и сходятся: рост теряет силу. Обычно пробивается вниз. || الخطان يصعدان ويتقاربان: الصعود يفقد قوته. عادةً ما يخترق هبوطًا.
+Both lines fall and come together: the fall is losing strength. It usually breaks upwards. || Обе линии снижаются и сходятся: падение теряет силу. Обычно пробивается вверх. || الخطان يهبطان ويتقاربان: الهبوط يفقد قوته. عادةً ما يخترق صعودًا.
+The price rises between two parallel lines. Traders buy near the lower line while it holds. || Цена растёт между двумя параллельными линиями. Трейдеры покупают у нижней линии, пока она держится. || يصعد السعر بين خطين متوازيين. يشتري المتداولون قرب الخط السفلي ما دام صامدًا.
+The price falls between two parallel lines. Traders sell near the upper line while it holds. || Цена снижается между двумя параллельными линиями. Трейдеры продают у верхней линии, пока она держится. || يهبط السعر بين خطين متوازيين. يبيع المتداولون قرب الخط العلوي ما دام صامدًا.
+The price moves between a flat top and a flat bottom: a range, until it breaks out of it. || Цена ходит между плоской вершиной и плоским дном: диапазон, пока она из него не выйдет. || يتحرك السعر بين قمة مستوية وقاع مستوٍ: نطاق عرضي حتى يخترقه.
+A short, gentle drift up or sideways right after a steep fall (the pole): often a pause before the fall goes on. || Короткий плавный дрейф вверх или вбок сразу после резкого падения (флагштока): часто пауза перед продолжением падения. || انجراف قصير وهادئ صعودًا أو جانبيًا بعد هبوط حاد (السارية): غالبًا توقف قبل استمرار الهبوط.
+A short, gentle drift down or sideways right after a steep rise (the pole): often a pause before the rise goes on. || Короткий плавный дрейф вниз или вбок сразу после резкого роста (флагштока): часто пауза перед продолжением роста. || انجراف قصير وهادئ هبوطًا أو جانبيًا بعد صعود حاد (السارية): غالبًا توقف قبل استمرار الصعود.
+The swings grow wider: higher highs and lower lows, a nervous market. || Колебания расширяются: более высокие максимумы и более низкие минимумы, нервный рынок. || تتسع التأرجحات: قمم أعلى وقيعان أدنى، سوق متوتر.

@@ -6029,6 +6029,7 @@ void wifiTick() {
 //  POST /api/icons/bundle  multipart file: many icons, PackBits-packed (the manager's Optimize)
 //  POST /api/icons/clear  delete all icons
 //  POST /api/press        page, index               -> press a button remotely
+//  POST /api/notify       text, c (b / s / i)       -> a message over the top bar (a Markets strategy's entry or exit)
 //  POST /api/page         index                     -> show a page
 //  POST /api/brightness   value (10..100)
 //  POST /api/idle         show the clock & weather screen now
@@ -6598,6 +6599,26 @@ void handlePlayer() {
   if (!requireAuth() || refuseLocked()) return;
   enterPlayer();
   sendOk();
+}
+
+// POST /api/notify  text, c=b|s|i  -> a message over the top bar for 6 s: a Markets strategy's entry or exit
+// (server/deck/strategies.py), green for a buy, red for a sell. While the clock, the player or another
+// full-screen view shows, the newest one waits and shows when the deck's page is back.
+String noteText;
+uint16_t noteCol = TFT_NAVY;
+void showNote() {
+  if (!noteText.length() || deckHidden() || inSettings || toastUntil) return;
+  showToast(noteText, noteCol);
+  toastUntil = millis() + 6000;
+  noteText = "";
+}
+void handleNotify() {
+  if (!requireAuth()) return;
+  String c = server.arg("c");
+  noteText = server.arg("text").substring(0, 48);
+  noteCol = c == "b" ? TFT_DARKGREEN : c == "s" ? TFT_MAROON : TFT_NAVY;
+  showNote();
+  sendOk(noteText.length() ? "waiting" : "shown");
 }
 
 // POST /api/claude  -> shows the Claude Code usage view
@@ -7719,6 +7740,7 @@ void setupServer() {
   server.on("/api/player", HTTP_POST, handlePlayer);
   server.on("/api/claude", HTTP_POST, handleClaude);
   server.on("/api/markets", HTTP_POST, handleMarkets);
+  server.on("/api/notify", HTTP_POST, handleNotify);
   server.on("/api/macro", HTTP_POST, handleMacro);
   server.on("/api/lock", HTTP_POST, handleLock);
   server.on("/api/password", HTTP_POST, handlePassword);
@@ -7883,6 +7905,7 @@ void loop() {
     toastUntil = 0;
     if (!deckHidden()) drawBar();
   }
+  if (noteText.length()) showNote();          // a strategy's message that waited for the deck's page
 
   // Bluetooth status changes
   bool conn = ble.isConnected();

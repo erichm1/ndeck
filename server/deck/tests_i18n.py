@@ -38,7 +38,7 @@ class SourceTests(SimpleTestCase):
         Text the JavaScript assembles ('Macro saved' + ' - press …') is found by its words."""
         from django.contrib.auth import password_validation
         files = list((HERE / "templates").rglob("*.html")) + [HERE / "static" / "deck" / "i18n.js", HERE / "static" / "deck" / "markets.js",
-                                                         HERE / "static" / "deck" / "forecast.js",
+                                                         HERE / "static" / "deck" / "forecast.js", HERE / "static" / "deck" / "market_studio.js",
                                                          HERE / "static" / "deck" / "wallet.js", HERE / "static" / "deck" / "newsfeed.js",
                                                          HERE / "static" / "deck" / "bot.js", HERE / "static" / "deck" / "prompts.js"]
         files += [f for f in HERE.glob("*.py") if not f.name.startswith("tests")]

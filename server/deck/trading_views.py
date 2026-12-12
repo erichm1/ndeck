@@ -271,3 +271,53 @@ def bot_stop(request):
         b = tb.bot_of(user)
     return _no_store(Response({"on": b.on, "started": int(b.started.timestamp()) if b.started else None,
                                "open": paper.account_of(user).trades.filter(via="bot", closed__isnull=True).count()}))
+
+
+# ---------------- strategies drawn on the charts (deck/strategies.py) ----------------
+@api_view(["GET", "POST"])
+def strategies(request):
+    """GET: the strategies and their last events. POST {symbol, tf, side, trigger, entry, stop, take, qty, repeat, name}:
+    a new one (the lines: {"kind": "level", "price"} or {"kind": "line", "a": {"t", "p"}, "b": {"t", "p"}})."""
+    from . import strategies as sg
+    user, no = _panel(request)
+    if no:
+        return no
+    if request.method == "POST":
+        try:
+            sg.create(user, request.data)
+        except sg.StrategyError as e:
+            return _fail(e)
+    return _no_store(Response(sg.listing(user)))
+
+
+@api_view(["POST"])
+def strategy_edit(request):
+    """{uid, ...the fields to change} or {uid, "on": true / false} or {uid, "delete": true}."""
+    from . import strategies as sg
+    user, no = _panel(request)
+    if no:
+        return no
+    data = dict(request.data)
+    uid = data.pop("uid", None)
+    try:
+        if data.get("delete"):
+            sg.delete(user, uid)
+        else:
+            sg.update(user, uid, data)
+    except (sg.StrategyError, ValueError) as e:
+        return _fail(e)
+    return _no_store(Response(sg.listing(user)))
+
+
+@api_view(["POST"])
+def strategy_seen(request):
+    """{ids: [...]}: the panel showed these events' windows. {"marked": n}: 0 when another tab showed them first."""
+    from . import strategies as sg
+    user, no = _panel(request)
+    if no:
+        return no
+    try:
+        n = sg.mark_seen(user, request.data.get("ids"))
+    except (TypeError, ValueError) as e:
+        return _fail(e)
+    return _no_store(Response({"marked": n}))

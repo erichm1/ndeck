@@ -166,6 +166,13 @@ class BoardClient:
     def press(self, page_index, button_index):
         return self._request("POST", "/api/press", data={"page": self.deck_page(page_index), "index": button_index})
 
+    def notify(self, text, color="i"):
+        """A message over the deck's top bar for a few seconds (firmware 8.4+): color b (green, a buy),
+        s (red, a sell) or i. While the clock or a full-screen view shows, the deck keeps it for later."""
+        import unicodedata
+        plain = unicodedata.normalize("NFKD", str(text)).encode("ascii", "ignore").decode()[:48]   # the deck's fonts: ASCII
+        return self._request("POST", "/api/notify", data={"text": plain, "c": color if color in ("b", "s", "i") else "i"})
+
     def show_page(self, page_index):
         return self._request("POST", "/api/page", data={"index": self.deck_page(page_index)})
 

@@ -1,3 +1,5 @@
+from pathlib import Path
+
 from django.core.paginator import Paginator
 from django.http import HttpResponse
 from django.shortcuts import render
@@ -23,7 +25,14 @@ def index(request):
     """Single-page web UI for managing the deck."""
     just_unlocked = request.session.pop("ndeck_unlocked", False)      # play the unlock animation once
     on_pc = request.META.get("REMOTE_ADDR") in LOCAL                  # a phone: no Vault, no account settings
-    return render(request, "deck/index.html", {"just_unlocked": just_unlocked, "on_pc": on_pc})
+    return render(request, "deck/index.html", {"just_unlocked": just_unlocked, "on_pc": on_pc, "asset_v": _asset_version()})
+
+
+def _asset_version():
+    """The newest change time of the panel's scripts: the page adds it to each script it loads (?v=), so the
+    browser fetches a changed file at once instead of an old copy from its cache."""
+    folder = Path(__file__).resolve().parent / "static" / "deck"
+    return str(int(max((p.stat().st_mtime for p in folder.glob("*.js")), default=0)))
 
 
 def _board_call(fn, *args, request=None, action=None, info=None):

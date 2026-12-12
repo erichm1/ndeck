@@ -17,7 +17,7 @@
 <link rel="stylesheet" href="/static/deck/fonts/roboto.css">
 <link rel="stylesheet" href="/static/deck/security.css">
 <link rel="stylesheet" href="/static/deck/i18n.css">
-<script src="/static/deck/i18n.js"></script>
+<script src="/static/deck/i18n.js?v={{ asset_v }}"></script>
 <style>
   :root, [data-bs-theme=dark] {
     --acc: #44d62c; --acc-dim: rgba(68,214,44,.15); --acc-glow: rgba(68,214,44,.45);
@@ -787,6 +787,42 @@
   .mkt-chart.drawing { cursor: crosshair; }
   .mkt-bands { position: absolute; left: 0; right: 0; top: 0; height: 100%; pointer-events: none; z-index: 2; overflow: hidden; }
   .mkt-band { position: absolute; top: 0; bottom: 0; border-left: 1px solid; border-right: 1px solid; }
+  /* ---- drawings, analysis and strategies (market_studio.js) ---- */
+  .mkt-studio { position: absolute; left: 0; top: 0; z-index: 3; pointer-events: none; overflow: hidden; }
+  .mkt-studio.active { pointer-events: all; cursor: crosshair; }
+  .mkt-studio .hit { pointer-events: stroke; cursor: pointer; }
+  .mkt-studio .hd { pointer-events: all; cursor: grab; }
+  .mkt-studio text { font: 600 10px system-ui, sans-serif; paint-order: stroke; stroke: #0b0b0c; stroke-width: 3px; }
+  .mkt-studio rect + text { stroke: none; }
+  .mkt-studio-tools { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+  .st-wrap { display: grid; grid-template-columns: minmax(380px, 460px) 1fr; gap: 10px; padding: 4px; font-size: 12px; }
+  .st-form { display: flex; flex-direction: column; gap: 5px; color: #8b8b93; }
+  .st-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+  .st-row input:not([type=checkbox]), .st-slot input { width: 86px; margin-left: 4px; background: var(--bg3); border: 1px solid var(--line); border-radius: 6px; color: #e6e6ea; padding: 2px 6px; font-size: 12px; }
+  .st-name input { width: 150px; }
+  .st-chk { display: inline-flex; align-items: center; gap: 4px; }
+  .st-slot { display: flex; align-items: center; gap: 6px; } .st-slot b { color: #d6d6dc; width: 74px; }
+  .st-slot .st-val { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #e6e6ea; font-variant-numeric: tabular-nums; }
+  .st-slot .st-x { padding: 0 4px; }
+  .st-dot { width: 10px; height: 3px; border-radius: 2px; flex: none; }
+  .st-side { min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+  .st-bt { background: var(--bg3); border-radius: 8px; padding: 6px 8px; }
+  .st-bt h6 { display: flex; align-items: center; gap: 8px; font-size: 13px; margin: 0 0 4px; }
+  .st-kpi { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; margin-bottom: 6px; }
+  .st-kpi span { display: block; font-size: 10px; color: #8b8b93; } .st-kpi b { font-size: 14px; font-variant-numeric: tabular-nums; }
+  .st-kpi .up, .st-bt .up, .st-wrap .up { color: #26c281; } .st-kpi .down, .st-bt .down, .st-wrap .down { color: #ef5350; }
+  .st-state { font-size: 10px; font-weight: 700; border-radius: 4px; padding: 1px 6px; background: rgba(255,255,255,.07); }
+  .st-state.st-w { color: #8bb8ff; background: rgba(78,161,255,.14); } .st-state.st-o { color: #26c281; background: rgba(38,194,129,.14); }
+  .st-state.st-d { color: #9a9aa3; } .st-state.st-x { color: #6b6b73; }
+  .st-acts { white-space: nowrap; } .st-acts .btn { padding: 0 5px; }
+  .st-ev { display: flex; align-items: flex-start; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--line); } .st-ev > .bi { font-size: 18px; color: #8bb8ff; }
+  .mkt-ins-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding: 4px; font-size: 12px; }
+  .mkt-ins { background: var(--bg3); border-radius: 8px; padding: 6px 10px; } .mkt-ins.off { opacity: .7; }
+  .mkt-ins h6 { display: flex; align-items: center; gap: 8px; font-size: 13px; margin: 0 0 2px; } .mkt-ins h6 .mkt-chip { margin-left: auto; }
+  .mkt-ins p { font-size: 11px; margin: 0 0 4px; }
+  .mkt-ins-p { padding: 4px 0; border-top: 1px solid #26262b; } .mkt-ins-p:first-of-type { border-top: 0; }
+  .mkt-ins .up { color: #26c281; } .mkt-ins .down { color: #ef5350; }
+  @media (max-width: 1100px) { .st-wrap, .mkt-ins-grid { grid-template-columns: 1fr; } }
   .mkt-band span { position: absolute; top: 22px; left: 4px; font-size: 11px; font-weight: 700; }
   .b-A { background: rgba(78,161,255,.13); border-color: #4ea1ff; color: #8bb8ff; }
   .b-B { background: rgba(255,138,61,.13); border-color: #ff8a3d; color: #ffb27f; }
@@ -2341,6 +2377,7 @@ const ON_PC = document.body.dataset.onPc === '1';   // false on a phone: no Vaul
     return plain(input, init);
   };
 })();
+const ASSET_V = '{{ asset_v }}';                 // the scripts' change time (views._asset_version): a new file is never taken from the cache
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const MODE_INFO = {
   once:     ['bi-play-fill', 'Once', 'Each touch plays the whole macro once. Touch the key again while it plays to stop it.'],
@@ -4994,7 +5031,7 @@ $('#geoRead').onclick = () => loadGeo(true);
 // ---------- Prompts (static/deck/prompts.js): the local model answers prompts from the deck or here ----------
 let prompts = null;
 function openPrompts() {
-  if (!window.Prompts) { const s = document.createElement('script'); s.src = '/static/deck/prompts.js'; s.onload = openPrompts; document.head.appendChild(s); return; }
+  if (!window.Prompts) { const s = document.createElement('script'); s.src = '/static/deck/prompts.js?v=' + ASSET_V; s.onload = openPrompts; document.head.appendChild(s); return; }
   if (!$('#tabPrompts')) return;                     // premium: admins, on this PC
   if (!prompts) prompts = window.Prompts.mount($('#tabPrompts'), {api, esc, toast, ask});
   prompts.show();
@@ -5015,8 +5052,9 @@ function openMarkets() {
   if (!hasTrading()) return;
   if (!tradeSt || !tradeSt.open) { tradeRefresh(); return; }
   if (markets) { markets.resume(); if (newsFeed) newsFeed.resume(); return; }
-  if (!window.TradingBot) { const s = document.createElement('script'); s.src = '/static/deck/bot.js'; s.onload = openMarkets; document.head.appendChild(s); return; }
-  if (!window.Markets) { const s = document.createElement('script'); s.src = '/static/deck/markets.js'; s.onload = openMarkets; document.head.appendChild(s); return; }
+  if (!window.TradingBot) { const s = document.createElement('script'); s.src = '/static/deck/bot.js?v=' + ASSET_V; s.onload = openMarkets; document.head.appendChild(s); return; }
+  if (!window.MarketStudio) { const s = document.createElement('script'); s.src = '/static/deck/market_studio.js?v=' + ASSET_V; s.onload = openMarkets; document.head.appendChild(s); return; }
+  if (!window.Markets) { const s = document.createElement('script'); s.src = '/static/deck/markets.js?v=' + ASSET_V; s.onload = openMarkets; document.head.appendChild(s); return; }
   markets = Markets.mount($('#mkt'), {api: marketsApi, esc, toast, forecast: openForecast, wallet: openWallet, bot: openBot, defaults: (device?.stocks || '').split(',').map(x => x.trim()).filter(Boolean)});
   openNews();
   botPoll();
@@ -5025,14 +5063,14 @@ function openMarkets() {
 let newsFeed = null;
 function openNews() {
   if (newsFeed || !markets) return;
-  if (!window.NewsFeed) { const s = document.createElement('script'); s.src = '/static/deck/newsfeed.js'; s.onload = openNews; document.head.appendChild(s); return; }
+  if (!window.NewsFeed) { const s = document.createElement('script'); s.src = '/static/deck/newsfeed.js?v=' + ASSET_V; s.onload = openNews; document.head.appendChild(s); return; }
   newsFeed = NewsFeed.mount($('#mktFeed'), {api: marketsApi, esc, symbols: () => markets.watchList(),
     open: sym => { markets.open(sym); $('#mkt').scrollIntoView({behavior: 'smooth', block: 'start'}); }});
 }
 // the Forecast window (static/deck/forecast.js): a stock's model, scenarios and news; on this PC only
 let fc = null, fcModal = null;
 function openForecast(symbol) {
-  if (!window.Forecast) { const s = document.createElement('script'); s.src = '/static/deck/forecast.js'; s.onload = () => openForecast(symbol); document.head.appendChild(s); return; }
+  if (!window.Forecast) { const s = document.createElement('script'); s.src = '/static/deck/forecast.js?v=' + ASSET_V; s.onload = () => openForecast(symbol); document.head.appendChild(s); return; }
   if (!fcModal) {
     fcModal = new bootstrap.Modal('#fcModal');
     $('#fcModal').addEventListener('hidden.bs.modal', () => { if (fc) fc.close(); });
@@ -5044,7 +5082,7 @@ function openForecast(symbol) {
 // the Wallet window (static/deck/wallet.js): the paper account by asset, with every buy and sell
 let wl = null, wlModal = null;
 function openWallet() {
-  if (!window.Wallet) { const s = document.createElement('script'); s.src = '/static/deck/wallet.js'; s.onload = openWallet; document.head.appendChild(s); return; }
+  if (!window.Wallet) { const s = document.createElement('script'); s.src = '/static/deck/wallet.js?v=' + ASSET_V; s.onload = openWallet; document.head.appendChild(s); return; }
   if (!wlModal) {
     wlModal = new bootstrap.Modal('#wlModal');
     $('#wlModal').addEventListener('hidden.bs.modal', () => { if (wl) { wl.close(); wl = null; } });
@@ -5055,7 +5093,7 @@ function openWallet() {
 // the Bot window (static/deck/bot.js): the bot that trades the paper account by itself (deck/bot.py)
 let tbot = null, botModal = null;
 function openBot() {
-  if (!window.TradingBot) { const s = document.createElement('script'); s.src = '/static/deck/bot.js'; s.onload = openBot; document.head.appendChild(s); return; }
+  if (!window.TradingBot) { const s = document.createElement('script'); s.src = '/static/deck/bot.js?v=' + ASSET_V; s.onload = openBot; document.head.appendChild(s); return; }
   if (!botModal) {
     botModal = new bootstrap.Modal('#botModal');
     $('#botModal').addEventListener('hidden.bs.modal', () => { if (tbot) { tbot.close(); tbot = null; } botPoll(); });

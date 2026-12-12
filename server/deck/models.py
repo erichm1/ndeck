@@ -897,3 +897,49 @@ class AppToken(models.Model):
 
     class Meta:
         ordering = ["-created"]
+
+
+class Strategy(models.Model):
+    """A strategy drawn on a Markets chart (deck/strategies.py): an entry line, and a stop loss and take profit,
+    each a price level or a trendline through two points of the chart ({"kind": "level", "price"} or
+    {"kind": "line", "a": {"t", "p"}, "b": {"t", "p"}}, t in Unix seconds). The manager watches the price and
+    trades the paper account at those lines, while `on`."""
+    STATES = [("waiting", "Waiting for its entry"), ("open", "In a trade"), ("done", "Done"), ("off", "Off")]
+    TRIGGERS = [("breakout", "Breakout"), ("pullback", "Pullback")]
+    uid = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="strategies")
+    name = models.CharField(max_length=60, blank=True)
+    symbol = models.CharField(max_length=20)
+    tf = models.CharField(max_length=3, default="H1")
+    side = models.SmallIntegerField(default=1)                          # 1 buy, -1 sell
+    trigger = models.CharField(max_length=8, choices=TRIGGERS, default="breakout")
+    entry = models.JSONField()
+    stop = models.JSONField(null=True, blank=True)
+    take = models.JSONField(null=True, blank=True)
+    qty = models.FloatField(default=1)
+    repeat = models.BooleanField(default=False)                         # wait for the next entry after a trade
+    on = models.BooleanField(default=True)
+    state = models.CharField(max_length=8, choices=STATES, default="waiting")
+    trade_id = models.IntegerField(null=True, blank=True)               # its open PaperTrade
+    last_price = models.FloatField(null=True, blank=True)               # at the last check: a cross is between two
+    last_check = models.DateTimeField(null=True, blank=True)
+    error = models.CharField(max_length=200, blank=True)
+    created = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created"]
+
+
+class StrategyEvent(models.Model):
+    """What a strategy did: its entry, its exit (stop loss, take profit) or a problem. The panel shows a window
+    for each one it hasn't shown yet (`seen`), and the deck a message."""
+    strategy = models.ForeignKey(Strategy, on_delete=models.CASCADE, related_name="events")
+    at = models.DateTimeField(auto_now_add=True)
+    kind = models.CharField(max_length=8)                               # "entry", "exit", "error"
+    price = models.FloatField(null=True, blank=True)
+    profit = models.FloatField(null=True, blank=True)
+    text = models.CharField(max_length=200)
+    seen = models.BooleanField(default=False)
+
+    class Meta:
+        ordering = ["-at"]
