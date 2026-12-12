@@ -4,6 +4,13 @@ All notable changes to NDeck. The project follows [Semantic Versioning](https://
 New entries are written by the Release workflow (`tools/release.py`) from the commit messages on `main` (see [CONTRIBUTING.md](CONTRIBUTING.md)).
 The manager's version tracker shows this file.
 
+## [8.0.1](https://github.com/erichm1/ndeck/compare/v8.0.0...v8.0.1) (2026-12-12)
+
+
+### Bug Fixes
+
+* firmware fits the update slot again ([2d0b4a6](https://github.com/erichm1/ndeck/commit/2d0b4a6b3778afdc6c8355e05dba3e5cff966238))
+
 ## [8.0.0](https://github.com/erichm1/ndeck/compare/v7.0.2...v8.0.0) (2026-12-12)
 
 
