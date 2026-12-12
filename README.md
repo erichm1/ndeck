@@ -2,7 +2,7 @@
 [![Release](https://github.com/erichm1/ndeck/actions/workflows/release.yml/badge.svg)](https://github.com/erichm1/ndeck/actions/workflows/release.yml)
 [![Version](https://img.shields.io/github/v/release/erichm1/ndeck?label=version&color=blue)](https://github.com/erichm1/ndeck/releases)
 [![Firmware](https://img.shields.io/static/v1?label=firmware&message=v8.1.1&color=2E7D32)](https://github.com/erichm1/ndeck/blob/main/CHANGELOG.md) <!-- x-release-please-version -->
-[![Manager](https://img.shields.io/static/v1?label=manager&message=v8.1.1&color=1565C0)](https://github.com/erichm1/ndeck/blob/main/CHANGELOG.md) <!-- x-release-please-version -->
+[![NUI.os](https://img.shields.io/static/v1?label=NUI.os&message=v8.1.1&color=1565C0)](https://github.com/erichm1/ndeck/blob/main/CHANGELOG.md) <!-- x-release-please-version -->
 ![ESP32](https://img.shields.io/badge/board-ESP32--2432S028R-E7352C?logo=espressif&logoColor=white)
 ![PlatformIO](https://img.shields.io/badge/PlatformIO-6.2-F5822A?logo=platformio&logoColor=white)
 ![Python](https://img.shields.io/badge/python-3.12%2B-3776AB?logo=python&logoColor=white)
@@ -135,8 +135,8 @@ own after a sync.
 | Layer | Technology |
 | --- | --- |
 | Firmware | C++ / Arduino on ESP32 (espressif32 6.9), PlatformIO, TFT_eSPI, XPT2046 touch, ESP32-BLE-Keyboard on NimBLE, ArduinoJson 7, LittleFS |
-| Manager backend | Python 3.12+, Django 6.1, Django REST Framework, Pillow, requests, SQLite |
-| Manager frontend | One page: Django template, Bootstrap 5.3 (dark), vanilla JavaScript |
+| NUI.os backend | Python 3.12+, Django 6.1, Django REST Framework, Pillow, requests, SQLite |
+| NUI.os frontend | One page: Django template, Bootstrap 5.3 (dark), vanilla JavaScript |
 | PC integrations | Windows media session (WinRT) for now playing, Start menu / Store / Steam scan for programs, Claude Code logs |
 | Data from the internet | Open-Meteo (weather, by the deck), Yahoo Finance (stocks, by the manager), NTP (time) |
 | CI / release | GitHub Actions, Conventional Commits, automatic releases on `main` (`tools/release.py`) |
@@ -239,7 +239,7 @@ Nothing private is written in the code. The WiFi details, the setup network's pa
 To make a random value, run: `python -c "import secrets; print(secrets.token_urlsafe(32))"`.
 
 - **Firmware:** `tools/pio_dotenv.py` reads `.env` when you build (`pio run`) and passes the values to `src/wifi_config.h`. The build stops with a clear message if `.env` or a required key is missing. After changing a firmware value, flash again.
-- **Manager:** `server/deckmanager/dotenv.py` loads `.env` at start-up; restart the manager after a change. A new device gets `DECK_API_KEY` and `DECK_HOSTNAME`. An existing device keeps the key and host set in its **Device** tab: keep them the same as the deck's.
+- **NUI.os:** `server/deckmanager/dotenv.py` loads `.env` at start-up; restart the manager after a change. A new device gets `DECK_API_KEY` and `DECK_HOSTNAME`. An existing device keeps the key and host set in its **Device** tab: keep them the same as the deck's.
 - **Changing the API key:** set the new `DECK_API_KEY` in `.env`, flash the deck, then put the same key in the manager's **Device** tab.
 - A test (`test_no_secret_in_the_code`) fails if a value from your `.env` ever appears in the code or the docs.
 
