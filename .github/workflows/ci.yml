@@ -115,6 +115,14 @@ jobs:
       - name: Build
         run: pio run -e cyd
 
+      - name: Fits the update slot
+        # PlatformIO's "Flash" figure leaves out part of the image: the deck receives firmware.bin,
+        # and an update fails when it is bigger than an app slot (partitions_ota.csv: 0x180000)
+        run: |
+          size=$(stat -c %s .pio/build/cyd/firmware.bin)
+          echo "firmware.bin: $size of 1572864 bytes ($((1572864 - size)) left)"
+          test "$size" -le 1572864 || { echo "::error::firmware.bin ($size bytes) is bigger than the update slot (1572864)"; exit 1; }
+
       - name: Size
         run: |
           {
