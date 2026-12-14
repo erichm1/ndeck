@@ -2680,8 +2680,8 @@ int netsFind(const String& s) {                         // its index, -2: the ne
 String netsPass(const String& s) { int i = netsFind(s); return i >= 0 ? netP[i] : i == -2 ? staPass : String(); }
 // The radio's transmit power, capped: at full power (19.5 dBm) its current peaks while connecting and scanning
 // pulled a weak USB supply under the brownout level, and the deck restarted over and over (the screen blinked).
-// 13 dBm is about a quarter of the power, plenty for a deck in the same room or next to the router.
-static const wifi_power_t WIFI_TX_CAP = WIFI_POWER_13dBm;
+// 8.5 dBm (13 dBm still dipped when a view opened) is about a seventh of the power, enough for a deck in the same room or next to the router.
+static const wifi_power_t WIFI_TX_CAP = WIFI_POWER_8_5dBm;
 void wifiTxCap() {
   if (WiFi.getMode() != WIFI_OFF) WiFi.setTxPower(WIFI_TX_CAP);
 }
@@ -6833,17 +6833,31 @@ void enterLock() {
   drawLockScreen();
 }
 
-void setLock(bool l, const char* why) {
+// Locked only because the manager went quiet (closed, restarting, the WiFi dropped a moment):
+// when it answers again the keys come straight back, with no fade, so a short gap doesn't
+// make the screen blink. A real logout keeps the unlock animation.
+bool lockSilent = false;
+
+void setLock(bool l, const char* why, bool silent = false) {
   if (!LOCK_ON || l == locked) return;
   locked = l;
   if (l) {
+    lockSilent = silent;
     Serial.printf("Locked (%s)\n", why);
     macroStop();
     if (ble.isConnected()) ble.releaseAll();
     enterLock();
   } else {
     Serial.printf("Unlocked by %s\n", lockUser.c_str());
-    if (lockMode) {                                     // the unlock animation (unlockTick)
+    bool quiet = lockSilent;
+    lockSilent = false;
+    if (lockMode && quiet && !unlockPhase) {            // the manager is back: the keys, at once
+      lockMode = false;
+      pageOnScreen = false;
+      setBacklight(fullBacklight());
+      lastActivity = millis();
+      drawPage();                                       // every key cell drawn whole: no clear, no blink
+    } else if (lockMode) {                              // the unlock animation (unlockTick)
       unlockPhase = 1;
       unlockAt = millis();
       drawLockBox(true);
@@ -7348,7 +7362,7 @@ void lockTick() {
     appsOn = 0;                                        // no manager, no apps
     vaultApply(false, "", 0, 0, "", 0);                // no manager, no Vault
     Serial.printf("lock: no answer from the manager for %lu ms (last http %d)\n", (unsigned long)(millis() - lockOkAt), lockHttp);
-    setLock(true, "NUI.os stopped answering");
+    setLock(true, "NUI.os stopped answering", true);
   }
   if (!pcUrl.length() || wifiLevel <= 0 || lockBusy || weatherBusy || stocksBusy || trackBusy || claudeBusy) return;
   if (millis() - lockLast < (locked ? LOCK_EVERY_LOCKED : LOCK_EVERY)) return;
