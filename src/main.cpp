@@ -2678,11 +2678,19 @@ int netsFind(const String& s) {                         // its index, -2: the ne
   return s == staSsid ? -2 : -1;
 }
 String netsPass(const String& s) { int i = netsFind(s); return i >= 0 ? netP[i] : i == -2 ? staPass : String(); }
+// The radio's transmit power, capped: at full power (19.5 dBm) its current peaks while connecting and scanning
+// pulled a weak USB supply under the brownout level, and the deck restarted over and over (the screen blinked).
+// 13 dBm is about a quarter of the power, plenty for a deck in the same room or next to the router.
+static const wifi_power_t WIFI_TX_CAP = WIFI_POWER_13dBm;
+void wifiTxCap() {
+  if (WiFi.getMode() != WIFI_OFF) WiFi.setTxPower(WIFI_TX_CAP);
+}
 void wifiBegin(const String& ssid, const String& pass) {
   staSsid = ssid; staPass = pass;
   prefs.putString("ssid", ssid); prefs.putString("pass", pass);
   WiFi.disconnect(false);
   WiFi.begin(ssid.c_str(), pass.c_str());
+  wifiTxCap();
   staStart = millis();
   Serial.printf("Joining WiFi '%s'\n", ssid.c_str());
 }
@@ -5777,7 +5785,7 @@ String scanOptions;   // <option> list for the setup page, scanned once BEFORE t
 // Scanning makes the radio hop channels, which kicks phones off the setup AP,
 // so we only scan while the AP is down and cache the result.
 void scanNetworksCached() {
-  if (WiFi.getMode() == WIFI_OFF) WiFi.mode(WIFI_STA);
+  if (WiFi.getMode() == WIFI_OFF) { WiFi.mode(WIFI_STA); wifiTxCap(); }
   int n = WiFi.scanNetworks(false, false);
   scanOptions = "";
   std::vector<String> seen;
@@ -5803,6 +5811,7 @@ void startAP() {
   scanNetworksCached();
   WiFi.mode(staSsid.length() ? WIFI_AP_STA : WIFI_AP);
   bool ok = WiFi.softAP(AP_SSID, AP_PASSWORD, 1 /*channel*/, 0 /*visible*/, 2 /*max clients*/);
+  wifiTxCap();
   delay(100);
   dns.start(53, "*", WiFi.softAPIP());       // captive portal: every name -> setup page
   apActive = ok;
@@ -5934,6 +5943,7 @@ void stopAP() {
   dns.stop();
   WiFi.softAPdisconnect(true);
   WiFi.mode(WIFI_STA);
+  wifiTxCap();
   apActive = false;
   Serial.println("Setup WiFi stopped (connected to home network)");
 }
@@ -5946,6 +5956,7 @@ void startWifi() {
     WiFi.setSleep(true);          // modem sleep is required for WiFi + BLE coexistence
     WiFi.setAutoReconnect(true);
     WiFi.begin(staSsid.c_str(), staPass.c_str());
+    wifiTxCap();
     staStart = millis();
     wifiLevel = 0;
     Serial.printf("Connecting to WiFi '%s'...\n", staSsid.c_str());
@@ -6206,6 +6217,7 @@ void handleInfo() {
   JsonObject w = d["wifi"].to<JsonObject>();
   w["connected"] = wifiLevel > 0;
   w["ssid"] = staSsid;
+  w["tx_dbm"] = WiFi.getMode() != WIFI_OFF ? WiFi.getTxPower() / 4.0 : 0;   // the capped transmit power (wifiTxCap)
   w["ip"] = WiFi.localIP().toString();
   w["rssi"] = wifiLevel > 0 ? WiFi.RSSI() : 0;
   w["hostname"] = DECK_HOSTNAME ".local";
