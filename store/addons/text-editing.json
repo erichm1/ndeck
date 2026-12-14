@@ -1,0 +1,380 @@
+{
+  "id": "text-editing",
+  "name": "Text editing",
+  "version": "1.0.0",
+  "author": "NDeck",
+  "category": "writing",
+  "icon": "edit_note",
+  "color": "#6d4c41",
+  "os": "",
+  "description": "Keys and macros for any editor: select, duplicate or delete a whole line, select a word, paste as plain text, undo, find, bold and italic, jump by word or to the ends.",
+  "macros": [
+    {
+      "name": "Select line",
+      "delay_mode": "fixed",
+      "fixed_delay_ms": 15,
+      "steps": [
+        {
+          "op": "tap",
+          "key": "HOME"
+        },
+        {
+          "op": "down",
+          "key": "SHIFT"
+        },
+        {
+          "op": "tap",
+          "key": "END"
+        },
+        {
+          "op": "up",
+          "key": "SHIFT"
+        }
+      ]
+    },
+    {
+      "name": "Duplicate line",
+      "delay_mode": "fixed",
+      "fixed_delay_ms": 15,
+      "steps": [
+        {
+          "op": "tap",
+          "key": "HOME"
+        },
+        {
+          "op": "down",
+          "key": "SHIFT"
+        },
+        {
+          "op": "tap",
+          "key": "END"
+        },
+        {
+          "op": "up",
+          "key": "SHIFT"
+        },
+        {
+          "op": "down",
+          "key": "CTRL"
+        },
+        {
+          "op": "tap",
+          "key": "c"
+        },
+        {
+          "op": "up",
+          "key": "CTRL"
+        },
+        {
+          "op": "tap",
+          "key": "END"
+        },
+        {
+          "op": "tap",
+          "key": "ENTER"
+        },
+        {
+          "op": "down",
+          "key": "CTRL"
+        },
+        {
+          "op": "tap",
+          "key": "v"
+        },
+        {
+          "op": "up",
+          "key": "CTRL"
+        }
+      ]
+    },
+    {
+      "name": "Delete line",
+      "delay_mode": "fixed",
+      "fixed_delay_ms": 15,
+      "steps": [
+        {
+          "op": "tap",
+          "key": "HOME"
+        },
+        {
+          "op": "down",
+          "key": "SHIFT"
+        },
+        {
+          "op": "tap",
+          "key": "END"
+        },
+        {
+          "op": "up",
+          "key": "SHIFT"
+        },
+        {
+          "op": "tap",
+          "key": "DELETE"
+        },
+        {
+          "op": "tap",
+          "key": "DELETE"
+        }
+      ]
+    },
+    {
+      "name": "Select word",
+      "delay_mode": "fixed",
+      "fixed_delay_ms": 15,
+      "steps": [
+        {
+          "op": "down",
+          "key": "CTRL"
+        },
+        {
+          "op": "tap",
+          "key": "LEFT"
+        },
+        {
+          "op": "down",
+          "key": "SHIFT"
+        },
+        {
+          "op": "tap",
+          "key": "RIGHT"
+        },
+        {
+          "op": "up",
+          "key": "SHIFT"
+        },
+        {
+          "op": "up",
+          "key": "CTRL"
+        }
+      ]
+    }
+  ],
+  "pages": [
+    {
+      "name": "Editing",
+      "buttons": [
+        {
+          "position": 0,
+          "label": "Line",
+          "action": "macro",
+          "macro": "Select line",
+          "icon_name": "select_all",
+          "color": "#16a085",
+          "sublabel": "select"
+        },
+        {
+          "position": 1,
+          "label": "Duplicate",
+          "action": "macro",
+          "macro": "Duplicate line",
+          "icon_name": "content_copy",
+          "color": "#27ae60",
+          "sublabel": "line"
+        },
+        {
+          "position": 2,
+          "label": "Delete",
+          "action": "macro",
+          "macro": "Delete line",
+          "icon_name": "delete_sweep",
+          "color": "#c0392b",
+          "sublabel": "line"
+        },
+        {
+          "position": 3,
+          "label": "Word",
+          "action": "macro",
+          "macro": "Select word",
+          "icon_name": "text_fields",
+          "color": "#16a085",
+          "sublabel": "select"
+        },
+        {
+          "position": 4,
+          "label": "Copy",
+          "key": "c",
+          "icon_name": "content_copy",
+          "color": "#2e6bd1",
+          "sublabel": "Ctrl+C",
+          "ctrl": true
+        },
+        {
+          "position": 5,
+          "label": "Cut",
+          "key": "x",
+          "icon_name": "content_cut",
+          "color": "#2e6bd1",
+          "sublabel": "Ctrl+X",
+          "ctrl": true
+        },
+        {
+          "position": 6,
+          "label": "Paste",
+          "key": "v",
+          "icon_name": "content_paste",
+          "color": "#2e6bd1",
+          "sublabel": "Ctrl+V",
+          "ctrl": true
+        },
+        {
+          "position": 7,
+          "label": "Plain paste",
+          "key": "v",
+          "icon_name": "content_paste_go",
+          "color": "#8e44ad",
+          "sublabel": "Ctrl+Shift+V",
+          "ctrl": true,
+          "shift": true
+        },
+        {
+          "position": 8,
+          "label": "Undo",
+          "key": "z",
+          "icon_name": "undo",
+          "color": "#d68910",
+          "sublabel": "Ctrl+Z",
+          "ctrl": true
+        },
+        {
+          "position": 9,
+          "label": "Redo",
+          "key": "y",
+          "icon_name": "redo",
+          "color": "#d68910",
+          "sublabel": "Ctrl+Y",
+          "ctrl": true
+        },
+        {
+          "position": 10,
+          "label": "All",
+          "key": "a",
+          "icon_name": "select_all",
+          "color": "#34495e",
+          "sublabel": "Ctrl+A",
+          "ctrl": true
+        },
+        {
+          "position": 11,
+          "label": "Find",
+          "key": "f",
+          "icon_name": "search",
+          "color": "#34495e",
+          "sublabel": "Ctrl+F",
+          "ctrl": true
+        }
+      ]
+    },
+    {
+      "name": "Move & format",
+      "buttons": [
+        {
+          "position": 0,
+          "label": "Bold",
+          "key": "b",
+          "icon_name": "format_bold",
+          "color": "#6d4c41",
+          "sublabel": "Ctrl+B",
+          "ctrl": true
+        },
+        {
+          "position": 1,
+          "label": "Italic",
+          "key": "i",
+          "icon_name": "format_italic",
+          "color": "#6d4c41",
+          "sublabel": "Ctrl+I",
+          "ctrl": true
+        },
+        {
+          "position": 2,
+          "label": "Underline",
+          "key": "u",
+          "icon_name": "format_underlined",
+          "color": "#6d4c41",
+          "sublabel": "Ctrl+U",
+          "ctrl": true
+        },
+        {
+          "position": 3,
+          "label": "Replace",
+          "key": "h",
+          "icon_name": "find_replace",
+          "color": "#34495e",
+          "sublabel": "Ctrl+H",
+          "ctrl": true
+        },
+        {
+          "position": 4,
+          "label": "Word left",
+          "key": "LEFT",
+          "icon_name": "west",
+          "color": "#2e6bd1",
+          "sublabel": "Ctrl+Left",
+          "ctrl": true
+        },
+        {
+          "position": 5,
+          "label": "Word right",
+          "key": "RIGHT",
+          "icon_name": "east",
+          "color": "#2e6bd1",
+          "sublabel": "Ctrl+Right",
+          "ctrl": true
+        },
+        {
+          "position": 6,
+          "label": "Top",
+          "key": "HOME",
+          "icon_name": "vertical_align_top",
+          "color": "#2e6bd1",
+          "sublabel": "Ctrl+Home",
+          "ctrl": true
+        },
+        {
+          "position": 7,
+          "label": "Bottom",
+          "key": "END",
+          "icon_name": "vertical_align_bottom",
+          "color": "#2e6bd1",
+          "sublabel": "Ctrl+End",
+          "ctrl": true
+        },
+        {
+          "position": 8,
+          "label": "Page up",
+          "key": "PAGEUP",
+          "icon_name": "keyboard_arrow_up",
+          "color": "#5d6d7e",
+          "sublabel": "PgUp"
+        },
+        {
+          "position": 9,
+          "label": "Page down",
+          "key": "PAGEDOWN",
+          "icon_name": "keyboard_arrow_down",
+          "color": "#5d6d7e",
+          "sublabel": "PgDn"
+        },
+        {
+          "position": 10,
+          "label": "Save",
+          "key": "s",
+          "icon_name": "save",
+          "color": "#27ae60",
+          "sublabel": "Ctrl+S",
+          "ctrl": true
+        },
+        {
+          "position": 11,
+          "label": "Print",
+          "key": "p",
+          "icon_name": "print",
+          "color": "#5d6d7e",
+          "sublabel": "Ctrl+P",
+          "ctrl": true
+        }
+      ]
+    }
+  ]
+}

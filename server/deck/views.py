@@ -1095,3 +1095,45 @@ def _set_wallpaper(request, wp):
         setattr(device, f, wp)
     device.save(update_fields=fields)
     return Response(DeviceSerializer(device).data)
+
+
+# ---------------- Store (add-ons, deck/store.py) ----------------
+def _store_device(request):
+    return Device.objects.filter(pk=request.data.get("device") or request.query_params.get("device")).first()
+
+
+@api_view(["GET"])
+def store_list(request):
+    """GET ?device=<id>&refresh=1 - the Store's add-ons (GitHub, or the copy on this PC) and which
+    are installed on that deck."""
+    from . import store
+    return Response(store.listing(_store_device(request), refresh=request.query_params.get("refresh") == "1"))
+
+
+@api_view(["POST"])
+def store_install(request):
+    """POST {device, id} - install an add-on on the deck (or update it to the Store's version)."""
+    from . import store
+    device = _store_device(request)
+    if device is None:
+        return Response({"error": "unknown deck"}, status=400)
+    try:
+        inst = store.install(device, str(request.data.get("id", "")))
+    except store.StoreError as e:
+        return Response({"error": str(e)}, status=400)
+    return Response({"id": inst.addon_id, "name": inst.name, "version": inst.version,
+                     "pages": inst.pages, "macros": inst.macros})
+
+
+@api_view(["POST"])
+def store_remove(request):
+    """POST {device, id} - take an add-on's pages and macros off the deck."""
+    from . import store
+    device = _store_device(request)
+    if device is None:
+        return Response({"error": "unknown deck"}, status=400)
+    try:
+        n = store.remove(device, str(request.data.get("id", "")))
+    except store.StoreError as e:
+        return Response({"error": str(e)}, status=400)
+    return Response({"removed": n})

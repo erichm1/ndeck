@@ -1009,3 +1009,22 @@ class PortfolioSnapshot(models.Model):
     class Meta:
         ordering = ["day"]
         constraints = [models.UniqueConstraint(fields=["portfolio", "day"], name="one_snapshot_a_day")]
+
+
+class InstalledAddon(models.Model):
+    """An add-on from the Store (deck/store.py) installed on a deck: the pages and macros it added,
+    so it can be updated or removed again."""
+    device = models.ForeignKey(Device, related_name="addons", on_delete=models.CASCADE)
+    addon_id = models.CharField(max_length=40)
+    name = models.CharField(max_length=40)
+    version = models.CharField(max_length=20)
+    pages = models.JSONField(default=list, blank=True)        # Page ids it added
+    macros = models.JSONField(default=list, blank=True)       # Macro ids it added
+    installed_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["name"]
+        constraints = [models.UniqueConstraint(fields=["device", "addon_id"], name="one_install_per_deck")]
+
+    def __str__(self):
+        return f"{self.device} / {self.name} {self.version}"

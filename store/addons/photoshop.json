@@ -1,0 +1,228 @@
+{
+  "id": "photoshop",
+  "name": "Photoshop",
+  "version": "1.0.0",
+  "author": "NDeck",
+  "category": "creative",
+  "icon": "brush",
+  "color": "#1473e6",
+  "os": "",
+  "description": "Adobe Photoshop's default keys: a page of tools (move, select, crop, brush, eraser, clone, text...) and a page of edits (undo, layers, transform, zoom, brush size).",
+  "pages": [
+    {
+      "name": "PS tools",
+      "buttons": [
+        {
+          "position": 0,
+          "label": "Move",
+          "key": "v",
+          "icon_name": "open_with",
+          "color": "#2e6bd1",
+          "sublabel": "V"
+        },
+        {
+          "position": 1,
+          "label": "Marquee",
+          "key": "m",
+          "icon_name": "crop_square",
+          "color": "#2e6bd1",
+          "sublabel": "M"
+        },
+        {
+          "position": 2,
+          "label": "Lasso",
+          "key": "l",
+          "icon_name": "gesture",
+          "color": "#2e6bd1",
+          "sublabel": "L"
+        },
+        {
+          "position": 3,
+          "label": "Quick sel",
+          "key": "w",
+          "icon_name": "auto_fix_normal",
+          "color": "#2e6bd1",
+          "sublabel": "W"
+        },
+        {
+          "position": 4,
+          "label": "Crop",
+          "key": "c",
+          "icon_name": "crop",
+          "color": "#16a085",
+          "sublabel": "C"
+        },
+        {
+          "position": 5,
+          "label": "Brush",
+          "key": "b",
+          "icon_name": "brush",
+          "color": "#c2185b",
+          "sublabel": "B"
+        },
+        {
+          "position": 6,
+          "label": "Eraser",
+          "key": "e",
+          "icon_name": "auto_fix_off",
+          "color": "#c2185b",
+          "sublabel": "E"
+        },
+        {
+          "position": 7,
+          "label": "Clone",
+          "key": "s",
+          "icon_name": "content_copy",
+          "color": "#c2185b",
+          "sublabel": "S"
+        },
+        {
+          "position": 8,
+          "label": "Gradient",
+          "key": "g",
+          "icon_name": "gradient",
+          "color": "#8e44ad",
+          "sublabel": "G"
+        },
+        {
+          "position": 9,
+          "label": "Text",
+          "key": "t",
+          "icon_name": "title",
+          "color": "#d68910",
+          "sublabel": "T"
+        },
+        {
+          "position": 10,
+          "label": "Hand",
+          "key": "h",
+          "icon_name": "pan_tool",
+          "color": "#5d6d7e",
+          "sublabel": "H"
+        },
+        {
+          "position": 11,
+          "label": "Zoom",
+          "key": "z",
+          "icon_name": "zoom_in",
+          "color": "#5d6d7e",
+          "sublabel": "Z"
+        }
+      ]
+    },
+    {
+      "name": "PS edit",
+      "buttons": [
+        {
+          "position": 0,
+          "label": "Undo",
+          "key": "z",
+          "icon_name": "undo",
+          "color": "#d68910",
+          "sublabel": "Ctrl+Z",
+          "ctrl": true
+        },
+        {
+          "position": 1,
+          "label": "Redo",
+          "key": "z",
+          "icon_name": "redo",
+          "color": "#d68910",
+          "sublabel": "Ctrl+Shift+Z",
+          "ctrl": true,
+          "shift": true
+        },
+        {
+          "position": 2,
+          "label": "New layer",
+          "key": "n",
+          "icon_name": "layers",
+          "color": "#27ae60",
+          "sublabel": "Ctrl+Shift+N",
+          "ctrl": true,
+          "shift": true
+        },
+        {
+          "position": 3,
+          "label": "Duplicate",
+          "key": "j",
+          "icon_name": "library_add",
+          "color": "#27ae60",
+          "sublabel": "Ctrl+J",
+          "ctrl": true
+        },
+        {
+          "position": 4,
+          "label": "Transform",
+          "key": "t",
+          "icon_name": "transform",
+          "color": "#8e44ad",
+          "sublabel": "Ctrl+T",
+          "ctrl": true
+        },
+        {
+          "position": 5,
+          "label": "Deselect",
+          "key": "d",
+          "icon_name": "deselect",
+          "color": "#16a085",
+          "sublabel": "Ctrl+D",
+          "ctrl": true
+        },
+        {
+          "position": 6,
+          "label": "Invert sel",
+          "key": "i",
+          "icon_name": "flip",
+          "color": "#16a085",
+          "sublabel": "Ctrl+Shift+I",
+          "ctrl": true,
+          "shift": true
+        },
+        {
+          "position": 7,
+          "label": "Fit screen",
+          "key": "0",
+          "icon_name": "fit_screen",
+          "color": "#34495e",
+          "sublabel": "Ctrl+0",
+          "ctrl": true
+        },
+        {
+          "position": 8,
+          "label": "Zoom in",
+          "key": "=",
+          "icon_name": "zoom_in",
+          "color": "#34495e",
+          "sublabel": "Ctrl+=",
+          "ctrl": true
+        },
+        {
+          "position": 9,
+          "label": "Zoom out",
+          "key": "-",
+          "icon_name": "zoom_out",
+          "color": "#34495e",
+          "sublabel": "Ctrl+-",
+          "ctrl": true
+        },
+        {
+          "position": 10,
+          "label": "Brush -",
+          "key": "[",
+          "icon_name": "remove_circle",
+          "color": "#c2185b",
+          "sublabel": "["
+        },
+        {
+          "position": 11,
+          "label": "Brush +",
+          "key": "]",
+          "icon_name": "add_circle",
+          "color": "#c2185b",
+          "sublabel": "]"
+        }
+      ]
+    }
+  ]
+}

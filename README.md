@@ -61,6 +61,7 @@ Both are released together under one version. See [Releases and versions](#relea
   [languages](#languages-web-panel) ·
   [what the deck runs](#what-the-deck-runs-device-tab) ·
   [game & work pages](#game-pages-and-copying-pages-between-profiles) ·
+  [Store (add-ons)](#store-add-ons) ·
   [macros](#macros-record-and-play) ·
   [themes](#button-themes) ·
   [logo](#the-ndeck-logo-png-ico) ·
@@ -481,6 +482,19 @@ In **Keys**, the **+** next to *Pages* opens **Add a page**. A page can come fro
 To copy a page, select it and press **Copy** under the page tools. Switch to another profile, then press **Paste**, or use the *Paste* tab of Add a page. The copy is kept in this browser and also put on the system clipboard, so you can share it as text. Pasting keeps the keys, colours, icons and pictures. A picture file shared by several pages is deleted only when no page or profile uses it any more.
 
 The deck holds at most **10 pages**, because every page sits in one block of its RAM next to Bluetooth and WiFi. API: `GET /api/page-templates/`, `GET /api/profiles/<id>/pages/`, `GET /api/pages/<id>/export/`, `POST /api/devices/<id>/add-page/` with `{"source": "template"|"profile"|"clipboard"|"blank", ...}`.
+
+## Store (add-ons)
+
+The **Store** tab lists add-ons for the deck: ready-made pages of keys, with the macros they play, for apps like Microsoft Teams, Google Meet, Discord, Photoshop, Excel and the browser.
+
+- **Install** adds an add-on's pages to the deck you are editing (and its macros to Macros). Then press **Sync to deck**.
+- **Update** shows when the Store has a newer version: its pages are replaced where they were.
+- **Remove** takes its pages off the deck, and its macros too, unless a key of yours uses one.
+- Search, or filter by category or by what you installed. Each card previews the add-on's pages.
+
+The catalog is `store/catalog.json` in this repository. NUI.os reads it from GitHub, so new add-ons show without updating NUI.os, and it falls back to the copy on your PC when GitHub can't be reached. Add-ons are **data only**: pages, keys and macros. An add-on can't hold keys that open programs, files or websites, and NUI.os checks every add-on again before it lists or installs it. To write one, see [store/README.md](store/README.md).
+
+API: `GET /api/store/?device=<id>` (`&refresh=1` asks GitHub again), `POST /api/store/install/` and `POST /api/store/remove/` with `{device, id}`.
 
 ---
 
@@ -923,6 +937,7 @@ The manager's API lives at `/api/` (Django REST Framework). The Django admin is 
 | `/api/wallpaper-presets/…` | [Wallpaper presets](#wallpaper-presets): list, previews, add one to your wallpapers |
 | `/api/optimize-pages/` | The [Optimize](#optimize-faster-syncs) list: up to 4 pages, in deck order |
 | `/api/page-templates/` | Game and work templates |
+| `/api/store/` · `/api/store/install/` · `/api/store/remove/` | The Store: add-ons, install (or update) and remove them on a deck |
 | `/api/sync-logs/` | Sync history, with the [query syntax](#sync-logs) |
 | `/api/programs/` | Programs, Store apps and Steam games found on this PC |
 | `/api/icons/` | Material icon search and PNGs; `/api/icons/suggest/` the key editor's icon helper |
@@ -976,9 +991,11 @@ ndeck/
 │   └── deck/               models, API, sync to the board, templates, programs, stocks, weather,
 │                           now playing, Claude usage, macros, changelog, page templates, tests
 ├── android-remote/         NUI.os Remote, the Android app (React Native + Expo, TypeScript)
+├── store/                  the Store's add-ons (addons/<id>.json) and the catalog NUI.os reads
 ├── companion/              optional USB-serial companion
 └── tools/                  build hooks (.env, flash screen), icon and font generators,
                             help screenshots, JavaScript check, WiFi over serial,
+                            store_build.py (checks the add-ons, writes the Store's catalog),
                             export_logo.py (the logo as PNGs and a Windows .ico),
                             version_report/ (the version & UI report: run.py, shoot.py, pdf.py)
 ```

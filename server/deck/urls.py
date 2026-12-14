@@ -141,6 +141,9 @@ urlpatterns = [
     path("api/stocks/search/", views.stock_search),
     path("api/sync-logs/", views.sync_logs),
     path("api/page-templates/", views.page_template_list),
+    path("api/store/", views.store_list),
+    path("api/store/install/", views.store_install),
+    path("api/store/remove/", views.store_remove),
     path("api/profiles/<int:pk>/pages/", views.profile_pages),
     path("api/", include(router.urls)),
 ]

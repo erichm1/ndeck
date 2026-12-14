@@ -1,0 +1,240 @@
+{
+  "id": "browser-power",
+  "name": "Browser power keys",
+  "version": "1.0.0",
+  "author": "NDeck",
+  "category": "browser",
+  "icon": "public",
+  "color": "#1e88e5",
+  "os": "",
+  "description": "Chrome and Edge (most work in Firefox too): a page for tabs and windows, a page for browsing, zoom, find, history, downloads and dev tools.",
+  "pages": [
+    {
+      "name": "Tabs",
+      "buttons": [
+        {
+          "position": 0,
+          "label": "New tab",
+          "key": "t",
+          "icon_name": "add_box",
+          "color": "#27ae60",
+          "sublabel": "Ctrl+T",
+          "ctrl": true
+        },
+        {
+          "position": 1,
+          "label": "Close tab",
+          "key": "w",
+          "icon_name": "close",
+          "color": "#c0392b",
+          "sublabel": "Ctrl+W",
+          "ctrl": true
+        },
+        {
+          "position": 2,
+          "label": "Reopen",
+          "key": "t",
+          "icon_name": "restore_page",
+          "color": "#d68910",
+          "sublabel": "Ctrl+Shift+T",
+          "ctrl": true,
+          "shift": true
+        },
+        {
+          "position": 3,
+          "label": "Address",
+          "key": "l",
+          "icon_name": "link",
+          "color": "#16a085",
+          "sublabel": "Ctrl+L",
+          "ctrl": true
+        },
+        {
+          "position": 4,
+          "label": "Prev tab",
+          "key": "TAB",
+          "icon_name": "chevron_left",
+          "color": "#2e6bd1",
+          "sublabel": "Ctrl+Shift+Tab",
+          "ctrl": true,
+          "shift": true
+        },
+        {
+          "position": 5,
+          "label": "Next tab",
+          "key": "TAB",
+          "icon_name": "chevron_right",
+          "color": "#2e6bd1",
+          "sublabel": "Ctrl+Tab",
+          "ctrl": true
+        },
+        {
+          "position": 6,
+          "label": "First tab",
+          "key": "1",
+          "icon_name": "first_page",
+          "color": "#2e6bd1",
+          "sublabel": "Ctrl+1",
+          "ctrl": true
+        },
+        {
+          "position": 7,
+          "label": "Last tab",
+          "key": "9",
+          "icon_name": "last_page",
+          "color": "#2e6bd1",
+          "sublabel": "Ctrl+9",
+          "ctrl": true
+        },
+        {
+          "position": 8,
+          "label": "Window",
+          "key": "n",
+          "icon_name": "open_in_new",
+          "color": "#34495e",
+          "sublabel": "Ctrl+N",
+          "ctrl": true
+        },
+        {
+          "position": 9,
+          "label": "Private",
+          "key": "n",
+          "icon_name": "visibility_off",
+          "color": "#8e44ad",
+          "sublabel": "Ctrl+Shift+N",
+          "ctrl": true,
+          "shift": true
+        },
+        {
+          "position": 10,
+          "label": "Bookmark",
+          "key": "d",
+          "icon_name": "bookmark_add",
+          "color": "#d68910",
+          "sublabel": "Ctrl+D",
+          "ctrl": true
+        },
+        {
+          "position": 11,
+          "label": "Reload",
+          "key": "F5",
+          "icon_name": "refresh",
+          "color": "#27ae60",
+          "sublabel": "F5"
+        }
+      ]
+    },
+    {
+      "name": "Browse",
+      "buttons": [
+        {
+          "position": 0,
+          "label": "Back",
+          "key": "LEFT",
+          "icon_name": "arrow_back",
+          "color": "#2e6bd1",
+          "sublabel": "Alt+Left",
+          "alt": true
+        },
+        {
+          "position": 1,
+          "label": "Forward",
+          "key": "RIGHT",
+          "icon_name": "arrow_forward",
+          "color": "#2e6bd1",
+          "sublabel": "Alt+Right",
+          "alt": true
+        },
+        {
+          "position": 2,
+          "label": "Find",
+          "key": "f",
+          "icon_name": "find_in_page",
+          "color": "#16a085",
+          "sublabel": "Ctrl+F",
+          "ctrl": true
+        },
+        {
+          "position": 3,
+          "label": "Hard reload",
+          "key": "r",
+          "icon_name": "refresh",
+          "color": "#d68910",
+          "sublabel": "Ctrl+Shift+R",
+          "ctrl": true,
+          "shift": true
+        },
+        {
+          "position": 4,
+          "label": "Zoom in",
+          "key": "=",
+          "icon_name": "zoom_in",
+          "color": "#34495e",
+          "sublabel": "Ctrl+=",
+          "ctrl": true
+        },
+        {
+          "position": 5,
+          "label": "Zoom out",
+          "key": "-",
+          "icon_name": "zoom_out",
+          "color": "#34495e",
+          "sublabel": "Ctrl+-",
+          "ctrl": true
+        },
+        {
+          "position": 6,
+          "label": "Zoom 100%",
+          "key": "0",
+          "icon_name": "fit_screen",
+          "color": "#34495e",
+          "sublabel": "Ctrl+0",
+          "ctrl": true
+        },
+        {
+          "position": 7,
+          "label": "Full screen",
+          "key": "F11",
+          "icon_name": "fullscreen",
+          "color": "#5d6d7e",
+          "sublabel": "F11"
+        },
+        {
+          "position": 8,
+          "label": "History",
+          "key": "h",
+          "icon_name": "history",
+          "color": "#8e44ad",
+          "sublabel": "Ctrl+H",
+          "ctrl": true
+        },
+        {
+          "position": 9,
+          "label": "Downloads",
+          "key": "j",
+          "icon_name": "download",
+          "color": "#8e44ad",
+          "sublabel": "Ctrl+J",
+          "ctrl": true
+        },
+        {
+          "position": 10,
+          "label": "Print",
+          "key": "p",
+          "icon_name": "print",
+          "color": "#5d6d7e",
+          "sublabel": "Ctrl+P",
+          "ctrl": true
+        },
+        {
+          "position": 11,
+          "label": "Dev tools",
+          "key": "F12",
+          "icon_name": "code",
+          "color": "#7b241c",
+          "sublabel": "F12"
+        }
+      ]
+    }
+  ]
+}

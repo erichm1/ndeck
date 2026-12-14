@@ -476,6 +476,45 @@
   .mini-deck.big { max-width: 480px; }
   .mini-deck.big .mk span { font-size: 11px; }
   .mini-deck.big .mk img { max-width: 30px; }
+  /* Store */
+  .st-hero { display: flex; align-items: center; gap: 14px; padding: 16px 18px; border-radius: 14px; margin-bottom: 14px;
+             background: linear-gradient(120deg, rgba(251,191,36,.16), rgba(251,191,36,.03) 55%, transparent),
+                         var(--bg2); border: 1px solid rgba(251,191,36,.25); }
+  .st-hero .st-logo { width: 48px; height: 48px; border-radius: 14px; display: flex; align-items: center; justify-content: center;
+                      background: #fbbf24; color: #1a1306; font-size: 24px; flex-shrink: 0; box-shadow: 0 6px 20px rgba(251,191,36,.3); }
+  .st-hero h5 { margin: 0; font-weight: 800; }
+  .st-hero .st-sub { color: var(--bs-secondary-color); font-size: 13px; }
+  .st-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 14px; }
+  .st-bar .st-search { max-width: 260px; }
+  .st-chip { border: 1px solid var(--line); background: var(--bg2); color: #c4c4cc; border-radius: 999px; padding: 5px 12px;
+             font-size: 12.5px; font-weight: 600; display: inline-flex; align-items: center; gap: 6px; }
+  .st-chip:hover { border-color: #55555c; color: #fff; }
+  .st-chip.active { background: #fbbf24; border-color: #fbbf24; color: #1a1306; }
+  .st-chip .n { opacity: .6; font-weight: 700; }
+  .st-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; }
+  .st-card { background: var(--bg2); border: 1px solid var(--line); border-radius: 14px; padding: 14px; display: flex;
+             flex-direction: column; gap: 10px; transition: border-color .15s, transform .15s; }
+  .st-card:hover { border-color: #55555c; transform: translateY(-2px); }
+  .st-card.on { border-color: color-mix(in srgb, var(--acc) 55%, transparent); }
+  .st-head { display: flex; gap: 11px; align-items: center; }
+  .st-icon { width: 44px; height: 44px; border-radius: 12px; padding: 8px; flex-shrink: 0; }
+  .st-name { font-weight: 800; font-size: 15.5px; line-height: 1.2; }
+  .st-meta { font-size: 12px; color: var(--bs-secondary-color); display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  .st-badge { font-size: 11px; font-weight: 700; border-radius: 6px; padding: 1px 7px; background: rgba(255,255,255,.07); color: #c4c4cc; }
+  .st-badge.ok { background: var(--acc-dim); color: var(--acc); }
+  .st-badge.up { background: rgba(251,191,36,.18); color: #fbbf24; }
+  .st-pages { display: flex; gap: 5px; flex-wrap: wrap; }
+  .st-pages button { font-size: 11.5px; border: 1px solid var(--line); background: none; color: #a4a4ac; border-radius: 6px; padding: 2px 8px; }
+  .st-pages button.active { color: #fff; border-color: #fbbf24; }
+  .st-desc { font-size: 12.5px; color: var(--bs-secondary-color); flex-grow: 1; }
+  .st-foot { display: flex; align-items: center; gap: 8px; }
+  .st-count { font-size: 12px; color: #8b8b93; margin-right: auto; }
+  @media (max-width: 575.98px) {
+    .st-hero { flex-wrap: wrap; }
+    .st-hero > .text-end { order: 3; width: 100%; text-align: left !important; }
+  }
+  .st-empty { text-align: center; padding: 40px 10px; color: var(--bs-secondary-color); }
+  .st-empty i { font-size: 34px; display: block; margin-bottom: 8px; color: #fbbf24; }
   .tpl-desc { font-size: 12px; color: var(--bs-secondary-color); margin-top: 7px; min-height: 2.6em; }
   .pp-list .list-group-item { background: var(--bg2); border-color: var(--line); color: inherit; }
   .pp-list .list-group-item.active { background: var(--acc-dim); color: #fff; border-color: var(--acc); }
@@ -1210,6 +1249,7 @@
       <li class="nav-item" role="presentation"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabDevice" type="button" role="tab" title="Device  (Alt+8)" aria-keyshortcuts="Alt+8"><i class="bi bi-cpu"></i><span class="lbl">Device</span></button></li>
       <li class="nav-item" role="presentation"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabLogs" type="button" role="tab" title="Logs  (Alt+9)" aria-keyshortcuts="Alt+9"><i class="bi bi-journal-text"></i><span class="lbl">Logs</span></button></li>
       <li class="nav-group" role="presentation" aria-hidden="true">Tools</li>
+      <li class="nav-item" role="presentation"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabStore" type="button" role="tab" title="Store: add-ons for your deck, ready-made pages of keys and macros"><i class="bi bi-bag-heart"></i><span class="lbl">Store</span></button></li>
       {% if user.is_staff and on_pc %}<li class="nav-item" role="presentation"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabPrompts" type="button" role="tab" title="Prompts: a small AI on this PC answers what you type or say on the deck (admins)"><i class="bi bi-chat-square-text"></i><span class="lbl">Prompts</span></button></li>{% endif %}
       {% if user.is_staff and on_pc %}<li class="nav-item d-none" role="presentation" id="marketsNav"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabMarkets" type="button" role="tab" title="Markets: charts, live prices, signals and a trading simulator (admins)"><i class="bi bi-graph-up-arrow"></i><span class="lbl">Markets</span></button></li>{% endif %}
       {% if user.is_staff and on_pc %}<li class="nav-item d-none" role="presentation" id="vaultNav"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabVault" type="button" role="tab" title="Vault: passwords, opened with a code from your deck (admins)"><i class="bi bi-shield-lock"></i><span class="lbl">Vault</span></button></li>{% endif %}
@@ -1802,6 +1842,27 @@
     </div></div>
   </div>
 </div>{% endif %}
+
+<!-- ================= STORE ================= -->
+<div class="tab-pane fade" id="tabStore">
+  <div class="st-hero">
+    <div class="st-logo"><i class="bi bi-bag-heart-fill"></i></div>
+    <div class="flex-grow-1">
+      <h5>Store</h5>
+      <div class="st-sub">Add-ons for your deck: ready-made pages of keys and macros for your apps. Install one, then Sync to deck.</div>
+    </div>
+    <div class="text-end small">
+      <div id="stSource" class="muted"></div>
+      <div id="stRoom" class="muted"></div>
+    </div>
+    <button type="button" class="btn btn-sm btn-outline-secondary" id="stRefresh" title="Check the Store for new add-ons and updates"><i class="bi bi-arrow-clockwise"></i></button>
+  </div>
+  <div class="st-bar">
+    <input type="search" class="form-control form-control-sm st-search" id="stSearch" placeholder="Search add-ons" aria-label="Search add-ons">
+    <div class="d-flex flex-wrap gap-1" id="stCats"></div>
+  </div>
+  <div class="st-grid" id="stGrid"><div class="muted">Loading the Store…</div></div>
+</div>
 
 <!-- ================= WALLPAPERS ================= -->
 <div class="tab-pane fade" id="tabWallpapers">
@@ -5197,6 +5258,84 @@ $('#tabWallpapers').addEventListener('drop', e => { if (e.dataTransfer.files.len
 
 // ---------- tabs ----------
 const navList = document.querySelector('.modnav'), navBar = $('#tbNav');
+// ---------------- Store: add-ons for the deck (deck/store.py) ----------------
+const ST_CATS = {meetings: ['Meetings', 'camera-video'], chat: ['Chat', 'chat-dots'], browser: ['Browser', 'globe2'],
+  creative: ['Creative', 'palette'], office: ['Office', 'table'], writing: ['Writing', 'pencil'], coding: ['Coding', 'code-slash'],
+  games: ['Games', 'controller'], media: ['Media', 'music-note-beamed'], system: ['System', 'pc-display']};
+let storeData = null, stCat = '', stBusy = false;
+const stPageAt = {};                                  // the page each card previews
+async function storeLoad(refresh=false) {
+  if (!device) return;
+  const btn = $('#stRefresh'); btn.disabled = true;
+  try { storeData = await api(`/api/store/?device=${device.id}${refresh ? '&refresh=1' : ''}`); storeRender(); }
+  catch (e) { $('#stGrid').innerHTML = `<div class="st-empty"><i class="bi bi-wifi-off"></i>${esc(e.message)}</div>`; }
+  finally { btn.disabled = false; }
+}
+function storeRender() {
+  const d = storeData; if (!d) return;
+  const when = new Date(d.at * 1000).toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'});
+  $('#stSource').innerHTML = d.source === 'github' ? `<i class="bi bi-github"></i> From GitHub, checked ${when}`
+    : d.source === 'local' ? `<i class="bi bi-hdd"></i> <span title="${esc(d.error)}">GitHub not reachable: the copy on this PC</span>`
+    : `<span class="text-danger">The Store can't be reached</span>`;
+  $('#stRoom').textContent = `${d.pages_used} of ${d.pages_max} pages used`;
+  const counts = {}; d.addons.forEach(a => counts[a.category] = (counts[a.category] || 0) + 1);
+  const mine = d.addons.filter(a => a.installed).length;
+  $('#stCats').innerHTML = `<button type="button" class="st-chip ${stCat === '' ? 'active' : ''}" data-cat=""><i class="bi bi-grid"></i>All <span class="n">${d.addons.length}</span></button>`
+    + (mine ? `<button type="button" class="st-chip ${stCat === '*' ? 'active' : ''}" data-cat="*"><i class="bi bi-check2-circle"></i>Installed <span class="n">${mine}</span></button>` : '')
+    + d.categories.filter(c => counts[c]).map(c => `<button type="button" class="st-chip ${stCat === c ? 'active' : ''}" data-cat="${c}">
+        <i class="bi bi-${ST_CATS[c]?.[1] || 'tag'}"></i>${ST_CATS[c]?.[0] || c} <span class="n">${counts[c]}</span></button>`).join('');
+  $$('#stCats .st-chip').forEach(b => b.onclick = () => { stCat = b.dataset.cat; storeRender(); });
+  const q = $('#stSearch').value.trim().toLowerCase();
+  const list = d.addons.filter(a => (stCat === '' || (stCat === '*' ? a.installed : a.category === stCat))
+    && (!q || [a.name, a.description, a.author, ...a.pages.map(p => p.name)].join(' ').toLowerCase().includes(q)));
+  $('#stGrid').innerHTML = list.map(stCard).join('')
+    || `<div class="st-empty"><i class="bi bi-bag"></i>${d.addons.length ? 'No add-on matches.' : 'The Store is empty for now.'}</div>`;
+  $$('#stGrid [data-st-page]').forEach(b => b.onclick = () => { stPageAt[b.dataset.id] = +b.dataset.stPage; storeRender(); });
+  $$('#stGrid [data-st-act]').forEach(b => b.onclick = () => storeAct(b.dataset.id, b.dataset.stAct));
+}
+function stCard(a) {
+  const at = Math.min(stPageAt[a.id] || 0, Math.max(a.pages.length - 1, 0)), pg = a.pages[at];
+  const os = a.os ? `<i class="bi bi-${a.os === 'linux' ? 'ubuntu' : a.os === 'mac' ? 'apple' : 'windows'}" title="${a.os}"></i>` : '';
+  const cat = ST_CATS[a.category];
+  const state = a.gone ? '<span class="st-badge">No longer in the Store</span>'
+    : a.update ? `<span class="st-badge up"><i class="bi bi-arrow-up-circle"></i> v${esc(a.version)}</span>`
+    : a.installed ? '<span class="st-badge ok"><i class="bi bi-check2"></i> Installed</span>' : '';
+  const n = a.pages.length;
+  const count = a.gone ? '' : [n === 1 ? '1 page' : `${n} pages`, `${a.keys} keys`,
+    a.macros.length ? (a.macros.length === 1 ? '1 macro' : `${a.macros.length} macros`) : ''].filter(Boolean).map(t => `<span>${t}</span>`).join(' · ');
+  const acts = a.installed
+    ? (a.update ? `<button type="button" class="btn btn-sm btn-warning" data-st-act="install" data-id="${a.id}"><i class="bi bi-arrow-up-circle"></i> Update</button>` : '')
+      + `<button type="button" class="btn btn-sm btn-outline-danger" data-st-act="remove" data-id="${a.id}"><i class="bi bi-trash3"></i> Remove</button>`
+    : `<button type="button" class="btn btn-sm btn-success" data-st-act="install" data-id="${a.id}"><i class="bi bi-download"></i> Install</button>`;
+  return `<div class="st-card ${a.installed ? 'on' : ''}">
+    <div class="st-head"><img class="st-icon" src="/api/icons/${encodeURIComponent(a.icon)}.png" style="background:${a.color}" alt="">
+      <div class="flex-grow-1 min-w-0"><div class="st-name">${esc(a.name)}</div>
+        <div class="st-meta">${a.author ? `<span>by ${esc(a.author)}</span>` : ''}<span>v${esc(a.installed && a.update ? a.installed : a.version)}</span>
+          ${cat ? `<span class="st-badge"><i class="bi bi-${cat[1]}"></i> ${cat[0]}</span>` : ''}${os}${state}</div></div></div>
+    ${pg ? miniDeck(pg) : ''}
+    ${n > 1 ? `<div class="st-pages">${a.pages.map((p, i) => `<button type="button" class="${i === at ? 'active' : ''}" data-st-page="${i}" data-id="${a.id}">${esc(p.name)}</button>`).join('')}</div>` : ''}
+    <div class="st-desc">${esc(a.description)}</div>
+    ${a.macros.length ? `<div class="st-meta"><i class="bi bi-record-circle"></i> ${a.macros.map(m => esc(m.name)).join(', ')}</div>` : ''}
+    <div class="st-foot"><span class="st-count">${count}</span>${acts}</div></div>`;
+}
+async function storeAct(id, act) {
+  if (stBusy || !device) return;
+  const a = storeData.addons.find(x => x.id === id);
+  if (act === 'remove' && !await ask(`Remove ${a.name}?\n\nIts pages go off the deck (and its macros, unless a key of yours uses them).`, {ok: 'Remove', danger: true})) return;
+  stBusy = true;
+  try {
+    if (act === 'remove') { await api('/api/store/remove/', {method: 'POST', json: {device: device.id, id}}); toast(`Removed ${a.name}: Sync to deck to update it`); }
+    else { await api('/api/store/install/', {method: 'POST', json: {device: device.id, id}});
+           toast(a.installed ? `Updated ${a.name}: Sync to deck to see it` : `Installed ${a.name}: Sync to deck to see it`); }
+    markDirty();
+    await Promise.all([loadPages(), storeLoad()]);
+  } catch (e) { toast(e.message, true); }
+  finally { stBusy = false; }
+}
+$('#stSearch').oninput = () => storeRender();
+$('#stRefresh').onclick = () => storeLoad(true);
+document.querySelector('[data-bs-target="#tabStore"]').addEventListener('shown.bs.tab', () => storeLoad());
+
 function navInk() {                                  // the accent line slides under the active tab
   const a = navList.querySelector('.nav-link.active'), ink = $('#navInk');
   if (!a) { ink.style.width = '0'; return; }
@@ -5776,6 +5915,7 @@ const TOUR = [
   {t:['all','clock'], tab:'#tabClock', sel:'[data-bs-target="#tabClock"]', title:'Clock screen', text:'Clock, weather and stocks, shown when the deck is idle.'},
   {t:['all','claude'], tab:'#tabClaude', sel:'[data-bs-target="#tabClaude"]', title:'Claude', text:'Claude Code usage on this PC: today, this week and this month, gauges to the next resets, your plan and model. Show it on the deck from here.'},
   {t:['all','device'], tab:'#tabDevice', sel:'#statusBody', title:'Device status', text:'Live CPU, memory, storage, WiFi and Bluetooth of the deck. Further down, What the deck runs lists every service and what WiFi and Bluetooth are used for.'},
+  {t:['all','store'], tab:'#tabStore', sel:'[data-bs-target="#tabStore"]', title:'Store', text:'Add-ons for your deck: ready-made pages of keys and macros for your apps, from the NDeck project. Install one with a click, then Sync to deck.'},
   {t:['all','logs'], tab:'#tabLogs', sel:'[data-bs-target="#tabLogs"]', title:'Logs', text:'Every call to the deck (syncs, key presses, pages, brightness) with the app that made it: web panel or phone. Search it with field:value, like client:phone.'},
   {t:['markets'], tab:'#tabMarkets', sel:'#tradeGate', title:'Markets', text:'Charts, live prices, signals and a trading simulator with paper money. Trading opens with a code from your deck and locks again after a while without use.'},
   {t:['markets'], tab:'#tabMarkets', sel:'.mkt-watch', title:'Market Watch', text:'Prices refresh every few seconds. Search to add a symbol, click one to chart it.'},
@@ -5870,7 +6010,7 @@ addEventListener('resize', () => { if (tour) tourGo(tour.i); });
   await loadDevices();
   await refreshProfiles();
   renderMacroList(); openMacro(null);
-  const tab = {'#keys':'#tabKeys', '#claude':'#tabClaude', '#wallpapers':'#tabWallpapers', '#macros':'#tabMacros', '#music':'#tabMusic', '#profiles':'#tabProfiles', '#clock':'#tabClock', '#device':'#tabDevice', '#logs':'#tabLogs', '#markets':'#tabMarkets'}[location.hash.split('?')[0]];
+  const tab = {'#keys':'#tabKeys', '#claude':'#tabClaude', '#wallpapers':'#tabWallpapers', '#macros':'#tabMacros', '#music':'#tabMusic', '#profiles':'#tabProfiles', '#clock':'#tabClock', '#device':'#tabDevice', '#logs':'#tabLogs', '#store':'#tabStore', '#markets':'#tabMarkets'}[location.hash.split('?')[0]];
   if (!hasProfile()) showTab('#tabProfiles');        // 1. choose a profile, 2. keys and settings
   else if (tab && document.querySelector(`[data-bs-target="${tab}"]`)) showTab(tab);   // Markets: admins only
   else if (window.ndeckProfile && ndeckProfile.start_tab && ndeckProfile.start_tab !== 'keys')

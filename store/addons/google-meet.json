@@ -1,0 +1,115 @@
+{
+  "id": "google-meet",
+  "name": "Google Meet",
+  "version": "1.0.0",
+  "author": "NDeck",
+  "category": "meetings",
+  "icon": "video_chat",
+  "color": "#00897b",
+  "os": "",
+  "description": "Google Meet in the browser: microphone, camera, hand, chat, people and captions, with the PC's volume. Leave closes the call's tab.",
+  "pages": [
+    {
+      "name": "Meet",
+      "buttons": [
+        {
+          "position": 0,
+          "label": "Mic",
+          "key": "d",
+          "icon_name": "mic_off",
+          "color": "#c0392b",
+          "sublabel": "Ctrl+D",
+          "ctrl": true
+        },
+        {
+          "position": 1,
+          "label": "Camera",
+          "key": "e",
+          "icon_name": "videocam",
+          "color": "#8e44ad",
+          "sublabel": "Ctrl+E",
+          "ctrl": true
+        },
+        {
+          "position": 2,
+          "label": "Hand",
+          "key": "h",
+          "icon_name": "back_hand",
+          "color": "#d68910",
+          "sublabel": "Ctrl+Alt+H",
+          "ctrl": true,
+          "alt": true
+        },
+        {
+          "position": 3,
+          "label": "Chat",
+          "key": "c",
+          "icon_name": "chat",
+          "color": "#2e6bd1",
+          "sublabel": "Ctrl+Alt+C",
+          "ctrl": true,
+          "alt": true
+        },
+        {
+          "position": 4,
+          "label": "People",
+          "key": "p",
+          "icon_name": "group",
+          "color": "#2e6bd1",
+          "sublabel": "Ctrl+Alt+P",
+          "ctrl": true,
+          "alt": true
+        },
+        {
+          "position": 5,
+          "label": "Captions",
+          "key": "c",
+          "icon_name": "closed_caption",
+          "color": "#16a085",
+          "sublabel": "C"
+        },
+        {
+          "position": 6,
+          "label": "Vol +",
+          "action": "media",
+          "media": "VOLUME_UP",
+          "icon_name": "volume_up",
+          "color": "#34495e"
+        },
+        {
+          "position": 7,
+          "label": "Vol -",
+          "action": "media",
+          "media": "VOLUME_DOWN",
+          "icon_name": "volume_down",
+          "color": "#34495e"
+        },
+        {
+          "position": 8,
+          "label": "Mute PC",
+          "action": "media",
+          "media": "MUTE",
+          "icon_name": "volume_off",
+          "color": "#34495e"
+        },
+        {
+          "position": 9,
+          "label": "Full screen",
+          "key": "F11",
+          "icon_name": "fullscreen",
+          "color": "#5d6d7e",
+          "sublabel": "F11"
+        },
+        {
+          "position": 10,
+          "label": "Leave",
+          "key": "w",
+          "icon_name": "call_end",
+          "color": "#7b241c",
+          "sublabel": "Ctrl+W tab",
+          "ctrl": true
+        }
+      ]
+    }
+  ]
+}

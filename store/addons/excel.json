@@ -1,0 +1,128 @@
+{
+  "id": "excel",
+  "name": "Excel",
+  "version": "1.0.0",
+  "author": "NDeck",
+  "category": "office",
+  "icon": "table_chart",
+  "color": "#1d6f42",
+  "os": "windows",
+  "description": "Microsoft Excel on Windows: AutoSum, filters, tables, cell format, today's date and time, edit, fill down, insert and delete, select a column or a row.",
+  "pages": [
+    {
+      "name": "Excel",
+      "buttons": [
+        {
+          "position": 0,
+          "label": "AutoSum",
+          "key": "=",
+          "icon_name": "functions",
+          "color": "#27ae60",
+          "sublabel": "Alt+=",
+          "alt": true
+        },
+        {
+          "position": 1,
+          "label": "Filter",
+          "key": "l",
+          "icon_name": "filter_alt",
+          "color": "#16a085",
+          "sublabel": "Ctrl+Shift+L",
+          "ctrl": true,
+          "shift": true
+        },
+        {
+          "position": 2,
+          "label": "Table",
+          "key": "t",
+          "icon_name": "table_chart",
+          "color": "#16a085",
+          "sublabel": "Ctrl+T",
+          "ctrl": true
+        },
+        {
+          "position": 3,
+          "label": "Format",
+          "key": "1",
+          "icon_name": "format_paint",
+          "color": "#8e44ad",
+          "sublabel": "Ctrl+1",
+          "ctrl": true
+        },
+        {
+          "position": 4,
+          "label": "Today",
+          "key": ";",
+          "icon_name": "today",
+          "color": "#2e6bd1",
+          "sublabel": "Ctrl+;",
+          "ctrl": true
+        },
+        {
+          "position": 5,
+          "label": "Time",
+          "key": ";",
+          "icon_name": "schedule",
+          "color": "#2e6bd1",
+          "sublabel": "Ctrl+Shift+;",
+          "ctrl": true,
+          "shift": true
+        },
+        {
+          "position": 6,
+          "label": "Edit cell",
+          "key": "F2",
+          "icon_name": "edit",
+          "color": "#d68910",
+          "sublabel": "F2"
+        },
+        {
+          "position": 7,
+          "label": "Fill down",
+          "key": "d",
+          "icon_name": "south",
+          "color": "#d68910",
+          "sublabel": "Ctrl+D",
+          "ctrl": true
+        },
+        {
+          "position": 8,
+          "label": "Insert",
+          "key": "=",
+          "icon_name": "add_box",
+          "color": "#27ae60",
+          "sublabel": "Ctrl+Shift+=",
+          "ctrl": true,
+          "shift": true
+        },
+        {
+          "position": 9,
+          "label": "Delete",
+          "key": "-",
+          "icon_name": "indeterminate_check_box",
+          "color": "#c0392b",
+          "sublabel": "Ctrl+-",
+          "ctrl": true
+        },
+        {
+          "position": 10,
+          "label": "Column",
+          "key": "SPACE",
+          "icon_name": "view_column",
+          "color": "#34495e",
+          "sublabel": "Ctrl+Space",
+          "ctrl": true
+        },
+        {
+          "position": 11,
+          "label": "Row",
+          "key": "SPACE",
+          "icon_name": "table_rows",
+          "color": "#34495e",
+          "sublabel": "Shift+Space",
+          "shift": true
+        }
+      ]
+    }
+  ]
+}

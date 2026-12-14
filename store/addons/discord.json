@@ -1,0 +1,130 @@
+{
+  "id": "discord",
+  "name": "Discord",
+  "version": "1.0.0",
+  "author": "NDeck",
+  "category": "chat",
+  "icon": "headset_mic",
+  "color": "#5865f2",
+  "os": "",
+  "description": "Discord's own shortcuts: mute and deafen, answer or decline a call, jump between channels and unread ones, the quick switcher, inbox and emoji.",
+  "pages": [
+    {
+      "name": "Discord",
+      "buttons": [
+        {
+          "position": 0,
+          "label": "Mute",
+          "key": "m",
+          "icon_name": "mic_off",
+          "color": "#c0392b",
+          "sublabel": "Ctrl+Shift+M",
+          "ctrl": true,
+          "shift": true
+        },
+        {
+          "position": 1,
+          "label": "Deafen",
+          "key": "d",
+          "icon_name": "headset_off",
+          "color": "#c0392b",
+          "sublabel": "Ctrl+Shift+D",
+          "ctrl": true,
+          "shift": true
+        },
+        {
+          "position": 2,
+          "label": "Answer",
+          "key": "ENTER",
+          "icon_name": "call",
+          "color": "#27ae60",
+          "sublabel": "Ctrl+Enter",
+          "ctrl": true
+        },
+        {
+          "position": 3,
+          "label": "Decline",
+          "key": "ESC",
+          "icon_name": "call_end",
+          "color": "#5d6d7e",
+          "sublabel": "Esc"
+        },
+        {
+          "position": 4,
+          "label": "Switcher",
+          "key": "k",
+          "icon_name": "search",
+          "color": "#16a085",
+          "sublabel": "Ctrl+K",
+          "ctrl": true
+        },
+        {
+          "position": 5,
+          "label": "Channel up",
+          "key": "UP",
+          "icon_name": "arrow_upward",
+          "color": "#2e6bd1",
+          "sublabel": "Alt+Up",
+          "alt": true
+        },
+        {
+          "position": 6,
+          "label": "Channel dn",
+          "key": "DOWN",
+          "icon_name": "arrow_downward",
+          "color": "#2e6bd1",
+          "sublabel": "Alt+Down",
+          "alt": true
+        },
+        {
+          "position": 7,
+          "label": "Inbox",
+          "key": "i",
+          "icon_name": "inbox",
+          "color": "#8e44ad",
+          "sublabel": "Ctrl+I",
+          "ctrl": true
+        },
+        {
+          "position": 8,
+          "label": "Unread up",
+          "key": "UP",
+          "icon_name": "keyboard_double_arrow_up",
+          "color": "#d68910",
+          "sublabel": "Alt+Shift+Up",
+          "shift": true,
+          "alt": true
+        },
+        {
+          "position": 9,
+          "label": "Unread dn",
+          "key": "DOWN",
+          "icon_name": "keyboard_double_arrow_down",
+          "color": "#d68910",
+          "sublabel": "Alt+Shift+Dn",
+          "shift": true,
+          "alt": true
+        },
+        {
+          "position": 10,
+          "label": "Emoji",
+          "key": "e",
+          "icon_name": "emoji_emotions",
+          "color": "#c2185b",
+          "sublabel": "Ctrl+E",
+          "ctrl": true
+        },
+        {
+          "position": 11,
+          "label": "Server dn",
+          "key": "DOWN",
+          "icon_name": "dns",
+          "color": "#34495e",
+          "sublabel": "Ctrl+Alt+Dn",
+          "ctrl": true,
+          "alt": true
+        }
+      ]
+    }
+  ]
+}

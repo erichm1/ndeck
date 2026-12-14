@@ -1,0 +1,218 @@
+{
+  "id": "microsoft-teams",
+  "name": "Microsoft Teams",
+  "version": "1.0.0",
+  "author": "NDeck",
+  "category": "meetings",
+  "icon": "groups",
+  "color": "#5b5fc7",
+  "os": "windows",
+  "description": "Two pages for Teams on Windows: the call (mute, camera, share, hand, blur, answer, leave) and the app (activity, chat, calendar, calls, search).",
+  "pages": [
+    {
+      "name": "Teams call",
+      "buttons": [
+        {
+          "position": 0,
+          "label": "Mute",
+          "key": "m",
+          "icon_name": "mic_off",
+          "color": "#c0392b",
+          "sublabel": "Ctrl+Shift+M",
+          "ctrl": true,
+          "shift": true
+        },
+        {
+          "position": 1,
+          "label": "Camera",
+          "key": "o",
+          "icon_name": "videocam",
+          "color": "#8e44ad",
+          "sublabel": "Ctrl+Shift+O",
+          "ctrl": true,
+          "shift": true
+        },
+        {
+          "position": 2,
+          "label": "Share",
+          "key": "e",
+          "icon_name": "screen_share",
+          "color": "#27ae60",
+          "sublabel": "Ctrl+Shift+E",
+          "ctrl": true,
+          "shift": true
+        },
+        {
+          "position": 3,
+          "label": "Hand",
+          "key": "k",
+          "icon_name": "back_hand",
+          "color": "#d68910",
+          "sublabel": "Ctrl+Shift+K",
+          "ctrl": true,
+          "shift": true
+        },
+        {
+          "position": 4,
+          "label": "Blur",
+          "key": "p",
+          "icon_name": "blur_on",
+          "color": "#16a085",
+          "sublabel": "Ctrl+Shift+P",
+          "ctrl": true,
+          "shift": true
+        },
+        {
+          "position": 5,
+          "label": "Video call",
+          "key": "a",
+          "icon_name": "video_call",
+          "color": "#27ae60",
+          "sublabel": "Ctrl+Shift+A",
+          "ctrl": true,
+          "shift": true
+        },
+        {
+          "position": 6,
+          "label": "Audio call",
+          "key": "s",
+          "icon_name": "call",
+          "color": "#27ae60",
+          "sublabel": "Ctrl+Shift+S",
+          "ctrl": true,
+          "shift": true
+        },
+        {
+          "position": 7,
+          "label": "Decline",
+          "key": "d",
+          "icon_name": "call_end",
+          "color": "#5d6d7e",
+          "sublabel": "Ctrl+Shift+D",
+          "ctrl": true,
+          "shift": true
+        },
+        {
+          "position": 8,
+          "label": "Vol +",
+          "action": "media",
+          "media": "VOLUME_UP",
+          "icon_name": "volume_up",
+          "color": "#34495e"
+        },
+        {
+          "position": 9,
+          "label": "Vol -",
+          "action": "media",
+          "media": "VOLUME_DOWN",
+          "icon_name": "volume_down",
+          "color": "#34495e"
+        },
+        {
+          "position": 10,
+          "label": "Mute PC",
+          "action": "media",
+          "media": "MUTE",
+          "icon_name": "volume_off",
+          "color": "#34495e"
+        },
+        {
+          "position": 11,
+          "label": "Leave",
+          "key": "h",
+          "icon_name": "call_end",
+          "color": "#7b241c",
+          "sublabel": "Ctrl+Shift+H",
+          "ctrl": true,
+          "shift": true
+        }
+      ]
+    },
+    {
+      "name": "Teams app",
+      "buttons": [
+        {
+          "position": 0,
+          "label": "Activity",
+          "key": "1",
+          "icon_name": "notifications",
+          "color": "#2e6bd1",
+          "sublabel": "Ctrl+1",
+          "ctrl": true
+        },
+        {
+          "position": 1,
+          "label": "Chat",
+          "key": "2",
+          "icon_name": "chat",
+          "color": "#2e6bd1",
+          "sublabel": "Ctrl+2",
+          "ctrl": true
+        },
+        {
+          "position": 2,
+          "label": "Teams",
+          "key": "3",
+          "icon_name": "groups",
+          "color": "#2e6bd1",
+          "sublabel": "Ctrl+3",
+          "ctrl": true
+        },
+        {
+          "position": 3,
+          "label": "Calendar",
+          "key": "4",
+          "icon_name": "calendar_month",
+          "color": "#2e6bd1",
+          "sublabel": "Ctrl+4",
+          "ctrl": true
+        },
+        {
+          "position": 4,
+          "label": "Calls",
+          "key": "5",
+          "icon_name": "call",
+          "color": "#2e6bd1",
+          "sublabel": "Ctrl+5",
+          "ctrl": true
+        },
+        {
+          "position": 5,
+          "label": "Search",
+          "key": "e",
+          "icon_name": "search",
+          "color": "#16a085",
+          "sublabel": "Ctrl+E",
+          "ctrl": true
+        },
+        {
+          "position": 6,
+          "label": "New chat",
+          "key": "n",
+          "icon_name": "edit_square",
+          "color": "#27ae60",
+          "sublabel": "Ctrl+N",
+          "ctrl": true
+        },
+        {
+          "position": 7,
+          "label": "Go to",
+          "key": "g",
+          "icon_name": "arrow_forward",
+          "color": "#16a085",
+          "sublabel": "Ctrl+G",
+          "ctrl": true
+        },
+        {
+          "position": 8,
+          "label": "Shortcuts",
+          "key": ".",
+          "icon_name": "keyboard",
+          "color": "#5d6d7e",
+          "sublabel": "Ctrl+.",
+          "ctrl": true
+        }
+      ]
+    }
+  ]
+}
