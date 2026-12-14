@@ -61,4 +61,7 @@ python tools/store_build.py            # checks every add-on and writes store/ca
 python tools/store_build.py --check    # only checks (the tests run this too)
 ```
 
-Commit your `store/addons/<id>.json` together with the new `store/catalog.json`, and open a pull request.
+Each time an add-on is added, changed or removed, the catalog's version goes up (1.0.0, then 1.1.0...) and the
+Store section of the main README.md shows it with the list of add-ons.
+
+Commit your `store/addons/<id>.json` together with the new `store/catalog.json` and `README.md`, and open a pull request.

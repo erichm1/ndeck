@@ -214,3 +214,17 @@ class Packs(TestCase):
         r = subprocess.run([sys.executable, str(settings.DECK_ROOT / "tools" / "store_build.py"), "--check"],
                            capture_output=True, text=True)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+
+    def test_the_catalog_version_goes_up_when_an_add_on_changes(self):
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("store_build", settings.DECK_ROOT / "tools" / "store_build.py")
+        sb = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(sb)
+        with mock.patch.object(sb, "current", return_value=("1.3.0", [pack()])):
+            self.assertEqual(sb.next_version([pack()]), "1.3.0")                  # nothing changed
+            self.assertEqual(sb.next_version([pack(version="1.0.1")]), "1.4.0")
+        with mock.patch.object(sb, "current", return_value=("", [])):
+            self.assertEqual(sb.next_version([pack()]), "1.0.0")
+        block = sb.readme_block([pack()], "1.4.0")
+        self.assertIn("**Catalog version 1.4.0** · 1 add-on", block)
+        self.assertIn("| Demo pack | 1.0.0 | office |", block)

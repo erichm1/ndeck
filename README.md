@@ -494,6 +494,20 @@ The **Store** tab lists add-ons for the deck: ready-made pages of keys, with the
 
 The catalog is `store/catalog.json` in this repository. NUI.os reads it from GitHub, so new add-ons show without updating NUI.os, and it falls back to the copy on your PC when GitHub can't be reached. Add-ons are **data only**: pages, keys and macros. An add-on can't hold keys that open programs, files or websites, and NUI.os checks every add-on again before it lists or installs it. To write one, see [store/README.md](store/README.md).
 
+<!-- store-catalog: written by tools/store_build.py -->
+**Catalog version 1.0.0** · 7 add-ons
+
+| Add-on | Version | Category |
+| --- | --- | --- |
+| Browser power keys | 1.0.0 | browser |
+| Discord | 1.0.0 | chat |
+| Excel | 1.0.0 | office |
+| Google Meet | 1.0.0 | meetings |
+| Microsoft Teams | 1.0.0 | meetings |
+| Photoshop | 1.0.0 | creative |
+| Text editing | 1.0.0 | writing |
+<!-- /store-catalog -->
+
 API: `GET /api/store/?device=<id>` (`&refresh=1` asks GitHub again), `POST /api/store/install/` and `POST /api/store/remove/` with `{device, id}`.
 
 ---
