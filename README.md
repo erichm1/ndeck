@@ -513,19 +513,25 @@ API: `GET /api/store/?device=<id>` (`&refresh=1` asks GitHub again), `POST /api/
 
 ## Monitor (this PC, the deck and your phone)
 
-The **Monitor** tab (System) shows this PC, the deck and your phone, live:
+The **Monitor** tab (System) shows this PC, the deck and your phone, live. Choose **All**, **This PC**, **NDeck** or **Phone** to see one of them:
 
 - **Gauges:** this PC's CPU, memory and disk, the deck's memory in use and your phone's battery, each with its state (Normal, High, Very high…).
 - **Indicators:** this PC's name, uptime, battery and processes; the deck online or not, its WiFi signal, Bluetooth, chip temperature, uptime and firmware; each phone and when it was last heard.
 - **Charts** over 5 min, 30 min or 1 h: CPU and memory, network download and upload, the deck's memory and WiFi signal, the phone's battery. Point at a chart to read the values at that moment, or open **Table** under it.
 - **Show on the deck** opens the deck's Monitor view. A key can open it too: choose **Monitor** as its action.
 
-On the deck the view has four gauges (CPU, RAM, the deck's memory, the phone's battery), the WiFi signal, Bluetooth and network, and a chart of CPU and RAM over the last 3 minutes, refreshed every 3 seconds. Each part is drawn off screen and shown in one go, so the screen doesn't blink. Tap the header to go back.
+On the deck, the buttons under the header choose the source (**PC**, **DECK**, **PHONE**) and the time (**5m**, **30m**, **1h**). Each source has four gauges, a line of details and a chart:
+
+- **PC:** CPU, RAM, disk and battery; its name and network speed; CPU and RAM over time.
+- **DECK:** memory in use, WiFi quality, chip temperature and storage; WiFi dBm, Bluetooth and uptime; memory and WiFi over time.
+- **PHONE:** battery (or charging), download speed, ping and memory; its network and when it was last heard; battery over time.
+
+It refreshes every 3 seconds. Each part is drawn off screen and shown in one go, so the screen doesn't blink. Tap the header to go back.
 
 Where the numbers come from:
 
 - **This PC:** NUI.os reads them every 3 seconds with [psutil](https://pypi.org/project/psutil/).
-- **The deck:** it adds its memory, WiFi signal, uptime, chip temperature and Bluetooth state to the lock check it already makes (firmware 8.7 or newer), so watching it costs no extra request.
+- **The deck:** it adds its memory, WiFi signal, uptime, chip temperature and Bluetooth state to the lock check it already makes (firmware 8.7 or newer), and to each refresh while its Monitor view is open.
 - **A phone:** while NUI.os or the [phone remote](#phone-remote-web-app) is open on it, the browser sends its battery and network every 15 seconds. Safari and Firefox don't share the battery: those phones show the network only.
 
 Nothing is saved: the history is kept in memory for an hour, and starts again when NUI.os restarts.
@@ -998,7 +1004,7 @@ The manager's API lives at `/api/` (Django REST Framework). The Django admin is 
 | `/api/geo/log/` | The Position log: `GET ?days=1\|7\|30`, `DELETE` empties it (admins, on this PC only) |
 | `/api/remote/…` · `/m/` | The phone remote: state, key pictures, press, page, brightness (login) |
 | `/api/remote/monitor/` | `POST {id, name, battery, charging, net, type, downlink, rtt, memory, cores}`: a phone's numbers for the Monitor (login) |
-| `/api/board/monitor/` | The deck's Monitor view: this PC now and its last 3 minutes, and the phone (the deck's API key) |
+| `/api/board/monitor/?w=300\|1800\|3600` | The deck's Monitor view: this PC, the deck and the phone now, and 60 points of each over the window (the deck's API key) |
 | `/api/app/` · `/api/app/login/` · `/api/app/logout/` | The [Android app](#android-app-nuios-remote): sign in for a token (`Authorization: Token …`), check it, end it |
 
 The web panel and its API need a login. From other devices on the network, the endpoints the deck calls (with its

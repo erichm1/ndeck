@@ -1164,8 +1164,14 @@ def monitor_state(request):
 
 @api_view(["GET"])
 def board_monitor(request):
-    """The deck's Monitor view: this PC now and its last 3 minutes, and the phone (deck: X-Api-Key)."""
+    """The deck's Monitor view: this PC now and over ?w=300|1800|3600 seconds, and the phone (deck: X-Api-Key)."""
     from . import monitor
-    if _board_device(request) is None:
+    device = _board_device(request)
+    if device is None:
         return Response({"error": "missing or wrong X-Api-Key"}, status=401)
-    return Response(monitor.board())
+    monitor.note_deck(device.pk, request.GET)            # while the view is open the deck sends its numbers every 3 s
+    try:
+        window = int(request.query_params.get("w", 300))
+    except ValueError:
+        window = 300
+    return Response(monitor.board(window, device.pk))

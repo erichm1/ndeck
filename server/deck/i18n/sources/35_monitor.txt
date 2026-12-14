@@ -50,3 +50,5 @@ not connected || não conectado || no conectado || non connecté || nicht verbun
 Chip || Chip || Chip || Puce || Chip || Chip || チップ || 芯片
 Deck up || Deck ligado || Deck encendido || Deck allumé || Deck läuft || Deck acceso || デッキ稼働 || 设备运行
 Firmware || Firmware || Firmware || Firmware || Firmware || Firmware || ファームウェア || 固件
+This PC || Este PC || Este PC || Ce PC || Dieser PC || Questo PC || このPC || 本机
+Source || Origem || Origen || Source || Quelle || Origine || ソース || 来源

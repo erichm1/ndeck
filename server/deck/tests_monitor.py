@@ -15,6 +15,9 @@ class Base(TestCase):
     def setUp(self):
         monitor.reset()
         self.addCleanup(monitor.reset)
+        p = mock.patch("deck.lock.push")                 # a login pushes the lock to the deck: not here
+        p.start()
+        self.addCleanup(p.stop)
 
 
 class ThisPC(Base):
@@ -89,15 +92,24 @@ class Phones(Base):
 
 
 class DeckView(Base):
-    def test_short_keys_and_a_minute_or_more_of_cpu(self):
+    def test_short_keys_and_60_points_over_the_window(self):
         for i in range(70):
             monitor.sample_pc(100.0 + i * 3)
-        b = monitor.board(now=400.0)
-        self.assertEqual(b["ok"], 1)
+        b = monitor.board(now=310.0)
+        self.assertEqual((b["ok"], b["win"]), (1, 300))
         self.assertEqual(len(b["h"]), 60)
         self.assertEqual(len(b["m"]), 60)
         self.assertTrue(all(isinstance(v, int) for v in b["h"] + b["m"]))
         self.assertEqual(b["p"], -2)                         # no phone
+
+    def test_5_min_30_min_or_1_h_with_gaps_where_nothing_was_sampled(self):
+        rows = [(t, 50.0) for t in range(1000, 1600, 3)]    # 10 minutes of samples, then nothing
+        h = monitor._buckets(rows, 1, 0, 3600)               # an hour from t=0: slices of 60 s
+        self.assertEqual(h[16:28], [50] * 11 + [-1])
+        self.assertEqual(h[0], -1)
+        monitor.sample_pc(5000.0)
+        self.assertEqual(monitor.board(1800, now=5001.0)["win"], 1800)
+        self.assertEqual(monitor.board(999, now=5001.0)["win"], 300)     # anything else: 5 min
 
     def test_the_phone_shown_is_the_last_one_heard(self):
         monitor.note_phone("a", {"battery": 0.2}, now=100.0)
@@ -105,6 +117,25 @@ class DeckView(Base):
         b = monitor.board(now=115.0)
         self.assertEqual((b["p"], b["pc"], b["pm"], b["pa"]), (80, 1, "Tab", 5))
         self.assertEqual(monitor.board(now=110.0 + monitor.PHONE_GONE_S + 1)["p"], -2)
+
+
+class DeckViewSources(Base):
+    def test_the_deck_and_the_phone_series_for_the_deck_s_own_buttons(self):
+        for i in range(20):
+            t = 1000.0 + i * 15
+            monitor.note_deck(7, {"hp": "50000", "hs": "200000", "rs": "-60"}, now=t)
+        monitor.note_phone("a", {"battery": 0.5, "downlink": 2.35, "rtt": 80, "memory": 4, "type": "wifi"}, now=1290.0)
+        monitor.sample_pc(1295.0)
+        b = monitor.board(300, 7, now=1300.0)
+        self.assertEqual(len(b["dh"]), 60)
+        self.assertIn(75, b["dh"])                              # 75 % of the memory in use
+        self.assertIn(80, b["dq"])                              # -60 dBm: 80 % quality
+        self.assertEqual((b["p"], b["pl"], b["pt"], b["pg"], b["pn"]), (50, 24, 80, 4, "wifi"))
+        self.assertIn(50, b["pb"])
+        self.assertEqual(monitor.board(300, 99, now=1300.0)["dh"], [-1] * 60)   # another deck: nothing
+
+    def test_wifi_quality(self):
+        self.assertEqual([monitor.wifi_quality(r) for r in (-30, -50, -75, -100, -110, None)], [100, 100, 50, 0, 0, None])
 
 
 class Api(Base):
@@ -125,9 +156,11 @@ class Api(Base):
 
     def test_the_deck_view_needs_the_api_key(self):
         self.assertEqual(Client(REMOTE_ADDR=PHONE).get("/api/board/monitor/").status_code, 401)
-        r = Client(REMOTE_ADDR=PHONE, HTTP_X_API_KEY=self.dev.api_key).get("/api/board/monitor/")
+        r = Client(REMOTE_ADDR=PHONE, HTTP_X_API_KEY=self.dev.api_key).get("/api/board/monitor/?w=3600")
         self.assertEqual(r.status_code, 200)
-        self.assertIn("c", r.json())
+        self.assertEqual(r.json()["win"], 3600)
+        Client(REMOTE_ADDR=PHONE, HTTP_X_API_KEY=self.dev.api_key).get("/api/board/monitor/?hp=1000&hs=4000&rs=-50")
+        self.assertEqual(monitor.snapshot(300, self.dev.pk)["deck"]["heap"], 75.0)   # the view's own numbers
 
     def test_the_panel_needs_a_login(self):
         self.assertEqual(Client().get("/api/monitor/").status_code, 401)

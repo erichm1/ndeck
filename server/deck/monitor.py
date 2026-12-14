@@ -206,26 +206,66 @@ def snapshot(window_s=300, device_id=None, now=None):
     return {"t": now, "window": window_s, "sample_s": SAMPLE_S, "pc": pc, "deck": d, "phones": ph}
 
 
-def board(now=None):
-    """The deck's Monitor view (GET /api/board/monitor/): short keys, whole numbers, the last 3 minutes."""
+DECK_WINDOWS = (300, 1800, 3600)                # the deck's 5 min, 30 min and 1 h
+DECK_POINTS = 60
+
+
+def _buckets(rows, col, since, window):
+    """DECK_POINTS averages over equal slices of the window (-1: no sample in that slice)."""
+    w = window / DECK_POINTS
+    sums, counts = [0.0] * DECK_POINTS, [0] * DECK_POINTS
+    for r in rows:
+        i = int((r[0] - since) // w)
+        if 0 <= i < DECK_POINTS and r[col] is not None:
+            sums[i] += r[col]
+            counts[i] += 1
+    return [round(s / c) if c else -1 for s, c in zip(sums, counts)]
+
+
+def wifi_quality(rssi):
+    """dBm -> 0..100 % (-100 dBm or less: 0, -50 or more: 100)."""
+    return None if rssi is None else max(0, min(100, 2 * (rssi + 100)))
+
+
+def board(window_s=300, device_id=None, now=None):
+    """The deck's Monitor view (GET /api/board/monitor/?w=300|1800|3600): this PC, the deck and the
+    phone, so the deck switches between them at once. Short keys, whole numbers; each series is
+    DECK_POINTS averages over the window in time order (-1: nothing in that slice).
+      PC     c r d (%), u w (KB/s up, down), b bc (battery, plugged), h m (CPU, RAM series)
+      deck   dh dq (memory in use, WiFi quality series)
+      phone  p (battery, -1 unknown, -2 no phone), pc (charging), pn (network), pa (s since heard),
+             pm (name), pl (downlink Mbps x10), pt (round trip ms), pg (memory GB), pb (battery series)"""
     now = time.time() if now is None else now
+    window_s = window_s if window_s in DECK_WINDOWS else DECK_WINDOWS[0]
     if not _pc:
         sample_pc(now)
+    since = now - window_s
     with _lock:
-        rows = list(_pc)[-60:]
+        rows = [r for r in _pc if r[0] > since]
         info = dict(_pc_info)
-        phone = max(_phones.values(), key=lambda p: p["last"]["t"])["last"] if _phones else None
-    out = {"ok": 1 if rows else 0, "n": info.get("name", "PC")[:14]}
+        deck = _deck.get(device_id)
+        deck_rows = [r for r in deck["series"] if r[0] > since] if deck else []
+        live = [p for p in _phones.values() if now - p["last"]["t"] <= PHONE_GONE_S]
+        phone = max(live, key=lambda p: p["last"]["t"]) if live else None
+        phone_rows = [r for r in phone["series"] if r[0] > since] if phone else []
+        phone = dict(phone["last"]) if phone else None
+    out = {"ok": 1 if rows else 0, "n": info.get("name", "PC")[:14], "win": window_s}
     if rows:
         t, cpu, ram, disk, up, down, bat = rows[-1]
         out.update(c=round(cpu), r=round(ram), d=round(disk) if disk is not None else -1,
                    u=round(up), w=round(down), b=bat if bat is not None else -1,
                    bc=1 if info.get("plugged") else 0,
-                   h=[round(r[1]) for r in rows], m=[round(r[2]) for r in rows])
-    if phone and now - phone["t"] <= PHONE_GONE_S:
+                   h=_buckets(rows, 1, since, window_s), m=_buckets(rows, 2, since, window_s))
+    q = [(r[0], wifi_quality(r[2])) for r in deck_rows]
+    out.update(dh=_buckets(deck_rows, 1, since, window_s), dq=_buckets(q, 1, since, window_s))
+    if phone:
         out.update(p=phone["battery"] if phone["battery"] is not None else -1,
                    pc=1 if phone["charging"] else 0, pn=(phone["type"] or phone["net"] or "")[:8],
-                   pa=round(now - phone["t"]), pm=phone["name"][:14])
+                   pa=round(now - phone["t"]), pm=phone["name"][:14],
+                   pl=round(phone["downlink"] * 10) if phone["downlink"] is not None else -1,
+                   pt=phone["rtt"] if phone["rtt"] is not None else -1,
+                   pg=round(phone["memory"]) if phone["memory"] is not None else -1,
+                   pb=_buckets(phone_rows, 1, since, window_s))
     else:
         out["p"] = -2                                   # no phone reporting
     return out
