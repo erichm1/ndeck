@@ -269,7 +269,7 @@ This is a web app for editing pages and buttons, uploading your own icons, and s
   - Switching to another profile loads its keys and settings and sends them to the deck.
 - The page (Bootstrap 5.3, dark theme) has these tabs:
   - **Profiles** (first): one card per profile. Click a name or description to edit it. **Use this profile** switches to it; you can also duplicate or delete a profile. A new profile can start from the deck's current keys, start empty, or copy another profile.
-  - **Keys:** pages on the left, the deck in the middle, the key editor on the right. Click a key, pick what it does (shortcut, hold, macro, program, media, text, clock screen), then set its look. Drag a key onto another slot to move or swap it. The theme, icons-only switch and brightness are under the deck.
+  - **Keys:** pages on the left, the deck in the middle, the key editor on the right. Click a key, pick what it does (shortcut, hold, macro, program, media, text, clock screen), then set its look. Drag a key anywhere: onto a free slot to move it, onto another key to swap them (a full page too), or onto a page in the list (its first free slot). Rest on a page in the list, or beside the deck on the left or right, and the preview turns to that page while you drag. The theme, icons-only switch and brightness are under the deck.
   - **Macros:** record and play key sequences (see below).
   - **Profiles:** save the whole setup and switch between setups.
   - **Clock screen:** city, delay and stocks.
@@ -913,7 +913,7 @@ The manager's API lives at `/api/` (Django REST Framework). The Django admin is 
 | Endpoint | What |
 | --- | --- |
 | `/api/devices/` | Decks, plus actions such as `sync`, `status`, `press`, `brightness`, `wifi`, `services` and `add-page` |
-| `/api/pages/` · `/api/buttons/` | Pages and keys. `GET /api/pages/<id>/export/` gives a page as JSON |
+| `/api/pages/` · `/api/buttons/` | Pages and keys. `GET /api/pages/<id>/export/` gives a page as JSON; `POST /api/buttons/<id>/move/` `{page, position}` moves a key (swapping with the one there) |
 | `/api/profiles/` · `/api/profiles/<id>/pages/` | Profiles and their pages |
 | `/api/macros/` | Recorded macros |
 | `/api/password/` | `POST {"length": 8..14}`: a [random password](#password-generator) for the page and the deck (this PC, needs `X-NDeck-Panel: 1`) |

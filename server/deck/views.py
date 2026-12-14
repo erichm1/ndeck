@@ -570,6 +570,42 @@ class ButtonViewSet(viewsets.ModelViewSet):
                 opacity = 100
         return HttpResponse(button_preview_png(button, opacity=opacity), content_type="image/png")
 
+    @action(detail=True, methods=["post"])
+    def move(self, request, pk=None):
+        """POST {page, position}: move this key to that slot, on its page or another page of the same deck. A key
+        already there swaps places with it (so a full page works too). Without position: the page's first free
+        slot. Done in one transaction, so two keys never share a slot. Answers {moved, swapped (or null)}."""
+        from django.db import transaction
+        button = self.get_object()
+        target = Page.objects.filter(pk=request.data.get("page", button.page_id), device_id=button.page.device_id).first()
+        if target is None:
+            return Response({"error": "That page is not on this deck"}, status=400)
+        pos = request.data.get("position")
+        with transaction.atomic():
+            taken = set(target.buttons.exclude(pk=button.pk).values_list("position", flat=True))
+            if pos is None:
+                pos = next((i for i in range(12) if i not in taken), None)
+                if pos is None:
+                    return Response({"error": f"{target.name} is full: drop the key on one of its keys to swap them"},
+                                    status=409)
+            try:
+                pos = int(pos)
+            except (TypeError, ValueError):
+                pos = -1
+            if not 0 <= pos <= 11:
+                return Response({"error": "position must be 0..11"}, status=400)
+            other = target.buttons.exclude(pk=button.pk).filter(position=pos).first()
+            home_page, home_pos = button.page_id, button.position
+            if other is not None:                        # out of the way first: (page, position) is unique
+                Button.objects.filter(pk=other.pk).update(position=100)
+            Button.objects.filter(pk=button.pk).update(page=target, position=pos)
+            if other is not None:
+                Button.objects.filter(pk=other.pk).update(page_id=home_page, position=home_pos)
+                other.refresh_from_db()
+            button.refresh_from_db()
+        return Response({"moved": ButtonSerializer(button, context={"request": request}).data,
+                         "swapped": ButtonSerializer(other, context={"request": request}).data if other else None})
+
 
 @api_view(["GET"])
 def meta(request):

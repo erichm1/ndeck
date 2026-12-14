@@ -36,7 +36,6 @@ Off: solid keys. || Выключено: непрозрачные клавиши.
 Shown on the deck || Показано на деке || معروض على الجهاز
 Empty key: click to set it up || Пустая клавиша: нажмите, чтобы настроить || مفتاح فارغ: انقر لإعداده
 Add a page first || Сначала добавьте страницу || أضف صفحة أولًا
-This page is full: there is no free slot to swap through || Эта страница заполнена: нет свободной ячейки для обмена || هذه الصفحة ممتلئة: لا توجد خانة فارغة للتبديل عبرها
 Shows the clock, weather and stocks screen on the deck. Tap the deck to come back. || Показывает на деке экран часов, погоды и акций. Коснитесь деки, чтобы вернуться. || يعرض شاشة الساعة والطقس والأسهم على الجهاز. المس الجهاز للعودة.
 Opens the audio player on the deck: cover, song, artist and album of what plays on the PC (Spotify, Deezer, Apple Music, a browser…), with play / pause, next, previous and volume. Tap "< Deck" to come back. || Открывает на деке аудиоплеер: обложка, песня, исполнитель и альбом того, что играет на ПК (Spotify, Deezer, Apple Music, браузер…), с воспроизведением / паузой, следующей, предыдущей и громкостью. Коснитесь «< Deck», чтобы вернуться. || يفتح مشغّل الصوت على الجهاز: الغلاف والأغنية والفنان والألبوم لما يُشغَّل على الكمبيوتر (Spotify أو Deezer أو Apple Music أو متصفح…)، مع التشغيل / الإيقاف المؤقت والتالي والسابق والصوت. المس "< Deck" للعودة.
 Opens the Claude Code view on the deck: tokens today, this week and this month with the change, gauges counting down to the 5-hour, daily and weekly resets, your plan and the model in use. Tap "< NDeck" to come back. || Открывает на деке экран Claude Code: токены за сегодня, эту неделю и этот месяц с изменением, шкалы с отсчётом до 5-часового, дневного и недельного сброса, ваш тариф и используемая модель. Коснитесь «< NDeck», чтобы вернуться. || يفتح عرض Claude Code على الجهاز: الرموز اليوم وهذا الأسبوع وهذا الشهر مع التغيّر، ومؤشرات تعدّ تنازليًا حتى إعادة الضبط كل 5 ساعات ويوميًا وأسبوعيًا، وخطتك والنموذج المستخدم. المس "< NDeck" للعودة.
@@ -62,3 +61,6 @@ Synced {1} pages, {2} icons (icons unchanged) || Синхронизирован�
 Profile {1} || Профиль {1} || الملف الشخصي {1}
 The profile you are editing || Профиль, который вы редактируете || الملف الشخصي الذي تعدّله
 Firmware on the deck - click for the version tracker || Прошивка на деке — нажмите для трекера версий || البرنامج الثابت على الجهاز - انقر لمتتبّع الإصدارات
+{1} is full: drop the key on one of its keys to swap them || {1} заполнена: отпустите клавишу на одной из её клавиш, чтобы поменять их местами || الصفحة {1} ممتلئة: أفلت المفتاح فوق أحد مفاتيحها لتبديلهما
+Moved {1} to {2} || {1} перемещена на {2} || نُقل {1} إلى {2}
+That page is not on this deck || Этой страницы нет на этой деке || هذه الصفحة ليست على هذا الجهاز

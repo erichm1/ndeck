@@ -147,6 +147,27 @@
   .key img { width: 100%; height: 100%; object-fit: contain; display: block; pointer-events: none; }
   .key.selected { box-shadow: 0 0 0 2px var(--acc), 0 0 18px var(--acc-glow); }
   .key.drop { box-shadow: 0 0 0 2px #ffb224; }
+  /* moving keys (keyDrag): the key follows the pointer, the one under it slides to where it came from */
+  .key.filled { touch-action: none; }
+  .key img { transition: transform .18s ease, opacity .18s; }
+  .key.lifted img { opacity: .18; }
+  .key.lifted { box-shadow: inset 0 0 0 1px #3a3a40; }
+  .key-ghost { position: fixed; z-index: 2000; pointer-events: none; border-radius: 10px; transform: translate(-50%, -50%) scale(1.08);
+               box-shadow: 0 14px 34px rgba(0,0,0,.6), 0 0 0 2px var(--acc); transition: transform .12s; }
+  .key-ghost img { width: 100%; height: 100%; object-fit: contain; display: block; border-radius: 10px; }
+  .key-ghost.off { transform: translate(-50%, -50%) scale(.6); opacity: .7; }
+  /* the page-turn zones: on the deck's frame and the space beside it, never over a key (.deck is their box) */
+  .screen-flip { position: absolute; top: 10px; bottom: 10px; left: -58px; width: 70px; z-index: 5; display: none; align-items: center;
+                 justify-content: center; border-radius: 14px; color: #bbb; font-size: 26px; border: 1px dashed #3a3a40;
+                 background: rgba(255,255,255,.03); transition: color .15s, border-color .15s, background .15s; }
+  .screen-flip.r { left: auto; right: -58px; }
+  .screen-flip.hot { border-color: var(--acc); background: rgba(57,255,20,.08); }
+  .screen.dragging ~ .screen-flip { display: flex; }
+  .screen-flip.hot { color: var(--acc); }
+  .screen-flip.none { opacity: .25; }
+  #pageList.dragging .page-item { transition: background .15s, box-shadow .15s; }
+  #pageList .page-item.drop { box-shadow: inset 3px 0 0 var(--acc); background: rgba(57,255,20,.08); }
+  body.key-dragging, body.key-dragging * { cursor: grabbing !important; user-select: none; }
   .key .knum { position: absolute; top: 2px; left: 5px; font-size: 9px; color: #666; }
   .key.filled .knum { display: none; }
   /* E-ink theme: black on white, like a paper screen */
@@ -1252,8 +1273,10 @@
               <svg class="screen-bar" id="scrBar" viewBox="0 0 320 28" aria-hidden="true"></svg>
               <div class="grid" id="grid"></div>
             </div>
+            <div class="screen-flip l" data-flip="-1" title="Previous page"><i class="bi bi-chevron-left"></i></div>
+            <div class="screen-flip r" data-flip="1" title="Next page"><i class="bi bi-chevron-right"></i></div>
           </div>
-          <div class="text-center muted mt-3"><i class="bi bi-hand-index me-1"></i>Click a key to set it up · drag a key onto another slot to move or swap it</div>
+          <div class="text-center muted mt-3"><i class="bi bi-hand-index me-1"></i>Click a key to set it up · drag it anywhere: another slot, a page in the list or the deck's edge</div>
         </div>
         <div class="panel-b border-top">
           <div class="row g-3 align-items-end">
@@ -3044,32 +3067,175 @@ const btnAt = pos => page && page.buttons.find(b => b.position === pos);
 function renderGrid() {
   $('#grid').innerHTML = Array.from({length:12}, (_, i) => {
     const b = btnAt(i);
-    return `<div class="key ${b ? 'filled' : ''} ${selPos === i ? 'selected' : ''}" data-pos="${i}" ${b ? 'draggable="true"' : ''}
+    return `<div class="key ${b ? 'filled' : ''} ${selPos === i ? 'selected' : ''}" data-pos="${i}"
       title="${b ? esc(b.label) + ' - ' + esc((ACTION_UI[b.action] || [, b.action])[1]) : 'Empty key: click to set it up'}"><span class="knum">${i + 1}</span>` +
       (b ? `<img src="${b.preview_url}?t=${imgStamp}${keyOpPreview ? '&opacity=' + keyOpPreview : ''}" alt="${esc(b.label)}">` : '<i class="bi bi-plus-lg"></i>') + '</div>';
   }).join('');
   $$('#grid .key').forEach(k => {
-    k.onclick = () => { if (!page) { toast('Add a page first', true); return; } selPos = +k.dataset.pos; renderGrid(); showEditor(); };
-    k.ondragstart = e => e.dataTransfer.setData('text/plain', k.dataset.pos);
-    k.ondragover = e => { e.preventDefault(); k.classList.add('drop'); };
-    k.ondragleave = () => k.classList.remove('drop');
-    k.ondrop = e => { e.preventDefault(); k.classList.remove('drop'); moveKey(+e.dataTransfer.getData('text/plain'), +k.dataset.pos); };
+    k.onclick = () => {
+      if (keyDrag.justMoved) return;                // the click that ends a drag
+      if (!page) { toast('Add a page first', true); return; } selPos = +k.dataset.pos; renderGrid(); showEditor(); };
+    k.ondragstart = e => e.preventDefault();       // moved with pointer events (keyDrag), not the browser's drag
+    if (btnAt(+k.dataset.pos)) k.onpointerdown = e => keyDragDown(e, k);
   });
+  if (keyDrag.on) keyDragLift();
 }
-async function moveKey(from, to) {
-  const a = btnAt(from), b = btnAt(to);
-  if (!a || from === to) return;
-  const setPos = (btn, pos) => api(`/api/buttons/${btn.id}/`, {method:'PATCH', json:{position: pos}});
+
+// ---- moving keys: drag one anywhere. Onto a key: they swap (a full page too). Onto a free slot: it moves
+// there. Hover a page in the list, or the deck's left / right edge, and the preview turns to that page;
+// drop on a page in the list: its first free slot. One request (POST /api/buttons/<id>/move/), drawn at once.
+const keyDrag = {on: false, justMoved: false};
+function keyDragDown(e, k) {
+  if (e.button !== 0 || !page) return;
+  if (k.hasPointerCapture && k.hasPointerCapture(e.pointerId)) k.releasePointerCapture(e.pointerId);   // touch holds it
+  const b = btnAt(+k.dataset.pos);
+  Object.assign(keyDrag, {down: {x: e.clientX, y: e.clientY}, btn: b, from: page, pointer: e.pointerId, on: false});
+  document.addEventListener('pointermove', keyDragMove);
+  document.addEventListener('pointerup', keyDragUp);
+  document.addEventListener('pointercancel', keyDragCancel);
+}
+function keyDragStart(e) {
+  keyDrag.on = true;
+  const g = document.createElement('div'), src = $(`#grid .key[data-pos="${keyDrag.btn.position}"]`);
+  const r = src.getBoundingClientRect();
+  g.className = 'key-ghost';
+  g.style.width = r.width + 'px'; g.style.height = r.height + 'px';
+  g.innerHTML = `<img src="${keyDrag.btn.preview_url}?t=${imgStamp}" alt="">`;
+  document.body.appendChild(g);
+  keyDrag.ghost = g;
+  document.body.classList.add('key-dragging');
+  $('#screen').classList.add('dragging');
+  $('#pageList').classList.add('dragging');
+  renderFlipZones();
+  keyDragLift();
+}
+function keyDragLift() {                             // the source key, dimmed while it is carried
+  $$('#grid .key').forEach(k => k.classList.toggle('lifted', page === keyDrag.from && +k.dataset.pos === keyDrag.btn.position));
+}
+function renderFlipZones() {
+  const i = pages.indexOf(page);
+  $('.deck .screen-flip.l').classList.toggle('none', i <= 0);
+  $('.deck .screen-flip.r').classList.toggle('none', i >= pages.length - 1);
+}
+function keyDragTarget(x, y) {
+  const el = document.elementFromPoint(x, y);
+  const flip = el && el.closest('.screen-flip'), key = el && el.closest('#grid .key'), pg = el && el.closest('#pageList .page-item');
+  if (flip) return {flip: +flip.dataset.flip, el: flip};
+  if (key) return {pos: +key.dataset.pos, el: key};
+  if (pg) return {page: pages.find(p => p.id == pg.dataset.id), el: pg};
+  return null;
+}
+function keyDragShow(t) {                            // what a drop here would do, drawn before it is done
+  $$('#grid .key.drop, #pageList .page-item.drop, .screen-flip.hot').forEach(x => x.classList.remove('drop', 'hot'));
+  $$('#grid .key img').forEach(img => img.style.transform = '');
+  keyDrag.ghost.classList.toggle('off', !t);
+  if (!t) return;
+  if (t.flip) { t.el.classList.add('hot'); return; }
+  if (t.page) { if (t.page !== keyDrag.from) t.el.classList.add('drop'); return; }   // its first free slot
+  const sameSlot = page === keyDrag.from && t.pos === keyDrag.btn.position;
+  if (sameSlot) return;
+  t.el.classList.add('drop');
+  const other = btnAt(t.pos), home = page === keyDrag.from && $(`#grid .key[data-pos="${keyDrag.btn.position}"]`);
+  if (other && home) {                               // the key under it slides to where the carried one was
+    const a = t.el.getBoundingClientRect(), h = home.getBoundingClientRect();
+    t.el.querySelector('img').style.transform = `translate(${h.left - a.left}px, ${h.top - a.top}px) scale(.92)`;
+  } else if (other) t.el.querySelector('img').style.transform = 'scale(.82)';   // it goes to the other page
+}
+function keyDragHover(t) {                           // resting on a page (list or edge) turns the preview to it
+  const key = t && (t.flip ? 'f' + t.flip : t.page ? 'p' + t.page.id : '');
+  if (key === keyDrag.hoverKey) return;
+  keyDrag.hoverKey = key;
+  clearInterval(keyDrag.hoverTimer);
+  if (!key) return;
+  const go = () => {
+    const next = t.flip ? pages[pages.indexOf(page) + t.flip] : t.page;
+    if (!next || next === page) return;
+    page = next; selPos = null;
+    renderPages(); renderGrid(); renderFlipZones();
+    $('#pageList').classList.add('dragging');
+  };
+  keyDrag.hoverTimer = setInterval(go, t.flip ? 650 : 450);
+}
+function keyDragMove(e) {
+  if (e.pointerId !== keyDrag.pointer) return;
+  if (!keyDrag.on) {
+    if (Math.hypot(e.clientX - keyDrag.down.x, e.clientY - keyDrag.down.y) < 6) return;
+    keyDragStart(e);
+  }
+  e.preventDefault();
+  keyDrag.ghost.style.left = e.clientX + 'px'; keyDrag.ghost.style.top = e.clientY + 'px';
+  const t = keyDragTarget(e.clientX, e.clientY);
+  keyDragShow(t); keyDragHover(t);
+}
+function keyDragEnd() {
+  document.removeEventListener('pointermove', keyDragMove);
+  document.removeEventListener('pointerup', keyDragUp);
+  document.removeEventListener('pointercancel', keyDragCancel);
+  clearInterval(keyDrag.hoverTimer);
+  keyDrag.hoverKey = null;
+  document.body.classList.remove('key-dragging');
+  $('#screen').classList.remove('dragging');
+  $('#pageList').classList.remove('dragging');
+  $$('#grid .key.drop, #grid .key.lifted, #pageList .page-item.drop, .screen-flip.hot').forEach(x => x.classList.remove('drop', 'lifted', 'hot'));
+  $$('#grid .key img').forEach(img => img.style.transform = '');
+  const was = keyDrag.on;
+  keyDrag.on = false;
+  if (was) { keyDrag.justMoved = true; setTimeout(() => keyDrag.justMoved = false, 0); }
+  return was;
+}
+function keyDragCancel() {
+  const g = keyDrag.ghost;
+  if (keyDragEnd() && g) g.remove();
+  if (keyDrag.from && page !== keyDrag.from) { page = keyDrag.from; renderPages(); renderGrid(); }
+}
+async function keyDragUp(e) {
+  if (e.pointerId !== keyDrag.pointer) return;
+  const t = keyDrag.on ? keyDragTarget(e.clientX, e.clientY) : null, g = keyDrag.ghost;
+  if (!keyDragEnd()) return;                         // a plain click: onclick opens the key
+  const b = keyDrag.btn, from = keyDrag.from;
+  let to = null, pos = null;
+  if (t && t.pos !== undefined) { to = page; pos = t.pos; }
+  else if (t && t.page && t.page !== from) to = t.page;
+  if (!to || (to === from && pos === b.position)) {  // nowhere: it flies back
+    if (page !== from) { page = from; renderPages(); renderGrid(); }
+    keyFly(g, $(`#grid .key[data-pos="${b.position}"]`));
+    return;
+  }
+  await moveKey(b, to, pos, g);
+}
+function keyFly(ghost, target) {                     // the carried key settles into its slot
+  if (!ghost) return;
+  if (!target) { ghost.remove(); return; }
+  const r = target.getBoundingClientRect();
+  ghost.style.transition = 'left .18s ease, top .18s ease, transform .18s ease, opacity .18s';
+  ghost.classList.remove('off');
+  ghost.style.left = r.left + r.width / 2 + 'px'; ghost.style.top = r.top + r.height / 2 + 'px';
+  ghost.style.transform = 'translate(-50%, -50%) scale(1)';
+  setTimeout(() => ghost.remove(), 190);
+}
+async function moveKey(b, to, pos, ghost) {
+  const from = pages.find(p => p.buttons.includes(b)), home = b.position;
+  const place = (btn, pg, at) => {                   // the local copy, so it is drawn before the answer
+    pages.forEach(p => p.buttons = p.buttons.filter(x => x !== btn));
+    btn.page = pg.id; btn.position = at; pg.buttons.push(btn);
+    pg.buttons.sort((x, y) => x.position - y.position);
+  };
+  if (pos === null) {
+    pos = [...Array(12).keys()].find(i => !to.buttons.some(x => x.position === i));
+    if (pos === undefined) { if (ghost) ghost.remove(); toast(`${to.name} is full: drop the key on one of its keys to swap them`, true); return; }
+  }
+  const other = to.buttons.find(x => x.position === pos && x !== b);
+  place(b, to, pos);
+  if (other) place(other, from, home);
+  const shown = page === to;
+  if (shown) selPos = pos;
+  renderPages(); renderGrid(); if (shown) showEditor();
+  keyFly(ghost, shown ? $(`#grid .key[data-pos="${pos}"]`) : $(`#pageList .page-item[data-id="${to.id}"]`));
+  if (!shown) toast(`Moved ${b.label || 'the key'} to ${to.name}`);
   try {
-    if (!b) await setPos(a, to);
-    else {                                         // swap through a free slot (positions are unique)
-      const free = [...Array(12).keys()].find(i => !btnAt(i));
-      if (free === undefined) { toast('This page is full: there is no free slot to swap through', true); return; }
-      await setPos(a, free); await setPos(b, from); await setPos(a, to);
-    }
-    selPos = to; markDirty();
-  } catch (e) { toast(e.message, true); }
-  await loadPages(page.id); showEditor();
+    await api(`/api/buttons/${b.id}/move/`, {method: 'POST', json: {page: to.id, position: pos}});
+    markDirty();
+  } catch (e) { toast(e.message, true); await loadPages(page.id); showEditor(); }
 }
 
 // ---------- key editor ----------
@@ -5358,7 +5524,7 @@ const HELP = [
     <ol><li><b>What it does:</b> a keyboard shortcut (for example <kbd>Ctrl</kbd>+<kbd>C</kbd>), a hold key (stays down while you touch it), a macro, a program, a media key, typed text, the clock screen or the audio player.</li>
     <li><b>How it looks:</b> label, small text, colour, and a Material icon or your own picture.</li>
     <li><b>Save</b>, then <b>Sync to deck</b>.</li></ol>
-    ${tip('Drag a key onto another slot to move it, or onto another key to swap them.')}`},
+    ${tip('Drag a key anywhere: onto a free slot to move it, onto another key to swap them (a full page too), or onto a page in the list. Rest on a page, or on the deck\'s left or right edge, to open it while you drag.')}`},
   {id:'games', icon:'bi-controller', title:'Game pages & copy / paste', sum:'Tibia, LoL, Dota 2, CS2, Valorant… ready to use.', tour:'games', body: `
     <p class="lead">The <b>+</b> next to <i>Pages</i> adds a page from a game template, from another profile, from a page you copied, or a blank one.</p>
     ${fig('addpage', 'Add a page: game templates with each game’s default keys.')}
@@ -5601,7 +5767,7 @@ const TOUR = [
   {t:['all','start'], tab:'#tabProfiles', sel:'#profSteps', title:'Three steps', text:'1. choose a profile, 2. set up its keys and screens, 3. Sync to deck. The steps light up as you go.'},
   {t:['all','keys','games'], tab:'#tabKeys', sel:'#pagesPanel', title:'Pages', text:'Up to 10 pages of 12 keys. Copy a page here and paste it into another profile.'},
   {t:['all','games'], tab:'#tabKeys', sel:'#btnPageAdd', title:'Add a page', text:'Start from a game template (Tibia, LoL, Dota 2, CS2, Valorant…), from another profile, from a page you copied, or blank.'},
-  {t:['all','keys','themes'], tab:'#tabKeys', sel:'#deckPanel', title:'Your deck, live', text:'Click a key to edit it, or drag it onto another slot. Under the deck: theme (including E-ink), icons only and brightness.'},
+  {t:['all','keys','themes'], tab:'#tabKeys', sel:'#deckPanel', title:'Your deck, live', text:'Click a key to edit it, or drag it anywhere, even to another page. Under the deck: theme (including E-ink), icons only and brightness.'},
   {t:['themes'], tab:'#tabKeys', sel:'#themeGroup', title:'Button themes', text:'Classic, Neon, Glossy, Light and E-ink (black and white, like paper). The preview shows exactly what the deck draws.'},
   {t:['all','keys'], tab:'#tabKeys', sel:'#keyEditorPanel', title:'Key editor', text:'Choose what the key does (shortcut, hold, macro, program, media, text, clock, player), then its label, colour and icon.'},
   {t:['all','start','keys'], sel:'#btnSync', title:'Sync to deck', text:'Sends everything to the deck over WiFi. An orange dot means there are changes the deck doesn’t have yet.'},
