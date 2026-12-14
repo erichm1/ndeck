@@ -202,6 +202,11 @@ class DeviceViewSet(viewsets.ModelViewSet):
         page = Page.from_layout(device, data, name=name)
         return Response(PageSerializer(Page.objects.prefetch_related("buttons").get(pk=page.pk)).data, status=201)
 
+    @action(detail=True, methods=["post"], url_path="show-monitor")
+    def show_monitor(self, request, pk=None):
+        """Open the Monitor view on the deck now."""
+        return _board_call(BoardClient(self.get_object()).show_monitor, request=request, action="monitor")
+
     @action(detail=True, methods=["post"], url_path="show-claude")
     def show_claude(self, request, pk=None):
         """Open the Claude Code usage view on the deck now."""
@@ -895,6 +900,8 @@ def board_lock(request):
     lock.note_deck_seen(device)
     from .board import note_deck_ip
     note_deck_ip(device.host, request.META.get("REMOTE_ADDR", ""))   # its address, if 'ndeck.local' can't be found
+    from . import monitor
+    monitor.note_deck(device.pk, request.GET)            # its memory, WiFi and temperature, for the Monitor
     if request.GET.get("fw"):                  # the deck's firmware: update it when this project has a newer one
         from . import firmware
         firmware.maybe_auto_update(device, request.GET["fw"], request.GET.get("ota") == "1")
@@ -1139,3 +1146,26 @@ def store_remove(request):
     except store.StoreError as e:
         return Response({"error": str(e)}, status=400)
     return Response({"removed": n})
+
+
+# ---------------- Monitor (deck/monitor.py) ----------------
+@api_view(["GET"])
+def monitor_state(request):
+    """GET ?device=<id>&window=<seconds> - this PC, the deck and the phones: now and over the window."""
+    from . import monitor
+    try:
+        window = int(request.query_params.get("window", 300))
+    except ValueError:
+        window = 300
+    window = min(max(window, 60), 3600)
+    device = Device.objects.filter(pk=request.query_params.get("device")).first()
+    return Response(monitor.snapshot(window, device.pk if device else None))
+
+
+@api_view(["GET"])
+def board_monitor(request):
+    """The deck's Monitor view: this PC now and its last 3 minutes, and the phone (deck: X-Api-Key)."""
+    from . import monitor
+    if _board_device(request) is None:
+        return Response({"error": "missing or wrong X-Api-Key"}, status=401)
+    return Response(monitor.board())

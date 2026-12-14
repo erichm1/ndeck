@@ -18,6 +18,7 @@
 <link rel="stylesheet" href="/static/deck/security.css">
 <link rel="stylesheet" href="/static/deck/i18n.css">
 <script src="/static/deck/i18n.js?v={{ asset_v }}"></script>
+{% if not on_pc %}<script src="/static/deck/phone_report.js?v={{ asset_v }}" defer></script>{% endif %}
 <style>
   :root, [data-bs-theme=dark] {
     --acc: #44d62c; --acc-dim: rgba(68,214,44,.15); --acc-glow: rgba(68,214,44,.45);
@@ -114,6 +115,7 @@
   .modnav [data-bs-target="#tabWallpapers"] { --c: #a78bfa; }
   .modnav [data-bs-target="#tabDevice"] { --c: #94a3b8; }
   .modnav [data-bs-target="#tabLogs"] { --c: #2dd4bf; }
+  .modnav [data-bs-target="#tabMonitor"] { --c: #818cf8; }
   .modnav [data-bs-target="#tabStore"] { --c: #fbbf24; }
   .modnav [data-bs-target="#tabPrompts"] { --c: #c084fc; }
   .modnav [data-bs-target="#tabMarkets"] { --c: #22d3ee; }
@@ -312,6 +314,27 @@
   .cl-model .track { height: 8px; border-radius: 4px; background: var(--bg3); overflow: hidden; }
   .cl-model .fill { height: 100%; border-radius: 4px; }
   @media (max-width: 767px) { .cl-tiles, .cl-gauges { grid-template-columns: 1fr; } }
+  /* Monitor (static/deck/monitor.js) */
+  .mn-ico { color: #818cf8; }
+  .mn-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .mn-chip { display: inline-flex; align-items: center; gap: 7px; background: var(--bg1); border: 1px solid var(--line); border-radius: 999px;
+             padding: 5px 12px 5px 10px; font-size: 13px; }
+  .mn-chip .mn-ci { color: #818cf8; } .mn-chip .mn-k { color: #9a9aa3; } .mn-chip b { font-weight: 600; color: #e6e6ea; }
+  .mn-st { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 600; color: #e6e6ea; }
+  .mn-st i { color: var(--s); }
+  .mn-gauges { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
+  .mn-gauge { background: var(--bg2); border: 1px solid var(--line); border-radius: 14px; padding: 12px 10px; text-align: center;
+              display: flex; flex-direction: column; align-items: center; gap: 4px; }
+  .mn-gauge svg { width: 150px; height: 116px; display: block; }
+  .mn-gauge .lbl { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: #c9c9d0; font-weight: 700; }
+  .mn-sub { min-height: 1.5em; }
+  .mn-leg { margin-left: auto; display: flex; gap: 14px; text-transform: none; letter-spacing: 0; font-weight: 400; font-size: 12px; color: #c9c9d0; }
+  .mn-leg i, .mn-sw { display: inline-block; width: 12px; height: 3px; border-radius: 2px; vertical-align: middle; margin-right: 6px; }
+  .mn-chart { position: relative; min-height: 190px; touch-action: pan-y; }
+  .mn-chart svg { display: block; }
+  .mn-empty { height: 190px; display: flex; align-items: center; justify-content: center; text-align: center; color: #8a8a93; padding: 0 24px; }
+  .mn-tbl summary { color: #8a8a93; font-size: 12px; cursor: pointer; margin-top: 6px; }
+  .mn-table { font-size: 12px; --bs-table-bg: transparent; }
 
   .theme-opt { width: 100%; padding-left: 4px; padding-right: 4px; font-size: 12.5px; white-space: nowrap; }
   .swatch { display: inline-block; width: 14px; height: 14px; border-radius: 4px; vertical-align: -2px; margin-right: 6px; }
@@ -1304,6 +1327,7 @@
       <li class="nav-group" role="presentation" aria-hidden="true">System</li>
       <li class="nav-item" role="presentation"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabDevice" type="button" role="tab" title="Device  (Alt+8)" aria-keyshortcuts="Alt+8"><i class="bi bi-cpu"></i><span class="lbl">Device</span></button></li>
       <li class="nav-item" role="presentation"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabLogs" type="button" role="tab" title="Logs  (Alt+9)" aria-keyshortcuts="Alt+9"><i class="bi bi-journal-text"></i><span class="lbl">Logs</span></button></li>
+      <li class="nav-item" role="presentation"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabMonitor" type="button" role="tab" title="Monitor: this PC, the deck and your phone, live"><i class="bi bi-speedometer2"></i><span class="lbl">Monitor</span></button></li>
       <li class="nav-group" role="presentation" aria-hidden="true">Tools</li>
       <li class="nav-item" role="presentation"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabStore" type="button" role="tab" title="Store: add-ons for your deck, ready-made pages of keys and macros"><i class="bi bi-bag-heart"></i><span class="lbl">Store</span></button></li>
       {% if user.is_staff and on_pc %}<li class="nav-item" role="presentation"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabPrompts" type="button" role="tab" title="Prompts: a small AI on this PC answers what you type or say on the deck (admins)"><i class="bi bi-chat-square-text"></i><span class="lbl">Prompts</span></button></li>{% endif %}
@@ -2086,6 +2110,9 @@
     </div>
   </div>
 </div>
+
+<!-- ================= MONITOR (static/deck/monitor.js) ================= -->
+<div class="tab-pane fade" id="tabMonitor"></div>
 
 <!-- ================= SYNC LOGS ================= -->
 <div class="tab-pane fade" id="tabLogs">
@@ -3368,6 +3395,7 @@ const ACTION_UI = {
   claude: ['bi-asterisk', 'Claude Code', 'Usage view on the deck'],
   markets: ['bi-graph-up-arrow', 'Markets', 'Stock chart on the deck'],
   prompt: ['bi-chat-square-text', 'Prompt', 'Ask the AI on this PC'],
+  monitor: ['bi-speedometer2', 'Monitor', 'PC, deck and phone, live'],
   pc:    ['bi-usb-symbol', 'PC companion', 'USB serial script only'],
   none:  ['bi-slash-circle', 'Label only', 'Does nothing'],
 };
@@ -3377,6 +3405,7 @@ const ACTION_INFO = {
   claude: 'Opens the Claude Code view on the deck: tokens today, this week and this month with the change, gauges counting down to the 5-hour, daily and weekly resets, your plan and the model in use. Tap "< NDeck" to come back.',
   markets: 'Opens the Markets view on the deck: one of the three stocks of the clock screen as live candles, with the M1 to MN ranges. In Trade mode it also shows your position with Buy and Sell; in Watch mode only the chart. Tap "<" to come back. Only an admin can trade.',
   prompt: 'Opens a keyboard on the deck to write a prompt for the small AI model on this PC (Ollama). The mic key listens on the PC microphone; SEND asks, and the answer appears on the deck, with a key to read it aloud on the PC or on a speaker wired to the deck. Every prompt also shows in the Prompts tab. Tap "<" to come back.',
+  monitor: 'Opens the resource monitor on the deck: gauges for the CPU and memory of this PC, the free memory of the deck and the battery of your phone, the WiFi signal, and a chart of the last minutes. Tap "<" to come back.',
   pc: 'Only reports the press over USB serial (for the optional PC companion script).',
   none: 'Just a label: nothing happens when it is touched.',
 };
@@ -3404,6 +3433,7 @@ function setAction(a) {
   if (a === 'claude' && !f.label.value) { f.label.value = 'Claude'; if (!f.icon_name.value) f.icon_name.value = 'auto_awesome'; }
   if (a === 'markets' && !f.label.value) { f.label.value = 'Markets'; if (!f.icon_name.value) f.icon_name.value = 'show_chart'; }
   if (a === 'prompt' && !f.label.value) { f.label.value = 'Prompt'; if (!f.icon_name.value) f.icon_name.value = 'smart_toy'; }
+  if (a === 'monitor' && !f.label.value) { f.label.value = 'Monitor'; if (!f.icon_name.value) f.icon_name.value = 'monitor_heart'; }
   iconSuggestSoon();
 }
 function currentButton() { return btnAt(selPos); }
@@ -5440,6 +5470,17 @@ async function loadGeo(read) {
   } catch (e) { $('#geoNow').textContent = e.message; }
 }
 $('#geoRead').onclick = () => loadGeo(true);
+// ---------- Monitor (static/deck/monitor.js): this PC, the deck and the phones, live ----------
+let monitorView = null;
+function monitorTick() {
+  const on = $('#tabMonitor').classList.contains('active') && !document.hidden;
+  if (on && !window.Monitor) { const s = document.createElement('script'); s.src = '/static/deck/monitor.js?v=' + ASSET_V; s.onload = monitorTick; document.head.appendChild(s); return; }
+  if (!window.Monitor) return;
+  if (!monitorView) monitorView = window.Monitor.mount($('#tabMonitor'), {api, esc, toast, locale: uiLocale, timeOpts: uiTimeOpts, device: () => device});
+  on ? monitorView.show() : monitorView.hide();
+}
+document.addEventListener('shown.bs.tab', monitorTick);
+document.addEventListener('visibilitychange', monitorTick);
 // ---------- Prompts (static/deck/prompts.js): the local model answers prompts from the deck or here ----------
 let prompts = null;
 function openPrompts() {
@@ -5972,6 +6013,7 @@ const TOUR = [
   {t:['all','clock'], tab:'#tabClock', sel:'[data-bs-target="#tabClock"]', title:'Clock screen', text:'Clock, weather and stocks, shown when the deck is idle.'},
   {t:['all','claude'], tab:'#tabClaude', sel:'[data-bs-target="#tabClaude"]', title:'Claude', text:'Claude Code usage on this PC: today, this week and this month, gauges to the next resets, your plan and model. Show it on the deck from here.'},
   {t:['all','device'], tab:'#tabDevice', sel:'#statusBody', title:'Device status', text:'Live CPU, memory, storage, WiFi and Bluetooth of the deck. Further down, What the deck runs lists every service and what WiFi and Bluetooth are used for.'},
+  {t:['all','monitor'], tab:'#tabMonitor', sel:'[data-bs-target="#tabMonitor"]', title:'Monitor', text:'This PC, the deck and your phone, live: gauges for now, the WiFi and the battery, and charts of the last minutes. Show it on the deck from here.'},
   {t:['all','store'], tab:'#tabStore', sel:'[data-bs-target="#tabStore"]', title:'Store', text:'Add-ons for your deck: ready-made pages of keys and macros for your apps, from the NDeck project. Install one with a click, then Sync to deck.'},
   {t:['all','logs'], tab:'#tabLogs', sel:'[data-bs-target="#tabLogs"]', title:'Logs', text:'Every call to the deck (syncs, key presses, pages, brightness) with the app that made it: web panel or phone. Search it with field:value, like client:phone.'},
   {t:['markets'], tab:'#tabMarkets', sel:'#tradeGate', title:'Markets', text:'Charts, live prices, signals and a trading simulator with paper money. Trading opens with a code from your deck and locks again after a while without use.'},
@@ -6067,7 +6109,7 @@ addEventListener('resize', () => { if (tour) tourGo(tour.i); });
   await loadDevices();
   await refreshProfiles();
   renderMacroList(); openMacro(null);
-  const tab = {'#keys':'#tabKeys', '#claude':'#tabClaude', '#wallpapers':'#tabWallpapers', '#macros':'#tabMacros', '#music':'#tabMusic', '#profiles':'#tabProfiles', '#clock':'#tabClock', '#device':'#tabDevice', '#logs':'#tabLogs', '#store':'#tabStore', '#markets':'#tabMarkets'}[location.hash.split('?')[0]];
+  const tab = {'#keys':'#tabKeys', '#claude':'#tabClaude', '#wallpapers':'#tabWallpapers', '#macros':'#tabMacros', '#music':'#tabMusic', '#profiles':'#tabProfiles', '#clock':'#tabClock', '#device':'#tabDevice', '#logs':'#tabLogs', '#monitor':'#tabMonitor', '#store':'#tabStore', '#markets':'#tabMarkets'}[location.hash.split('?')[0]];
   if (!hasProfile()) showTab('#tabProfiles');        // 1. choose a profile, 2. keys and settings
   else if (tab && document.querySelector(`[data-bs-target="${tab}"]`)) showTab(tab);   // Markets: admins only
   else if (window.ndeckProfile && ndeckProfile.start_tab && ndeckProfile.start_tab !== 'keys')

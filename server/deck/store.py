@@ -30,7 +30,8 @@ CATEGORIES = ["meetings", "chat", "browser", "creative", "office", "writing", "c
               "media", "system"]
 OS_VALUES = ["", "windows", "linux", "mac"]
 # every action but "app" (opens programs, files and websites on the PC) and "pc" (serial companion)
-ACTIONS = ["keys", "hold", "media", "text", "macro", "sleep", "player", "claude", "markets", "prompt", "none"]
+ACTIONS = ["keys", "hold", "media", "text", "macro", "sleep", "player", "claude", "markets", "prompt", "monitor",
+           "none"]
 ADDON_FIELDS = {"id", "name", "version", "author", "category", "icon", "color", "os", "description",
                 "pages", "macros"}
 BUTTON_FIELDS = {"position", "label", "sublabel", "hide_label", "color", "icon_name", "action", "ctrl",

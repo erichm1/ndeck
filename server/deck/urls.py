@@ -29,6 +29,7 @@ urlpatterns = [
     path("api/remote/press/", remote.press),
     path("api/remote/page/", remote.page),
     path("api/remote/brightness/", remote.brightness),
+    path("api/remote/monitor/", remote.monitor),
     path("api/app/", app_tokens.me),                       # the Android remote app (android-remote/)
     path("api/app/login/", app_tokens.login),
     path("api/app/logout/", app_tokens.logout),
@@ -127,6 +128,7 @@ urlpatterns = [
     path("api/launch/<int:button_id>/", views.launch),
     path("api/board/stocks/", views.board_stocks),
     path("api/board/claude/", views.board_claude),
+    path("api/board/monitor/", views.board_monitor),
     path("api/claude/usage/", views.claude_usage_view),
     path("api/board/nowplaying/", views.board_nowplaying),
     path("api/board/nowplaying/art/", views.board_nowplaying_art),
@@ -142,6 +144,7 @@ urlpatterns = [
     path("api/sync-logs/", views.sync_logs),
     path("api/page-templates/", views.page_template_list),
     path("api/store/", views.store_list),
+    path("api/monitor/", views.monitor_state),
     path("api/store/install/", views.store_install),
     path("api/store/remove/", views.store_remove),
     path("api/profiles/<int:pk>/pages/", views.profile_pages),

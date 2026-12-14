@@ -163,6 +163,7 @@ DECK_ADDRESS_CACHE = sys.argv[1:2] != ["test"]
 # the Markets bot's background thread (deck/bot.py): not in the tests, which run its rounds themselves
 TRADING_BOT_THREAD = sys.argv[1:2] != ["test"]
 GEO_THREAD = TRADING_BOT_THREAD                 # deck/geo.py reads Windows Location (not in tests)
+MONITOR_THREAD = TRADING_BOT_THREAD             # deck/monitor.py samples this PC every 3 s (not in tests)
 DECK_API_KEY = dotenv.required('DECK_API_KEY')  # .env: the key flashed into the deck, used for new devices
 DECK_HOSTNAME = os.environ.get('DECK_HOSTNAME', 'ndeck')      # .env: the deck's name on the network
 DECK_ENV_FILE = BASE_DIR.parent / '.env'

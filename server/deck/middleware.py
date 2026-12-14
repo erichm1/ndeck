@@ -92,4 +92,7 @@ class TradingBotMiddleware:
             if getattr(settings, "GEO_THREAD", True):
                 from . import geo                 # this PC's position for the clock screen (deck/geo.py)
                 geo.start()
+            if getattr(settings, "MONITOR_THREAD", True):
+                from . import monitor             # this PC's CPU, memory... for the Monitor (deck/monitor.py)
+                monitor.start()
         return self.get_response(request)

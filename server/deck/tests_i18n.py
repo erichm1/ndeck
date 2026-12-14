@@ -41,7 +41,7 @@ class SourceTests(SimpleTestCase):
                                                          HERE / "static" / "deck" / "forecast.js", HERE / "static" / "deck" / "market_studio.js",
                                                          HERE / "static" / "deck" / "wallet.js", HERE / "static" / "deck" / "newsfeed.js",
                                                          HERE / "static" / "deck" / "bot.js", HERE / "static" / "deck" / "prompts.js",
-                                                         HERE / "static" / "deck" / "portfolio.js"]
+                                                         HERE / "static" / "deck" / "portfolio.js", HERE / "static" / "deck" / "monitor.js"]
         files += [f for f in HERE.glob("*.py") if not f.name.startswith("tests")]
         files += list((HERE / "forecast").glob("*.py"))                  # the forecasts' steps, scenarios, features
         files.append(pathlib.Path(password_validation.__file__))          # Django's password messages

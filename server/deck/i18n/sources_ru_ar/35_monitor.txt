@@ -1,0 +1,52 @@
+# The Monitor: this PC, the deck and the phone, live (deck/monitor.py, static/deck/monitor.js, the Monitor key)
+Monitor || Монитор || المراقبة
+Monitor: this PC, the deck and your phone, live || Монитор: этот ПК, дека и ваш телефон в реальном времени || المراقبة: هذا الحاسوب والجهاز وهاتفك مباشرةً
+PC, deck and phone, live || ПК, дека и телефон в реальном времени || الحاسوب والجهاز والهاتف مباشرةً
+Opens the resource monitor on the deck: gauges for the CPU and memory of this PC, the free memory of the deck and the battery of your phone, the WiFi signal, and a chart of the last minutes. Tap "<" to come back. || Открывает монитор ресурсов на деке: шкалы процессора и памяти этого ПК, свободной памяти деки и батареи телефона, сигнал WiFi и график последних минут. Нажмите «<», чтобы вернуться. || يفتح مراقب الموارد على الجهاز: مقاييس للمعالج والذاكرة في هذا الحاسوب، والذاكرة الحرة في الجهاز وبطارية هاتفك، وإشارة WiFi، ورسم بياني للدقائق الأخيرة. اضغط "<" للرجوع.
+This PC, the deck and your phone, live: gauges for now, the WiFi and the battery, and charts of the last minutes. Show it on the deck from here. || Этот ПК, дека и ваш телефон в реальном времени: шкалы текущих значений, WiFi и батарея, графики последних минут. Покажите это на деке отсюда. || هذا الحاسوب والجهاز وهاتفك مباشرةً: مقاييس للحظة الحالية، وWiFi والبطارية، ورسوم بيانية للدقائق الأخيرة. اعرضه على الجهاز من هنا.
+The deck shows the Monitor || Дека показывает монитор || الجهاز يعرض المراقبة
+Add your deck first || Сначала добавьте деку || أضف جهازك أولاً
+Time shown || Показанный период || المدة المعروضة
+5 min || 5 мин || 5 دقائق
+30 min || 30 мин || 30 دقيقة
+1 h || 1 ч || ساعة واحدة
+updated {1} · every 3 s || обновлено в {1} · каждые 3 с || حُدّث {1} · كل 3 ث
+This PC: CPU and memory || Этот ПК: процессор и память || هذا الحاسوب: المعالج والذاكرة
+This PC: network || Этот ПК: сеть || هذا الحاسوب: الشبكة
+Deck: memory in use || Дека: занятая память || الجهاز: الذاكرة المستخدمة
+Deck: WiFi signal || Дека: сигнал WiFi || الجهاز: إشارة WiFi
+Phone: battery || Телефон: батарея || الهاتف: البطارية
+Table || Таблица || جدول
+Collecting this PC… || Сбор данных этого ПК… || جارٍ جمع بيانات هذا الحاسوب…
+No numbers from the deck yet: it sends them with its lock check, from firmware 8.7. || Данных от деки пока нет: она отправляет их вместе с проверкой блокировки, начиная с прошивки 8.7. || لا أرقام من الجهاز بعد: يرسلها مع فحص القفل، بدءاً من البرنامج الثابت 8.7.
+Open NUI.os or the phone remote (/m/) on your phone: its battery shows here every 15 s. || Откройте NUI.os или пульт (/m/) на телефоне: его батарея появится здесь каждые 15 с. || افتح NUI.os أو جهاز التحكم (/m/) على هاتفك: تظهر بطاريته هنا كل 15 ث.
+Open NUI.os or the phone remote on your phone || Откройте NUI.os или пульт на телефоне || افتح NUI.os أو جهاز التحكم على هاتفك
+This browser keeps the battery private || Этот браузер не сообщает заряд батареи || هذا المتصفح لا يشارك حالة البطارية
+The deck sends it from firmware 8.7 || Дека отправляет это с прошивки 8.7 || يرسلها الجهاز بدءاً من البرنامج الثابت 8.7
+last heard {1} ago || последний ответ {1} назад || آخر استجابة قبل {1}
+heard {1} ago || ответ {1} назад || استجاب قبل {1}
+Away {1} || Нет на связи {1} || غائب منذ {1}
+{1} cores || ядер: {1} || {1} أنوية
+{1} cores · {2} GHz || ядер: {1} · {2} ГГц || {1} أنوية · {2} GHz
+{1} KB free of {2} KB || свободно {1} КБ из {2} КБ || {1} KB حرة من {2} KB
+CPU || ЦП || المعالج
+Disk || Диск || القرص
+Deck memory || Память деки || ذاكرة الجهاز
+Phone battery || Батарея телефона || بطارية الهاتف
+In use || Занято || مستخدمة
+Upload || Отдача || الرفع
+Very high || Очень высокая || مرتفع جداً
+Very low || Очень низкий || منخفض جداً
+Unknown || Неизвестно || غير معروف
+Charging || Заряжается || يشحن
+Very weak || Очень слабый || ضعيف جداً
+Plugged in || От сети || موصول بالكهرباء
+Offline || Не в сети || غير متصل
+No phone || Нет телефона || لا هاتف
+Battery || Батарея || البطارية
+Processes || Процессы || العمليات
+connected || подключено || متصل
+not connected || не подключено || غير متصل
+Chip || Чип || الشريحة
+Deck up || Дека работает || تشغيل الجهاز
+Firmware || Прошивка || البرنامج الثابت

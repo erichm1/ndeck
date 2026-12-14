@@ -62,6 +62,7 @@ Both are released together under one version. See [Releases and versions](#relea
   [what the deck runs](#what-the-deck-runs-device-tab) ·
   [game & work pages](#game-pages-and-copying-pages-between-profiles) ·
   [Store (add-ons)](#store-add-ons) ·
+  [Monitor](#monitor-this-pc-the-deck-and-your-phone) ·
   [macros](#macros-record-and-play) ·
   [themes](#button-themes) ·
   [logo](#the-ndeck-logo-png-ico) ·
@@ -93,7 +94,7 @@ Both are released together under one version. See [Releases and versions](#relea
 
 | Area | What it does |
 | --- | --- |
-| **Keys & pages** | 12 keys per page, up to 10 pages. Shortcuts, hold keys, F13–F24, media keys, typed text, macros, programs on the PC, the clock screen, the audio player and the Claude view. |
+| **Keys & pages** | 12 keys per page, up to 10 pages. Shortcuts, hold keys, F13–F24, media keys, typed text, macros, programs on the PC, the clock screen, the audio player, the Claude view and the Monitor. |
 | **Works everywhere** | A Bluetooth keyboard: no driver and no PC software needed for shortcuts, media keys, text and macros. |
 | **Profiles** | Each profile has its own pages, keys, theme, clock screen and music settings. Switch from the manager's top bar. |
 | **Page templates** | Ready pages for 21 games (Tibia, LoL, Dota 2, CS2, Valorant, Fortnite, Minecraft, GTA V, Apex, PUBG, WoW, Overwatch 2, Rocket League, Diablo IV, Path of Exile, Genshin Impact, TF2, Escape from Tarkov, Rust, Stardew Valley, Valheim), gaming tools, 10 streaming & media pages (YouTube, Twitch, OBS, Discord, Spotify, Netflix, VLC, Teams, Meet, Audacity) and work pages for Windows and Linux: Coding, Meetings, Desktop, Office & web. |
@@ -509,6 +510,25 @@ The catalog is `store/catalog.json` in this repository. NUI.os reads it from Git
 <!-- /store-catalog -->
 
 API: `GET /api/store/?device=<id>` (`&refresh=1` asks GitHub again), `POST /api/store/install/` and `POST /api/store/remove/` with `{device, id}`.
+
+## Monitor (this PC, the deck and your phone)
+
+The **Monitor** tab (System) shows this PC, the deck and your phone, live:
+
+- **Gauges:** this PC's CPU, memory and disk, the deck's memory in use and your phone's battery, each with its state (Normal, High, Very high…).
+- **Indicators:** this PC's name, uptime, battery and processes; the deck online or not, its WiFi signal, Bluetooth, chip temperature, uptime and firmware; each phone and when it was last heard.
+- **Charts** over 5 min, 30 min or 1 h: CPU and memory, network download and upload, the deck's memory and WiFi signal, the phone's battery. Point at a chart to read the values at that moment, or open **Table** under it.
+- **Show on the deck** opens the deck's Monitor view. A key can open it too: choose **Monitor** as its action.
+
+On the deck the view has four gauges (CPU, RAM, the deck's memory, the phone's battery), the WiFi signal, Bluetooth and network, and a chart of CPU and RAM over the last 3 minutes, refreshed every 3 seconds. Each part is drawn off screen and shown in one go, so the screen doesn't blink. Tap the header to go back.
+
+Where the numbers come from:
+
+- **This PC:** NUI.os reads them every 3 seconds with [psutil](https://pypi.org/project/psutil/).
+- **The deck:** it adds its memory, WiFi signal, uptime, chip temperature and Bluetooth state to the lock check it already makes (firmware 8.7 or newer), so watching it costs no extra request.
+- **A phone:** while NUI.os or the [phone remote](#phone-remote-web-app) is open on it, the browser sends its battery and network every 15 seconds. Safari and Firefox don't share the battery: those phones show the network only.
+
+Nothing is saved: the history is kept in memory for an hour, and starts again when NUI.os restarts.
 
 ---
 
@@ -952,6 +972,8 @@ The manager's API lives at `/api/` (Django REST Framework). The Django admin is 
 | `/api/optimize-pages/` | The [Optimize](#optimize-faster-syncs) list: up to 4 pages, in deck order |
 | `/api/page-templates/` | Game and work templates |
 | `/api/store/` · `/api/store/install/` · `/api/store/remove/` | The Store: add-ons, install (or update) and remove them on a deck |
+| `/api/monitor/?device=<id>&window=300` | The [Monitor](#monitor-this-pc-the-deck-and-your-phone): this PC, the deck and the phones now, and their series over the window (60 to 3600 s) |
+| `/api/devices/<id>/show-monitor/` | Open the deck's Monitor view |
 | `/api/sync-logs/` | Sync history, with the [query syntax](#sync-logs) |
 | `/api/programs/` | Programs, Store apps and Steam games found on this PC |
 | `/api/icons/` | Material icon search and PNGs; `/api/icons/suggest/` the key editor's icon helper |
@@ -975,6 +997,8 @@ The manager's API lives at `/api/` (Django REST Framework). The Django admin is 
 | `/api/geo/` · `/api/geo/map.png` | This PC's position and its map (Clock screen tab) |
 | `/api/geo/log/` | The Position log: `GET ?days=1\|7\|30`, `DELETE` empties it (admins, on this PC only) |
 | `/api/remote/…` · `/m/` | The phone remote: state, key pictures, press, page, brightness (login) |
+| `/api/remote/monitor/` | `POST {id, name, battery, charging, net, type, downlink, rtt, memory, cores}`: a phone's numbers for the Monitor (login) |
+| `/api/board/monitor/` | The deck's Monitor view: this PC now and its last 3 minutes, and the phone (the deck's API key) |
 | `/api/app/` · `/api/app/login/` · `/api/app/logout/` | The [Android app](#android-app-nuios-remote): sign in for a token (`Authorization: Token …`), check it, end it |
 
 The web panel and its API need a login. From other devices on the network, the endpoints the deck calls (with its
@@ -1003,7 +1027,7 @@ ndeck/
 ├── server/                 NUI.os (Django project, manage.py)
 │   ├── deckmanager/        settings, urls, .env loader
 │   └── deck/               models, API, sync to the board, templates, programs, stocks, weather,
-│                           now playing, Claude usage, macros, changelog, page templates, tests
+│                           now playing, Claude usage, the Monitor, macros, changelog, page templates, tests
 ├── android-remote/         NUI.os Remote, the Android app (React Native + Expo, TypeScript)
 ├── store/                  the Store's add-ons (addons/<id>.json) and the catalog NUI.os reads
 ├── companion/              optional USB-serial companion

@@ -258,6 +258,7 @@ class Button(models.Model):
         ("claude", "Claude Code: usage view on the deck"),
         ("markets", "Markets: a stock's chart and paper trades on the deck"),
         ("prompt", "Prompt: ask the local AI (Ollama) from the deck"),
+        ("monitor", "Monitor: this PC, the deck and your phone, live"),
         ("pc", "PC companion only (serial)"),
         ("none", "Label only"),
     ]

@@ -208,6 +208,10 @@ class BoardClient:
         """Open the Claude Code usage view on the deck (firmware 3.1+)."""
         return self._request("POST", "/api/claude")
 
+    def show_monitor(self):
+        """Open the Monitor view on the deck: this PC, the deck and the phone (firmware 8.7+)."""
+        return self._request("POST", "/api/monitor")
+
     def show_markets(self, mode="trade", index=None):
         """Open the Markets view on the deck (firmware 6.1+): mode "watch" (the chart alone) or "trade",
         index 0..2: which of the clock screen's stocks (None: the last one shown)."""

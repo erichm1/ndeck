@@ -1,0 +1,52 @@
+# The Monitor: this PC, the deck and the phone, live (deck/monitor.py, static/deck/monitor.js, the Monitor key)
+Monitor || Monitor || Monitor || Moniteur || Monitor || Monitor || モニター || 监控
+Monitor: this PC, the deck and your phone, live || Monitor: este PC, o deck e o seu celular, ao vivo || Monitor: este PC, el deck y tu móvil, en directo || Moniteur : ce PC, le deck et votre téléphone, en direct || Monitor: dieser PC, das Deck und dein Handy, live || Monitor: questo PC, il deck e il tuo telefono, in diretta || モニター: このPC、デッキ、スマホをリアルタイムで || 监控：本机、设备和手机，实时
+PC, deck and phone, live || PC, deck e celular, ao vivo || PC, deck y móvil, en directo || PC, deck et téléphone, en direct || PC, Deck und Handy, live || PC, deck e telefono, in diretta || PC・デッキ・スマホをリアルタイムで || 电脑、设备和手机，实时
+Opens the resource monitor on the deck: gauges for the CPU and memory of this PC, the free memory of the deck and the battery of your phone, the WiFi signal, and a chart of the last minutes. Tap "<" to come back. || Abre o monitor de recursos no deck: medidores da CPU e da memória deste PC, da memória livre do deck e da bateria do seu celular, o sinal do WiFi e um gráfico dos últimos minutos. Toque em "<" para voltar. || Abre el monitor de recursos en el deck: indicadores de la CPU y la memoria de este PC, la memoria libre del deck y la batería de tu móvil, la señal WiFi y un gráfico de los últimos minutos. Toca "<" para volver. || Ouvre le moniteur de ressources sur le deck : jauges du processeur et de la mémoire de ce PC, de la mémoire libre du deck et de la batterie de votre téléphone, le signal WiFi et un graphique des dernières minutes. Touchez « < » pour revenir. || Öffnet den Ressourcenmonitor auf dem Deck: Anzeigen für CPU und Speicher dieses PCs, den freien Speicher des Decks und den Akku deines Handys, das WLAN-Signal und ein Diagramm der letzten Minuten. Tippe auf "<", um zurückzukehren. || Apre il monitor delle risorse sul deck: indicatori di CPU e memoria di questo PC, della memoria libera del deck e della batteria del telefono, il segnale WiFi e un grafico degli ultimi minuti. Tocca "<" per tornare. || デッキにリソースモニターを開きます: このPCのCPUとメモリ、デッキの空きメモリ、スマホのバッテリーのゲージ、WiFiの電波、直近数分のグラフ。「<」をタップすると戻ります。 || 在设备上打开资源监控：本机 CPU 和内存、设备可用内存和手机电量的仪表，WiFi 信号，以及最近几分钟的图表。点“<”返回。
+This PC, the deck and your phone, live: gauges for now, the WiFi and the battery, and charts of the last minutes. Show it on the deck from here. || Este PC, o deck e o seu celular, ao vivo: medidores do momento, o WiFi e a bateria, e gráficos dos últimos minutos. Mostre no deck a partir daqui. || Este PC, el deck y tu móvil, en directo: indicadores del momento, el WiFi y la batería, y gráficos de los últimos minutos. Muéstralo en el deck desde aquí. || Ce PC, le deck et votre téléphone, en direct : des jauges pour l'instant présent, le WiFi et la batterie, et des graphiques des dernières minutes. Affichez-le sur le deck d'ici. || Dieser PC, das Deck und dein Handy, live: Anzeigen für jetzt, WLAN und Akku sowie Diagramme der letzten Minuten. Von hier auf dem Deck anzeigen. || Questo PC, il deck e il tuo telefono, in diretta: indicatori del momento, il WiFi e la batteria, e grafici degli ultimi minuti. Mostralo sul deck da qui. || このPC、デッキ、スマホをリアルタイムで: 現在のゲージ、WiFi とバッテリー、直近数分のグラフ。ここからデッキに表示できます。 || 本机、设备和手机，实时：当前的仪表、WiFi 和电量，以及最近几分钟的图表。可从这里在设备上显示。
+The deck shows the Monitor || O deck mostra o Monitor || El deck muestra el Monitor || Le deck affiche le Moniteur || Das Deck zeigt den Monitor || Il deck mostra il Monitor || デッキにモニターを表示しました || 设备正在显示监控
+Add your deck first || Adicione o seu deck primeiro || Añade tu deck primero || Ajoutez d'abord votre deck || Füge zuerst dein Deck hinzu || Aggiungi prima il tuo deck || 先にデッキを追加してください || 请先添加设备
+Time shown || Tempo exibido || Tiempo mostrado || Durée affichée || Angezeigter Zeitraum || Intervallo mostrato || 表示期間 || 显示时长
+5 min || 5 min || 5 min || 5 min || 5 Min. || 5 min || 5分 || 5 分钟
+30 min || 30 min || 30 min || 30 min || 30 Min. || 30 min || 30分 || 30 分钟
+1 h || 1 h || 1 h || 1 h || 1 Std. || 1 h || 1時間 || 1 小时
+updated {1} · every 3 s || atualizado às {1} · a cada 3 s || actualizado a las {1} · cada 3 s || mis à jour à {1} · toutes les 3 s || aktualisiert um {1} · alle 3 s || aggiornato alle {1} · ogni 3 s || {1} に更新 · 3秒ごと || {1} 更新 · 每 3 秒
+This PC: CPU and memory || Este PC: CPU e memória || Este PC: CPU y memoria || Ce PC : processeur et mémoire || Dieser PC: CPU und Speicher || Questo PC: CPU e memoria || このPC: CPU とメモリ || 本机：CPU 和内存
+This PC: network || Este PC: rede || Este PC: red || Ce PC : réseau || Dieser PC: Netzwerk || Questo PC: rete || このPC: ネットワーク || 本机：网络
+Deck: memory in use || Deck: memória em uso || Deck: memoria en uso || Deck : mémoire utilisée || Deck: belegter Speicher || Deck: memoria in uso || デッキ: 使用中のメモリ || 设备：已用内存
+Deck: WiFi signal || Deck: sinal do WiFi || Deck: señal WiFi || Deck : signal WiFi || Deck: WLAN-Signal || Deck: segnale WiFi || デッキ: WiFi の電波 || 设备：WiFi 信号
+Phone: battery || Celular: bateria || Móvil: batería || Téléphone : batterie || Handy: Akku || Telefono: batteria || スマホ: バッテリー || 手机：电量
+Table || Tabela || Tabla || Tableau || Tabelle || Tabella || 表 || 表格
+Collecting this PC… || Coletando dados deste PC… || Recopilando datos de este PC… || Collecte des données de ce PC… || Daten dieses PCs werden gesammelt… || Raccolta dei dati di questo PC… || このPCのデータを収集中… || 正在收集本机数据…
+No numbers from the deck yet: it sends them with its lock check, from firmware 8.7. || Ainda sem números do deck: ele os envia com a verificação de bloqueio, a partir do firmware 8.7. || Aún no hay datos del deck: los envía con su comprobación de bloqueo, desde el firmware 8.7. || Pas encore de chiffres du deck : il les envoie avec sa vérification du verrou, à partir du firmware 8.7. || Noch keine Werte vom Deck: Es sendet sie mit seiner Sperrprüfung, ab Firmware 8.7. || Ancora nessun dato dal deck: li invia con il controllo del blocco, dal firmware 8.7. || デッキからの数値はまだありません: ファームウェア 8.7 以降、ロック確認と一緒に送信されます。 || 尚无设备数据：从固件 8.7 起，它会随锁定检查一起发送。
+Open NUI.os or the phone remote (/m/) on your phone: its battery shows here every 15 s. || Abra o NUI.os ou o controle pelo celular (/m/) no seu celular: a bateria aparece aqui a cada 15 s. || Abre NUI.os o el mando del móvil (/m/) en tu móvil: su batería aparece aquí cada 15 s. || Ouvrez NUI.os ou la télécommande (/m/) sur votre téléphone : sa batterie s'affiche ici toutes les 15 s. || Öffne NUI.os oder die Handy-Fernbedienung (/m/) auf deinem Handy: Der Akku erscheint hier alle 15 s. || Apri NUI.os o il telecomando (/m/) sul telefono: la batteria compare qui ogni 15 s. || スマホで NUI.os またはリモコン (/m/) を開くと、15秒ごとにバッテリーがここに表示されます。 || 在手机上打开 NUI.os 或手机遥控 (/m/)：每 15 秒在这里显示电量。
+Open NUI.os or the phone remote on your phone || Abra o NUI.os ou o controle pelo celular no seu celular || Abre NUI.os o el mando del móvil en tu móvil || Ouvrez NUI.os ou la télécommande sur votre téléphone || Öffne NUI.os oder die Handy-Fernbedienung auf deinem Handy || Apri NUI.os o il telecomando sul telefono || スマホで NUI.os またはリモコンを開いてください || 在手机上打开 NUI.os 或手机遥控
+This browser keeps the battery private || Este navegador não compartilha a bateria || Este navegador no comparte la batería || Ce navigateur garde la batterie privée || Dieser Browser gibt den Akku nicht preis || Questo browser non condivide la batteria || このブラウザーはバッテリーを公開しません || 此浏览器不提供电量
+The deck sends it from firmware 8.7 || O deck envia a partir do firmware 8.7 || El deck lo envía desde el firmware 8.7 || Le deck l'envoie à partir du firmware 8.7 || Das Deck sendet es ab Firmware 8.7 || Il deck lo invia dal firmware 8.7 || デッキはファームウェア 8.7 以降で送信します || 设备从固件 8.7 起发送
+last heard {1} ago || última resposta há {1} || última respuesta hace {1} || dernier contact il y a {1} || zuletzt vor {1} gehört || ultimo contatto {1} fa || 最終応答 {1} 前 || 上次响应于 {1} 前
+heard {1} ago || respondeu há {1} || respondió hace {1} || contact il y a {1} || vor {1} gehört || sentito {1} fa || {1} 前に応答 || {1} 前响应
+Away {1} || Ausente há {1} || Ausente hace {1} || Absent depuis {1} || Weg seit {1} || Assente da {1} || {1} 不在 || 离开 {1}
+{1} cores || {1} núcleos || {1} núcleos || {1} cœurs || {1} Kerne || {1} core || {1} コア || {1} 核
+{1} cores · {2} GHz || {1} núcleos · {2} GHz || {1} núcleos · {2} GHz || {1} cœurs · {2} GHz || {1} Kerne · {2} GHz || {1} core · {2} GHz || {1} コア · {2} GHz || {1} 核 · {2} GHz
+{1} KB free of {2} KB || {1} KB livres de {2} KB || {1} KB libres de {2} KB || {1} Ko libres sur {2} Ko || {1} KB frei von {2} KB || {1} KB liberi su {2} KB || {2} KB 中 {1} KB 空き || {2} KB 中可用 {1} KB
+CPU || CPU || CPU || Processeur || CPU || CPU || CPU || CPU
+Disk || Disco || Disco || Disque || Datenträger || Disco || ディスク || 磁盘
+Deck memory || Memória do deck || Memoria del deck || Mémoire du deck || Deck-Speicher || Memoria del deck || デッキのメモリ || 设备内存
+Phone battery || Bateria do celular || Batería del móvil || Batterie du téléphone || Handy-Akku || Batteria del telefono || スマホのバッテリー || 手机电量
+In use || Em uso || En uso || Utilisée || Belegt || In uso || 使用中 || 已用
+Upload || Envio || Subida || Envoi || Upload || Upload || アップロード || 上传
+Very high || Muito alto || Muy alto || Très élevé || Sehr hoch || Molto alto || 非常に高い || 非常高
+Very low || Muito baixo || Muy bajo || Très bas || Sehr niedrig || Molto basso || 非常に低い || 非常低
+Unknown || Desconhecido || Desconocido || Inconnu || Unbekannt || Sconosciuto || 不明 || 未知
+Charging || Carregando || Cargando || En charge || Lädt || In carica || 充電中 || 充电中
+Very weak || Muito fraco || Muy débil || Très faible || Sehr schwach || Molto debole || 非常に弱い || 非常弱
+Plugged in || Na tomada || Enchufado || Branché || Am Netz || Collegato || 電源接続 || 已接电源
+Offline || Offline || Sin conexión || Hors ligne || Offline || Offline || オフライン || 离线
+No phone || Sem celular || Sin móvil || Pas de téléphone || Kein Handy || Nessun telefono || スマホなし || 无手机
+Battery || Bateria || Batería || Batterie || Akku || Batteria || バッテリー || 电池
+Processes || Processos || Procesos || Processus || Prozesse || Processi || プロセス || 进程
+connected || conectado || conectado || connecté || verbunden || connesso || 接続済み || 已连接
+not connected || não conectado || no conectado || non connecté || nicht verbunden || non connesso || 未接続 || 未连接
+Chip || Chip || Chip || Puce || Chip || Chip || チップ || 芯片
+Deck up || Deck ligado || Deck encendido || Deck allumé || Deck läuft || Deck acceso || デッキ稼働 || 设备运行
+Firmware || Firmware || Firmware || Firmware || Firmware || Firmware || ファームウェア || 固件

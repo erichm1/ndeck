@@ -273,6 +273,8 @@ uint8_t matrixSlots = 2;     // ... for this many card turns of 10 s (the manage
 bool   matrixShowing = false;  // ...and it is on screen now
 bool   playerMode = false;   // the full-screen audio player is showing
 bool   claudeMode = false;
+bool   monView = false;     // claudeMode shows the Monitor instead (it shares the Claude view's ways out)
+volatile bool monBusy = false;
 extern bool prMode;                                     // the Prompt view (keyboard, the local AI's answer)
 extern bool posShow;                                    // the clock screen shows this PC's position and a minimap
 extern bool mktMode;                                   // the Markets view (a stock and paper trades)   // the full-screen Claude Code usage view is showing
@@ -669,7 +671,7 @@ void readPage(JsonObject p, RtPage& rp) {
       r.mmode = constrain((int)(b["mode"] | 0), 0, 4);
       if (r.macro.empty()) r.type = ACT_NONE;
     }
-    if (r.type > ACT_PROMPT) r.type = ACT_NONE;
+    if (r.type > ACT_MONITOR) r.type = ACT_NONE;
   }
 }
 
@@ -2797,6 +2799,8 @@ void drawPlayer();
 void enterPlayer();
 void enterClaude();
 void drawClaudeView();
+void drawMonView();
+void enterMonitor();
 void drawMktView();
 void enterMarkets(int idx);
 void drawPrView();
@@ -3089,6 +3093,7 @@ bool runAction(int pg, int idx, bool holdKeys = true) {
   if (b.type == ACT_CLAUDE) { enterClaude(); return true; }
   if (b.type == ACT_MARKETS) { enterMarkets(-1); return true; }
   if (b.type == ACT_PROMPT) { enterPrompt(); return true; }
+  if (b.type == ACT_MONITOR) { enterMonitor(); return true; }
   if (!ble.isConnected()) {
     setLed(true, false, false);  // red flash = not paired
     delay(80);
@@ -3700,8 +3705,8 @@ void claudeTick() {
   if (claudeReady && !claudeBusy) { claude = claudeNew; claudeReady = false; claudeVer++; news = true; }
   static int shownHttp = 0;
   if (claudeHttp != shownHttp) { shownHttp = claudeHttp; claudeVer++; news = true; }
-  if (news && claudeMode) drawClaudeView();
-  if (!((claudeOn && idleMode) || claudeMode) || !pcUrl.length() || wifiLevel <= 0 || claudeBusy || weatherBusy ||
+  if (news && claudeMode && !monView) drawClaudeView();
+  if (!((claudeOn && idleMode) || (claudeMode && !monView)) || !pcUrl.length() || wifiLevel <= 0 || claudeBusy || weatherBusy ||
       stocksBusy || trackBusy || lockBusy || netQuiet()) return;
   uint32_t every = claudeHttp != 200 ? CLAUDE_RETRY_MS : claudeMode ? CLAUDE_VIEW_MS : CLAUDE_EVERY_MS;
   if (!claudeDue && millis() - claudeLast < every) return;
@@ -4076,6 +4081,7 @@ void drawClaudePlan() {                    // one tag: "(o) Pro  .  paid until 2
 
 void drawClaudeView() {
   if (!claudeMode) return;
+  if (monView) { drawMonView(); return; }
   pageOnScreen = false;
   drawClaudeHeader();
   tft.fillRect(0, CV_HDR, SCR_W, SCR_H - CV_HDR, TFT_BLACK);
@@ -4100,6 +4106,7 @@ void drawClaudeView() {
 void enterClaude() {
   if (lockMode) return;
   claudeMode = true;
+  monView = false;
   playerMode = idleMode = netMode = aboutMode = inSettings = mktMode = prMode = false;
   toastUntil = 0;
   dimmed = false;
@@ -4110,9 +4117,194 @@ void enterClaude() {
 }
 
 void exitClaude() {
-  claudeMode = mktMode = prMode = false;
+  claudeMode = mktMode = prMode = monView = false;
   lastActivity = millis();
   drawPage();
+}
+
+// ---------------- Monitor view: this PC, the deck and the phone ----------------
+// A "Monitor" key (or POST /api/monitor) opens it. The manager answers GET <pcUrl>/api/board/monitor/
+//   {ok, n: PC name, c: CPU %, r: RAM %, d: disk %, u/w: KB/s up/down, h/m: the last 60 CPU/RAM samples
+//    (3 s apart), p: phone battery % (-1 unknown, -2 no phone), pc: phone charging, pn: its network}
+// (deck/monitor.py). The deck's own numbers are read here. Every part is drawn off screen (the key
+// canvas for a gauge, a 320x29 band for the rest) and pushed whole: nothing blinks on a refresh.
+struct MonData {
+  bool ok = false, pq = false;
+  int16_t c = -1, r = -1, p = -2;
+  uint16_t u = 0, w = 0;
+  uint8_t n = 0, h[60], m[60];
+  char pn[9] = "";
+};
+MonData mon, monNew;
+volatile bool monReady = false;
+volatile int monHttp = 0;
+uint32_t monLast = 0;
+String monUrl;
+static const int MV_GY = 30, MV_SY = 100, MV_CY = 129, MV_BH = 29;
+static uint16_t mvBlue() { return tft.color565(0x33, 0x8c, 0xed); }
+static uint16_t mvOrange() { return tft.color565(0xe7, 0x66, 0x24); }
+static uint8_t deckMemPct() {
+  uint32_t t = heap_caps_get_total_size(MALLOC_CAP_8BIT), f = heap_caps_get_free_size(MALLOC_CAP_8BIT);
+  return t ? (uint8_t)(100 - 100ULL * f / t) : 0;
+}
+
+void monTask(void*) {
+  WiFiClient c;
+  int code = httpOpen(c, "GET", monUrl, 5000, true);
+  if (code == 200) {
+    JsonDocument doc;
+    if (!deserializeJson(doc, c)) {
+      monNew.ok = (doc["ok"] | 0) != 0;
+      monNew.c = doc["c"] | -1;
+      monNew.r = doc["r"] | -1;
+      monNew.u = min<int32_t>(doc["u"] | 0, 65535);
+      monNew.w = min<int32_t>(doc["w"] | 0, 65535);
+      monNew.p = doc["p"] | -2;
+      monNew.pq = (doc["pc"] | 0) != 0;
+      strlcpy(monNew.pn, doc["pn"] | "", sizeof(monNew.pn));
+      JsonArray h = doc["h"], m = doc["m"];
+      monNew.n = min<size_t>(min(h.size(), m.size()), 60);
+      for (int i = 0; i < monNew.n; i++) { monNew.h[i] = constrain(h[i].as<int>(), 0, 100); monNew.m[i] = constrain(m[i].as<int>(), 0, 100); }
+      monReady = true;
+    } else code = -2;
+  }
+  c.stop();
+  monHttp = code;
+  monBusy = false;
+  vTaskDelete(nullptr);
+}
+
+void monGauge(TFT_eSPI& g, int ox, int oy, const char* lbl, int v, uint16_t lc) {
+  const int x = ox + 40, y = oy + 32;
+  g.drawSmoothArc(x, y, 30, 24, 50, 310, 0x2945, TFT_BLACK, true);
+  if (v > 0) g.drawSmoothArc(x, y, 30, 24, 50, 50 + max(2, 260 * min(v, 100) / 100), mvBlue(), TFT_BLACK, true);
+  g.setTextDatum(MC_DATUM);
+  g.setTextColor(TFT_WHITE, TFT_BLACK, false);
+  g.drawString(v >= 0 ? String(v) : String("-"), x, y + 1, 4);
+  g.setTextColor(lc, TFT_BLACK, false);
+  g.drawString(lbl, x, oy + 62, 2);
+}
+
+void monGauges() {
+  const char* L[4] = {"CPU", "RAM", "DECK", mon.pq ? "CHARGING" : "PHONE"};
+  int v[4] = {mon.ok ? mon.c : -1, mon.ok ? mon.r : -1, deckMemPct(), mon.p >= 0 ? mon.p : -1};
+  for (int i = 0; i < 4; i++) {
+    uint16_t lc = (i == 3 && mon.pq) ? (uint16_t)0x0560 : TXT_DIM;
+    if (keyCanvasOk) {
+      keyCanvas.fillSprite(TFT_BLACK);
+      monGauge(keyCanvas, 0, 0, L[i], v[i], lc);
+      keyCanvas.pushSprite(i * CELL_W, MV_GY);
+    } else {
+      tft.fillRect(i * CELL_W, MV_GY, CELL_W, CELL_H, TFT_BLACK);
+      monGauge(tft, i * CELL_W, MV_GY, L[i], v[i], lc);
+    }
+  }
+}
+
+void monStrip(TFT_eSPI& g, int oy) {             // WiFi, Bluetooth, network, the phone
+  int y = MV_SY + 14 - oy, x = 6;
+  auto item = [&](const char* k, const String& v) {
+    g.setTextColor(TXT_DIM, TFT_BLACK, false); g.drawString(k, x, y, 2); x += g.textWidth(k, 2) + 4;
+    g.setTextColor(TFT_WHITE, TFT_BLACK, false); g.drawString(v, x, y, 2); x += g.textWidth(v, 2) + 12;
+  };
+  g.setTextDatum(ML_DATUM);
+  item("WiFi", String(WiFi.RSSI()) + " dBm");
+  item("BT", ble.isConnected() ? "on" : "off");
+  if (mon.ok) item("Net", String(mon.w) + "/" + String(mon.u) + " KB/s");
+  if (mon.p >= 0 && mon.pn[0] && x < SCR_W - 60) item("Phone", mon.pn);
+}
+
+void monChart(TFT_eSPI& g, int oy) {             // CPU and RAM over the last 3 minutes, one 0-100 % axis
+  const int PL = 28, PR = SCR_W - 8, PT = MV_CY + 18, PB = SCR_H - 6;
+  g.setTextDatum(ML_DATUM);
+  g.drawWideLine(PL, MV_CY + 8 - oy, PL + 12, MV_CY + 8 - oy, 2, mvBlue(), TFT_BLACK);
+  g.setTextColor(TFT_WHITE, TFT_BLACK, false);
+  g.drawString("CPU", PL + 16, MV_CY + 8 - oy, 1);
+  g.drawWideLine(PL + 46, MV_CY + 8 - oy, PL + 58, MV_CY + 8 - oy, 2, mvOrange(), TFT_BLACK);
+  g.drawString("RAM", PL + 62, MV_CY + 8 - oy, 1);
+  g.setTextDatum(MR_DATUM);
+  g.setTextColor(TXT_DIM, TFT_BLACK, false);
+  g.drawString("last 3 min", PR, MV_CY + 8 - oy, 1);
+  for (int k = 0; k <= 2; k++) {
+    int y = PB - (PB - PT) * k / 2 - oy;
+    g.drawFastHLine(PL, y, PR - PL, k ? (uint16_t)0x2104 : (uint16_t)0x39C7);
+    g.drawString(k == 2 ? "100" : k ? "50" : "0", PL - 4, y, 1);
+  }
+  if (!mon.ok || mon.n < 2) return;
+  for (int s = 0; s < 2; s++) {
+    const uint8_t* a = s ? mon.m : mon.h;
+    uint16_t col = s ? mvOrange() : mvBlue();
+    for (int i = 1; i < mon.n; i++) {
+      int j0 = 60 - mon.n + i - 1, j1 = j0 + 1;
+      float x0 = PL + (PR - PL) * j0 / 59.0f, x1 = PL + (PR - PL) * j1 / 59.0f;
+      float y0 = PB - (PB - PT) * a[i - 1] / 100.0f - oy, y1 = PB - (PB - PT) * a[i] / 100.0f - oy;
+      if (max(y0, y1) < -2 || min(y0, y1) > MV_BH + 2) continue;      // not in this band
+      g.drawWideLine(x0, y0, x1, y1, 2, col, TFT_BLACK);
+    }
+  }
+}
+
+void monBody() {
+  if (!claudeMode || !monView) return;
+  monGauges();
+  TFT_eSprite b(&tft);
+  b.setColorDepth(16);
+  bool ok = b.createSprite(SCR_W, MV_BH) != nullptr;
+  for (int y = MV_SY; y < SCR_H; y += MV_BH) {
+    TFT_eSPI& g = ok ? (TFT_eSPI&)b : (TFT_eSPI&)tft;
+    int oy = ok ? y : 0;
+    if (ok) b.fillSprite(TFT_BLACK); else tft.fillRect(0, y, SCR_W, min(MV_BH, SCR_H - y), TFT_BLACK);
+    if (!ok) tft.setViewport(0, y, SCR_W, min(MV_BH, SCR_H - y), false);
+    if (y < MV_CY) monStrip(g, oy); else monChart(g, oy);
+    if (y == MV_CY && !mon.ok) {
+      g.setTextDatum(MC_DATUM);
+      g.setTextColor(TXT_DIM, TFT_BLACK, false);
+      g.drawString(monHttp == 0 || monHttp == 200 ? "asking NUI.os..." : "NUI.os not reachable", SCR_W / 2, MV_CY + 24 - oy, 2);
+    }
+    if (ok) b.pushSprite(0, y); else tft.resetViewport();
+  }
+  if (ok) b.deleteSprite();
+}
+
+void drawMonView() {
+  pageOnScreen = false;
+  tft.fillRect(0, 0, SCR_W, CV_HDR, BAR_BG);
+  int cx = 12, cy = CV_HDR / 2;
+  for (int d = 0; d < 2; d++) {
+    tft.drawLine(cx + 5 + d, cy - 6, cx - 1 + d, cy, TFT_WHITE);
+    tft.drawLine(cx - 1 + d, cy, cx + 5 + d, cy + 6, TFT_WHITE);
+  }
+  drawLogo(24, (CV_HDR - LOGO_S) / 2, LOGO_S, BAR_BG);
+  tft.setTextDatum(ML_DATUM);
+  tft.setTextColor(TFT_WHITE, BAR_BG, false);
+  tft.drawString("NDeck", 24 + LOGO_S + 6, cy, 2);
+  tft.drawSmoothArc(SCR_W - 16, cy + 2, 7, 5, 50, 310, mvBlue(), BAR_BG, true);   // right: like the audio player
+  tft.setTextDatum(MR_DATUM);
+  tft.drawString("Monitor", SCR_W - 30, cy, 2);
+  tft.fillRect(0, CV_HDR, SCR_W, MV_GY - CV_HDR, TFT_BLACK);
+  monBody();
+}
+
+void enterMonitor() {
+  if (lockMode) return;
+  enterClaude();                                  // the same view and ways out...
+  monView = true;                                 // ...showing the Monitor
+  monLast = 0;
+  drawMonView();
+}
+
+void monTick() {
+  if (!claudeMode || !monView) return;
+  static int shownHttp = 0;
+  if (monReady && !monBusy) { mon = monNew; monReady = false; monBody(); }
+  else if (monHttp != shownHttp) monBody();
+  shownHttp = monHttp;
+  if (!pcUrl.length() || wifiLevel <= 0 || monBusy || lockBusy || weatherBusy || stocksBusy || trackBusy || claudeBusy || netQuiet()) return;
+  if (monLast && millis() - monLast < (monHttp == 200 ? 3000UL : 6000UL)) return;
+  monUrl = pcUrl + "/api/board/monitor/";
+  monLast = millis();
+  monBusy = true;
+  if (xTaskCreate(monTask, "mon", 6144, nullptr, 1, nullptr) != pdPASS) monBusy = false;
 }
 
 // ---------------- Markets view: one of the clock screen's stocks, and paper trades ----------------
@@ -6629,6 +6821,12 @@ void handleClaude() {
   sendOk();
 }
 
+void handleMonitor() {
+  if (!requireAuth() || refuseLocked()) return;
+  enterMonitor();
+  sendOk();
+}
+
 // POST /api/network/reset  -> forgets the WiFi and Bluetooth pairings, restarts in setup mode
 // GET/POST /api/networks: n, s0..s4, p0..p4 = this PC's saved WiFi networks (the manager's Network panel).
 // Answers {"current", "connected", "saved": [names]}: never the passwords.
@@ -7364,9 +7562,13 @@ void lockTick() {
     Serial.printf("lock: no answer from the manager for %lu ms (last http %d)\n", (unsigned long)(millis() - lockOkAt), lockHttp);
     setLock(true, "NUI.os stopped answering", true);
   }
-  if (!pcUrl.length() || wifiLevel <= 0 || lockBusy || weatherBusy || stocksBusy || trackBusy || claudeBusy) return;
+  if (!pcUrl.length() || wifiLevel <= 0 || lockBusy || weatherBusy || stocksBusy || trackBusy || claudeBusy || monBusy) return;
   if (millis() - lockLast < (locked ? LOCK_EVERY_LOCKED : LOCK_EVERY)) return;
-  lockUrl = pcUrl + "/api/board/lock/?fw=" FW_VERSION "&ota=" + String(otaSlotSize() ? 1 : 0);
+  // with the deck's memory (8-bit heap), WiFi signal, uptime, chip temperature and Bluetooth, for the Monitor
+  lockUrl = pcUrl + "/api/board/lock/?fw=" FW_VERSION "&ota=" + String(otaSlotSize() ? 1 : 0)
+          + "&hp=" + String((unsigned)heap_caps_get_free_size(MALLOC_CAP_8BIT)) + "&hs=" + String((unsigned)heap_caps_get_total_size(MALLOC_CAP_8BIT))
+          + "&rs=" + String(WiFi.RSSI()) + "&up=" + String(millis() / 1000) + "&tc=" + String((int)(temperatureRead() * 10))
+          + "&bt=" + String(ble.isConnected() ? 1 : 0);
   lockLast = millis();
   lockBusy = true;
   lockStarts++;
@@ -7743,6 +7945,7 @@ void setupServer() {
   server.on("/api/ble/forget", HTTP_POST, handleBleForget);
   server.on("/api/player", HTTP_POST, handlePlayer);
   server.on("/api/claude", HTTP_POST, handleClaude);
+  server.on("/api/monitor", HTTP_POST, handleMonitor);
   server.on("/api/markets", HTTP_POST, handleMarkets);
   server.on("/api/notify", HTTP_POST, handleNotify);
   server.on("/api/macro", HTTP_POST, handleMacro);
@@ -7882,6 +8085,7 @@ void loop() {
   weatherTick();
   stocksTick();
   claudeTick();
+  monTick();
   mktTick();
   prTick();
   geoTick();
@@ -7991,6 +8195,7 @@ void loop() {
     if (claudeMode) {                        // Claude view: the bar goes back, elsewhere refreshes
       pressedIdx = -99;
       if (y < CV_HDR + 4) exitClaude();
+      else if (monView) monLast = 0;
       else claudeDue = true;
       return;
     }
@@ -8038,6 +8243,9 @@ void loop() {
     } else if (hit >= 0 && pages[page].btn[hit].type == ACT_PROMPT) {
       Serial.printf("BTN %d %d %s\n", page, hit, pages[page].btn[hit].label.c_str());
       enterPrompt();                         // "Prompt" key: the keyboard for the local AI
+    } else if (hit >= 0 && pages[page].btn[hit].type == ACT_MONITOR) {
+      Serial.printf("BTN %d %d %s\n", page, hit, pages[page].btn[hit].label.c_str());
+      enterMonitor();                        // "Monitor" key: this PC, the deck and the phone
     } else if (hit == HIT_SLEEP || (hit >= 0 && pages[page].btn[hit].type == ACT_SLEEP)) {
       if (hit >= 0) Serial.printf("BTN %d %d %s\n", page, hit, pages[page].btn[hit].label.c_str());
       enterIdle();                           // moon in the bar or a "Sleep" key: clock screen now
