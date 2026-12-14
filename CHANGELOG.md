@@ -4,6 +4,13 @@ All notable changes to NDeck. The project follows [Semantic Versioning](https://
 New entries are written by the Release workflow (`tools/release.py`) from the commit messages on `main` (see [CONTRIBUTING.md](CONTRIBUTING.md)).
 The manager's version tracker shows this file.
 
+## [8.6.1](https://github.com/erichm1/ndeck/compare/v8.6.0...v8.6.1) (2026-12-14)
+
+
+### Bug Fixes
+
+* stop the deck's screen blinking: lower the WiFi power cap to 8.5 dBm, and unlock without the fade after a lost contact with the manager ([702ea7a](https://github.com/erichm1/ndeck/commit/702ea7a18062f8d77778b8aaebe09d66a9560bb3))
+
 ## [8.6.0](https://github.com/erichm1/ndeck/compare/v8.5.2...v8.6.0) (2026-12-14)
 
 
