@@ -214,12 +214,19 @@ class BoardClient:
         return self._request("POST", "/api/brightness", data={"value": value})
 
     def set_wifi(self, ssid, password):
-        """Board saves the network and reboots (the request may time out)."""
+        """Board saves the network and reboots (the request may time out). False: it wasn't reached at all
+        (its name not found, no connection): it isn't on this PC's network."""
         try:
             requests.post(self.base + "/wifi", headers=self.headers, timeout=self.timeout,
                           data={"ssid": ssid, "password": password, "key": self.device.api_key})
+        except (requests.ConnectTimeout, requests.ConnectionError) as e:
+            if isinstance(e, requests.ConnectTimeout) or any(
+                    w in str(e) for w in ("NameResolution", "NewConnectionError", "getaddrinfo", "Failed to establish")):
+                forget_address(self.device.host)
+                return False
         except requests.RequestException:
-            pass
+            pass                                 # it got there and restarted before answering
+        return True
 
     def reset_network(self):
         """Forget the WiFi and every Bluetooth pairing; the deck restarts in setup mode (firmware 2.7+)."""

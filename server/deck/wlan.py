@@ -52,6 +52,32 @@ def current():
     return m.group(1) if m else ""
 
 
+def bands():
+    """{ssid: {"2.4", "5", "6"}}: the bands each network in range is seen on, from Windows' last scan. A network
+    without band lines (an older Windows) maps to an empty set: unknown."""
+    try:
+        out = text(_netsh("show", "networks", "mode=bssid").stdout)
+    except WlanError:
+        return {}
+    seen, cur = {}, None
+    for line in out.splitlines():
+        m = re.match(r"^SSID \d+\s*:\s?(.*?)\s*$", line)       # not BSSID: that one is indented
+        if m:
+            cur = m.group(1)
+            seen.setdefault(cur, set())
+            continue
+        g = re.search(r":\s*(2[.,]4|5|6)\s*GHz", line)
+        if cur is not None and g:
+            seen[cur].add(g.group(1).replace(",", "."))
+    return seen
+
+
+def no_24(ssids):
+    """The ones of these seen in range on 5/6 GHz only: the deck (2.4 GHz only) can't join them here."""
+    b = bands()
+    return [s for s in ssids if b.get(s) and "2.4" not in b[s]]
+
+
 def _profiles(with_keys):
     with tempfile.TemporaryDirectory(prefix="ndeck-wlan-") as tmp:
         args = ["export", "profile", f"folder={tmp}"] + (["key=clear"] if with_keys else [])

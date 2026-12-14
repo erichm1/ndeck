@@ -1,3 +1,4 @@
+import threading
 from pathlib import Path
 
 from django.core.paginator import Paginator
@@ -45,6 +46,51 @@ def _board_call(fn, *args, request=None, action=None, info=None):
         return Response(fn(*args))
     except BoardError as e:
         return Response({"error": str(e)}, status=status.HTTP_502_BAD_GATEWAY)
+
+
+UNREACHABLE = ("The deck can't be reached over WiFi: it isn't on this PC's network. Plug it into this PC "
+               "with its USB cable and try again, or on the deck: Settings > Network > Choose WiFi.")
+NO_24 = "The deck works on 2.4 GHz only, and {} is on 5 GHz only here. Use a 2.4 GHz network or a phone hotspot."
+
+
+def _nets_data(nets):
+    """[(ssid, password)] -> the deck's POST /api/networks form."""
+    data = {"n": len(nets)}
+    for i, (ssid, key) in enumerate(nets):
+        data[f"s{i}"], data[f"p{i}"] = ssid, key
+    return data
+
+
+NETS_WAIT_S, NETS_EVERY_S = 120, 5
+
+
+def _send_nets_when_back(pk, ssids):
+    """After a network sent over USB: once the deck is back on the WiFi, send it the whole list (read from Windows
+    again now, not kept meanwhile) and tell it the PC's address, so it unlocks at once."""
+    import logging
+    import time
+    from django.db import connection
+    from . import wlan
+    log = logging.getLogger(__name__)
+    try:
+        client = BoardClient(Device.objects.get(pk=pk))
+        end = time.monotonic() + NETS_WAIT_S
+        while time.monotonic() < end:
+            time.sleep(NETS_EVERY_S)
+            try:
+                client._request("POST", "/api/networks", data=_nets_data(wlan.with_keys(ssids)), timeout=4)
+            except BoardError:
+                continue
+            except wlan.WlanError as e:
+                log.info("networks after USB: %s", e)
+                return
+            lock.push()
+            return
+        log.info("networks after USB: the deck didn't come back on the WiFi within %d s", NETS_WAIT_S)
+    except Exception:
+        log.exception("networks after USB")
+    finally:
+        connection.close()
 
 
 class DeviceViewSet(viewsets.ModelViewSet):
@@ -255,8 +301,22 @@ class DeviceViewSet(viewsets.ModelViewSet):
 
     @action(detail=True, methods=["post"], url_path="reset-network")
     def reset_network(self, request, pk=None):
-        """Deck forgets its WiFi and Bluetooth pairings and restarts with its setup network."""
-        return _board_call(BoardClient(self.get_object()).reset_network, request=request, action="reset-network")
+        """Deck forgets its WiFi and Bluetooth pairings and restarts with its setup network. Not reachable over
+        WiFi (it lost it) but plugged in by USB: it forgets its WiFi over the cable (the pairings stay)."""
+        from . import clients, usb
+        client = BoardClient(self.get_object())
+        try:
+            return Response(client.logged("reset-network", client.reset_network, source="web",
+                                          client=clients.client_of(request)))
+        except BoardError:
+            if not usb.find_port():
+                return Response({"error": UNREACHABLE}, status=502)
+        try:
+            usb.forget_wifi()
+        except usb.UsbError as e:
+            return Response({"error": f"Over USB: {e}"}, status=502)
+        return Response({"usb": True, "result": "Reset over USB: the deck forgot its WiFi and restarts with its "
+                                                "setup network. Its Bluetooth pairings stay."})
 
     @action(detail=True, methods=["post"], url_path="flash-test")
     def flash_test(self, request, pk=None):
@@ -276,8 +336,17 @@ class DeviceViewSet(viewsets.ModelViewSet):
         """Change the WiFi network the board connects to (it reboots)."""
         s = WifiSerializer(data=request.data)
         s.is_valid(raise_exception=True)
-        BoardClient(self.get_object()).set_wifi(s.validated_data["ssid"], s.validated_data["password"])
-        return Response({"result": "sent; the board reboots and joins the new network"})
+        ssid, password = s.validated_data["ssid"], s.validated_data["password"]
+        if BoardClient(self.get_object()).set_wifi(ssid, password):
+            return Response({"result": "sent; the board reboots and joins the new network"})
+        from . import usb                         # not reachable over WiFi: over the USB cable
+        if not usb.find_port():
+            return Response({"error": UNREACHABLE}, status=502)
+        try:
+            usb.set_wifi(ssid, password)
+        except usb.UsbError as e:
+            return Response({"error": f"Over USB: {e}"}, status=502)
+        return Response({"usb": True, "result": f"Sent over USB: the deck restarts and joins {ssid}"})
 
     @action(detail=True, methods=["get", "post"])
     def networks(self, request, pk=None):
@@ -297,13 +366,26 @@ class DeviceViewSet(viewsets.ModelViewSet):
                 nets = wlan.with_keys(ssids)
             except wlan.WlanError as e:
                 return Response({"error": str(e)}, status=400)
-            data = {"n": len(nets)}
-            for i, (ssid, key) in enumerate(nets):
-                data[f"s{i}"], data[f"p{i}"] = ssid, key
+            seen = wlan.bands()
+            no24 = [s for s in ssids if seen.get(s) and "2.4" not in seen[s]]
+            via_usb = None
             try:
-                deck = client._request("POST", "/api/networks", data=data)
-            except BoardError as e:
-                return Response({"error": f"The deck didn't take them: {e}"}, status=502)
+                deck = client._request("POST", "/api/networks", data=_nets_data(nets))
+            except BoardError:
+                from . import usb
+                if not usb.find_port():
+                    return Response({"error": UNREACHABLE, "no24": no24}, status=502)
+                here = wlan.current()
+                ssid, key = min(nets, key=lambda n: (n[0] in no24, "2.4" not in seen.get(n[0], ()), n[0] != here))
+                if ssid in no24:
+                    return Response({"error": NO_24.format(", ".join(no24)), "no24": no24}, status=400)
+                try:
+                    usb.set_wifi(ssid, key)
+                except usb.UsbError as ue:
+                    return Response({"error": f"Over USB: {ue}"}, status=502)
+                key = nets = None
+                threading.Thread(target=_send_nets_when_back, args=(client.device.pk, ssids), daemon=True).start()
+                deck, via_usb = {"error": "restarting"}, ssid
         else:
             try:
                 deck = client._request("GET", "/api/networks")
@@ -313,7 +395,10 @@ class DeviceViewSet(viewsets.ModelViewSet):
             pc = wlan.saved()
         except wlan.WlanError as e:
             return Response({"error": str(e), "deck": deck}, status=503)
-        return Response({"current": wlan.current(), "saved": pc, "deck": deck, "max": wlan.DECK_MAX})
+        out = {"current": wlan.current(), "saved": pc, "deck": deck, "max": wlan.DECK_MAX}
+        if request.method == "POST":
+            out.update(usb=via_usb, no24=no24)
+        return Response(out)
 
     @action(detail=True, methods=["post"], url_path="ble-forget")
     def ble_forget(self, request, pk=None):

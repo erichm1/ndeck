@@ -23,10 +23,37 @@ PROFILE = """<?xml version="1.0"?>
 </WLANProfile>"""
 
 
-def fake_netsh(profiles, current="Casa"):
-    """netsh as Windows answers it: interfaces, and profiles exported into the folder given."""
+SCAN_PT = """
+Nome da interface : Wi-Fi
+Há 3 redes visíveis no momento.
+
+SSID 1 : Casa
+    Tipo de rede            : Infraestrutura
+    BSSID 1                 : aa:bb:cc:00:00:01
+         Sinal              : 80%
+         Banda              : 2,4 GHz
+         Canal              : 6
+    BSSID 2                 : aa:bb:cc:00:00:02
+         Banda              : 5 GHz
+         Canal              : 44
+
+SSID 2 : Escritorio
+    BSSID 1                 : aa:bb:cc:00:00:03
+         Banda              : 5 GHz
+
+SSID 3 : Cafe
+    BSSID 1                 : aa:bb:cc:00:00:04
+         Band               : 2.4 GHz
+"""
+
+
+def fake_netsh(profiles, current="Casa", scan=SCAN_PT):
+    """netsh as Windows answers it: interfaces, the networks in range, and profiles exported into the folder given."""
     def run(*args, timeout=20):
         r = mock.Mock(returncode=0)
+        if args[:2] == ("show", "networks"):
+            r.stdout = scan.encode(OEM)
+            return r
         if args[:2] == ("show", "interfaces"):
             r.stdout = f"    Nome                   : Wi-Fi\n    SSID                   : {current}\n    BSSID                  : aa:bb\n".encode(OEM)
             return r
@@ -62,6 +89,59 @@ class WlanTests(TestCase):
                 wlan.with_keys(["Vizinho"])
 
 
+    def test_the_bands_each_network_is_seen_on(self):
+        with mock.patch("deck.wlan._netsh", side_effect=fake_netsh(NETS)):
+            self.assertEqual(wlan.bands(), {"Casa": {"2.4", "5"}, "Escritorio": {"5"}, "Cafe": {"2.4"}})
+            self.assertEqual(wlan.no_24(["Casa", "Escritorio", "Vizinho"]), ["Escritorio"])   # not in range: unknown
+
+
+class FakeSerial:
+    """The deck on its USB cable: answers each line it is sent like serialTick does."""
+    sent = []
+
+    def __init__(self):
+        self.out = b""
+
+    def open(self):
+        pass
+
+    def close(self):
+        pass
+
+    def reset_input_buffer(self):
+        pass
+
+    def write(self, data):
+        FakeSerial.sent.append(data.decode())
+        line = data.decode().strip()
+        self.out += {"WIFI FORGET": b"WIFI FORGOTTEN - rebooting\n"}.get(line, b"boot noise\nWIFI SAVED 'x' - rebooting\n")
+
+    def read(self, n):
+        chunk, self.out = self.out[:n], self.out[n:]
+        return chunk
+
+
+class UsbTests(TestCase):
+    def setUp(self):
+        FakeSerial.sent = []
+        serial = mock.Mock(Serial=FakeSerial, SerialException=OSError)
+        p = mock.patch("deck.usb._serial", return_value=(serial, None))
+        p.start()
+        self.addCleanup(p.stop)
+
+    def test_the_network_goes_over_the_cable(self):
+        from deck import usb
+        with mock.patch("deck.usb.find_port", return_value="COM4"), mock.patch("deck.usb.time.sleep"):
+            usb.set_wifi("Cafe", "")
+            usb.forget_wifi()
+        self.assertEqual(FakeSerial.sent, ['WIFI {"ssid": "Cafe", "password": ""}\n', "WIFI FORGET\n"])
+
+    def test_no_deck_plugged_in(self):
+        from deck import usb
+        with mock.patch("deck.usb.find_port", return_value=None), self.assertRaises(usb.UsbError):
+            usb.set_wifi("Cafe", "")
+
+
 class NetworksViewTests(TestCase):
     def setUp(self):
         p = mock.patch("deck.lock.push")
@@ -90,6 +170,62 @@ class NetworksViewTests(TestCase):
                                                                "s1": "Casa", "p1": "senha-casa"}))
         self.assertNotIn("senha", r.content.decode())               # passwords go to the deck only
 
+    def test_a_deck_off_the_wifi_and_not_plugged_in(self):
+        from deck.board import BoardError
+        with mock.patch("deck.wlan._netsh", side_effect=fake_netsh(NETS)), \
+                mock.patch("deck.board.BoardClient._request", side_effect=BoardError("cannot reach ndeck.local")), \
+                mock.patch("deck.usb.find_port", return_value=None):
+            r = self.c.post(self.url, {"ssids": ["Casa"]}, content_type="application/json")
+        self.assertEqual(r.status_code, 502)
+        self.assertIn("USB cable", r.json()["error"])
+
+    def test_a_deck_off_the_wifi_gets_it_over_usb(self):
+        from deck.board import BoardError
+        with mock.patch("deck.wlan._netsh", side_effect=fake_netsh(NETS, current="Escritorio")), \
+                mock.patch("deck.board.BoardClient._request", side_effect=BoardError("cannot reach ndeck.local")), \
+                mock.patch("deck.usb.find_port", return_value="COM4"), \
+                mock.patch("deck.usb.set_wifi") as set_wifi, mock.patch("deck.views.threading.Thread") as thread:
+            r = self.c.post(self.url, {"ssids": ["Escritorio", "Casa"]}, content_type="application/json")
+        self.assertEqual(r.status_code, 200, r.content)
+        # the PC is on Escritorio, but that one is 5 GHz only here: Casa (2.4 GHz in range) goes over the cable
+        set_wifi.assert_called_once_with("Casa", "senha-casa")
+        self.assertEqual((r.json()["usb"], r.json()["no24"]), ("Casa", ["Escritorio"]))
+        self.assertEqual(thread.call_args.kwargs["args"], (self.dev.pk, ["Escritorio", "Casa"]))
+        self.assertNotIn("senha", r.content.decode())
+
+    def test_only_5_ghz_networks_are_not_sent_over_usb(self):
+        from deck.board import BoardError
+        with mock.patch("deck.wlan._netsh", side_effect=fake_netsh(NETS)), \
+                mock.patch("deck.board.BoardClient._request", side_effect=BoardError("cannot reach ndeck.local")), \
+                mock.patch("deck.usb.find_port", return_value="COM4"), mock.patch("deck.usb.set_wifi") as set_wifi:
+            r = self.c.post(self.url, {"ssids": ["Escritorio"]}, content_type="application/json")
+        self.assertEqual(r.status_code, 400)
+        self.assertIn("2.4 GHz only", r.json()["error"])
+        set_wifi.assert_not_called()
+
+    def test_the_whole_list_follows_when_the_deck_is_back(self):
+        from deck import views
+        from deck.board import BoardError
+        answers = [BoardError("restarting"), {"saved": ["Casa"]}]
+        with mock.patch("deck.wlan._netsh", side_effect=fake_netsh(NETS)), \
+                mock.patch("deck.board.BoardClient._request", side_effect=answers) as req, \
+                mock.patch("deck.views.lock.push") as push, mock.patch("time.sleep"):
+            views._send_nets_when_back(self.dev.pk, ["Casa", "Cafe"])
+        self.assertEqual(req.call_args.kwargs["data"], {"n": 2, "s0": "Casa", "p0": "senha-casa", "s1": "Cafe", "p1": ""})
+        push.assert_called_once()
+
+    def test_reset_network_over_usb_when_the_deck_is_off_the_wifi(self):
+        from deck.board import BoardError
+        url = f"/api/devices/{self.dev.pk}/reset-network/"
+        with mock.patch("deck.board.BoardClient._request", side_effect=BoardError("cannot reach ndeck.local")), \
+                mock.patch("deck.usb.find_port", return_value="COM4"), mock.patch("deck.usb.forget_wifi") as forget:
+            r = self.c.post(url)
+        self.assertEqual(r.status_code, 200, r.content)
+        forget.assert_called_once()
+        with mock.patch("deck.board.BoardClient._request", side_effect=BoardError("cannot reach ndeck.local")), \
+                mock.patch("deck.usb.find_port", return_value=None):
+            self.assertEqual(self.c.post(url).status_code, 502)
+
     def test_admins_on_this_pc_only(self):
         bob = User.objects.create_user("bob", password="pw-123456")
         c = Client()
@@ -117,3 +253,14 @@ class LockPushTests(TestCase):
                 mock.patch("deck.board.BoardClient.auto_pc_url", return_value="http://10.0.0.9:8000"):
             lock._send({"l": 1})
         self.assertEqual(req.call_args.kwargs["data"], {"l": 1, "pc": "http://10.0.0.9:8000"})
+
+
+class SetWifiReachTests(TestCase):
+    def test_never_reached_is_told_from_restarted_before_answering(self):
+        import requests
+        from deck.board import BoardClient
+        c = BoardClient(Device.objects.create(api_key="k" * 20))
+        with mock.patch("deck.board.requests.post", side_effect=requests.ConnectionError("NameResolutionError: getaddrinfo failed")):
+            self.assertFalse(c.set_wifi("Casa", "x"))
+        with mock.patch("deck.board.requests.post", side_effect=requests.ReadTimeout("read timed out")):
+            self.assertTrue(c.set_wifi("Casa", "x"))

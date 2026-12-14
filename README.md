@@ -851,6 +851,8 @@ Tap the ⚙ gear in the deck's top bar. Settings is a list, like Android's:
 ### Moving to another WiFi
 When the PC moves to another network, the deck (still on the old one) can't be reached to be told. So:
 - **Before, from the web panel:** **Device** tab > **Deck WiFi** > **Quick network change** > **Show this PC's networks**: tick up to 5 of the WiFi networks Windows has saved (the one the PC is on is ticked) and **Send to the deck**. The passwords are read from Windows when they are sent and kept only on the deck. When its WiFi is lost for 20 s, the deck scans and joins the strongest of them in range by itself. Admins, on this PC only.
+- **After, with the USB cable:** if the deck already lost the WiFi, plug it into this PC and press **Send to the deck** (or **Reset network**). The manager sends the network over the cable instead: the PC's own one, or a ticked one seen on 2.4 GHz. The deck restarts and joins it, and the rest of the list follows once it is back. Without the cable, the panel says so instead of a bare "cannot reach ndeck.local".
+- **2.4 GHz only:** the deck can't join a network that is on 5 GHz only where you are. The panel says so when Windows sees a ticked network only on 5 GHz; use a 2.4 GHz network or a phone hotspot.
 - **Or on the deck:** Settings > Network > **Choose WiFi**.
 - Then the manager finds the deck by its name again, and each lock push tells the deck the PC's new address, so it doesn't need a Sync. **Re-pair Bluetooth** (same panel, or Re-pair on the deck) makes the deck forget its paired PCs, to add it to a new PC.
 - **Brightness**: tap or drag the slider.

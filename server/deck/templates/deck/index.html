@@ -2603,22 +2603,22 @@ $('#wifiForm').onsubmit = async e => {
 // Quick network change: this PC's saved WiFi networks to the deck (deck/wlan.py), and Bluetooth re-pairing
 let netsMax = 5;
 async function netsLoad(method = 'GET', json) {
-  const box = $('#netsList');
+  const box = $('#netsList'), before = box.innerHTML;
   box.innerHTML = '<span class="muted small"><span class="spinner-border spinner-border-sm me-1"></span>Reading this PC\'s networks…</span>';
   let r;
   try { r = await api(`/api/devices/${device.id}/networks/`, method === 'GET' ? {} : {method, json}); }
-  catch (e) { box.innerHTML = ''; toast(e.message, true); return false; }
+  catch (e) { box.innerHTML = method === 'GET' ? '' : before; toast(e.message, true); return null; }   // a failed send keeps the choice
   netsMax = r.max || 5;
   const onDeck = new Set((r.deck && r.deck.saved) || []);
   const deckNow = r.deck && !r.deck.error ? `On the deck now: ${r.deck.current || 'no WiFi'}${r.deck.connected ? '' : ' (not connected)'}`
-    : 'The deck is not reachable now: send them while it is on the same WiFi as this PC.';
+    : 'The deck is not reachable over WiFi now: plug it into this PC by USB, then send them.';
   box.innerHTML = r.saved.length ? `<div class="muted small mb-1">${esc(deckNow)}</div>` + r.saved.map(n => `<label class="form-check d-flex align-items-center gap-2 mb-1">
       <input class="form-check-input mt-0" type="checkbox" value="${esc(n.ssid)}"${!n.ok ? ' disabled' : (onDeck.size ? onDeck.has(n.ssid) : n.ssid === r.current) ? ' checked' : ''}>
       <span>${esc(n.ssid)}</span><span class="muted small">${[n.ssid === r.current ? 'this PC is on it' : '', onDeck.has(n.ssid) ? 'on the deck' : '',
         n.ok ? n.auth : 'Enterprise: the deck can\'t join it'].filter(Boolean).map(t => `<span>${esc(t)}</span>`).join(' · ')}</span></label>`).join('')
     : '<span class="muted small">No WiFi network is saved on this PC.</span>';
   $('#btnNetsSend').classList.toggle('d-none', !r.saved.length);
-  return true;
+  return r;
 }
 if ($('#netsBox')) {
   $('#btnNetsLoad').onclick = () => netsLoad();
@@ -2628,7 +2628,11 @@ if ($('#netsBox')) {
   $('#btnNetsSend').onclick = async () => {
     const ssids = $$('#netsList input:checked').map(i => i.value);
     if (!ssids.length) { toast('Choose a network first', true); return; }
-    if (await netsLoad('POST', {ssids})) toast(`Sent ${ssids.length} networks: the deck joins one by itself when its WiFi is lost`);
+    const r = await netsLoad('POST', {ssids});
+    if (!r) return;
+    if (r.usb) toast(`Sent over USB: the deck restarts and joins ${r.usb}. The other networks follow when it is back.`);
+    else toast(`Sent ${ssids.length} networks: the deck joins one by itself when its WiFi is lost`);
+    if ((r.no24 || []).length) toast(`The deck works on 2.4 GHz only, and ${r.no24.join(', ')} is on 5 GHz only here. Use a 2.4 GHz network or a phone hotspot.`, true);
   };
   $('#btnBleForget').onclick = async () => {
     if (!await ask('Make the deck forget the PCs it is paired with?\n\nThen add NDeck again in the new PC\'s Bluetooth settings.', {ok: 'Re-pair', danger: true})) return;
@@ -3779,7 +3783,7 @@ $('#btnNetReset').onclick = async () => {
     + '- It forgets your WiFi and leaves it: this manager can\'t reach it until you set the WiFi again.\n'
     + '- It forgets every Bluetooth pairing: remove NDeck from your PC\'s Bluetooth settings, then add it again.\n\n'
     + 'Then join the WiFi network the deck shows on its screen with a phone, or use Settings > Network on the deck.', {ok: 'Reset', danger: true})) return;
-  try { await api(`/api/devices/${device.id}/reset-network/`, {method:'POST'}); toast('Network reset: the deck is restarting in setup mode'); }
+  try { const r = await api(`/api/devices/${device.id}/reset-network/`, {method:'POST'}); toast(r.usb ? r.result : 'Network reset: the deck is restarting in setup mode'); }
   catch (e) { toast(e.message, true); }
 };
 $('#btnFlashTest').onclick = async () => {
