@@ -4,6 +4,13 @@ All notable changes to NDeck. The project follows [Semantic Versioning](https://
 New entries are written by the Release workflow (`tools/release.py`) from the commit messages on `main` (see [CONTRIBUTING.md](CONTRIBUTING.md)).
 The manager's version tracker shows this file.
 
+## [8.5.2](https://github.com/erichm1/ndeck/compare/v8.5.1...v8.5.2) (2026-12-14)
+
+
+### Bug Fixes
+
+* network buttons work over the USB cable when the deck lost its WiFi, and warn about 5 GHz-only networks ([f509fa9](https://github.com/erichm1/ndeck/commit/f509fa97f304e75287b280b1570aa4b5f9b19584))
+
 ## [8.5.1](https://github.com/erichm1/ndeck/compare/v8.5.0...v8.5.1) (2026-12-12)
 
 
