@@ -65,6 +65,26 @@ def deck_address(hostport: str) -> str:
     return (ip or host) + sep + port
 
 
+def note_deck_ip(hostport: str, ip: str):
+    """The deck called with its lock check from this address: use it for its name. Its own call is the
+    surest answer (mDNS on Windows can stop finding 'ndeck.local' while the deck is fine), and a new
+    address from the router is picked up at the next check."""
+    host = (hostport or "").partition(":")[0]
+    try:
+        addr = ipaddress.ip_address(ip)
+    except ValueError:
+        return
+    if not host or addr.is_loopback or addr.is_unspecified:
+        return
+    try:
+        ipaddress.ip_address(host)
+        return                                          # the device is set to an IP: keep it
+    except ValueError:
+        pass
+    with _addr_lock:
+        _addrs[host] = (str(addr), time.monotonic())
+
+
 def forget_address(hostport: str):
     with _addr_lock:
         _addrs.pop((hostport or "").partition(":")[0], None)

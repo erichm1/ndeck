@@ -893,6 +893,8 @@ def board_lock(request):
     if device is None:
         return Response({"error": "missing or wrong X-Api-Key"}, status=401)
     lock.note_deck_seen(device)
+    from .board import note_deck_ip
+    note_deck_ip(device.host, request.META.get("REMOTE_ADDR", ""))   # its address, if 'ndeck.local' can't be found
     if request.GET.get("fw"):                  # the deck's firmware: update it when this project has a newer one
         from . import firmware
         firmware.maybe_auto_update(device, request.GET["fw"], request.GET.get("ota") == "1")

@@ -2,7 +2,7 @@
 few seconds, and the lock push (the phone tile) waited for it."""
 from unittest import mock
 
-from django.test import SimpleTestCase, override_settings
+from django.test import Client, SimpleTestCase, TestCase, override_settings
 
 from . import board
 
@@ -33,3 +33,32 @@ class DeckAddressTests(SimpleTestCase):
         board._addrs["ndeck.local"] = ("192.168.1.13", 1e12)
         board.forget_address("ndeck.local")
         self.assertNotIn("ndeck.local", board._addrs)
+
+    def test_the_address_the_deck_calls_from_is_used(self):
+        """mDNS on Windows can stop finding 'ndeck.local' while the deck is fine: its lock check tells
+        where it is."""
+        board.note_deck_ip("ndeck.local", "192.168.1.2")
+        with mock.patch.object(board.socket, "gethostbyname", side_effect=OSError) as look:
+            self.assertEqual(board.deck_address("ndeck.local"), "192.168.1.2")
+        look.assert_not_called()
+        board.note_deck_ip("ndeck.local", "192.168.1.9")          # a new address from the router
+        self.assertEqual(board.deck_address("ndeck.local"), "192.168.1.9")
+
+    def test_a_local_or_odd_caller_or_a_device_set_to_an_ip_changes_nothing(self):
+        for ip in ("127.0.0.1", "::1", "", "nope"):
+            board.note_deck_ip("ndeck.local", ip)
+        board.note_deck_ip("10.0.0.7", "192.168.1.2")
+        self.assertEqual(board._addrs, {})
+
+
+class LockCheckAddressTests(TestCase):
+    def setUp(self):
+        board._addrs.clear()
+        self.addCleanup(board._addrs.clear)
+
+    @override_settings(DECK_ADDRESS_CACHE=True)
+    def test_the_lock_check_notes_the_deck_address(self):
+        from .models import Device
+        dev = Device.objects.create(name="NDeck", api_key="k" * 20, host="ndeck.local")
+        Client(REMOTE_ADDR="192.168.1.2", HTTP_X_API_KEY=dev.api_key).get("/api/board/lock/")
+        self.assertEqual(board._addrs["ndeck.local"][0], "192.168.1.2")
