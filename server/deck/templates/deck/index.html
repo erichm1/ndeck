@@ -46,6 +46,35 @@
   .tb-status { display: flex; align-items: center; gap: 12px; padding: 4px 6px 4px 12px; border: 1px solid var(--line);
                border-radius: 999px; background: var(--bg1); }
   .tb-status .lock-pill { border: 0; padding: 3px 10px 3px 6px; }
+  /* the deck picker and the account, in the profile pill's pattern: a tinted icon tile, a caption, the name */
+  .ctx-pill { display: flex; align-items: center; gap: 8px; margin: 0; background: var(--bg2); border: 1px solid var(--line);
+              border-radius: 10px; padding: 3px 26px 3px 4px; cursor: pointer; position: relative; min-width: 0; transition: border-color .15s; }
+  .ctx-pill:hover, .ctx-pill:focus-within { border-color: #94a3b8; }
+  .ctx-pill .ic { width: 28px; height: 28px; border-radius: 7px; display: flex; align-items: center; justify-content: center; flex: none;
+                  background: rgba(148,163,184,.16); color: #94a3b8; }
+  .ctx-pill small, .acct-pill small { display: block; font-size: 10px; letter-spacing: .12em; color: #8b8b93; text-transform: uppercase; line-height: 1.2; }
+  .ctx-txt { display: flex; flex-direction: column; min-width: 0; }
+  .ctx-select { appearance: none; -webkit-appearance: none; background: transparent; border: 0; padding: 0; margin: 0;
+                color: #fff; font-weight: 700; font-size: 13.5px; line-height: 1.25; cursor: pointer; max-width: 170px; outline: none;
+                text-overflow: ellipsis; }
+  .ctx-select option { background: var(--bg2); color: #fff; }
+  .ctx-chev { position: absolute; right: 9px; pointer-events: none; color: #8b8b93; }
+  .acct-pill { display: inline-flex; align-items: center; gap: 8px; background: var(--bg2); border: 1px solid var(--line); color: #e4e4e8;
+               border-radius: 10px; padding: 3px 9px 3px 4px; transition: border-color .15s; }
+  .acct-pill:hover, .acct-pill.show { border-color: var(--acc); }
+  .acct-pill .tb-avatar { width: 28px; height: 28px; border-radius: 7px; }
+  .acct-txt { text-align: left; }
+  .acct-txt b { font-size: 13.5px; display: block; max-width: 140px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.25; }
+  /* password generator, language, help: one group of tinted tiles */
+  .tb-tools { display: flex; align-items: center; gap: 4px; padding: 3px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg1); }
+  .tb-tools .lang-btn { height: 32px; border-radius: 9px; }
+  .tb-tool { --c: #9a9aa2; width: 32px !important; height: 32px !important; border-radius: 9px !important; border: 0;
+             color: var(--c); background: color-mix(in srgb, var(--c) 15%, transparent); }
+  .tb-tool:hover, .tb-tool:focus-visible { color: #0b0b0d; background: var(--c); }
+  .tb-tool.tool-pw { --c: #fb923c; }
+  .tb-tool.tool-help { --c: #38bdf8; }
+  .stat-pill i { font-size: 12.5px; color: #8b8b93; margin-right: 5px; }
+  #btnSync { border-radius: 10px; font-weight: 800; letter-spacing: .04em; box-shadow: 0 0 18px var(--acc-dim); }
   .tb-icon { width: 34px; height: 34px; padding: 0; display: inline-flex; align-items: center; justify-content: center; border-radius: 10px; }
   .tb-avatar { width: 26px; height: 26px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center;
                background: var(--acc-dim); color: var(--acc); font-weight: 700; font-size: 12px; text-transform: uppercase;
@@ -60,30 +89,49 @@
   .tb-nav.fade-l::before, .tb-nav.fade-r::after { opacity: 1; }
   .modnav { position: relative; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; gap: 2px; align-items: center; }
   .modnav::-webkit-scrollbar { display: none; }
-  .modnav .nav-group { font-size: 10px; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; color: #5d5d66;
-                       padding: 0 6px 0 14px; white-space: nowrap; user-select: none; }
+  .modnav .nav-group { font-size: 10px; font-weight: 800; letter-spacing: .16em; text-transform: uppercase; color: #7a7a84;
+                       padding: 0 4px 0 12px; white-space: nowrap; user-select: none; }
   .modnav .nav-group:first-child { padding-left: 4px; }
   .modnav .nav-group::before { content: ""; display: inline-block; width: 1px; height: 14px; background: var(--line);
                                vertical-align: -3px; margin-right: 14px; }
   .modnav .nav-group:first-child::before { display: none; }
-  .modnav .nav-link { color: #9a9aa2; font-size: 13.5px; font-weight: 600; padding: 12px 12px 13px; border: 0; border-radius: 0;
-                      background: none; white-space: nowrap; display: inline-flex; align-items: center; gap: 7px; position: relative; isolation: isolate; }
-  .modnav .nav-link i { font-size: 15px; opacity: .8; transition: color .15s, opacity .15s; }
+  .modnav .nav-link { --c: #9a9aa2; color: #b4b4bc; font-size: 13.5px; font-weight: 600; padding: 9px 10px 10px; border: 0; border-radius: 0;
+                      background: none; white-space: nowrap; display: inline-flex; align-items: center; gap: 8px; position: relative; isolation: isolate; }
+  /* each section its own colour: a tinted tile with the icon, filled when the section is open */
+  .modnav .nav-link i { font-size: 15px; width: 28px; height: 28px; border-radius: 8px; display: inline-flex; align-items: center;
+                        justify-content: center; flex-shrink: 0; color: var(--c);
+                        background: color-mix(in srgb, var(--c) 16%, transparent);
+                        box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 28%, transparent);
+                        transition: background .15s, color .15s, box-shadow .15s, transform .15s; }
+  .modnav .nav-link:hover i { background: color-mix(in srgb, var(--c) 26%, transparent); transform: translateY(-1px); }
+  .modnav .nav-link.active i { background: var(--c); color: #0b0b0d; box-shadow: 0 0 14px color-mix(in srgb, var(--c) 55%, transparent); }
+  .modnav [data-bs-target="#tabProfiles"] { --c: #60a5fa; }
+  .modnav [data-bs-target="#tabKeys"] { --c: var(--acc); }
+  .modnav [data-bs-target="#tabMacros"] { --c: #f87171; }
+  .modnav [data-bs-target="#tabMusic"] { --c: #f472b6; }
+  .modnav [data-bs-target="#tabClock"] { --c: #38bdf8; }
+  .modnav [data-bs-target="#tabClaude"] { --c: #e07a5f; }
+  .modnav [data-bs-target="#tabWallpapers"] { --c: #a78bfa; }
+  .modnav [data-bs-target="#tabDevice"] { --c: #94a3b8; }
+  .modnav [data-bs-target="#tabLogs"] { --c: #2dd4bf; }
+  .modnav [data-bs-target="#tabStore"] { --c: #fbbf24; }
+  .modnav [data-bs-target="#tabPrompts"] { --c: #c084fc; }
+  .modnav [data-bs-target="#tabMarkets"] { --c: #22d3ee; }
+  .modnav [data-bs-target="#tabVault"] { --c: #fb923c; }
   .modnav .nav-link::after { content: ""; position: absolute; left: 8px; right: 8px; top: 7px; bottom: 8px; border-radius: 8px;
                              background: rgba(255,255,255,.05); opacity: 0; transition: opacity .15s; z-index: -1; }
   .modnav .nav-link:hover { color: #fff; }
   .modnav .nav-link:hover::after { opacity: 1; }
   .modnav .nav-link:focus-visible { outline: 2px solid var(--acc); outline-offset: -6px; border-radius: 10px; }
   .modnav .nav-link.active { color: #fff; }
-  .modnav .nav-link.active i { color: var(--acc); opacity: 1; }
-  .modnav .nav-ink { position: absolute; bottom: 0; height: 3px; border-radius: 3px 3px 0 0; background: var(--acc);
-                     box-shadow: 0 0 12px var(--acc); transition: left .25s cubic-bezier(.3,.9,.3,1), width .25s cubic-bezier(.3,.9,.3,1);
+  .modnav .nav-ink { position: absolute; bottom: 0; height: 3px; border-radius: 3px 3px 0 0; background: var(--ink, var(--acc));
+                     box-shadow: 0 0 12px var(--ink, var(--acc)); transition: left .25s cubic-bezier(.3,.9,.3,1), width .25s cubic-bezier(.3,.9,.3,1);
                      pointer-events: none; }
   .tb-nav .tb-seen { margin-left: auto; align-self: center; padding-left: 12px; }
   @media (max-width: 991.98px) {
     .modnav .nav-link .lbl, .modnav .nav-group { display: none; }
-    .modnav .nav-link { padding: 12px 14px 13px; }
-    .modnav .nav-link i { font-size: 17px; }
+    .modnav .nav-link { padding: 9px 7px 10px; }
+    .modnav .nav-link i { font-size: 17px; width: 34px; height: 34px; border-radius: 10px; }
     .tb-sep, .tb-status .stat-pill { display: none; }
   }
   @media (prefers-reduced-motion: reduce) { .modnav .nav-ink { transition: none; } }
@@ -333,8 +381,8 @@
   /* ---- active profile ---- */
   .prof-pill { display: flex; align-items: center; gap: 8px; background: var(--bg2); border: 1px solid var(--line); border-radius: 10px;
                padding: 3px 10px 3px 8px; color: #fff; line-height: 1.1; text-align: left; }
-  .prof-pill:hover, .prof-pill.show { border-color: var(--acc); }
-  .prof-pill .ic { width: 28px; height: 28px; border-radius: 7px; background: var(--acc-dim); color: var(--acc); display: flex; align-items: center; justify-content: center; }
+  .prof-pill:hover, .prof-pill.show { border-color: #60a5fa; }
+  .prof-pill .ic { width: 28px; height: 28px; border-radius: 7px; background: rgba(96,165,250,.16); color: #60a5fa; display: flex; align-items: center; justify-content: center; }
   .prof-pill small { display: block; font-size: 10px; letter-spacing: .12em; color: #8b8b93; text-transform: uppercase; }
   .prof-pill b { font-size: 13.5px; max-width: 160px; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .prof-pill.none { border-color: #ffb14a; animation: nudge 1.6s infinite; } .prof-pill.none .ic { background: rgba(255,177,74,.15); color: #ffb14a; }
@@ -1134,6 +1182,9 @@
     .tb-right .mini .np-btn { width: 38px; height: 38px; }
     .tb-status { padding: 2px; }
     .tb-icon { width: 40px; height: 40px; }
+    .tb-tool { width: 36px !important; height: 36px !important; }
+    .ctx-select { max-width: 30vw; }
+    .ctx-pill small { display: none; }
     .tb-right > .dropdown:last-of-type { margin-left: auto; }
     .sync-wrap { position: fixed; right: 14px; bottom: calc(74px + env(safe-area-inset-bottom)); z-index: 1035; }
     #btnSync { border-radius: 999px; padding: 13px 20px !important; box-shadow: 0 8px 24px rgba(0,0,0,.55), 0 0 0 1px rgba(0,0,0,.4); }
@@ -1145,7 +1196,7 @@
     .modnav .nav-link { display: flex; flex-direction: column; align-items: center; gap: 3px; min-width: 68px;
                         padding: 9px 8px 10px; font-size: 10.5px; font-weight: 600; letter-spacing: .02em; }
     .modnav .nav-link .lbl { display: block; white-space: nowrap; }
-    .modnav .nav-link i { font-size: 20px; }
+    .modnav .nav-link i { font-size: 18px; width: 34px; height: 28px; border-radius: 9px; }
     .modnav .nav-link::after { inset: 5px 6px; }
     .modnav .nav-link.locked::before { top: 5px; right: 12px; }
     .modnav .nav-ink { top: 0; bottom: auto; border-radius: 0 0 3px 3px; }
@@ -1186,7 +1237,10 @@
     <a class="brand" href="/" title="NUI.os"><img src="/static/deck/ndeck.svg" alt="" class="brand-logo">NUI.os</a>
     <span class="tb-sep"></span>
     <div class="tb-ctx">
-      <select id="deviceSel" class="form-select form-select-sm" style="width:auto;max-width:220px" title="Device" aria-label="Device"></select>
+      <label class="ctx-pill" title="Device">
+        <span class="ic"><i class="bi bi-cpu"></i></span>
+        <span class="ctx-txt"><small>Deck</small><select id="deviceSel" class="ctx-select" aria-label="Device"></select></span>
+        <i class="bi bi-chevron-down small ctx-chev"></i></label>
       <span class="fw-badge" id="fwBadge" role="button" tabindex="0" title="Firmware on the deck - click for the version tracker">v—</span>
       <div class="dropdown">
         <button class="prof-pill" id="profPill" data-bs-toggle="dropdown" type="button" title="The profile you are editing">
@@ -1205,18 +1259,20 @@
         <div class="bar"><i id="miniBar" style="width:0"></i></div>
       </div>
       <div class="tb-status" title="The deck right now">
-        <span class="stat-pill"><span class="dot" id="hdrWifi"></span>WiFi</span>
-        <span class="stat-pill"><span class="dot" id="hdrBt"></span>Bluetooth</span>
+        <span class="stat-pill"><i class="bi bi-wifi"></i><span class="dot" id="hdrWifi"></span>WiFi</span>
+        <span class="stat-pill"><i class="bi bi-bluetooth"></i><span class="dot" id="hdrBt"></span>Bluetooth</span>
         <span class="lock-pill is-offline" id="lockPill" title="NDeck lock: the deck works while you are logged in">
           {% include "deck/auth/badge.html" with state="offline" size="sm" badge_id="lockBadge" %}<span id="lockTxt">Deck…</span></span>
         {% if user.is_staff and on_pc %}<button type="button" class="bot-pill d-none" id="botPill" title="The Markets bot is trading the paper account by itself: click to turn it off"><span class="bot-dot"></span><span>Bot trading</span> <b>Stop</b></button>{% endif %}
       </div>
-      <button class="btn btn-sm btn-ghost tb-icon" id="btnPw" type="button" title="Password generator: a random password here and on the deck for 30 s" aria-label="Password generator"><i class="bi bi-key"></i></button>
-      <div data-lang-host></div>
-      <button class="btn btn-sm btn-ghost tb-icon help-btn" id="btnHelp" type="button" title="Help center and guided tour (?)" aria-label="Help"><i class="bi bi-question-circle"></i></button>
+      <div class="tb-tools">
+        <button class="btn btn-sm tb-icon tb-tool tool-pw" id="btnPw" type="button" title="Password generator: a random password here and on the deck for 30 s" aria-label="Password generator"><i class="bi bi-key-fill"></i></button>
+        <div data-lang-host></div>
+        <button class="btn btn-sm tb-icon tb-tool tool-help help-btn" id="btnHelp" type="button" title="Help center and guided tour (?)" aria-label="Help"><i class="bi bi-question-lg"></i></button>
+      </div>
       <div class="dropdown">
-        <button class="btn btn-sm btn-ghost d-inline-flex align-items-center gap-2 px-1 pe-2" data-bs-toggle="dropdown" type="button" title="Your account">
-          <span class="tb-avatar">{{ user.get_username|slice:":1" }}</span><span id="whoami" class="d-none d-md-inline">{{ user.get_username }}</span><i class="bi bi-chevron-down small"></i></button>
+        <button class="acct-pill" data-bs-toggle="dropdown" type="button" title="Your account">
+          <span class="tb-avatar">{{ user.get_username|slice:":1" }}</span><span class="acct-txt d-none d-md-block"><small>Account</small><b id="whoami">{{ user.get_username }}</b></span><i class="bi bi-chevron-down small"></i></button>
         <div class="dropdown-menu dropdown-menu-end">
           <span class="dropdown-item-text small muted">Logged in as <b>{{ user.get_username }}</b><br>The deck locks when you log out.</span>
           {% if on_pc %}<a class="dropdown-item" href="#" id="btnMe"><i class="bi bi-person-gear me-2"></i>Profile &amp; settings</a>{% endif %}
@@ -5339,6 +5395,7 @@ document.querySelector('[data-bs-target="#tabStore"]').addEventListener('shown.b
 function navInk() {                                  // the accent line slides under the active tab
   const a = navList.querySelector('.nav-link.active'), ink = $('#navInk');
   if (!a) { ink.style.width = '0'; return; }
+  ink.style.setProperty('--ink', getComputedStyle(a).getPropertyValue('--c').trim() || 'var(--acc)');
   ink.style.left = (a.offsetLeft + 10) + 'px';
   ink.style.width = Math.max(0, a.offsetWidth - 20) + 'px';
 }
