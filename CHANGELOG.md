@@ -4,6 +4,18 @@ All notable changes to NDeck. The project follows [Semantic Versioning](https://
 New entries are written by the Release workflow (`tools/release.py`) from the commit messages on `main` (see [CONTRIBUTING.md](CONTRIBUTING.md)).
 The manager's version tracker shows this file.
 
+## [8.6.0](https://github.com/erichm1/ndeck/compare/v8.5.2...v8.6.0) (2026-12-14)
+
+
+### Features
+
+* drag a key anywhere in the preview: swap with another key (full pages too), move to another page, flip pages while dragging ([575a75b](https://github.com/erichm1/ndeck/commit/575a75b2d6714278183a0c3e7b37cb86ac41b67f))
+
+
+### Bug Fixes
+
+* cap the deck's WiFi transmit power so weak USB power stops the brownout restarts ([5af7157](https://github.com/erichm1/ndeck/commit/5af71570bc124fcf189e0fb737b5394761437fa7))
+
 ## [8.5.2](https://github.com/erichm1/ndeck/compare/v8.5.1...v8.5.2) (2026-12-14)
 
 
