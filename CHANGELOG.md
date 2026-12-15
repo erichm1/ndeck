@@ -4,6 +4,18 @@ All notable changes to NDeck. The project follows [Semantic Versioning](https://
 New entries are written by the Release workflow (`tools/release.py`) from the commit messages on `main` (see [CONTRIBUTING.md](CONTRIBUTING.md)).
 The manager's version tracker shows this file.
 
+## [10.0.0](https://github.com/erichm1/ndeck/compare/v9.0.0...v10.0.0) (2026-12-15)
+
+
+### ⚠ BREAKING CHANGES
+
+* the Markets layout is saved as v2 (a v1 save is migrated with the timeframe in sync); timeframes in seconds are refused; spreads can't be traded; window.alert opens NUI.os's modal. Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com> ([d0bda52](https://github.com/erichm1/ndeck/commit/d0bda522e522134c98c48fcdbb7948368578beed))
+
+
+### Features
+
+* Markets like a trading terminal (18 chart types, drawing tools with an eraser, up to 16 charts in sync with the same indicators), and a Weather tab in NUI.os for up to 5 cities ([d0bda52](https://github.com/erichm1/ndeck/commit/d0bda522e522134c98c48fcdbb7948368578beed))
+
 ## [9.0.0](https://github.com/erichm1/ndeck/compare/v8.6.1...v9.0.0) (2026-12-15)
 
 
