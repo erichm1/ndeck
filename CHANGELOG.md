@@ -4,6 +4,13 @@ All notable changes to NDeck. The project follows [Semantic Versioning](https://
 New entries are written by the Release workflow (`tools/release.py`) from the commit messages on `main` (see [CONTRIBUTING.md](CONTRIBUTING.md)).
 The manager's version tracker shows this file.
 
+## [10.0.1](https://github.com/erichm1/ndeck/compare/v10.0.0...v10.0.1) (2026-12-15)
+
+
+### Bug Fixes
+
+* the version report no longer hangs on "Extracting the release from git": git archive writes to a file, never through a pipe ([b4cd27d](https://github.com/erichm1/ndeck/commit/b4cd27d814184f829bc16da51654540f9baad1ea))
+
 ## [10.0.0](https://github.com/erichm1/ndeck/compare/v9.0.0...v10.0.0) (2026-12-15)
 
 
