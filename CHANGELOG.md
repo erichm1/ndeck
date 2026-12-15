@@ -4,6 +4,30 @@ All notable changes to NDeck. The project follows [Semantic Versioning](https://
 New entries are written by the Release workflow (`tools/release.py`) from the commit messages on `main` (see [CONTRIBUTING.md](CONTRIBUTING.md)).
 The manager's version tracker shows this file.
 
+## [9.0.0](https://github.com/erichm1/ndeck/compare/v8.6.1...v9.0.0) (2026-12-15)
+
+
+### ⚠ BREAKING CHANGES
+
+* the bot's loss limit now compares only its own trades' result since it was turned on with the starting equity, not the whole account: your own losses and deposits no longer turn it off or hide its losses. Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com> ([9447d99](https://github.com/erichm1/ndeck/commit/9447d996acd0d4d72abdf997e08de5bedec4814b))
+
+
+### Features
+
+* Store tab with add-ons for the deck: ready-made pages of keys and macros from a catalog on GitHub, installed, updated and removed in one click ([dd7124e](https://github.com/erichm1/ndeck/commit/dd7124e10a46efae4367b8f5377be59059a1432a))
+* clearer navbar and top bar: a coloured icon tile per section, the deck and account in the profile pill's style, the tools grouped ([72cbd14](https://github.com/erichm1/ndeck/commit/72cbd14a8682917a4c4bcdf27f5f72fdc341b761))
+* the Store catalog has a version, raised each time an add-on changes, shown in the README with the add-ons ([84ab176](https://github.com/erichm1/ndeck/commit/84ab1768c5c0603c2f4073acadfda7fbfc50cbb5))
+* Monitor view on the deck and a Monitor tab in NUI.os: gauges, indicators and live charts of this PC, the deck and your phone ([53dbd11](https://github.com/erichm1/ndeck/commit/53dbd116054034ac9231c9ded145b4c497596bc6))
+* choose the Monitor's source on the deck and in NUI.os: this PC, the deck or the phone, over 5 min, 30 min or 1 h ([66e414d](https://github.com/erichm1/ndeck/commit/66e414d1dc054c5934d32a451dc772832db69339))
+* the Monitor shows this PC and the deck only, with the same indicators on both; the assistant acts again on long conversations; Markets fills the window, a candle shows its details on a click, and the bot's closed trades are its history ([6d961dd](https://github.com/erichm1/ndeck/commit/6d961dd4a31c4b7b2cca31cdcd565d1996819b07))
+* a notifications bell in NUI.os for the trades of the bot and yours; the bot's loss limit counts its own trades only; the Markets trade panel resizes and the chart follows ([9447d99](https://github.com/erichm1/ndeck/commit/9447d996acd0d4d72abdf997e08de5bedec4814b))
+* a Home page in NUI.os with every section as cards or a list; the assistant knows your markets; forecasts calibrated and a bot that learns from its replayed trades ([eb7aab6](https://github.com/erichm1/ndeck/commit/eb7aab61b1eda6677fc06942048199ea6da5cf40))
+
+
+### Bug Fixes
+
+* sync reaches the deck even when this PC can't find ndeck.local: NUI.os uses the address the deck's lock check comes from ([80d9111](https://github.com/erichm1/ndeck/commit/80d9111f672dd3af9cd2c05d808a362c37ce0e10))
+
 ## [8.6.1](https://github.com/erichm1/ndeck/compare/v8.6.0...v8.6.1) (2026-12-14)
 
 
