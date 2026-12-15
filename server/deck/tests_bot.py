@@ -276,12 +276,25 @@ class BotRoundTests(TradingBase):
     def test_the_loss_limit_turns_it_off(self):
         self.turn_on()
         tb.run_due()
-        TradingBot.objects.filter(user=self.admin).update(start_equity=20_000)     # as if it had lost half
+        for t in self.bot_trades(closed__isnull=True):                # its own trades lose 20%
+            self.bars[t.symbol][-1] = {**self.bars[t.symbol][-1], "c": t.entry * (1 - 0.2 * t.side)}
+        TradingBot.objects.filter(user=self.admin).update(start_equity=1_000, loss_limit_pct=10)
         tb.run_round(self.bot(), now=timezone.now())
         self.assertFalse(self.bot().on)
         self.assertFalse(self.bot_trades().filter(closed__isnull=True).exists())
-        self.assertEqual(set(self.bot_trades().values_list("why", flat=True)), {"Loss limit"})
+        self.assertLessEqual(set(self.bot_trades().values_list("why", flat=True)), {"Loss limit", "Stop loss"})   # a 20% drop passes its stops too
         self.assertTrue(BotLog.objects.filter(act="off", note="loss_limit").exists())
+
+    def test_your_losses_and_deposits_are_not_the_bots(self):
+        self.turn_on()
+        tb.run_due()
+        TradingBot.objects.filter(user=self.admin).update(start_equity=10_000_000)     # the account far below its start
+        tb.run_round(self.bot(), now=timezone.now())
+        self.assertTrue(self.bot().on)                                # its own trades did not lose: it goes on
+        self.assertEqual(self.post("deposit/", {"amount": 5000}).status_code, 200)
+        s = self.post("bot/", {}).json()["since"]
+        self.assertEqual(s["deposits"], 5000)
+        self.assertAlmostEqual(s["bot"] + s["you"] + s["deposits"], s["account"], places=1)
 
     def test_stop_at_any_moment(self):
         self.turn_on()
@@ -328,6 +341,40 @@ class BotRoundTests(TradingBase):
         self.assertEqual(len(h), 2)
         self.assertEqual({x["why"] for x in h}, {"Bot stopped"})
         self.assertTrue(all(x["closed"] >= x["opened"] and x["exit"] is not None for x in h))
+
+    # NUI.os's bell: what was bought, sold and closed, by the bot or by you, even with Trading locked
+    def notices(self, since=None):
+        r = self.c.get("/api/trading/notices/" + (f"?since={since}" if since else ""), **H)
+        self.assertEqual(r.status_code, 200, r.content)
+        return r.json()
+
+    def test_the_bots_and_yours_newest_first(self):
+        self.turn_on()
+        tb.run_due()
+        self.assertEqual(self.post("order/", {"symbol": "AMD", "side": 1, "qty": 3}).status_code, 200)
+        n = self.notices()["notices"]
+        self.assertEqual(n[0]["by"], "you")
+        self.assertEqual((n[0]["act"], n[0]["symbol"], n[0]["qty"]), ("buy", "AMD", 3))
+        self.assertEqual({x["by"] for x in n[1:]}, {"bot"})
+        self.assertEqual(len(n), 3)
+        self.assertTrue(all(a["at"] >= b["at"] for a, b in zip(n, n[1:])))
+
+    def test_since_and_closed_trades_and_a_locked_trading(self):
+        self.turn_on()
+        tb.run_due()
+        first = self.notices()
+        self.assertEqual(self.notices(first["now"])["notices"], [])
+        self.post("bot/stop/", {"close": True})
+        self.post("lock/")                                      # Trading locked: the bell still hears
+        later = self.notices(first["now"])["notices"]
+        self.assertEqual({(x["act"], x["by"], x["why"]) for x in later}, {("close", "bot", "Bot stopped")})
+        self.assertTrue(all(x["profit"] is not None for x in later))
+
+    def test_only_admins_on_the_panel(self):
+        self.assertEqual(self.c.get("/api/trading/notices/").status_code, 403)
+        guest = APIClient_for(get_user_model().objects.get(username="guest"))
+        self.assertEqual(guest.get("/api/trading/notices/", **H).status_code, 403)
+        self.assertEqual(self.c.get("/api/trading/notices/?since=x", **H).status_code, 400)
 
     def test_a_failing_round_is_shown_and_tried_again(self):
         with mock.patch.object(tb, "run_round", side_effect=RuntimeError("Yahoo is down")):

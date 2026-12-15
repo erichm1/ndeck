@@ -395,3 +395,21 @@ def portfolio_backtest(request):
         return _no_store(Response(pf.backtest(request.data)))
     except (pf.PortfolioError, StockError) as e:
         return _fail(e)
+
+
+# ---------------- notices: what was bought, sold and closed, for NUI.os's bell ----------------
+@api_view(["GET"])
+def notices(request):
+    """GET ?since=<epoch s>: the trades opened and closed since then (by the bot, by you, by a strategy), newest first.
+    Like bot/stop/, an admin on this PC with the panel's header, even with Trading locked: the bot trades while it is."""
+    if request.headers.get(PANEL_HEADER) != "1":
+        return _fail("Trading answers only the NDeck web panel", 403)
+    user = _who(request)[0]
+    if not vault.is_admin(user):
+        return _fail("Trading is a premium feature: only admins can use it for now", 403)
+    since = request.query_params.get("since")
+    try:
+        since = float(since) if since else None
+    except ValueError:
+        return _fail("since: a time in seconds")
+    return _no_store(Response(paper.notices(user, since)))

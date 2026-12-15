@@ -69,6 +69,7 @@ urlpatterns = [
     path("api/trading/alerts/fire/", trading_views.alert_fire),
     path("api/trading/bot/", trading_views.bot),
     path("api/trading/bot/stop/", trading_views.bot_stop),
+    path("api/trading/notices/", trading_views.notices),
     path("api/trading/strategies/", trading_views.strategies),
     path("api/trading/strategies/edit/", trading_views.strategy_edit),
     path("api/trading/strategies/seen/", trading_views.strategy_seen),

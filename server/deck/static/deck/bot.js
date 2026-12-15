@@ -184,11 +184,14 @@ function open(el, {api, esc, toast, ask, symbols, chart}) {
       </div>
       ${b.error ? `<div class="bot-err"><i class="bi bi-exclamation-triangle me-1"></i><span>The last round failed:</span> ${esc(b.error)}</div>` : ''}
       <div class="wl-hero bot-hero">
-        <div><small>Bot result</small><b class="${cls(r.total)}">${money(r.total)}</b><span class="muted">USD</span></div>
+        <div><small>Bot result</small><b class="${cls(r.total)}">${money(r.total)}</b><span class="muted">USD</span>
+          <span class="bot-split">All its trades, every time it ran</span></div>
         <div><small>Realised</small><b class="${cls(r.realized)}">${money(r.realized)}</b></div>
         <div><small>Open profit</small><b class="${cls(r.floating)}">${money(r.floating)}</b></div>
         <div><small>Closed trades</small><b>${r.closed}</b><span class="muted">${`Won ${r.won}`}</span></div>
-        <div><small>Account since it was turned on</small><b class="${cls(since)}">${since == null ? '-' : money(since)}</b></div>
+        <div><small>Account since it was turned on</small><b class="${cls(since)}">${since == null ? '-' : money(since)}</b>
+          ${b.since ? `<span class="bot-split"><span>${`The bot: ${money(b.since.bot)}`}</span> · <span>${`Your trades: ${money(b.since.you)}`}</span>${
+            b.since.deposits ? ` · <span>${`Deposits: ${money(b.since.deposits)}`}</span>` : ''}</span>` : ''}</div>
       </div>
       <h6 class="fc-h">What it thinks now <small class="muted">${b.last_run ? `<span>${`Last round: ${when(b.last_run)}`}</span>` : ''}</small></h6>
       ${stateRows(b)}

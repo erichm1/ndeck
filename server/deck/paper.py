@@ -409,3 +409,31 @@ def wallet(user):
             "result_pct": round(result / s["deposited"] * 100, 2) if s["deposited"] else None,
             "floating": floating, "realized": realized, "check": check,
             "classes": classes, "deposits": deposits}
+
+
+# ---------------- notices: NUI.os's bell and its toasts ----------------
+NOTICES = 50
+BY = {"bot": "bot", "strategy": "strategy", "panel": "you", "deck": "you"}
+
+
+def notices(user, since=None, limit=NOTICES):
+    """Every buy and sell opened, and every trade closed, on the account, newest first: by the bot, by you (the
+    panel or the deck) or by a strategy. since: only what happened after that time (epoch seconds)."""
+    from datetime import datetime, timezone as tz
+    qs = account_of(user).trades.all()
+    after = datetime.fromtimestamp(float(since), tz=tz.utc) if since else None
+    opened = qs.filter(opened__gt=after) if after else qs
+    closed = qs.filter(closed__isnull=False).exclude(why="Reset")       # a reset closes everything: one toast is enough
+    if after:
+        closed = closed.filter(closed__gt=after)
+    out = []
+    for t in opened.order_by("-opened", "-id")[:limit]:
+        out.append({"id": f"o-{t.uid}", "at": t.opened.timestamp(), "act": "buy" if t.side > 0 else "sell",
+                    "symbol": t.symbol, "qty": t.qty, "price": t.entry, "currency": t.currency,
+                    "by": BY.get(t.via, "you"), "via": t.via})
+    for t in closed.order_by("-closed", "-id")[:limit]:
+        out.append({"id": f"c-{t.uid}", "at": t.closed.timestamp(), "act": "close", "side": t.side,
+                    "symbol": t.symbol, "qty": t.qty, "price": t.exit, "currency": t.currency,
+                    "profit": t.profit, "why": t.why, "by": BY.get(t.via, "you"), "via": t.via})
+    out.sort(key=lambda e: e["at"], reverse=True)
+    return {"notices": out[:limit], "now": timezone.now().timestamp()}

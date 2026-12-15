@@ -640,6 +640,8 @@ class UserSettings(models.Model):
     notify_sync = models.BooleanField(default=True, help_text="A toast when a sync is done")
     notify_deck = models.BooleanField(default=True, help_text="A toast when the deck goes offline or comes back")
     notify_firmware = models.BooleanField(default=True, help_text="A toast about firmware updates")
+    notify_trades_bot = models.BooleanField(default=True, help_text="A toast when the bot buys, sells or closes a trade")
+    notify_trades_me = models.BooleanField(default=True, help_text="A toast when you (or a strategy) buy, sell or close a trade")
 
     class Meta:
         verbose_name_plural = "user settings"

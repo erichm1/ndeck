@@ -267,7 +267,7 @@ def run_round(bot, prev=None, now=None):
                                                    why__in=("Stop loss", "Take profit", "Stop out")):
         BotLog.objects.create(bot=bot, symbol=t.symbol, act="close", note=t.why.lower().replace(" ", "_"),
                               data={"profit": t.profit, "exit": t.exit, "side": t.side, "qty": t.qty})
-    if bot.start_equity and acc["equity"] <= bot.start_equity * (1 - bot.loss_limit_pct / 100):
+    if bot.start_equity and since_on(bot, acc)["bot"] <= -bot.start_equity * bot.loss_limit_pct / 100:   # its own losses
         turn_off(user, close_trades=True, why="limit")
         return
     mine = [r for r in acc["open"] if r["via"] == "bot"]
@@ -364,6 +364,22 @@ def run_round(bot, prev=None, now=None):
 
 
 # ---------------- what the panel shows ----------------
+def since_on(bot, acc):
+    """The account since the bot was turned on, in parts that add up: its own trades (closed since then, and
+    open now), the money deposited, and the rest: your trades. acc: paper.summary(). The loss limit uses "bot"."""
+    from .models import PaperDeposit
+    if not bot.started or bot.start_equity is None:
+        return {"account": None, "bot": 0.0, "you": None, "deposits": 0.0}
+    a = paper.account_of(bot.user)
+    closed = sum(t.profit or 0 for t in a.trades.filter(via="bot", closed__gte=bot.started))
+    floating = sum(r["profit"] or 0 for r in acc["open"] if r["via"] == "bot")
+    deposits = sum(d.amount for d in PaperDeposit.objects.filter(account=a, at__gte=bot.started).exclude(kind="start"))
+    change = acc["equity"] - bot.start_equity
+    mine = closed + floating
+    return {"account": round(change, 2), "bot": round(mine, 2), "deposits": round(deposits, 2),
+            "you": round(change - deposits - mine, 2)}
+
+
 def status(user):
     bot = bot_of(user)
     trades = paper.account_of(user).trades.filter(via="bot")
@@ -376,6 +392,7 @@ def status(user):
     return {"on": bot.on, **{k: getattr(bot, k) for k in SETTINGS},
             "started": int(bot.started.timestamp()) if bot.started else None, "start_equity": bot.start_equity,
             "equity": acc["equity"] if acc else None,
+            "since": since_on(bot, acc) if acc and bot.on else None,
             "last_run": int(bot.last_run.timestamp()) if bot.last_run else None,
             "next_run": int(nxt.timestamp()) if nxt else None, "error": bot.error,
             "state": bot.state or {}, "open": open_rows,

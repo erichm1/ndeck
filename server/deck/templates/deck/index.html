@@ -73,6 +73,35 @@
   .tb-tool:hover, .tb-tool:focus-visible { color: #0b0b0d; background: var(--c); }
   .tb-tool.tool-pw { --c: #fb923c; }
   .tb-tool.tool-help { --c: #38bdf8; }
+  /* notifications: Markets trades, by the bot or by you */
+  .tb-tool.tool-bell { --c: #facc15; position: relative; }
+  .nt-badge { position: absolute; top: -5px; right: -6px; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 9px; background: #dc3c3d;
+              color: #fff; font-size: 10.5px; font-weight: 800; line-height: 17px; text-align: center; box-shadow: 0 0 0 2px var(--bg1); }
+  .nt-menu { width: 380px; max-width: calc(100vw - 16px); padding: 0; background: var(--bg1); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+  .nt-head { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--line); }
+  .nt-head b { font-size: 14px; }
+  .nt-filter { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  .nt-filter button { background: none; border: 0; color: #a9a9b2; font-size: 12px; padding: 2px 9px; }
+  .nt-filter button.on { background: var(--acc-dim); color: var(--acc); font-weight: 700; }
+  .nt-link { margin-left: auto; background: none; border: 0; color: #a9a9b2; font-size: 12px; padding: 0; }
+  .nt-link:hover { color: #e4e4e8; text-decoration: underline; }
+  .nt-list { max-height: 420px; overflow: auto; }
+  .nt-row { display: grid; grid-template-columns: 30px 1fr auto; gap: 2px 10px; align-items: center; width: 100%; text-align: left; background: none;
+            border: 0; border-bottom: 1px solid #1c1c20; padding: 9px 12px; color: #e4e4e8; font-size: 13px; }
+  .nt-row:hover { background: rgba(255,255,255,.03); }
+  .nt-row.new { background: rgba(68,214,44,.05); } .nt-row.new .nt-time::before { content: ''; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--acc); margin-right: 5px; }
+  .nt-ic { grid-row: span 2; width: 30px; height: 30px; border-radius: 9px; display: inline-flex; align-items: center; justify-content: center; font-size: 15px; }
+  .nt-ic.buy { color: #26a69a; background: rgba(38,166,154,.14); } .nt-ic.sell { color: #ef5350; background: rgba(239,83,80,.14); }
+  .nt-ic.close { color: #a9a9b2; background: rgba(255,255,255,.07); }
+  .nt-by { font-size: 10.5px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; padding: 1px 6px; border-radius: 6px; margin-left: 6px; }
+  .nt-by.nt-bot { color: #7be0b2; background: rgba(123,224,178,.12); } .nt-by.nt-you { color: #93c5fd; background: rgba(147,197,253,.12); }
+  .nt-by.nt-strategy { color: #c4b5fd; background: rgba(196,181,253,.12); }
+  .nt-sub { grid-column: 2 / 4; color: #8b8b93; font-size: 12px; } .nt-time { color: #8b8b93; font-size: 11.5px; white-space: nowrap; }
+  .nt-row .up { color: #26a69a; } .nt-row .down { color: #ef5350; }
+  .nt-empty { padding: 22px 12px; text-align: center; color: #8b8b93; font-size: 13px; }
+  .nt-foot { display: flex; flex-direction: column; gap: 4px; padding: 8px 12px; border-top: 1px solid var(--line); font-size: 11.5px; }
+  .nt-foot .nt-link { margin-left: 0; text-align: left; }
+  .toast.nt-toast { cursor: pointer; }
   .stat-pill i { font-size: 12.5px; color: #8b8b93; margin-right: 5px; }
   #btnSync { border-radius: 10px; font-weight: 800; letter-spacing: .04em; box-shadow: 0 0 18px var(--acc-dim); }
   .tb-icon { width: 34px; height: 34px; padding: 0; display: inline-flex; align-items: center; justify-content: center; border-radius: 10px; }
@@ -824,6 +853,7 @@
   .bot .fc-h small { text-transform: none; letter-spacing: 0; font-weight: 400; margin-left: 8px; }
   .bot-hero > div { display: flex; flex-direction: column; padding: 8px 14px; background: var(--bg2); border: 1px solid var(--line); border-radius: 10px; min-width: 130px; }
   .bot-hero small, .bot-hero span { font-size: 12px; color: var(--bs-secondary-color); } .bot-hero b { font-size: 20px; }
+  .bot-hero .bot-split, .bot-hero .bot-split span { font-size: 11px; margin-top: 2px; }   /* what a card adds up from */
   .bot-set { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px 16px; }
   .bot-f { display: flex; flex-direction: column; gap: 3px; font-size: 13px; } .bot-f > span { font-weight: 600; } .bot-f small { font-size: 11px; }
   .bot-syms { grid-column: 1 / -1; } .bot-syms > div { display: flex; flex-wrap: wrap; gap: 6px 14px; }
@@ -1015,7 +1045,15 @@
   @keyframes mktRing { from { transform: scale(1); opacity: .7; } to { transform: scale(3.2); opacity: 0; } }
   .mkt-loading { position: absolute; right: 70px; top: 6px; z-index: 4; font-size: 11px; color: #d6d6dc; background: rgba(38,38,43,.9); border-radius: 10px; padding: 2px 9px; }
   .mkt-loading[hidden] { display: none; }
-  .mkt-term { height: 240px; flex: none; display: flex; flex-direction: column; border-top: 1px solid var(--line); margin: 0 6px 6px; }
+  .mkt-term { height: 240px; flex: none; display: flex; flex-direction: column; border-top: 1px solid var(--line); margin: 0 6px 6px; min-height: 0; }
+  /* the trade panel's top edge: drag it to resize the panel, and the chart takes the rest */
+  .mkt-split { flex: none; height: 9px; margin: -3px 6px -2px; cursor: row-resize; position: relative; z-index: 3; touch-action: none; }
+  .mkt-split::before { content: ''; position: absolute; left: 50%; top: 3px; width: 44px; height: 3px; margin-left: -22px; border-radius: 2px; background: #3a3a41; }
+  .mkt-split:hover::before, .mkt-split:focus-visible::before, .mkt-split.on::before { background: var(--acc); width: 64px; margin-left: -32px; }
+  .mkt-split:focus-visible { outline: none; }
+  body.mkt-resizing { cursor: row-resize; user-select: none; }
+  body.mkt-resizing .mkt-chart-wrap { pointer-events: none; }        /* the chart doesn't take the drag */
+  body.mkt-focus .mkt { height: calc(100vh - 92px); }                 /* Markets alone: the room of the top bar too */
   .mkt-tabs { display: flex; align-items: center; gap: 2px; padding: 4px 2px; flex-wrap: wrap; }
   .mkt-tabs [data-term] { background: none; border: 0; border-bottom: 2px solid transparent; color: #8b8b93; font-size: 12px; font-weight: 700; padding: 3px 10px; }
   .mkt-tabs [data-term].on { color: #fff; border-color: var(--acc); }
@@ -1296,6 +1334,18 @@
         {% if user.is_staff and on_pc %}<button type="button" class="bot-pill d-none" id="botPill" title="The Markets bot is trading the paper account by itself: click to turn it off"><span class="bot-dot"></span><span>Bot trading</span> <b>Stop</b></button>{% endif %}
       </div>
       <div class="tb-tools">
+        {% if user.is_staff and on_pc %}<div class="dropdown" id="ntWrap">
+          <button class="btn btn-sm tb-icon tb-tool tool-bell" id="btnNotes" type="button" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false"
+                  title="Notifications: what was bought, sold and closed in Markets, by the bot or by you" aria-label="Notifications"><i class="bi bi-bell-fill"></i><span class="nt-badge d-none" id="ntBadge"></span></button>
+          <div class="dropdown-menu dropdown-menu-end nt-menu">
+            <div class="nt-head"><b>Notifications</b>
+              <div class="nt-filter" role="group" aria-label="Whose trades"><button type="button" data-nt="all" class="on">All</button><button type="button" data-nt="bot">Bot</button><button type="button" data-nt="you">Me</button></div>
+              <button type="button" class="nt-link" id="ntRead">Mark all as read</button></div>
+            <div class="nt-list" id="ntList"></div>
+            <div class="nt-foot"><button type="button" class="nt-link" id="ntDesk"><i class="bi bi-window-stack me-1"></i><span>Also on the desktop</span></button>
+              <span class="muted">Which ones pop up: Profile &amp; settings › Notifications</span></div>
+          </div>
+        </div>{% endif %}
         <button class="btn btn-sm tb-icon tb-tool tool-pw" id="btnPw" type="button" title="Password generator: a random password here and on the deck for 30 s" aria-label="Password generator"><i class="bi bi-key-fill"></i></button>
         <div data-lang-host></div>
         <button class="btn btn-sm tb-icon tb-tool tool-help help-btn" id="btnHelp" type="button" title="Help center and guided tour (?)" aria-label="Help"><i class="bi bi-question-lg"></i></button>
@@ -2488,6 +2538,11 @@
               <label class="form-check-label" for="meNDeck"><b>Deck offline or back</b><div class="muted small">when the deck stops answering, and when it is back</div></label></div>
             <div class="form-check form-switch mb-2"><input class="form-check-input" type="checkbox" role="switch" name="notify_firmware" id="meNFw">
               <label class="form-check-label" for="meNFw"><b>Firmware updates</b><div class="muted small">an update finished on the deck</div></label></div>
+            {% if user.is_staff and on_pc %}<div class="form-check form-switch mb-2"><input class="form-check-input" type="checkbox" role="switch" name="notify_trades_bot" id="meNBot">
+              <label class="form-check-label" for="meNBot"><b>Trades by the bot</b><div class="muted small">the Markets bot bought, sold or closed a trade</div></label></div>
+            <div class="form-check form-switch mb-2"><input class="form-check-input" type="checkbox" role="switch" name="notify_trades_me" id="meNMe">
+              <label class="form-check-label" for="meNMe"><b>Your trades</b><div class="muted small">you (in Markets, on the deck or with a strategy) bought, sold or closed a trade</div></label></div>
+            <p class="muted small mb-0">The bell in the top bar keeps the last 50 trades, either way.</p>{% endif %}
           </div>
         </form>
       </div>
@@ -4802,7 +4857,7 @@ function meFill() {
   f.vault_minutes.value = String(s.vault_minutes || 0);
   f.vault_launch_delay.value = s.vault_launch_delay; $('#meLaunchVal').textContent = s.vault_launch_delay;
   f.vault_launch_submit.checked = s.vault_launch_submit;
-  ['notify_sync', 'notify_deck', 'notify_firmware'].forEach(k => f[k].checked = s[k]);
+  ['notify_sync', 'notify_deck', 'notify_firmware', 'notify_trades_bot', 'notify_trades_me'].forEach(k => { if (f[k]) f[k].checked = s[k]; });
   $('#meSessions').textContent = me.other_sessions ? `${me.other_sessions} other session${me.other_sessions === 1 ? '' : 's'} signed in` : 'Only this one';
   $('#meSignOut').disabled = !me.other_sessions;
   $('#meLogins').innerHTML = me.logins.map(l => `<tr><td class="text-nowrap">${new Date(l.at).toLocaleString(uiLocale(), uiTimeOpts())}</td>
@@ -4833,7 +4888,8 @@ $('#meSave').onclick = async () => {
       avatar_color: $('#meColorPick').value, language: f.language.value, start_tab: f.start_tab.value,
       time_format: f.time_format.value, pw_length: +f.pw_length.value, vault_minutes: +f.vault_minutes.value,
       vault_launch_delay: +f.vault_launch_delay.value, vault_launch_submit: f.vault_launch_submit.checked,
-      notify_sync: f.notify_sync.checked, notify_deck: f.notify_deck.checked, notify_firmware: f.notify_firmware.checked}}});
+      notify_sync: f.notify_sync.checked, notify_deck: f.notify_deck.checked, notify_firmware: f.notify_firmware.checked,
+      ...(f.notify_trades_bot ? {notify_trades_bot: f.notify_trades_bot.checked, notify_trades_me: f.notify_trades_me.checked} : {})}}});
     toast('Profile saved');
     if (me.settings.language !== langBefore && !me.settings.language) return;     // back to this browser's choice
     meApply();                                        // a new language reloads the page
@@ -5680,6 +5736,100 @@ if (hasTrading()) {
   $('#botPill').addEventListener('click', botStop);
   window.addEventListener('ndeck-bot', botPoll);
   botPoll(); setInterval(botPoll, 30000);
+}
+
+// ---------- notifications: what was bought, sold and closed in Markets, by the bot or by you ----------
+// /api/trading/notices/ (an admin on this PC, even with Trading locked: the bot trades while it is). The bell lists
+// the last 50; a new one pops up in the corner (Profile & settings > Notifications: the bot's, yours) and, while
+// this tab is hidden, on the desktop too if allowed. Read = up to the time kept in this browser.
+const NT_SEEN = 'ndeckNoticesSeen', NT_DESK = 'ndeckNoticesDesk', NT_MS = 15000;
+let ntItems = [], ntLast = null, ntFilter = 'all';
+const ntSide = n => n.by === 'bot' ? 'bot' : 'you';                 // a strategy you drew counts as yours
+const ntNum = x => x == null ? '-' : Number(x).toLocaleString(undefined, {maximumFractionDigits: Math.abs(x) >= 1 ? 2 : 6});
+const ntMoney = x => x == null ? '-' : (x > 0 ? '+' : '') + Number(x).toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2});
+const ntSeen = () => +localStorage.getItem(NT_SEEN) || 0;
+function ntLine(n) {                                  // one sentence: the toast and the desktop notification
+  const q = ntNum(n.qty), p = ntNum(n.price), m = ntMoney(n.profit);
+  if (n.act === 'close') return n.by === 'bot' ? `Bot trade closed: ${n.symbol} ${m} USD`
+    : n.by === 'strategy' ? `Strategy trade closed: ${n.symbol} ${m} USD` : `Your trade closed: ${n.symbol} ${m} USD`;
+  if (n.act === 'buy') return n.by === 'bot' ? `The bot bought ${q} ${n.symbol} at ${p}`
+    : n.by === 'strategy' ? `A strategy bought ${q} ${n.symbol} at ${p}` : `You bought ${q} ${n.symbol} at ${p}`;
+  return n.by === 'bot' ? `The bot sold ${q} ${n.symbol} at ${p}`
+    : n.by === 'strategy' ? `A strategy sold ${q} ${n.symbol} at ${p}` : `You sold ${q} ${n.symbol} at ${p}`;
+}
+const NT_WHY = {'Bot signal': 'The forecast or the trend turned against it', 'Bot time out': "The forecast's horizon has passed",
+                'Bot stopped': 'Closed when the bot was turned off', 'Loss limit': 'Loss limit reached', 'Stop loss': 'Stop loss reached',
+                'Take profit': 'Take profit reached', 'Stop out': 'Stop out: the margin ran low', 'Closed': 'Closed by you'};
+const ntAgo = t => { const s = Date.now() / 1000 - t; return s < 60 ? 'just now' : s < 3600 ? `${Math.floor(s / 60)} min ago`
+  : s < 86400 ? `${Math.floor(s / 3600)} h ago` : new Date(t * 1000).toLocaleDateString(undefined, {day: 'numeric', month: 'short'}); };
+function ntRender() {
+  const seen = ntSeen(), unread = ntItems.filter(n => n.at > seen).length;
+  $('#ntBadge').textContent = unread > 9 ? '9+' : unread;
+  $('#ntBadge').classList.toggle('d-none', !unread);
+  $('#btnNotes').setAttribute('aria-label', unread ? `Notifications: ${unread} new` : 'Notifications');
+  const list = ntItems.filter(n => ntFilter === 'all' || ntSide(n) === ntFilter);
+  $('#ntList').innerHTML = list.length ? list.map(n => {
+    const icon = n.act === 'buy' ? 'bi-arrow-up-right' : n.act === 'sell' ? 'bi-arrow-down-right' : 'bi-check2-circle';
+    const act = n.act === 'buy' ? '<span class="up">Buy</span>' : n.act === 'sell' ? '<span class="down">Sell</span>' : '<span>Closed</span>';
+    const sub = n.act === 'close'
+      ? `<span class="${n.profit > 0 ? 'up' : n.profit < 0 ? 'down' : ''}">${ntMoney(n.profit)} USD</span> · <span>${NT_WHY[n.why] || esc(n.why || '')}</span>`
+      : `<span>${ntNum(n.qty)} @ ${ntNum(n.price)} ${esc(n.currency || '')}</span>${n.via === 'deck' ? ' · <span>on the deck</span>' : ''}`;
+    return `<button type="button" class="nt-row ${n.at > seen ? 'new' : ''}" data-sym="${esc(n.symbol)}">
+      <span class="nt-ic ${n.act}"><i class="bi ${icon}"></i></span>
+      <span><b>${esc(n.symbol)}</b> ${act}<span class="nt-by nt-${n.by}">${{bot: 'Bot', strategy: 'Strategy'}[n.by] || 'You'}</span></span>
+      <span class="nt-time">${ntAgo(n.at)}</span><span class="nt-sub">${sub}</span></button>`;
+  }).join('') : `<div class="nt-empty">${ntItems.length ? 'Nothing here with this filter.' : 'No trades yet: buys, sells and closed trades show here.'}</div>`;
+  $('#ntDesk').classList.toggle('d-none', !('Notification' in window) || Notification.permission === 'denied');
+  $('#ntDesk span').textContent = 'Notification' in window && Notification.permission === 'granted' && localStorage.getItem(NT_DESK) === '1'
+    ? 'Desktop notifications: on' : 'Also on the desktop';
+}
+function ntOpen(sym) {                                // a notice opens its chart (Markets opens with its code)
+  bootstrap.Dropdown.getOrCreateInstance('#btnNotes').hide();
+  showTab('#tabMarkets');
+  if (markets && sym) markets.open(sym);
+}
+function ntPop(n) {
+  const kind = n.by === 'bot' ? 'trades_bot' : 'trades_me';
+  if (!notify(kind)) return;
+  const el = document.createElement('div');
+  el.className = 'toast nt-toast align-items-center';
+  const col = n.act === 'buy' ? '#26a69a' : n.act === 'sell' ? '#ef5350' : (n.profit || 0) >= 0 ? '#26a69a' : '#ef5350';
+  el.innerHTML = `<div class="d-flex"><div class="toast-body"><i class="bi bi-bell-fill me-2" style="color:${col}"></i>${esc(ntLine(n))}</div>
+    <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast"></button></div>`;
+  el.addEventListener('click', e => { if (!e.target.closest('.btn-close')) ntOpen(n.symbol); });
+  $('#toasts').append(el);
+  const t = new bootstrap.Toast(el, {delay: 7000}); t.show();
+  el.addEventListener('hidden.bs.toast', () => el.remove());
+  if (document.hidden && localStorage.getItem(NT_DESK) === '1' && 'Notification' in window && Notification.permission === 'granted') {
+    const tr = s => window.ndeckI18n ? ndeckI18n.t(s) : s;
+    try { const d = new Notification('NUI.os · Markets', {body: tr(ntLine(n)), tag: n.id}); d.onclick = () => { window.focus(); ntOpen(n.symbol); d.close(); }; }
+    catch (e) {}
+  }
+}
+async function ntPoll() {
+  let r;
+  try { r = await tapi('notices/' + (ntLast ? `?since=${ntLast}` : '')); } catch (e) { return; }
+  const fresh = r.notices.filter(n => !ntItems.some(x => x.id === n.id));
+  if (ntLast != null) fresh.slice(0, 3).reverse().forEach(ntPop);     // the first load is history, not news
+  else if (!localStorage.getItem(NT_SEEN)) localStorage.setItem(NT_SEEN, String(r.now));   // a first visit starts read
+  ntItems = [...fresh, ...ntItems].sort((a, b) => b.at - a.at).slice(0, 50);
+  const top = r.notices.length ? Math.max(...r.notices.map(n => n.at)) : 0;
+  ntLast = Math.max(ntLast || 0, top) || r.now;
+  ntRender();
+}
+if ($('#ntWrap')) {
+  $$('#ntWrap [data-nt]').forEach(b => b.onclick = () => {
+    ntFilter = b.dataset.nt; $$('#ntWrap [data-nt]').forEach(x => x.classList.toggle('on', x === b)); ntRender(); });
+  $('#ntRead').onclick = () => { localStorage.setItem(NT_SEEN, String(Math.max(ntSeen(), ...ntItems.map(n => n.at)))); ntRender(); };
+  $('#ntList').addEventListener('click', e => { const row = e.target.closest('[data-sym]'); if (row) ntOpen(row.dataset.sym); });
+  $('#ntDesk').onclick = async () => {
+    if (Notification.permission !== 'granted' && await Notification.requestPermission() !== 'granted') { ntRender(); return; }
+    localStorage.setItem(NT_DESK, localStorage.getItem(NT_DESK) === '1' ? '0' : '1');
+    ntRender();
+  };
+  $('#btnNotes').addEventListener('hidden.bs.dropdown', () => $('#ntRead').click());   // what was shown is read
+  ntPoll(); setInterval(ntPoll, NT_MS);
+  window.addEventListener('ndeck-bot', ntPoll);
 }
 
 // ---------- start ----------

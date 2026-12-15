@@ -520,7 +520,8 @@ function mount(el, {api, esc, toast, defaults = [], forecast = null, wallet = nu
     ind: saved.ind || {sma20: 1, sma50: 1, vol: 1, rsi: 1, macd: 1, marks: 1}, pat: !!saved.pat,
     mode: saved.mode === 'watch' ? 'watch' : 'trade',      // watch: the live candles alone, nothing to trade
   };
-  const save = () => localStorage.setItem(STORE, JSON.stringify({watch: st.watch, symbol: st.symbol, tf: st.tf, type: st.type, ind: st.ind, pat: st.pat, mode: st.mode}));
+  st.termH = saved.termH > 0 ? saved.termH : null;     // the trade panel's height, dragged (null: its own 240 px)
+  const save = () => localStorage.setItem(STORE, JSON.stringify({watch: st.watch, symbol: st.symbol, tf: st.tf, type: st.type, ind: st.ind, pat: st.pat, mode: st.mode, termH: st.termH}));
   try { localStorage.removeItem(SIM_STORE); } catch (e) { /* the old in-browser account */ }
   let acct = null;                                   // the manager's paper account (loadAcct)
   const rpSim = {positions: [], history: [], seq: 1, result: 0};    // a replay's practice trades
@@ -579,6 +580,8 @@ function mount(el, {api, esc, toast, defaults = [], forecast = null, wallet = nu
         <div class="mkt-bands" id="mktBands"></div><svg class="mkt-studio" id="mktStudio" data-no-t aria-label="Drawings and analysis"></svg><div class="mkt-pulse" id="mktPulse" hidden></div>
         <div class="mkt-ohlc" id="mktOhlc"></div><div class="mkt-loading" id="mktLoading" hidden>Loading…</div>
         <div class="mkt-msg" id="mktMsg" hidden></div><div class="mkt-ptip" id="mktPTip" hidden></div></div>
+      <div class="mkt-split" id="mktSplit" role="separator" aria-orientation="horizontal" tabindex="0" aria-label="Resize the trade panel"
+           title="Drag to resize the trade panel (double-click: back to its size)"></div>
       <div class="mkt-term">
         <div class="mkt-tabs">
           <button type="button" data-term="trade" class="on">Trade</button><button type="button" data-term="history">History</button>
@@ -1137,6 +1140,48 @@ function mount(el, {api, esc, toast, defaults = [], forecast = null, wallet = nu
     }
   }
   $('#mktPTip').onclick = e => { if (e.target.closest('[data-x]')) unpin(); };
+
+  // the trade panel under the chart: drag its top edge (or arrow keys on it) to give the chart or the panel more room.
+  // The chart follows its box (autoSize); the bands, drawings and pulse are placed again when that box changes.
+  const TERM_MIN = 120, CHART_MIN = 180;
+  function termHeight(h, keep = true) {
+    const term = el.querySelector('.mkt-term'), wrap = el.querySelector('.mkt-chart-wrap');
+    if (!term || !wrap) return;
+    if (h == null) { term.style.height = ''; st.termH = null; }
+    else {
+      const room = term.offsetHeight + wrap.clientHeight - CHART_MIN;   // what the chart can give away
+      const v = Math.round(Math.max(TERM_MIN, Math.min(h, Math.max(TERM_MIN, room))));
+      term.style.height = v + 'px';
+      if (keep) st.termH = v;
+    }
+    $('#mktSplit').setAttribute('aria-valuenow', term.offsetHeight);
+  }
+  (() => {
+    const bar = $('#mktSplit');
+    let y0 = 0, h0 = 0, dragging = false;
+    bar.addEventListener('pointerdown', e => {
+      if (e.button !== 0) return;
+      dragging = true; y0 = e.clientY; h0 = el.querySelector('.mkt-term').offsetHeight;
+      bar.setPointerCapture(e.pointerId); bar.classList.add('on'); document.body.classList.add('mkt-resizing');
+      e.preventDefault();
+    });
+    bar.addEventListener('pointermove', e => { if (dragging) termHeight(h0 - (e.clientY - y0)); });
+    const end = () => { if (!dragging) return; dragging = false; bar.classList.remove('on'); document.body.classList.remove('mkt-resizing'); save(); };
+    bar.addEventListener('pointerup', end);
+    bar.addEventListener('pointercancel', end);
+    bar.addEventListener('dblclick', () => { termHeight(null); save(); });
+    bar.addEventListener('keydown', e => {
+      const d = e.key === 'ArrowUp' ? 20 : e.key === 'ArrowDown' ? -20 : 0;
+      if (!d) return;
+      e.preventDefault(); termHeight(el.querySelector('.mkt-term').offsetHeight + d); save();
+    });
+    let raf = 0;
+    new ResizeObserver(() => {                         // the chart's box changed: a drag, the window, a side panel
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => { if (st.termH) termHeight(st.termH, false); placeOverlays(); });
+    }).observe(el.querySelector('.mkt-chart-wrap'));
+    if (st.termH) requestAnimationFrame(() => termHeight(st.termH, false));
+  })();
   $('#mktICard').onmouseenter = () => clearTimeout(cardT);
   $('#mktICard').onmouseleave = hideCard;
   el.querySelectorAll('#mktInds [data-ind]').forEach(b => {
