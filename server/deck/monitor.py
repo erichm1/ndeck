@@ -1,11 +1,10 @@
-"""Resource monitor: this PC, the deck and the phones, now and over the last hour.
+"""Resource monitor: this PC and the deck linked to it, now and over the last hour.
 
 - This PC: a thread samples CPU, memory, disk, network and battery every SAMPLE_S seconds (psutil).
 - The deck: it sends its numbers with the lock check it already makes every few seconds
-  (GET /api/board/lock/?hp=<free heap>&hs=<heap size>&rs=<WiFi dBm>&up=<uptime s>&tc=<chip °C x10>&bt=<0|1>),
-  so watching it costs no extra request.
-- A phone: the phone remote and the web panel on a phone POST what the browser knows (battery,
-  charging, network) every PHONE_EVERY_S seconds while they are open.
+  (GET /api/board/lock/?hp=<free heap>&hs=<heap size>&rs=<WiFi dBm>&up=<uptime s>&tc=<chip °C x10>&bt=<0|1>
+  &fs=<flash storage in use %>),
+  so watching it costs no extra request; while its Monitor view is open, also with each refresh.
 
 Only kept in memory: a restart starts the history again. The Monitor tab reads snapshot(), the
 deck's Monitor view board()."""
@@ -19,10 +18,6 @@ from collections import deque
 SAMPLE_S = 3
 KEEP = 3600 // SAMPLE_S                 # an hour of samples
 DECK_KEEP = 400                         # the deck reports every 3 to 15 s: an hour or more
-PHONE_KEEP = 360
-PHONE_EVERY_S = 15
-PHONE_GONE_S = 120                      # a phone that stopped reporting is shown as away
-MAX_PHONES = 4
 SERIES_MAX = 240                        # points per series sent to the panel (longer windows are averaged)
 
 _lock = threading.Lock()
@@ -31,7 +26,6 @@ _pc = deque(maxlen=KEEP)                # (t, cpu %, ram %, disk %, up KB/s, dow
 _pc_info = {}
 _net = None                             # (t, bytes sent, bytes received) at the last sample
 _deck = {}                              # device id -> {"last": {...}, "series": deque((t, heap %, rssi, °C))}
-_phones = {}                            # phone id -> {"last": {...}, "series": deque((t, battery %))}
 
 
 def _psutil():
@@ -132,34 +126,12 @@ def note_deck(device_id, params, now=None):
     temp = round(tc / 10, 1) if tc is not None else None
     last = {"t": now, "heap": heap, "heap_free": hp, "heap_size": hs, "rssi": rssi, "temp": temp,
             "uptime": _num(params.get("up"), 0, 1 << 31, int), "ble": params.get("bt") == "1",
+            "flash": _num(params.get("fs"), 0, 100, int),
             "firmware": str(params.get("fw", ""))[:16]}
     with _lock:
         d = _deck.setdefault(device_id, {"series": deque(maxlen=DECK_KEEP)})
         d["last"] = last
         d["series"].append((now, heap, rssi, temp))
-
-
-# ---------------- phones ----------------
-def note_phone(pid, data, user="", now=None):
-    """What a phone's browser reported (battery, network)."""
-    pid = str(pid or "")[:40]
-    if not pid:
-        return False
-    now = time.time() if now is None else now
-    level = _num(data.get("battery"), 0, 1)
-    last = {"t": now, "name": str(data.get("name") or "Phone")[:30], "user": str(user)[:40],
-            "battery": round(level * 100) if level is not None else None,
-            "charging": bool(data.get("charging")) if data.get("charging") is not None else None,
-            "net": str(data.get("net") or "")[:12], "type": str(data.get("type") or "")[:12],
-            "downlink": _num(data.get("downlink"), 0, 10000), "rtt": _num(data.get("rtt"), 0, 60000, int),
-            "memory": _num(data.get("memory"), 0, 1024), "cores": _num(data.get("cores"), 0, 256, int)}
-    with _lock:
-        if pid not in _phones and len(_phones) >= MAX_PHONES:     # the one heard from longest ago goes
-            del _phones[min(_phones, key=lambda k: _phones[k]["last"]["t"])]
-        p = _phones.setdefault(pid, {"series": deque(maxlen=PHONE_KEEP)})
-        p["last"] = last
-        p["series"].append((now, last["battery"]))
-    return True
 
 
 # ---------------- what the panel and the deck read ----------------
@@ -187,7 +159,6 @@ def snapshot(window_s=300, device_id=None, now=None):
         pc_rows, info = list(_pc), dict(_pc_info)
         deck = _deck.get(device_id) if device_id is not None else None
         deck_last, deck_rows = (dict(deck["last"]), list(deck["series"])) if deck else (None, [])
-        phones = [(pid, dict(p["last"]), list(p["series"])) for pid, p in _phones.items()]
     pc = None
     if pc_rows:
         t, cpu, ram, disk, up, down, bat = pc_rows[-1]
@@ -198,12 +169,7 @@ def snapshot(window_s=300, device_id=None, now=None):
     if deck_last:
         d = {**deck_last, "age": round(now - deck_last["t"]),
              "series": _series(deck_rows, [1, 2, 3], since, ["heap", "rssi", "temp"])}
-    ph = []
-    for pid, last, rows in sorted(phones, key=lambda p: -p[1]["t"]):
-        age = round(now - last["t"])
-        ph.append({**last, "id": pid, "age": age, "away": age > PHONE_GONE_S,
-                   "series": _series(rows, [1], since, ["battery"])})
-    return {"t": now, "window": window_s, "sample_s": SAMPLE_S, "pc": pc, "deck": d, "phones": ph}
+    return {"t": now, "window": window_s, "sample_s": SAMPLE_S, "pc": pc, "deck": d}
 
 
 DECK_WINDOWS = (300, 1800, 3600)                # the deck's 5 min, 30 min and 1 h
@@ -228,13 +194,12 @@ def wifi_quality(rssi):
 
 
 def board(window_s=300, device_id=None, now=None):
-    """The deck's Monitor view (GET /api/board/monitor/?w=300|1800|3600): this PC, the deck and the
-    phone, so the deck switches between them at once. Short keys, whole numbers; each series is
-    DECK_POINTS averages over the window in time order (-1: nothing in that slice).
-      PC     c r d (%), u w (KB/s up, down), b bc (battery, plugged), h m (CPU, RAM series)
-      deck   dh dq (memory in use, WiFi quality series)
-      phone  p (battery, -1 unknown, -2 no phone), pc (charging), pn (network), pa (s since heard),
-             pm (name), pl (downlink Mbps x10), pt (round trip ms), pg (memory GB), pb (battery series)"""
+    """The deck's Monitor view (GET /api/board/monitor/?w=300|1800|3600): this PC and the deck, so the
+    deck switches between them at once. Short keys, whole numbers; each series is DECK_POINTS
+    averages over the window in time order (-1: nothing in that slice).
+      PC     c r d (%), u w (KB/s up, down), b bc (battery, plugged), h m (CPU, RAM series),
+             os, pu (s since it started), pr (processes): the same indicators as the Monitor tab
+      deck   dh dq (memory in use, WiFi quality series)"""
     now = time.time() if now is None else now
     window_s = window_s if window_s in DECK_WINDOWS else DECK_WINDOWS[0]
     if not _pc:
@@ -245,29 +210,16 @@ def board(window_s=300, device_id=None, now=None):
         info = dict(_pc_info)
         deck = _deck.get(device_id)
         deck_rows = [r for r in deck["series"] if r[0] > since] if deck else []
-        live = [p for p in _phones.values() if now - p["last"]["t"] <= PHONE_GONE_S]
-        phone = max(live, key=lambda p: p["last"]["t"]) if live else None
-        phone_rows = [r for r in phone["series"] if r[0] > since] if phone else []
-        phone = dict(phone["last"]) if phone else None
     out = {"ok": 1 if rows else 0, "n": info.get("name", "PC")[:14], "win": window_s}
     if rows:
         t, cpu, ram, disk, up, down, bat = rows[-1]
         out.update(c=round(cpu), r=round(ram), d=round(disk) if disk is not None else -1,
                    u=round(up), w=round(down), b=bat if bat is not None else -1,
-                   bc=1 if info.get("plugged") else 0,
+                   bc=1 if info.get("plugged") else 0, os=info.get("os", "")[:16],
+                   pu=round(now - info["boot"]) if info.get("boot") else -1, pr=info.get("procs", 0),
                    h=_buckets(rows, 1, since, window_s), m=_buckets(rows, 2, since, window_s))
     q = [(r[0], wifi_quality(r[2])) for r in deck_rows]
     out.update(dh=_buckets(deck_rows, 1, since, window_s), dq=_buckets(q, 1, since, window_s))
-    if phone:
-        out.update(p=phone["battery"] if phone["battery"] is not None else -1,
-                   pc=1 if phone["charging"] else 0, pn=(phone["type"] or phone["net"] or "")[:8],
-                   pa=round(now - phone["t"]), pm=phone["name"][:14],
-                   pl=round(phone["downlink"] * 10) if phone["downlink"] is not None else -1,
-                   pt=phone["rtt"] if phone["rtt"] is not None else -1,
-                   pg=round(phone["memory"]) if phone["memory"] is not None else -1,
-                   pb=_buckets(phone_rows, 1, since, window_s))
-    else:
-        out["p"] = -2                                   # no phone reporting
     return out
 
 
@@ -275,5 +227,5 @@ def reset():
     """Forget everything (tests)."""
     global _net
     with _lock:
-        _pc.clear(); _pc_info.clear(); _deck.clear(); _phones.clear()
+        _pc.clear(); _pc_info.clear(); _deck.clear()
         _net = None

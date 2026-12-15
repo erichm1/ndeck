@@ -141,6 +141,13 @@ The bot is on: no trade yet, see why in What it thinks now || Бот включ�
 Its open trades: {1} || Его открытые сделки: {1} || صفقاته المفتوحة: {1}
 Bot result: {1} USD || Результат бота: {1} USD || نتيجة الروبوت: {1} USD
 Open the bot || Открыть бота || فتح الروبوت
-Bot orders || Ордера бота || أوامر الروبوت
 Unknown pace || Неизвестный темп || وتيرة غير معروفة
 A round every 1, 5 or 15 minutes || Раунд каждые 1, 5 или 15 минут || جولة كل 1 أو 5 أو 15 دقيقة
+Its trade history || История его сделок || سجل صفقاته
+Closed trades: {1} || Закрытые сделки: {1} || الصفقات المغلقة: {1}
+Realised: {1} USD || Реализовано: {1} USD || المحقق: {1} USD
+Why it closed || Почему закрыта || سبب الإغلاق
+The forecast or the trend turned against it || Прогноз или тренд развернулись против неё || انقلبت التوقعات أو الاتجاه ضدها
+Closed when the bot was turned off || Закрыта при выключении бота || أُغلقت عند إيقاف الروبوت
+Closed by you || Закрыта вами || أغلقتها أنت
+The account was reset || Счёт был сброшен || تمت إعادة ضبط الحساب

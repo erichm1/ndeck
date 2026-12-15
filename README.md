@@ -62,7 +62,7 @@ Both are released together under one version. See [Releases and versions](#relea
   [what the deck runs](#what-the-deck-runs-device-tab) ·
   [game & work pages](#game-pages-and-copying-pages-between-profiles) ·
   [Store (add-ons)](#store-add-ons) ·
-  [Monitor](#monitor-this-pc-the-deck-and-your-phone) ·
+  [Monitor](#monitor-this-pc-and-the-deck) ·
   [macros](#macros-record-and-play) ·
   [themes](#button-themes) ·
   [logo](#the-ndeck-logo-png-ico) ·
@@ -511,28 +511,26 @@ The catalog is `store/catalog.json` in this repository. NUI.os reads it from Git
 
 API: `GET /api/store/?device=<id>` (`&refresh=1` asks GitHub again), `POST /api/store/install/` and `POST /api/store/remove/` with `{device, id}`.
 
-## Monitor (this PC, the deck and your phone)
+## Monitor (this PC and the deck)
 
-The **Monitor** tab (System) shows this PC, the deck and your phone, live. Choose **All**, **This PC**, **NDeck** or **Phone** to see one of them:
+The **Monitor** tab (System) shows this PC and the deck linked to it, live. Choose **All**, **This PC** or **NDeck** to see one of them. The deck shows the same gauges and indicators:
 
-- **Gauges:** this PC's CPU, memory and disk, the deck's memory in use and your phone's battery, each with its state (Normal, High, Very high…).
-- **Indicators:** this PC's name, uptime, battery and processes; the deck online or not, its WiFi signal, Bluetooth, chip temperature, uptime and firmware; each phone and when it was last heard.
-- **Charts** over 5 min, 30 min or 1 h: CPU and memory, network download and upload, the deck's memory and WiFi signal, the phone's battery. Point at a chart to read the values at that moment, or open **Table** under it.
+- **Gauges:** this PC's CPU, memory, disk and battery; the deck's memory, WiFi quality, chip temperature and flash storage in use. Each has its state (Normal, High, Very high…).
+- **Indicators:** this PC's name and system, uptime, battery (Plugged in, OK, Low, Very low) and processes; the deck online or not, its WiFi signal, Bluetooth, chip temperature, uptime and firmware.
+- **Charts** over 5 min, 30 min or 1 h: CPU and memory, network download and upload, the deck's memory and WiFi signal. Point at a chart to read the values at that moment, or open **Table** under it.
 - **Show on the deck** opens the deck's Monitor view. A key can open it too: choose **Monitor** as its action.
 
-On the deck, the buttons under the header choose the source (**PC**, **DECK**, **PHONE**) and the time (**5m**, **30m**, **1h**). Each source has four gauges, a line of details and a chart:
+On the deck, the buttons under the header choose the source (**PC**, **DECK**) and the time (**5m**, **30m**, **1h**). Each source has its four gauges, its indicators and a chart:
 
-- **PC:** CPU, RAM, disk and battery; its name and network speed; CPU and RAM over time.
-- **DECK:** memory in use, WiFi quality, chip temperature and storage; WiFi dBm, Bluetooth and uptime; memory and WiFi over time.
-- **PHONE:** battery (or charging), download speed, ping and memory; its network and when it was last heard; battery over time.
+- **PC:** CPU, memory, disk and battery; its name and system, uptime, battery and processes; CPU and memory over time.
+- **DECK:** memory, WiFi quality, chip temperature and flash; online, WiFi dBm, Bluetooth, chip, uptime and firmware; memory and WiFi over time.
 
 It refreshes every 3 seconds. Each part is drawn off screen and shown in one go, so the screen doesn't blink. Tap the header to go back.
 
 Where the numbers come from:
 
 - **This PC:** NUI.os reads them every 3 seconds with [psutil](https://pypi.org/project/psutil/).
-- **The deck:** it adds its memory, WiFi signal, uptime, chip temperature and Bluetooth state to the lock check it already makes (firmware 8.7 or newer), and to each refresh while its Monitor view is open.
-- **A phone:** while NUI.os or the [phone remote](#phone-remote-web-app) is open on it, the browser sends its battery and network every 15 seconds. Safari and Firefox don't share the battery: those phones show the network only.
+- **The deck:** it adds its memory, WiFi signal, uptime, chip temperature, flash in use and Bluetooth state to the lock check it already makes, and to each refresh while its Monitor view is open.
 
 Nothing is saved: the history is kept in memory for an hour, and starts again when NUI.os restarts.
 
@@ -789,7 +787,7 @@ The deck's fonts have no accents, so "Beyoncé" is shown as "Beyonce". Titles in
 
 ## Markets (charts, live prices, signals and a trading simulator)
 
-The web panel's **Markets** tab (under *Tools*) is a chart window in the style of MetaTrader 4/5, for any Yahoo Finance symbol: stocks (`NVDA`, `PETR4.SA`), indexes (`^GSPC`), currencies (`EURUSD=X`), commodities (`GC=F`) and crypto (`BTC-USD`).
+The web panel's **Markets** tab (under *Tools*) is a chart window in the style of MetaTrader 4/5, for any Yahoo Finance symbol: stocks (`NVDA`, `PETR4.SA`), indexes (`^GSPC`), currencies (`EURUSD=X`), commodities (`GC=F`) and crypto (`BTC-USD`). It fills the window: the top bar with the sections hides while Markets is open, and **Back** at the top left brings it back, on the tab you came from.
 
 **Trading lock (premium, like the Vault).** Markets is for admins, on this PC only. It opens with a 6-digit code, either way: **Code on the deck** (the deck shows *Trading code for …*, type it in the panel) or **Code on this PC** (type it on the deck's keypad, which opens by itself and says *Trading open*). The deck must be online. **One code opens all three premium tools:** the Vault, Trading and Prompts open together, whichever tab asked for the code, and share one timer. They close together after the Vault's idle minutes without use, with **Lock**, at logout, or when the deck goes offline; until then the candles and Market Watch answer `423`.
 
@@ -978,7 +976,7 @@ The manager's API lives at `/api/` (Django REST Framework). The Django admin is 
 | `/api/optimize-pages/` | The [Optimize](#optimize-faster-syncs) list: up to 4 pages, in deck order |
 | `/api/page-templates/` | Game and work templates |
 | `/api/store/` · `/api/store/install/` · `/api/store/remove/` | The Store: add-ons, install (or update) and remove them on a deck |
-| `/api/monitor/?device=<id>&window=300` | The [Monitor](#monitor-this-pc-the-deck-and-your-phone): this PC, the deck and the phones now, and their series over the window (60 to 3600 s) |
+| `/api/monitor/?device=<id>&window=300` | The [Monitor](#monitor-this-pc-and-the-deck): this PC and the deck now, and their series over the window (60 to 3600 s) |
 | `/api/devices/<id>/show-monitor/` | Open the deck's Monitor view |
 | `/api/sync-logs/` | Sync history, with the [query syntax](#sync-logs) |
 | `/api/programs/` | Programs, Store apps and Steam games found on this PC |
@@ -1003,7 +1001,6 @@ The manager's API lives at `/api/` (Django REST Framework). The Django admin is 
 | `/api/geo/` · `/api/geo/map.png` | This PC's position and its map (Clock screen tab) |
 | `/api/geo/log/` | The Position log: `GET ?days=1\|7\|30`, `DELETE` empties it (admins, on this PC only) |
 | `/api/remote/…` · `/m/` | The phone remote: state, key pictures, press, page, brightness (login) |
-| `/api/remote/monitor/` | `POST {id, name, battery, charging, net, type, downlink, rtt, memory, cores}`: a phone's numbers for the Monitor (login) |
 | `/api/board/monitor/?w=300\|1800\|3600` | The deck's Monitor view: this PC, the deck and the phone now, and 60 points of each over the window (the deck's API key) |
 | `/api/app/` · `/api/app/login/` · `/api/app/logout/` | The [Android app](#android-app-nuios-remote): sign in for a token (`Authorization: Token …`), check it, end it |
 

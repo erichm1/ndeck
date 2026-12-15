@@ -4122,29 +4122,31 @@ void exitClaude() {
   drawPage();
 }
 
-// ---------------- Monitor view: this PC, the deck or the phone ----------------
+// ---------------- Monitor view: this PC or the deck ----------------
 // A "Monitor" key (or POST /api/monitor) opens it. The buttons under the header choose what it shows
-// (PC, DECK, PHONE) and over how long (5m, 30m, 1h). Every 3 s the deck asks
-//   GET <pcUrl>/api/board/monitor/?w=<seconds>&hp=..&hs=..&rs=..&tc=..&bt=..  (with its own numbers)
-// and gets the three at once (deck/monitor.py board()), so a source button changes the view at once.
+// (PC, DECK) and over how long (5m, 30m, 1h): the same gauges and indicators as NUI.os's Monitor tab.
+// Every 3 s the deck asks
+//   GET <pcUrl>/api/board/monitor/?w=<seconds>&hp=..&hs=..&rs=..&tc=..&bt=..&fs=..  (with its own numbers)
+// and gets both at once (deck/monitor.py board()), so a source button changes the view at once.
 // Each part is drawn off screen (the key canvas for a gauge, a 320x24 band for the rest) and pushed
 // whole: nothing blinks on a refresh.
 struct MonData {
-  bool ok = false, pq = false, bc = false;
-  int16_t c = -1, r = -1, d = -1, b = -1, p = -2, pl = -1, pt = -1, pg = -1, pa = 0;
-  uint16_t u = 0, w = 0;
-  uint8_t s[5][60];                               // CPU, RAM, deck memory, deck WiFi, phone battery (255: a gap)
-  char pn[9] = "", nm[15] = "";
+  bool ok = false, bc = false;
+  int16_t c = -1, r = -1, d = -1, b = -1;
+  uint16_t u = 0, w = 0, pr = 0;
+  int32_t pu = -1;
+  uint8_t s[4][60];                               // CPU, RAM, deck memory, deck WiFi (255: a gap)
+  char nm[15] = "", os[17] = "";
 };
 MonData mon, monNew;
 volatile bool monReady = false;
 volatile int monHttp = 0;
 uint32_t monLast = 0;
-uint8_t monSrc = 0, monWin = 0;                   // PC / DECK / PHONE, 5 min / 30 min / 1 h
+uint8_t monSrc = 0, monWin = 0;                   // PC / DECK, 5 min / 30 min / 1 h
 String monUrl;
-static const int MV_SY = 28, MV_GY = 52, MV_TY = 122, MV_CY = 146, MV_BH = 24;
-static const int MVB_X[6] = {4, 50, 104, 214, 248, 286}, MVB_W[6] = {42, 50, 62, 32, 36, 30};
-static const char* MVB_T[6] = {"PC", "DECK", "PHONE", "5m", "30m", "1h"};
+static const int MV_SY = 28, MV_GY = 52, MV_TY = 122, MV_CY = 170, MV_BH = 24;   // MV_TY: two rows of indicators
+static const int MVB_X[5] = {4, 70, 214, 248, 286}, MVB_W[5] = {62, 62, 32, 36, 30};
+static const char* MVB_T[5] = {"PC", "DECK", "5m", "30m", "1h"};
 static const uint16_t MV_WIN_S[3] = {300, 1800, 3600};
 static uint16_t mvBlue() { return tft.color565(0x33, 0x8c, 0xed); }
 static uint16_t mvOrange() { return tft.color565(0xe7, 0x66, 0x24); }
@@ -4153,6 +4155,7 @@ static uint8_t deckMemPct() {
   return t ? (uint8_t)(100 - 100ULL * f / t) : 0;
 }
 static int wifiPct() { int r = WiFi.RSSI(); return r ? constrain(2 * (r + 100), 0, 100) : -1; }
+static int flashPct() { return fsOk && LittleFS.totalBytes() ? (int)(100ULL * LittleFS.usedBytes() / LittleFS.totalBytes()) : -1; }
 
 void monTask(void*) {
   WiFiClient c;
@@ -4165,13 +4168,12 @@ void monTask(void*) {
       monNew.bc = (doc["bc"] | 0) != 0;
       monNew.u = min<int32_t>(doc["u"] | 0, 65535);
       monNew.w = min<int32_t>(doc["w"] | 0, 65535);
-      monNew.p = doc["p"] | -2; monNew.pl = doc["pl"] | -1; monNew.pt = doc["pt"] | -1; monNew.pg = doc["pg"] | -1;
-      monNew.pa = doc["pa"] | 0;
-      monNew.pq = (doc["pc"] | 0) != 0;
-      strlcpy(monNew.pn, doc["pn"] | "", sizeof(monNew.pn));
       strlcpy(monNew.nm, doc["n"] | "PC", sizeof(monNew.nm));
-      static const char* K[5] = {"h", "m", "dh", "dq", "pb"};
-      for (int k = 0; k < 5; k++) {
+      strlcpy(monNew.os, doc["os"] | "", sizeof(monNew.os));
+      monNew.pu = doc["pu"] | -1;
+      monNew.pr = doc["pr"] | 0;
+      static const char* K[4] = {"h", "m", "dh", "dq"};
+      for (int k = 0; k < 4; k++) {
         int i = 0;
         for (JsonVariant v : doc[K[k]].as<JsonArray>()) {
           if (i >= 60) break;
@@ -4189,51 +4191,38 @@ void monTask(void*) {
   vTaskDelete(nullptr);
 }
 
-void monGauge(TFT_eSPI& g, int ox, int oy, const char* lbl, int v, int mx, uint16_t lc) {
+void monGauge(TFT_eSPI& g, int ox, int oy, const char* lbl, int v) {
   const int x = ox + 40, y = oy + 32;
   g.drawSmoothArc(x, y, 30, 24, 50, 310, 0x2945, TFT_BLACK, true);
-  if (v > 0) g.drawSmoothArc(x, y, 30, 24, 50, 50 + max(2, 260 * min(v, mx) / mx), mvBlue(), TFT_BLACK, true);
+  if (v > 0) g.drawSmoothArc(x, y, 30, 24, 50, 50 + max(2, 260 * min(v, 100) / 100), mvBlue(), TFT_BLACK, true);
   g.setTextDatum(MC_DATUM);
   g.setTextColor(TFT_WHITE, TFT_BLACK, false);
-  g.drawString(v >= 0 ? String(v) : String("-"), x, y + 1, v >= 1000 ? 2 : 4);
-  g.setTextColor(lc, TFT_BLACK, false);
+  g.drawString(v >= 0 ? String(v) : String("-"), x, y + 1, 4);
+  g.setTextColor(TXT_DIM, TFT_BLACK, false);
   g.drawString(lbl, x, oy + 62, 2);
 }
 
-void monGauges() {
-  const char* L[4];
-  int v[4], mx[4] = {100, 100, 100, 100};
-  uint16_t lc3 = TXT_DIM;
-  if (monSrc == 0) {
-    L[0] = "CPU"; L[1] = "RAM"; L[2] = "DISK"; L[3] = mon.bc ? "PLUGGED" : "BATTERY";
-    v[0] = mon.ok ? mon.c : -1; v[1] = mon.ok ? mon.r : -1; v[2] = mon.ok ? mon.d : -1; v[3] = mon.ok ? mon.b : -1;
-  } else if (monSrc == 1) {
-    L[0] = "MEMORY"; L[1] = "WIFI %"; L[2] = "CHIP C"; L[3] = "FLASH";
-    v[0] = deckMemPct(); v[1] = wifiPct(); v[2] = (int)temperatureRead();
-    v[3] = fsOk && LittleFS.totalBytes() ? (int)(100ULL * LittleFS.usedBytes() / LittleFS.totalBytes()) : -1;
-  } else {
-    L[0] = mon.pq ? "CHARGING" : "BATTERY"; L[1] = "MBPS"; L[2] = "PING MS"; L[3] = "MEM GB";
-    v[0] = mon.p >= 0 ? mon.p : -1; v[1] = mon.pl >= 0 ? (mon.pl + 5) / 10 : -1; v[2] = mon.pt; v[3] = mon.pg;
-    mx[1] = 10; mx[2] = 500; mx[3] = 8;
-    if (mon.pq) lc3 = 0x0560;
-  }
+void monGauges() {                                // the four gauges of NUI.os's Monitor tab for this source
+  static const char* L[2][4] = {{"CPU", "MEMORY", "DISK", "BATTERY"}, {"MEMORY", "WIFI", "CHIP", "FLASH"}};
+  int v[4];
+  if (monSrc == 0) { v[0] = mon.ok ? mon.c : -1; v[1] = mon.ok ? mon.r : -1; v[2] = mon.ok ? mon.d : -1; v[3] = mon.ok ? mon.b : -1; }
+  else { v[0] = deckMemPct(); v[1] = wifiPct(); v[2] = (int)temperatureRead(); v[3] = flashPct(); }
   for (int i = 0; i < 4; i++) {
-    uint16_t lc = i == 0 && monSrc == 2 ? lc3 : TXT_DIM;
     if (keyCanvasOk) {
       keyCanvas.fillSprite(TFT_BLACK);
-      monGauge(keyCanvas, 0, 0, L[i], v[i], mx[i], lc);
+      monGauge(keyCanvas, 0, 0, L[monSrc][i], v[i]);
       keyCanvas.pushSprite(i * CELL_W, MV_GY);
     } else {
       tft.fillRect(i * CELL_W, MV_GY, CELL_W, CELL_H, TFT_BLACK);
-      monGauge(tft, i * CELL_W, MV_GY, L[i], v[i], mx[i], lc);
+      monGauge(tft, i * CELL_W, MV_GY, L[monSrc][i], v[i]);
     }
   }
 }
 
-void monSel(TFT_eSPI& g, int oy) {               // PC DECK PHONE ... 5m 30m 1h
+void monSel(TFT_eSPI& g, int oy) {               // PC DECK ... 5m 30m 1h
   g.setTextDatum(MC_DATUM);
-  for (int i = 0; i < 6; i++) {
-    bool on = i < 3 ? monSrc == i : monWin == i - 3;
+  for (int i = 0; i < 5; i++) {
+    bool on = i < 2 ? monSrc == i : monWin == i - 2;
     uint16_t bg = on ? mvBlue() : (uint16_t)0x2104;
     g.fillRoundRect(MVB_X[i], MV_SY + 3 - oy, MVB_W[i], 19, 6, bg);
     g.setTextColor(on ? TFT_WHITE : TXT_DIM, bg, false);
@@ -4241,36 +4230,71 @@ void monSel(TFT_eSPI& g, int oy) {               // PC DECK PHONE ... 5m 30m 1h
   }
 }
 
-void monStrip(TFT_eSPI& g, int oy) {             // a line of details for the source shown
-  int y = MV_TY + 12 - oy, x = 6;
-  auto item = [&](const char* k, const String& v) {
-    g.setTextColor(TXT_DIM, TFT_BLACK, false); g.drawString(k, x, y, 2); x += g.textWidth(k, 2) + 4;
-    g.setTextColor(TFT_WHITE, TFT_BLACK, false); g.drawString(v, x, y, 2); x += g.textWidth(v, 2) + 12;
-  };
+// The indicators: the same chips as the Monitor tab of NUI.os (static/deck/monitor.js), with the same
+// words for a state, its colour on a dot beside it (good, warning, serious, critical; grey: unknown).
+// They flow over two rows, drawn in one pass per row; what doesn't fit is left out.
+static const uint16_t MV_ST[5] = {0x0D64, 0xFD82, 0xF44B, 0xD9E7, TXT_DIM};
+static TFT_eSPI* mcG;
+static int mcX, mcRow, mcWant, mcOy;
+static void monChip(const char* k, const char* v, int8_t st = -1, const char* w = "") {
+  TFT_eSPI& g = *mcG;
+  int kw = *k ? g.textWidth(k, 2) + 4 : 0, vw = *v ? g.textWidth(v, 2) + 4 : 0;
+  int wd = 12 + kw + vw + (st >= 0 ? 12 + g.textWidth(w, 2) : 0);
+  if (mcX + wd > SCR_W - 4) { mcRow++; mcX = 4; }
+  if (mcRow == mcWant) {
+    int y = MV_TY + mcRow * MV_BH + 2 - mcOy, cy = y + 10, tx = mcX + 8;
+    g.fillRoundRect(mcX, y, wd, 20, 10, 0x18E3);
+    g.setTextColor(TXT_DIM, 0x18E3, false); g.drawString(k, tx, cy, 2); tx += kw;
+    g.setTextColor(TFT_WHITE, 0x18E3, false); g.drawString(v, tx, cy, 2); tx += vw;
+    if (st >= 0) { g.fillCircle(tx + 3, cy, 4, MV_ST[st]); g.drawString(w, tx + 11, cy, 2); }
+  }
+  mcX += wd + 4;
+}
+static void monDur(char* b, int32_t t) {          // 2 d 5 h, 3 h 12 min, 14 min, 40 s (like the tab)
+  int32_t d = t / 86400, h = t % 86400 / 3600, m = t % 3600 / 60;
+  if (t < 0) strcpy(b, "-");
+  else if (d) sprintf(b, "%ld d %ld h", (long)d, (long)h);
+  else if (h) sprintf(b, "%ld h %ld min", (long)h, (long)m);
+  else if (m) sprintf(b, "%ld min", (long)m);
+  else sprintf(b, "%ld s", (long)t);
+}
+
+void monChips(TFT_eSPI& g, int oy, int row) {
+  mcG = &g; mcX = 4; mcRow = 0; mcWant = row; mcOy = oy;
   g.setTextDatum(ML_DATUM);
+  char b[24];
   if (monSrc == 0) {
-    if (!mon.ok) return;
-    item("", mon.nm);
-    item("Net", String(mon.w) + "/" + String(mon.u) + " KB/s");
-  } else if (monSrc == 1) {
-    uint32_t m = millis() / 60000;
-    item("WiFi", String(WiFi.RSSI()) + " dBm");
-    item("BT", ble.isConnected() ? "on" : "off");
-    item("Up", m < 60 ? String(m) + "m" : String(m / 60) + "h");
-  } else if (mon.p == -2) {
-    g.setTextColor(TXT_DIM, TFT_BLACK, false);
-    g.drawString("Open NUI.os or /m/ on your phone", x, y, 2);
+    if (!mon.ok) {
+      g.setTextColor(TXT_DIM, TFT_BLACK, false);
+      if (!row) g.drawString("asking NUI.os...", 6, MV_TY + 12 - oy, 2);
+      return;
+    }
+    monChip(mon.nm, mon.os);
+    monDur(b, mon.pu); monChip("Up", b);
+    if (mon.b >= 0) {
+      int8_t st = mon.bc ? 0 : mon.b > 30 ? 0 : mon.b > 15 ? 1 : 3;
+      sprintf(b, "%d %%", mon.b);
+      monChip("Battery", b, st, mon.bc ? "Plugged in" : mon.b > 30 ? "OK" : mon.b > 15 ? "Low" : "Very low");
+    }
+    if (mon.pr) { sprintf(b, "%u", mon.pr); monChip("Processes", b); }
   } else {
-    if (mon.pn[0]) item("Net", mon.pn);
-    item("Seen", String(mon.pa) + "s ago");
+    static const char* WW[4] = {"Strong", "Fair", "Weak", "Very weak"};
+    bool on = lockHttp == 200;
+    monChip("Deck", "", on ? 0 : 3, on ? "Online" : "Offline");
+    int r = WiFi.RSSI(), st = r >= -60 ? 0 : r >= -70 ? 1 : r >= -80 ? 2 : 3;
+    sprintf(b, "%d dBm", r); monChip("WiFi", b, st, WW[st]);
+    monChip("Bluetooth", ble.isConnected() ? "connected" : "not connected");
+    sprintf(b, "%d C", (int)temperatureRead()); monChip("Chip", b);
+    monDur(b, millis() / 1000); monChip("Deck up", b);
+    monChip("Firmware", FW_VERSION);
   }
 }
 
-void monChart(TFT_eSPI& g, int oy) {             // two series (one for the phone), one 0-100 % axis
+void monChart(TFT_eSPI& g, int oy) {             // two series like NUI.os's charts, one 0-100 % axis
   const int PL = 28, PR = SCR_W - 8, PT = MV_CY + 18, PB = SCR_H - 6;
-  static const char* N[3][2] = {{"CPU", "RAM"}, {"MEMORY", "WIFI"}, {"BATTERY", ""}};
-  const uint8_t k0 = monSrc == 0 ? 0 : monSrc == 1 ? 2 : 4;
-  const int ns = monSrc == 2 ? 1 : 2;
+  static const char* N[2][2] = {{"CPU", "MEMORY"}, {"MEMORY", "WIFI"}};
+  const uint8_t k0 = monSrc * 2;
+  const int ns = 2;
   g.setTextDatum(ML_DATUM);
   g.setTextColor(TFT_WHITE, TFT_BLACK, false);
   for (int s = 0, lx = PL; s < ns; s++) {
@@ -4312,11 +4336,11 @@ void monBody() {
     int oy = ok ? y : 0;
     if (ok) b.fillSprite(TFT_BLACK);
     else { tft.fillRect(0, y, SCR_W, min(MV_BH, SCR_H - y), TFT_BLACK); tft.setViewport(0, y, SCR_W, min(MV_BH, SCR_H - y), false); }
-    if (y == MV_SY) monSel(g, oy); else if (y < MV_CY) monStrip(g, oy); else monChart(g, oy);
-    if (y == MV_CY && !mon.ok) {
+    if (y == MV_SY) monSel(g, oy); else if (y < MV_CY) monChips(g, oy, (y - MV_TY) / MV_BH); else monChart(g, oy);
+    if (y == MV_CY && !mon.ok && monHttp != 0 && monHttp != 200) {
       g.setTextDatum(MC_DATUM);
       g.setTextColor(TXT_DIM, TFT_BLACK, false);
-      g.drawString(monHttp == 0 || monHttp == 200 ? "asking NUI.os..." : "NUI.os not reachable", SCR_W / 2, MV_CY + 30 - oy, 2);
+      g.drawString("NUI.os not reachable", SCR_W / 2, MV_CY + 16 - oy, 2);
     }
     if (ok) b.pushSprite(0, y); else tft.resetViewport();
   }
@@ -4325,10 +4349,10 @@ void monBody() {
 
 void monTouch(int x, int y) {                     // a source or a time button; elsewhere: refresh now
   if (y >= MV_SY && y < MV_GY + 4)
-    for (int i = 0; i < 6; i++)
+    for (int i = 0; i < 5; i++)
       if (x >= MVB_X[i] - 3 && x < MVB_X[i] + MVB_W[i] + 3) {
-        if (i < 3) monSrc = i;
-        else if (monWin != i - 3) { monWin = i - 3; monLast = 0; }
+        if (i < 2) monSrc = i;
+        else if (monWin != i - 2) { monWin = i - 2; monLast = 0; }
         monBody();
         return;
       }
@@ -4372,7 +4396,7 @@ void monTick() {
   monUrl = pcUrl + "/api/board/monitor/?w=" + String(MV_WIN_S[monWin])
          + "&hp=" + String((unsigned)heap_caps_get_free_size(MALLOC_CAP_8BIT)) + "&hs=" + String((unsigned)heap_caps_get_total_size(MALLOC_CAP_8BIT))
          + "&rs=" + String(WiFi.RSSI()) + "&up=" + String(millis() / 1000) + "&tc=" + String((int)(temperatureRead() * 10))
-         + "&bt=" + String(ble.isConnected() ? 1 : 0);
+         + "&bt=" + String(ble.isConnected() ? 1 : 0) + "&fs=" + String(flashPct());
   monLast = millis();
   monBusy = true;
   if (xTaskCreate(monTask, "mon", 6144, nullptr, 1, nullptr) != pdPASS) monBusy = false;
@@ -7639,7 +7663,7 @@ void lockTick() {
   lockUrl = pcUrl + "/api/board/lock/?fw=" FW_VERSION "&ota=" + String(otaSlotSize() ? 1 : 0)
           + "&hp=" + String((unsigned)heap_caps_get_free_size(MALLOC_CAP_8BIT)) + "&hs=" + String((unsigned)heap_caps_get_total_size(MALLOC_CAP_8BIT))
           + "&rs=" + String(WiFi.RSSI()) + "&up=" + String(millis() / 1000) + "&tc=" + String((int)(temperatureRead() * 10))
-          + "&bt=" + String(ble.isConnected() ? 1 : 0);
+          + "&bt=" + String(ble.isConnected() ? 1 : 0) + "&fs=" + String(flashPct());
   lockLast = millis();
   lockBusy = true;
   lockStarts++;

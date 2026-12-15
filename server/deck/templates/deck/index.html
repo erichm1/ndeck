@@ -18,7 +18,6 @@
 <link rel="stylesheet" href="/static/deck/security.css">
 <link rel="stylesheet" href="/static/deck/i18n.css">
 <script src="/static/deck/i18n.js?v={{ asset_v }}"></script>
-{% if not on_pc %}<script src="/static/deck/phone_report.js?v={{ asset_v }}" defer></script>{% endif %}
 <style>
   :root, [data-bs-theme=dark] {
     --acc: #44d62c; --acc-dim: rgba(68,214,44,.15); --acc-glow: rgba(68,214,44,.45);
@@ -699,6 +698,10 @@
   .mkt-ptip-s { display: inline-block; margin-top: 6px; }
   .mkt-refs { display: flex; flex-direction: column; gap: 3px; margin-top: 6px; font-size: 12px; }
   .mkt-ptip .up { color: #26a69a; } .mkt-ptip .down { color: #ef5350; }
+  /* a clicked candle's details */
+  .mkt-ctab { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  .mkt-ctab td { padding: 1px 0; vertical-align: baseline; } .mkt-ctab td.r { text-align: right; padding: 1px 8px; white-space: nowrap; }
+  .mkt-ctab td:first-child { color: #a9a9b2; white-space: nowrap; } .mkt-ctab td.muted { font-size: 11.5px; }
   /* ---- News section (under the chart window) ---- */
   .mkt-feed { margin-top: 10px; background: var(--bg2); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
   .nf-h { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; justify-content: space-between; }
@@ -774,6 +777,10 @@
   .pf-rows { max-width: 560px; } .pf-rows td input:not([type=number]) { width: 100%; } .pf-rows td input[type=number] { width: 90px; text-align: right; }
   /* Prompts (static/deck/prompts.js) */
   .pr-top { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 12px; }
+  /* Markets fills the window: the top bar (sections, Sync, profile) hides; Back in its header leaves */
+  body.mkt-focus .topbar { display: none; }
+  .mkt-back { display: none; }
+  body.mkt-focus .mkt-back { display: inline-flex; align-items: center; }
   .pr-title { font-size: 18px; font-weight: 700; margin: 0; display: flex; gap: 8px; align-items: center; }
   .pr-ol { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; border: 1px solid var(--line); border-radius: 20px; padding: 2px 10px; }
   .pr-ol i { width: 8px; height: 8px; border-radius: 50%; background: #8b8b93; } .pr-ol.ok i { background: #26c281; } .pr-ol.bad i { background: #ef5350; }
@@ -832,8 +839,8 @@
   .mkt-botbar.is-on { border-color: rgba(38,194,129,.45); background: rgba(38,194,129,.06); }
   .mkt-botbar.is-on .bot-dot { background: #26c281; animation: botPulse 1.8s infinite; } .mkt-botbar .bot-dot { width: 9px; height: 9px; }
   .mkt-botbar .up { color: #26c281; } .mkt-botbar .down { color: #ef5350; }
-  #mktBotOrders { margin-top: 8px; } #mktBotOrders tr[data-sym] { cursor: pointer; } #mktBotOrders tr[data-sym]:hover td { background: rgba(255,255,255,.03); }
-  .mkt-botorders-h { font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: #7be0b2; padding: 4px 6px; }
+  .bot-hist { max-height: 320px; overflow: auto; }     /* the bot's trade history, in its window */
+  .bot-hist thead th { position: sticky; top: 0; background: var(--bg1, #141416); }
   .mkt-bot { border-color: rgba(38,194,129,.45) !important; } .mkt-bot.on { color: #7be0b2 !important; background: rgba(38,194,129,.12) !important; }
   .wl { display: flex; flex-direction: column; gap: 12px; }
   .wl .r { text-align: right; } .wl .up { color: #26c281; } .wl .down { color: #ef5350; }
@@ -1327,7 +1334,7 @@
       <li class="nav-group" role="presentation" aria-hidden="true">System</li>
       <li class="nav-item" role="presentation"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabDevice" type="button" role="tab" title="Device  (Alt+8)" aria-keyshortcuts="Alt+8"><i class="bi bi-cpu"></i><span class="lbl">Device</span></button></li>
       <li class="nav-item" role="presentation"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabLogs" type="button" role="tab" title="Logs  (Alt+9)" aria-keyshortcuts="Alt+9"><i class="bi bi-journal-text"></i><span class="lbl">Logs</span></button></li>
-      <li class="nav-item" role="presentation"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabMonitor" type="button" role="tab" title="Monitor: this PC, the deck and your phone, live"><i class="bi bi-speedometer2"></i><span class="lbl">Monitor</span></button></li>
+      <li class="nav-item" role="presentation"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabMonitor" type="button" role="tab" title="Monitor: this PC and the deck, live"><i class="bi bi-speedometer2"></i><span class="lbl">Monitor</span></button></li>
       <li class="nav-group" role="presentation" aria-hidden="true">Tools</li>
       <li class="nav-item" role="presentation"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabStore" type="button" role="tab" title="Store: add-ons for your deck, ready-made pages of keys and macros"><i class="bi bi-bag-heart"></i><span class="lbl">Store</span></button></li>
       {% if user.is_staff and on_pc %}<li class="nav-item" role="presentation"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabPrompts" type="button" role="tab" title="Prompts: a small AI on this PC answers what you type or say on the deck (admins)"><i class="bi bi-chat-square-text"></i><span class="lbl">Prompts</span></button></li>{% endif %}
@@ -1845,6 +1852,7 @@
 <!-- ================= MARKETS ================= -->
 {% if user.is_staff and on_pc %}<div class="tab-pane fade" id="tabMarkets">
   <div class="pr-top">
+    <button type="button" class="btn btn-sm btn-ghost mkt-back" id="mktBack" title="Back to NUI.os: the sections show again"><i class="bi bi-arrow-left me-1"></i>Back</button>
     <h2 class="pr-title"><i class="bi bi-graph-up-arrow"></i>Markets <span class="vault-premium">PREMIUM</span></h2>
     <span class="muted small ms-auto prem-open d-none">Charts, live prices, signals and a trading simulator. It opens with a code shown on your deck.</span>
     <div class="btn-group prem-open d-none" role="group" aria-label="Show Markets on the deck">
@@ -3395,7 +3403,7 @@ const ACTION_UI = {
   claude: ['bi-asterisk', 'Claude Code', 'Usage view on the deck'],
   markets: ['bi-graph-up-arrow', 'Markets', 'Stock chart on the deck'],
   prompt: ['bi-chat-square-text', 'Prompt', 'Ask the AI on this PC'],
-  monitor: ['bi-speedometer2', 'Monitor', 'PC, deck and phone, live'],
+  monitor: ['bi-speedometer2', 'Monitor', 'This PC and the deck, live'],
   pc:    ['bi-usb-symbol', 'PC companion', 'USB serial script only'],
   none:  ['bi-slash-circle', 'Label only', 'Does nothing'],
 };
@@ -3405,7 +3413,7 @@ const ACTION_INFO = {
   claude: 'Opens the Claude Code view on the deck: tokens today, this week and this month with the change, gauges counting down to the 5-hour, daily and weekly resets, your plan and the model in use. Tap "< NDeck" to come back.',
   markets: 'Opens the Markets view on the deck: one of the three stocks of the clock screen as live candles, with the M1 to MN ranges. In Trade mode it also shows your position with Buy and Sell; in Watch mode only the chart. Tap "<" to come back. Only an admin can trade.',
   prompt: 'Opens a keyboard on the deck to write a prompt for the small AI model on this PC (Ollama). The mic key listens on the PC microphone; SEND asks, and the answer appears on the deck, with a key to read it aloud on the PC or on a speaker wired to the deck. Every prompt also shows in the Prompts tab. Tap "<" to come back.',
-  monitor: 'Opens the resource monitor on the deck: gauges for the CPU and memory of this PC, the free memory of the deck and the battery of your phone, the WiFi signal, and a chart of the last minutes. Tap "<" to come back.',
+  monitor: 'Opens the resource monitor on the deck: this PC (CPU, memory, disk, battery) or the deck (memory, WiFi, chip temperature, storage), with their indicators and a chart over 5 min, 30 min or 1 h. Tap "<" to come back.',
   pc: 'Only reports the press over USB serial (for the optional PC companion script).',
   none: 'Just a label: nothing happens when it is touched.',
 };
@@ -4701,6 +4709,7 @@ $('#npProg').onmousemove = e => {
   $('#npHover').style.left = f * 100 + '%'; $('#npHover').textContent = mmss(f * np.duration);
 };
 $('#miniTxt').onclick = () => showTab('#tabMusic');
+$('#mktBack')?.addEventListener('click', () => showTab(mktFrom));
 document.addEventListener('keydown', e => {
   if (!$('#tabMusic').classList.contains('active') || e.target.closest('input,textarea,select') || !npHas()) return;
   if (e.code === 'Space') { e.preventDefault(); npCmd('play_pause'); }
@@ -5444,8 +5453,11 @@ document.addEventListener('keydown', e => {          // Alt+1..9 jump to a secti
   const b = navList.querySelectorAll('.nav-link')[+e.key - 1];
   if (b) { e.preventDefault(); bootstrap.Tab.getOrCreateInstance(b).show(); }
 });
+let mktFrom = '#tabKeys';                              // where Back on Markets returns to
 $$('[data-bs-toggle="tab"]').forEach(t => t.addEventListener('shown.bs.tab', e => {
   const id = e.target.dataset.bsTarget;
+  document.body.classList.toggle('mkt-focus', id === '#tabMarkets');   // Markets alone in the window
+  if (id !== '#tabMarkets') mktFrom = id;
   navInk();
   e.target.scrollIntoView({block: 'nearest', inline: 'nearest', behavior: 'smooth'});
   history.replaceState(null, '', id.replace('#tab', '#').toLowerCase());
@@ -5470,7 +5482,7 @@ async function loadGeo(read) {
   } catch (e) { $('#geoNow').textContent = e.message; }
 }
 $('#geoRead').onclick = () => loadGeo(true);
-// ---------- Monitor (static/deck/monitor.js): this PC, the deck and the phones, live ----------
+// ---------- Monitor (static/deck/monitor.js): this PC and the deck, live ----------
 let monitorView = null;
 function monitorTick() {
   const on = $('#tabMonitor').classList.contains('active') && !document.hidden;
@@ -6013,7 +6025,7 @@ const TOUR = [
   {t:['all','clock'], tab:'#tabClock', sel:'[data-bs-target="#tabClock"]', title:'Clock screen', text:'Clock, weather and stocks, shown when the deck is idle.'},
   {t:['all','claude'], tab:'#tabClaude', sel:'[data-bs-target="#tabClaude"]', title:'Claude', text:'Claude Code usage on this PC: today, this week and this month, gauges to the next resets, your plan and model. Show it on the deck from here.'},
   {t:['all','device'], tab:'#tabDevice', sel:'#statusBody', title:'Device status', text:'Live CPU, memory, storage, WiFi and Bluetooth of the deck. Further down, What the deck runs lists every service and what WiFi and Bluetooth are used for.'},
-  {t:['all','monitor'], tab:'#tabMonitor', sel:'[data-bs-target="#tabMonitor"]', title:'Monitor', text:'This PC, the deck and your phone, live: gauges for now, the WiFi and the battery, and charts of the last minutes. Show it on the deck from here.'},
+  {t:['all','monitor'], tab:'#tabMonitor', sel:'[data-bs-target="#tabMonitor"]', title:'Monitor', text:'This PC and the deck, live: gauges for now, their indicators, and charts of the last minutes. Show it on the deck from here.'},
   {t:['all','store'], tab:'#tabStore', sel:'[data-bs-target="#tabStore"]', title:'Store', text:'Add-ons for your deck: ready-made pages of keys and macros for your apps, from the NDeck project. Install one with a click, then Sync to deck.'},
   {t:['all','logs'], tab:'#tabLogs', sel:'[data-bs-target="#tabLogs"]', title:'Logs', text:'Every call to the deck (syncs, key presses, pages, brightness) with the app that made it: web panel or phone. Search it with field:value, like client:phone.'},
   {t:['markets'], tab:'#tabMarkets', sel:'#tradeGate', title:'Markets', text:'Charts, live prices, signals and a trading simulator with paper money. Trading opens with a code from your deck and locks again after a while without use.'},

@@ -1,4 +1,5 @@
-/* Monitor tab: this PC, the deck and the phones, live (deck/monitor.py, GET /api/monitor/).
+/* Monitor tab: this PC and the deck linked to it, live (deck/monitor.py, GET /api/monitor/).
+   It shows the same gauges and indicators as the deck's Monitor view (src/main.cpp, monChipList).
    Monitor.mount(el, {api, esc, toast, locale, timeOpts, device}) -> {show(), hide()}.
    Gauges for now, indicator chips, and line charts over 5 min, 30 min or 1 h: one axis per chart
    (units never share a chart), a legend for two series, the last value named at the line's end, and a
@@ -13,7 +14,7 @@ const ST = {good: ['#0aac23', 'bi-check-circle-fill'], warning: ['#fbb315', 'bi-
 const EVERY_MS = 3000, GAP_S = 45;
 
 function mount(el, {api, esc, toast, locale, timeOpts, device}) {
-  let win = +(localStorage.getItem('mnWin') || 300), src = localStorage.getItem('mnSrc') || 'all', timer = null, shown = false, last = null, busy = false, chipSrc = 'pc';
+  let win = +(localStorage.getItem('mnWin') || 300), src = ['pc', 'deck'].includes(localStorage.getItem('mnSrc')) ? localStorage.getItem('mnSrc') : 'all', timer = null, shown = false, last = null, busy = false, chipSrc = 'pc';
   el.innerHTML = `
   <div class="panel mb-3"><div class="panel-b cl-head">
     <i class="bi bi-speedometer2 fs-4 mn-ico"></i>
@@ -23,7 +24,6 @@ function mount(el, {api, esc, toast, locale, timeOpts, device}) {
         <button type="button" class="btn btn-ghost" data-src="all"><i class="bi bi-grid me-1"></i>All</button>
         <button type="button" class="btn btn-ghost" data-src="pc"><i class="bi bi-pc-display me-1"></i>This PC</button>
         <button type="button" class="btn btn-ghost" data-src="deck"><i class="bi bi-grid-3x3-gap me-1"></i>NDeck</button>
-        <button type="button" class="btn btn-ghost" data-src="phone"><i class="bi bi-phone me-1"></i>Phone</button>
       </div>
       <div class="btn-group btn-group-sm" role="group" aria-label="Time shown">
         <button type="button" class="btn btn-ghost" data-win="300">5 min</button>
@@ -39,7 +39,6 @@ function mount(el, {api, esc, toast, locale, timeOpts, device}) {
     ${card('net', 'bi-arrow-down-up', 'This PC: network', 'pc')}
     ${card('heap', 'bi-memory', 'Deck: memory in use', 'deck')}
     ${card('rssi', 'bi-wifi', 'Deck: WiFi signal', 'deck')}
-    ${card('bat', 'bi-phone', 'Phone: battery', 'phone')}
   </div>`;
   function card(k, icon, title, from) {
     return `<div class="col-xl-6" data-from="${from}"><div class="panel h-100"><div class="panel-h"><i class="bi ${icon}"></i>${title}<span class="mn-leg" data-leg="${k}"></span></div>
@@ -55,7 +54,7 @@ function mount(el, {api, esc, toast, locale, timeOpts, device}) {
   });
   function markWin() { el.querySelectorAll('[data-win]').forEach(b => b.classList.toggle('active', +b.dataset.win === win)); }
   markWin();
-  // which source is shown: all of them, this PC, the deck or the phone (each part carries data-from)
+  // which source is shown: both, this PC or the deck (each part carries data-from)
   el.querySelectorAll('[data-src]').forEach(b => b.onclick = () => { src = b.dataset.src; localStorage.setItem('mnSrc', src); filter(); draw(); });
   function filter() {
     el.querySelectorAll('[data-src]').forEach(b => b.classList.toggle('active', b.dataset.src === src));
@@ -88,7 +87,7 @@ function mount(el, {api, esc, toast, locale, timeOpts, device}) {
   }
   const use = v => v == null ? ['none', 'No data'] : v < 70 ? ['good', 'Normal'] : v < 90 ? ['warning', 'High'] : ['critical', 'Very high'];
   const heapSt = free => free == null ? ['none', 'No data'] : free >= 40000 ? ['good', 'Normal'] : free >= 20000 ? ['warning', 'Low'] : ['critical', 'Very low'];
-  const batSt = (v, ch) => v == null ? ['none', 'Unknown'] : ch ? ['good', 'Charging'] : v > 30 ? ['good', 'OK'] : v > 15 ? ['warning', 'Low'] : ['critical', 'Very low'];
+  const batSt = v => v == null ? ['none', 'Unknown'] : v > 30 ? ['good', 'OK'] : v > 15 ? ['warning', 'Low'] : ['critical', 'Very low'];
   const wifiSt = r => r == null ? ['none', 'No data'] : r >= -60 ? ['good', 'Strong'] : r >= -70 ? ['warning', 'Fair'] : r >= -80 ? ['serious', 'Weak'] : ['critical', 'Very weak'];
 
   // ---------- gauges ----------
@@ -97,30 +96,29 @@ function mount(el, {api, esc, toast, locale, timeOpts, device}) {
     const [x0, y0] = pt(a0), [x1, y1] = pt(a1);
     return `M${x0.toFixed(1)} ${y0.toFixed(1)} A${r} ${r} 0 ${a1 - a0 > 180 ? 1 : 0} 1 ${x1.toFixed(1)} ${y1.toFixed(1)}`;
   }
-  function gauge(label, v, sub, st) {
+  function gauge(label, v, sub, st, unit = '%') {
     const a0 = 50, a1 = 310, on = v != null, p = on ? Math.min(100, Math.max(0, v)) : 0;
     const fill = p > 0 ? `<path d="${arc(75, 68, 54, a0, a0 + Math.max(2, (a1 - a0) * p / 100))}" stroke="${BLUE}" stroke-width="10" fill="none" stroke-linecap="round"/>` : '';
-    return `<div class="mn-gauge"><svg viewBox="0 0 150 116" role="img" aria-label="${esc(label)}: ${on ? Math.round(v) + ' %' : 'no data'}">
+    return `<div class="mn-gauge"><svg viewBox="0 0 150 116" role="img" aria-label="${esc(label)}: ${on ? Math.round(v) + ' ' + unit : 'no data'}">
         <path d="${arc(75, 68, 54, a0, a1)}" stroke="#2a2a30" stroke-width="10" fill="none" stroke-linecap="round"/>${fill}
         <text x="75" y="74" text-anchor="middle" fill="#fff" font-size="26" font-weight="700">${on ? Math.round(v) : '—'}</text>
-        <text x="75" y="92" text-anchor="middle" fill="${INK}" font-size="11">%</text></svg>
+        <text x="75" y="92" text-anchor="middle" fill="${INK}" font-size="11">${unit}</text></svg>
       <div class="lbl">${esc(label)}</div>
       <div class="muted small mn-sub">${sub}</div>${stTag(...st)}</div>`;
   }
-  function phoneNow(s) { return (s.phones || []).find(p => !p.away) || null; }
   function gauges(s) {
-    const pc = s.pc || {}, d = s.deck, ph = phoneNow(s);
+    const pc = s.pc || {}, d = s.deck, on = d && d.age < 60;
     const out = [
       ...[gauge('CPU', pc.cpu, `${pc.cores || '—'} cores${pc.mhz ? ' · ' + (pc.mhz / 1000).toFixed(1) + ' GHz' : ''}`, use(pc.cpu)),
       gauge('Memory', pc.ram, pc.ram_total ? `${gb(pc.ram_used || 0)} of ${gb(pc.ram_total)}` : '—', use(pc.ram)),
       gauge('Disk', pc.disk, pc.disk_total ? `${gb(pc.disk_total * (pc.disk || 0) / 100)} of ${gb(pc.disk_total)}` : '—', use(pc.disk))].map(g => from('pc', g)),
-      from('deck', d && d.age < 60
-        ? gauge('Deck memory', d.heap, `${Math.round(d.heap_free / 1024)} KB free of ${Math.round(d.heap_size / 1024)} KB`, heapSt(d.heap_free))
-        : gauge('Deck memory', null, d ? `last heard ${dur(d.age)} ago` : 'The deck sends it from firmware 8.7', ['none', 'No data'])),
-      from('deck', d && d.age < 60 ? gauge('Deck WiFi', d.rssi == null ? null : Math.max(0, Math.min(100, 2 * (d.rssi + 100))), dbm(d.rssi), wifiSt(d.rssi))
-                                   : gauge('Deck WiFi', null, '—', ['none', 'No data'])),
-      from('phone', ph ? gauge('Phone battery', ph.battery, ph.battery == null ? 'This browser keeps the battery private' : esc(ph.name) + (ph.type || ph.net ? ' · ' + esc(ph.type || ph.net) : ''), batSt(ph.battery, ph.charging))
-         : gauge('Phone battery', null, 'Open NUI.os or the phone remote on your phone', ['none', 'No phone'])),
+      from('pc', gauge('Battery', pc.battery, pc.battery == null ? 'No battery' : pc.plugged ? 'Plugged in' : 'On battery',
+                       pc.battery == null ? ['none', 'No data'] : pc.plugged ? ['good', 'Plugged in'] : batSt(pc.battery))),
+      from('deck', on ? gauge('Deck memory', d.heap, `${Math.round(d.heap_free / 1024)} KB free of ${Math.round(d.heap_size / 1024)} KB`, heapSt(d.heap_free))
+                      : gauge('Deck memory', null, d ? `last heard ${dur(d.age)} ago` : 'The deck sends it from firmware 8.7', ['none', 'No data'])),
+      from('deck', gauge('Deck WiFi', on && d.rssi != null ? Math.max(0, Math.min(100, 2 * (d.rssi + 100))) : null, on ? dbm(d.rssi) : '—', on ? wifiSt(d.rssi) : ['none', 'No data'])),
+      from('deck', gauge('Deck chip', on ? d.temp : null, 'temperature', on && d.temp != null ? use(d.temp) : ['none', 'No data'], '°C')),
+      from('deck', gauge('Deck flash', on ? d.flash : null, 'storage in use', on && d.flash != null ? use(d.flash) : ['none', 'No data'])),
     ];
     q('[data-mn="gauges"]').innerHTML = out.join('');
   }
@@ -135,7 +133,7 @@ function mount(el, {api, esc, toast, locale, timeOpts, device}) {
     out.push(chip('bi-pc-display', esc(pc.name || 'This PC'), esc(pc.os || ''), null));
     out.push(chip('bi-clock-history', 'Up', dur(pc.uptime), null));
     if (pc.battery != null) out.push(chip(pc.plugged ? 'bi-battery-charging' : 'bi-battery-half', 'Battery', pct(pc.battery),
-      pc.plugged ? ['good', 'Plugged in'] : batSt(pc.battery, false)));
+      pc.plugged ? ['good', 'Plugged in'] : batSt(pc.battery)));
     if (pc.procs) out.push(chip('bi-list-task', 'Processes', pc.procs, null));
     const online = d && d.age < 60;
     chipSrc = 'deck';
@@ -147,9 +145,6 @@ function mount(el, {api, esc, toast, locale, timeOpts, device}) {
       if (d.uptime != null) out.push(chip('bi-hourglass-split', 'Deck up', dur(d.uptime), null));
       if (d.firmware) out.push(chip('bi-cpu', 'Firmware', esc(d.firmware), null));
     }
-    chipSrc = 'phone';
-    (s.phones || []).forEach(p => out.push(chip('bi-phone', esc(p.name), p.battery != null ? pct(p.battery) : esc(p.type || p.net || '—'),
-      p.away ? ['none', `Away ${dur(p.age)}`] : batSt(p.battery, p.charging))));
     q('[data-mn="chips"]').innerHTML = out.join('');
   }
 
@@ -161,7 +156,6 @@ function mount(el, {api, esc, toast, locale, timeOpts, device}) {
   }
   function specs(s) {
     const pc = s.pc && s.pc.series, d = s.deck && s.deck.series;
-    const phones = (s.phones || []).slice(0, 2);
     return {
       cpu: {series: pc ? [{name: 'CPU', t: pc.t, v: pc.cpu}, {name: 'Memory', t: pc.t, v: pc.ram}] : [], min: 0, max: 100, fmt: pct, empty: 'Collecting this PC…'},
       net: {series: pc ? [{name: 'Download', t: pc.t, v: pc.down}, {name: 'Upload', t: pc.t, v: pc.up}] : [], min: 0, floor: 4, fmt: kbs, empty: 'Collecting this PC…'},
@@ -169,8 +163,6 @@ function mount(el, {api, esc, toast, locale, timeOpts, device}) {
              empty: 'No numbers from the deck yet: it sends them with its lock check, from firmware 8.7.'},
       rssi: {series: d ? [{name: 'Signal', t: d.t, v: d.rssi}] : [], min: -100, max: -20, fmt: dbm,
              empty: 'No numbers from the deck yet: it sends them with its lock check, from firmware 8.7.'},
-      bat: {series: phones.map(p => ({name: p.name, t: p.series.t, v: p.series.battery})), min: 0, max: 100, fmt: pct,
-            empty: 'Open NUI.os or the phone remote (/m/) on your phone: its battery shows here every 15 s.'},
     };
   }
   function draw() {

@@ -315,9 +315,19 @@ class BotRoundTests(TradingBase):
         self.assertIsNotNone(s["next_run"])
         self.assertEqual(s["state"]["NVDA"]["act"], "hold")
         self.assertEqual(s["state"]["NVDA"]["note"], "still_good")
+        self.assertEqual(s["history"], [])
         # changing the settings while it runs keeps it on
         s = self.post("bot/", {"min_chance": 0.6}).json()
         self.assertEqual((s["on"], s["min_chance"]), (True, 0.6))
+
+    def test_its_closed_trades_are_its_history(self):
+        self.turn_on()
+        tb.run_due()
+        self.post("bot/stop/", {"close": True})
+        h = self.post("bot/", {}).json()["history"]
+        self.assertEqual(len(h), 2)
+        self.assertEqual({x["why"] for x in h}, {"Bot stopped"})
+        self.assertTrue(all(x["closed"] >= x["opened"] and x["exit"] is not None for x in h))
 
     def test_a_failing_round_is_shown_and_tried_again(self):
         with mock.patch.object(tb, "run_round", side_effect=RuntimeError("Yahoo is down")):

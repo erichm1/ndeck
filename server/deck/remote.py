@@ -11,7 +11,6 @@ all of it needs a logged-in user (LoginRequiredMiddleware).
   POST /api/remote/press/        {"page": n, "index": 0..11}  press a key on the deck
   POST /api/remote/page/         {"page": n}                  show a page on the deck
   POST /api/remote/brightness/   {"value": 10..100}
-  POST /api/remote/monitor/      {id, battery, charging, net...}  the phone's numbers for the Monitor (monitor.py)
 """
 import hashlib
 import io
@@ -225,15 +224,3 @@ def brightness(request):
     s.is_valid(raise_exception=True)
     v = s.validated_data["value"]
     return _call(request, "brightness", {"value": v}, BoardClient(_device()).brightness, v)
-
-
-@api_view(["POST"])
-def monitor(request):
-    """POST {id, name, battery (0..1), charging, net, type, downlink, rtt, memory, cores}: what this
-    phone's browser knows, for the Monitor (deck/monitor.py). The phone remote and the panel on a
-    phone send it every 15 s while they are open."""
-    from . import monitor as mon
-    data = request.data if isinstance(request.data, dict) else {}
-    if not mon.note_phone(data.get("id"), data, getattr(request.user, "username", "")):
-        return Response({"error": "id is required"}, status=400)
-    return Response({"ok": True, "every": mon.PHONE_EVERY_S})

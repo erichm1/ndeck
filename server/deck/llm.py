@@ -167,7 +167,8 @@ def system_prompt(cfg):
         base += ("\nYou run on the user's PC, next to NUI.os (the app that sets up the NDeck touch deck). When the user "
                  "asks you to do something on the deck, in NUI.os or on Windows, or asks about them, call one of the "
                  "tools. Call a tool only for such a request, never for a general question. A change only happens "
-                 "after the user confirms it: do not say it is done.")
+                 "after the user confirms it: do not say it is done. Each new request needs its own tool call, "
+                 "even when an earlier one in this conversation was the same.")
     return base + ("\n" + cfg.system.strip() if cfg.system.strip() else "")
 
 
@@ -446,7 +447,16 @@ def history(p, cfg):
         used += len(t.text) + len(a)
         if out and used > HISTORY_CHARS:
             break
-        out[:0] = [{"role": "user", "content": t.text}, {"role": "assistant", "content": a}]
+        act = t.action if isinstance(t.action, dict) and t.action.get("name") else None
+        if act:     # an action turn stays a tool call: as text alone ("…: done.") the model learns to say
+            #         "done" without calling anything, and the deck does nothing
+            out[:0] = [{"role": "user", "content": t.text},
+                       {"role": "assistant", "content": "",
+                        "tool_calls": [{"function": {"name": act["name"], "arguments": act.get("args") or {}}}]},
+                       {"role": "tool", "content": a, "tool_name": act["name"]},
+                       {"role": "assistant", "content": a}]
+        else:
+            out[:0] = [{"role": "user", "content": t.text}, {"role": "assistant", "content": a}]
     return out
 
 

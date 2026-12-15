@@ -114,6 +114,19 @@ class ConversationTests(MemoryCase):
         _, msgs = self.ask("Resuma")
         self.assertLessEqual(len(msgs[2]["content"]), llm.HISTORY_ANSWER + 2)
 
+    def test_a_done_action_stays_a_tool_call_in_the_history(self):
+        # as text alone ("…: done.") a small model learns to answer "done" without calling anything
+        p1, _ = self.ask("brilho 80")
+        Prompt.objects.filter(pk=p1.pk).update(answer="Set the deck's brightness to 80%: done.", action={
+            "name": "deck_brightness", "args": {"percent": 80}, "what": "Set the deck's brightness to 80%",
+            "result": "done"})
+        _, msgs = self.ask("brilho 30")
+        self.assertEqual([m["role"] for m in msgs], ["system", "user", "assistant", "tool", "assistant", "user"])
+        call = msgs[2]["tool_calls"][0]["function"]
+        self.assertEqual((call["name"], call["arguments"]), ("deck_brightness", {"percent": 80}))
+        self.assertEqual(msgs[3]["tool_name"], "deck_brightness")
+        self.assertIn("own tool call", msgs[0]["content"])
+
     def test_the_deck_starts_a_new_conversation_after_new(self):
         self.client.force_login(self.user)
         deck = Client(HTTP_X_API_KEY="k" * 20)

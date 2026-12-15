@@ -57,6 +57,7 @@ LIMITS = {"min_chance": (0.51, 0.9), "risk_pct": (0.1, 5), "max_alloc_pct": (1, 
           "loss_limit_pct": (1, 50)}
 SETTINGS = ("symbols", "horizon", "min_chance", "min_skill", "risk_pct", "max_alloc_pct", "max_positions",
             "allow_short", "loss_limit_pct", "pace", "round_min")
+HISTORY = 200                                    # the bot's closed trades its window lists
 WHY = {"signal": "Bot signal", "time": "Bot time out", "off": "Bot stopped", "limit": "Loss limit"}   # PaperTrade.why
 
 
@@ -382,6 +383,10 @@ def status(user):
                        "closed": closed.count(), "won": closed.filter(profit__gt=0).count()},
             "log": [{"at": int(x.at.timestamp()), "symbol": x.symbol, "act": x.act, "note": x.note, "data": x.data}
                     for x in bot.log.all()[:60]],
+            "history": [{"symbol": t.symbol, "side": t.side, "qty": t.qty, "entry": t.entry, "exit": t.exit,   # its trades
+                         "profit": t.profit, "why": t.why, "currency": t.currency,
+                         "opened": int(t.opened.timestamp()), "closed": int(t.closed.timestamp())}
+                        for t in closed.order_by("-closed", "-id")[:HISTORY]],
             "limits": LIMITS, "max_symbols": MAX_SYMBOLS}
 
 

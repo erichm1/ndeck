@@ -141,6 +141,13 @@ The bot is on: no trade yet, see why in What it thinks now || O robô está liga
 Its open trades: {1} || Operações abertas dele: {1} || Sus operaciones abiertas: {1} || Ses positions ouvertes : {1} || Seine offenen Trades: {1} || Sue operazioni aperte: {1} || 保有ポジション: {1} || 它的持仓：{1}
 Bot result: {1} USD || Resultado do robô: {1} USD || Resultado del bot: {1} USD || Résultat du robot : {1} USD || Ergebnis des Bots: {1} USD || Risultato del bot: {1} USD || ボットの成績: {1} USD || 机器人收益：{1} USD
 Open the bot || Abrir o robô || Abrir el bot || Ouvrir le robot || Bot öffnen || Apri il bot || ボットを開く || 打开机器人
-Bot orders || Ordens do robô || Órdenes del bot || Ordres du robot || Bot-Orders || Ordini del bot || ボットの注文 || 机器人订单
 Unknown pace || Ritmo desconhecido || Ritmo desconocido || Rythme inconnu || Unbekanntes Tempo || Ritmo sconosciuto || 不明なペース || 未知节奏
 A round every 1, 5 or 15 minutes || Uma rodada a cada 1, 5 ou 15 minutos || Una ronda cada 1, 5 o 15 minutos || Un tour toutes les 1, 5 ou 15 minutes || Eine Runde alle 1, 5 oder 15 Minuten || Un giro ogni 1, 5 o 15 minuti || 確認は1、5、15分ごと || 每 1、5 或 15 分钟一轮
+Its trade history || Histórico de operações dele || Su historial de operaciones || Son historique de trades || Seine Trade-Historie || Lo storico delle sue operazioni || ボットの取引履歴 || 它的交易历史
+Closed trades: {1} || Operações fechadas: {1} || Operaciones cerradas: {1} || Trades clôturés : {1} || Geschlossene Trades: {1} || Operazioni chiuse: {1} || 決済済みの取引: {1} || 已平仓交易：{1}
+Realised: {1} USD || Realizado: {1} USD || Realizado: {1} USD || Réalisé : {1} USD || Realisiert: {1} USD || Realizzato: {1} USD || 確定損益: {1} USD || 已实现：{1} USD
+Why it closed || Por que fechou || Por qué se cerró || Pourquoi il a été clôturé || Warum geschlossen || Perché è stata chiusa || 決済の理由 || 平仓原因
+The forecast or the trend turned against it || A previsão ou a tendência virou contra ela || El pronóstico o la tendencia se volvió en contra || La prévision ou la tendance s'est retournée contre lui || Prognose oder Trend drehten dagegen || La previsione o la tendenza si è girata contro || 予測かトレンドが逆を向いた || 预测或趋势转为不利
+Closed when the bot was turned off || Fechada quando o robô foi desligado || Cerrada al apagar el bot || Clôturé à l'arrêt du bot || Beim Ausschalten des Bots geschlossen || Chiusa allo spegnimento del bot || ボット停止時に決済 || 关闭机器人时平仓
+Closed by you || Fechada por você || Cerrada por ti || Clôturé par vous || Von dir geschlossen || Chiusa da te || あなたが決済 || 由你平仓
+The account was reset || A conta foi zerada || La cuenta se reinició || Le compte a été réinitialisé || Das Konto wurde zurückgesetzt || Il conto è stato azzerato || 口座がリセットされた || 账户已重置

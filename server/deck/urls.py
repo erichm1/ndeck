@@ -29,7 +29,6 @@ urlpatterns = [
     path("api/remote/press/", remote.press),
     path("api/remote/page/", remote.page),
     path("api/remote/brightness/", remote.brightness),
-    path("api/remote/monitor/", remote.monitor),
     path("api/app/", app_tokens.me),                       # the Android remote app (android-remote/)
     path("api/app/login/", app_tokens.login),
     path("api/app/logout/", app_tokens.logout),

@@ -56,3 +56,19 @@ A chart window like a trading platform's, for any stock, index, currency or cryp
 Market Watch on the left: prices refresh every few seconds. Search to add a symbol, click one to chart it. || Обзор рынка слева: цены обновляются каждые несколько секунд. Найдите символ, чтобы добавить его, и нажмите на него, чтобы открыть график. || مراقبة السوق على اليسار: تتحدّث الأسعار كل بضع ثوانٍ. ابحث لإضافة رمز، وانقر على رمز لعرض رسمه البياني.
 Choose the timeframe (M1 to MN), candles, bars or a line, and the indicators to draw: moving averages, Bollinger bands, volume, RSI and MACD. || Выберите таймфрейм (от M1 до MN), свечи, бары или линию и индикаторы: скользящие средние, полосы Боллинджера, объём, RSI и MACD. || اختر الإطار الزمني (من M1 إلى MN)، والشموع أو الأعمدة أو الخط، والمؤشرات المراد رسمها: المتوسطات المتحركة، ونطاقات بولينجر، والحجم، وRSI، وMACD.
 The signal on the right is a vote of eight classic indicators on the last bar: Strong buy, Buy, Neutral, Sell or Strong sell. || Сигнал справа — это голосование восьми классических индикаторов по последнему бару: активно покупать, покупать, нейтрально, продавать или активно продавать. || الإشارة على اليمين هي تصويت ثمانية مؤشرات كلاسيكية على آخر عمود: شراء قوي، أو شراء، أو محايد، أو بيع، أو بيع قوي.
+Back to NUI.os: the sections show again || Назад в NUI.os: разделы снова видны || العودة إلى NUI.os: تظهر الأقسام من جديد
+Bullish candle || Бычья свеча || شمعة صاعدة
+Bearish candle || Медвежья свеча || شمعة هابطة
+open to close || от открытия до закрытия || من الافتتاح إلى الإغلاق
+From the previous close || От предыдущего закрытия || منذ الإغلاق السابق
+Range || Диапазон || المدى
+Body || Тело || الجسم
+of the range || от диапазона || من المدى
+Upper wick || Верхняя тень || الفتيل العلوي
+Lower wick || Нижняя тень || الفتيل السفلي
+{1}× the 20-bar average || {1}× от среднего за 20 баров || {1}× متوسط 20 عمودًا
+Indicators on this bar || Индикаторы на этом баре || المؤشرات على هذا العمود
+close above || закрытие выше || الإغلاق أعلى
+close below || закрытие ниже || الإغلاق أدنى
+Pattern on this bar: {1} || Паттерн на этом баре: {1} || نمط على هذا العمود: {1}
+The last bar: nothing came after it yet. || Последний бар: после него пока ничего нет. || العمود الأخير: لم يأتِ بعده شيء بعد.

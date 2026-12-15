@@ -608,9 +608,7 @@ function mount(el, {api, esc, toast, defaults = [], forecast = null, wallet = nu
           </form>
           ${bot ? '<div class="mkt-botbar" id="mktBotBar" hidden></div>' : ''}
           <table class="mkt-pos"><thead><tr><th>Symbol</th><th>Type</th><th class="r">Volume</th><th class="r">Entry price</th><th class="r">S/L</th>
-            <th class="r">T/P</th><th class="r">Price</th><th class="r">Profit</th><th></th></tr></thead><tbody id="mktPos"></tbody></table>
-          ${bot ? '<div id="mktBotOrders" hidden></div>' : ''}
-        </div>
+            <th class="r">T/P</th><th class="r">Price</th><th class="r">Profit</th><th></th></tr></thead><tbody id="mktPos"></tbody></table>        </div>
         <div class="mkt-pane" data-pane="history" hidden>
           <table class="mkt-pos"><thead><tr><th>Symbol</th><th>Type</th><th class="r">Volume</th><th class="r">Entry price</th><th class="r">Exit</th>
             <th>Closed</th><th class="r">Profit</th></tr></thead><tbody id="mktHist"></tbody></table>
@@ -1072,6 +1070,58 @@ function mount(el, {api, esc, toast, defaults = [], forecast = null, wallet = nu
     const x = point.x + 18 + tip.offsetWidth > W ? point.x - 18 - tip.offsetWidth : point.x + 18;
     tip.style.left = Math.max(4, x) + 'px';
     tip.style.top = Math.max(4, Math.min(H - tip.offsetHeight - 4, point.y - 30)) + 'px';
+    loadCtx(tip, key, day);
+  }
+  function candleAt(time) {
+    if (time == null) return -1;
+    const v = view();
+    for (let i = v.length - 1; i >= 0; i--) if (tzShift(v[i].t) === time) return i;
+    return -1;
+  }
+  // a click on a candle: its numbers, the indicators on that bar, what came next and that day's market and news
+  function candleTip(i, point) {
+    const tip = $('#mktPTip'), v = view(), b = v[i], prev = v[i - 1];
+    const range = b.h - b.l, body = Math.abs(b.c - b.o), share = range > 0 ? body / range : 0;
+    const kind = range > 0 && share < 0.1 ? 'Doji' : b.c >= b.o ? 'Bullish candle' : 'Bearish candle';
+    const closes = v.slice(0, i + 1).map(x => x.c), at = a => a[a.length - 1];
+    const r = at(rsi(closes)), s20 = at(sma(closes, 20)), s50 = at(sma(closes, 50)), e9 = at(ema(closes, 9)), e21 = at(ema(closes, 21));
+    const vols = v.slice(Math.max(0, i - 20), i).map(x => x.v).filter(x => x > 0);
+    const avgV = vols.length ? vols.reduce((a, x) => a + x, 0) / vols.length : 0;
+    const n = Math.min(5, v.length - 1 - i), next = n > 0 ? (v[i + n].c / b.c - 1) * 100 : null;
+    const chg = b.o ? (b.c - b.o) / b.o * 100 : null, gap = prev && prev.c ? (b.c - prev.c) / prev.c * 100 : null;
+    const dp = decimals(b.c, st.symbol), fd = x => Number(x).toLocaleString(undefined, {minimumFractionDigits: dp, maximumFractionDigits: dp});
+    const row = (k, x, c = '', note = '') => `<tr><td>${k}</td><td class="r ${c}">${x}</td>${note ? `<td class="muted">${note}</td>` : '<td></td>'}</tr>`;
+    const side = (ma, label) => ma == null ? '' : row(label, fmt(ma), '', b.c >= ma ? 'close above' : 'close below');
+    const day = new Date(b.t * 1000).toISOString().slice(0, 10), key = st.symbol + ' ' + day, pat = patAt(tzShift(b.t));
+    tip.dataset.key = key;
+    tip.innerHTML = `<div class="mkt-ptip-h"><b class="${kind === 'Doji' ? '' : cls(b.c - b.o)}">${kind}</b><span class="muted">${when(b.t)}</span>
+        <button type="button" class="mkt-ptip-x" data-x aria-label="Close">&times;</button></div>
+      <table class="mkt-ctab"><tbody>
+        ${row('Opening', fmt(b.o))}${row('High', fmt(b.h))}${row('Low', fmt(b.l))}${row('Closing', fmt(b.c), cls(b.c - b.o))}
+        ${row('Change', pct(chg), cls(chg), 'open to close')}
+        ${gap != null ? row('From the previous close', pct(gap), cls(gap)) : ''}
+        ${row('Range', fd(range), '', b.o ? `${(range / b.o * 100).toFixed(2)}%` : '')}
+        ${row('Body', `${Math.round(share * 100)}%`, '', 'of the range')}
+        ${row('Upper wick', fd(b.h - Math.max(b.o, b.c)))}${row('Lower wick', fd(Math.min(b.o, b.c) - b.l))}
+        ${row('Volume', fmtVol(b.v), '', avgV && b.v ? `${(b.v / avgV).toFixed(1)}× the 20-bar average` : '')}
+      </tbody></table>
+      ${r != null || s20 != null || e21 != null ? `<div class="mkt-ptip-k">Indicators on this bar</div><table class="mkt-ctab"><tbody>
+        ${r != null ? row('RSI (14)', r.toFixed(1), '', r >= 70 ? 'overbought' : r <= 30 ? 'oversold' : 'between 30 and 70') : ''}
+        ${side(s20, 'SMA 20')}${side(s50, 'SMA 50')}
+        ${e9 != null && e21 != null ? row('EMA 9 / 21', `${fmt(e9)} / ${fmt(e21)}`, '', e9 >= e21 ? 'fast above slow' : 'fast below slow') : ''}
+      </tbody></table>` : ''}
+      ${pat ? `<p class="mt-1">${`Pattern on this bar: ${tr(pat.name)}`}</p>` : ''}
+      ${next != null ? `<p class="${cls(next)}">${`What came next: ${pct(next)} in ${n} bars`}</p>` : '<p class="muted">The last bar: nothing came after it yet.</p>'}
+      <div class="mkt-ptip-k">The market and the news</div><div id="mktPCtx">${ctxHtml(ctxCache.get(key))}</div>`;
+    tip.classList.add('pinned');
+    tip.hidden = false;
+    const wrap = tip.parentElement, W = wrap.clientWidth, H = wrap.clientHeight;
+    const x = point.x + 18 + tip.offsetWidth > W ? point.x - 18 - tip.offsetWidth : point.x + 18;
+    tip.style.left = Math.max(4, x) + 'px';
+    tip.style.top = Math.max(4, Math.min(H - tip.offsetHeight - 4, point.y - 30)) + 'px';
+    loadCtx(tip, key, day);
+  }
+  function loadCtx(tip, key, day) {
     if (!ctxCache.has(key)) {                         // the market at once, the news (GDELT, slow) after
       ctxCache.set(key, undefined);
       const url = `/api/forecast/context/?s=${encodeURIComponent(st.symbol)}&d=${day}`;
@@ -1115,8 +1165,10 @@ function mount(el, {api, esc, toast, defaults = [], forecast = null, wallet = nu
     chart.subscribeCrosshairMove(p => { dataWindow(p.time != null ? p.time : null); patTip(p); });
     chart.subscribeClick(p => {                        // a click on a pattern keeps its tooltip open (links, news)
       if (tool !== 'cursor') return;
-      const hit = patAt(p.time);
-      if (hit && p.point) { pin = hit; fillTip(hit, p.point); } else if (pin) unpin();
+      const hit = patAt(p.time), i = p.point ? candleAt(p.time) : -1;
+      if (hit && p.point) { pin = hit; fillTip(hit, p.point); }
+      else if (i >= 0 && !(pin && pin.candle === i)) { pin = {candle: i}; candleTip(i, p.point); }   // a candle: its details
+      else if (pin) unpin();                         // the same candle again, or off the bars: closed
     });
     chart.timeScale().subscribeVisibleLogicalRangeChange(placeOverlays);
     chart.timeScale().subscribeSizeChange(placeOverlays);
@@ -1452,7 +1504,7 @@ function mount(el, {api, esc, toast, defaults = [], forecast = null, wallet = nu
   let acctBusy = false, acctSig = '';
   // ---- the bot (deck/bot.py) in the Trade tab: is it on, and its latest buy and sell orders ----
   let botSt = null, botAt = 0;
-  const BOT_MS = 15000, BOT_ORDERS = 12;
+  const BOT_MS = 15000;
   async function loadBot() {
     if (!bot) return;
     botAt = Date.now();
@@ -1461,31 +1513,16 @@ function mount(el, {api, esc, toast, defaults = [], forecast = null, wallet = nu
     renderBot();
   }
   function renderBot() {
-    const bar = $('#mktBotBar'), box = $('#mktBotOrders');
+    const bar = $('#mktBotBar');                         // its orders and closed trades: in the bot's window
     if (!bar || !botSt) return;
-    const W = root.TradingBot || {}, NOTE = W.NOTE || {}, ACT = W.ACT || {};
-    const orders = botSt.log.filter(x => ['buy', 'sell', 'close'].includes(x.act)).slice(0, BOT_ORDERS);
     const at = t => t ? new Date(t * 1000).toLocaleString(undefined, {dateStyle: 'short', timeStyle: 'short'}) : '-';
-    bar.hidden = !botSt.on && !orders.length;
+    bar.hidden = !botSt.on && !botSt.open.length && !(botSt.history || []).length;
     bar.classList.toggle('is-on', botSt.on);
     bar.innerHTML = `<span class="bot-dot"></span><b>${botSt.on ? 'The bot is trading' : 'The bot is off'}</b>
       ${botSt.on ? `<span class="muted">${`Next round: ${at(botSt.next_run)}`}</span><span class="muted">${`Its open trades: ${botSt.open.length}`}</span>` : ''}
       <span class="${cls(botSt.result.total)}">${`Bot result: ${money(botSt.result.total)} USD`}</span>
       <button type="button" class="btn btn-sm btn-ghost ms-auto" data-botopen><i class="bi bi-robot me-1"></i>Open the bot</button>`;
     bar.querySelector('[data-botopen]').onclick = () => bot();
-    box.hidden = !orders.length;
-    box.innerHTML = `<div class="mkt-botorders-h">Bot orders</div>
-      <table class="mkt-pos"><thead><tr><th>When</th><th>Symbol</th><th>Type</th><th class="r">Volume</th><th class="r">Price</th>
-        <th class="r">S/L</th><th class="r">T/P</th><th class="r">Profit</th><th>Why</th></tr></thead><tbody>
-      ${orders.map(x => {
-        const d = x.data || {}, side = x.act === 'buy' ? 'up' : x.act === 'sell' ? 'down' : '';
-        return `<tr data-sym="${esc(x.symbol)}"><td class="muted">${at(x.at)}</td><td><b>${esc(x.symbol)}</b> <span class="mkt-tag">Bot</span></td>
-          <td class="${side}">${ACT[x.act] || x.act}</td><td class="r">${d.qty != null ? d.qty : '-'}</td>
-          <td class="r">${d.price != null ? fmt(d.price, x.symbol) : '-'}</td><td class="r">${d.sl ? fmt(d.sl, x.symbol) : '-'}</td>
-          <td class="r">${d.tp ? fmt(d.tp, x.symbol) : '-'}</td><td class="r ${cls(d.profit)}">${d.profit != null ? money(d.profit) : '-'}</td>
-          <td class="small"><span>${NOTE[x.note] || esc(x.note || '')}</span></td></tr>`;
-      }).join('')}</tbody></table>`;
-    box.querySelectorAll('[data-sym]').forEach(tr => tr.onclick = () => open(tr.dataset.sym));
   }
   async function loadAcct() {
     if (acctBusy) return;

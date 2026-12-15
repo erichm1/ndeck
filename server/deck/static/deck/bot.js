@@ -104,6 +104,24 @@ function open(el, {api, esc, toast, ask, symbols, chart}) {
       </tbody></table>`;
   }
 
+  // every trade the bot opened and closed, newest first (deck/bot.py status: history)
+  const CLOSED_BY = {'Bot signal': 'The forecast or the trend turned against it', 'Bot time out': "The forecast's horizon has passed",
+                     'Bot stopped': 'Closed when the bot was turned off', 'Loss limit': 'Loss limit reached: turned off and closed its trades',
+                     'Stop loss': 'Stop loss reached', 'Take profit': 'Take profit reached', 'Stop out': 'Stop out: the margin ran low',
+                     'Closed': 'Closed by you', 'Reset': 'The account was reset'};
+  function historyRows(b) {
+    const h = b.history || [];
+    if (!h.length) return '<div class="muted small">No closed trades yet.</div>';
+    return `<div class="bot-hist"><table class="wl-t"><thead><tr><th>Opened</th><th>Closed</th><th>Symbol</th><th>Side</th><th class="r">Volume</th>
+        <th class="r">Entry</th><th class="r">Exit</th><th class="r">Profit</th><th>Why it closed</th></tr></thead><tbody>
+      ${h.map(t => `<tr><td class="muted">${when(t.opened)}</td><td class="muted">${when(t.closed)}</td>
+        <td><button type="button" class="mkt-al-sym" data-open="${esc(t.symbol)}">${esc(t.symbol)}</button></td>
+        <td class="${t.side > 0 ? 'up' : 'down'}">${t.side > 0 ? 'Buy' : 'Sell'}</td><td class="r">${qty(t.qty)}</td>
+        <td class="r">${price(t.entry)}</td><td class="r">${price(t.exit)}</td><td class="r ${cls(t.profit)}">${money(t.profit)}</td>
+        <td class="small"><span>${CLOSED_BY[t.why] || esc(t.why || '')}</span></td></tr>`).join('')}
+      </tbody></table></div>`;
+  }
+
   function logRows(b) {
     if (!b.log.length) return '<div class="muted small">Nothing yet.</div>';
     const detail = x => {
@@ -176,6 +194,8 @@ function open(el, {api, esc, toast, ask, symbols, chart}) {
       ${stateRows(b)}
       <h6 class="fc-h">Its open trades</h6>
       ${openRows(b)}
+      <h6 class="fc-h">Its trade history <small class="muted">${(b.history || []).length ? `<span>${`Closed trades: ${r.closed}`}</span> · <span>${`Won ${r.won}`}</span> · <span class="${cls(r.realized)}">${`Realised: ${money(r.realized)} USD`}</span>` : ''}</small></h6>
+      ${historyRows(b)}
       <h6 class="fc-h">Settings <small class="muted">You can change them while it runs.</small></h6>
       <div id="botSetHost">${formHtml || ''}</div>
       <details class="bot-how"><summary>How it decides</summary>
