@@ -134,7 +134,28 @@
                         transition: background .15s, color .15s, box-shadow .15s, transform .15s; }
   .modnav .nav-link:hover i { background: color-mix(in srgb, var(--c) 26%, transparent); transform: translateY(-1px); }
   .modnav .nav-link.active i { background: var(--c); color: #0b0b0d; box-shadow: 0 0 14px color-mix(in srgb, var(--c) 55%, transparent); }
+  .modnav [data-bs-target="#tabHome"] { --c: #4ade80; }
   .modnav [data-bs-target="#tabProfiles"] { --c: #60a5fa; }
+  .hm-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+  .hm-view .btn[aria-pressed="true"] { background: var(--bg3); color: #fff; border-color: var(--line); }
+  .hm-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
+  .hm-list { display: flex; flex-direction: column; gap: 6px; }
+  .hm-it { all: unset; box-sizing: border-box; cursor: pointer; display: flex; gap: 12px; background: var(--bg1); border: 1px solid var(--line);
+    border-radius: 12px; padding: 14px; transition: border-color .15s, transform .15s, background .15s; }
+  .hm-it:hover, .hm-it:focus-visible { border-color: var(--c); background: var(--bg2); }
+  .hm-it:focus-visible { outline: 2px solid var(--c); outline-offset: 2px; }
+  .hm-grid .hm-it { flex-direction: column; min-height: 150px; }
+  .hm-grid .hm-it:hover { transform: translateY(-2px); }
+  .hm-ic { flex: none; width: 40px; height: 40px; border-radius: 10px; display: grid; place-items: center; font-size: 20px;
+    color: var(--c); background: color-mix(in srgb, var(--c) 14%, transparent); }
+  .hm-t { font-weight: 600; display: flex; align-items: center; gap: 8px; }
+  .hm-g { font-size: 11px; color: var(--muted, #9a9a9a); text-transform: uppercase; letter-spacing: .04em; font-weight: 500; }
+  .hm-d { font-size: 13px; color: var(--muted, #9a9a9a); margin-top: 2px; }
+  .hm-more { font-size: 12.5px; margin-top: 4px; color: #cfcfd4; }
+  .hm-grid .hm-more, .hm-grid .hm-k { display: none !important; }
+  .hm-list .hm-it { align-items: center; padding: 10px 14px; }
+  .hm-list .hm-body { flex: 1; min-width: 0; }
+  .hm-k { flex: none; font-size: 11.5px; color: var(--muted, #9a9a9a); border: 1px solid var(--line); border-radius: 6px; padding: 2px 7px; }
   .modnav [data-bs-target="#tabKeys"] { --c: var(--acc); }
   .modnav [data-bs-target="#tabMacros"] { --c: #f87171; }
   .modnav [data-bs-target="#tabMusic"] { --c: #f472b6; }
@@ -870,6 +891,9 @@
   .mkt-botbar.is-on .bot-dot { background: #26c281; animation: botPulse 1.8s infinite; } .mkt-botbar .bot-dot { width: 9px; height: 9px; }
   .mkt-botbar .up { color: #26c281; } .mkt-botbar .down { color: #ef5350; }
   .bot-hist { max-height: 320px; overflow: auto; }     /* the bot's trade history, in its window */
+  .bot-weights { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 4px 0 2px; }   /* what it learned weighs most */
+  .bot-w { font-size: 12px; padding: 1px 8px; border-radius: 10px; background: rgba(255,255,255,.05); border: 1px solid var(--line); }
+  .bot-w.up { color: #26a69a; } .bot-w.down { color: #ef5350; }
   .bot-hist thead th { position: sticky; top: 0; background: var(--bg1, #141416); }
   .mkt-bot { border-color: rgba(38,194,129,.45) !important; } .mkt-bot.on { color: #7be0b2 !important; background: rgba(38,194,129,.12) !important; }
   .wl { display: flex; flex-direction: column; gap: 12px; }
@@ -1372,6 +1396,7 @@
   </div>
   <div class="tb-nav" id="tbNav">
     <ul class="nav modnav" role="tablist" aria-label="Sections">
+      <li class="nav-item" role="presentation"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabHome" data-home type="button" role="tab" title="Home: every section of NUI.os  (Alt+0)" aria-keyshortcuts="Alt+0"><i class="bi bi-house"></i><span class="lbl">Home</span></button></li>
       <li class="nav-group" role="presentation" aria-hidden="true">Build</li>
       <li class="nav-item" role="presentation"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabProfiles" type="button" role="tab" title="Profiles  (Alt+1)" aria-keyshortcuts="Alt+1"><i class="bi bi-person-badge"></i><span class="lbl">Profiles</span></button></li>
       <li class="nav-item" role="presentation"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#tabKeys" type="button" role="tab" title="Keys  (Alt+2)" aria-keyshortcuts="Alt+2"><i class="bi bi-grid-3x3-gap"></i><span class="lbl">Keys</span></button></li>
@@ -1397,6 +1422,21 @@
 </nav>
 
 <div class="tab-content container-fluid px-3 py-3">
+
+<!-- ================= HOME (welcome) ================= -->
+<div class="tab-pane fade" id="tabHome">
+  <div class="hm-head">
+    <div>
+      <h5 class="mb-1">Welcome to NUI.os</h5>
+      <div class="muted small">Everything that sets up your NDeck, in one place. Choose a section to open it.</div>
+    </div>
+    <div class="btn-group btn-group-sm hm-view" role="group" aria-label="Show the sections as">
+      <button type="button" class="btn btn-outline-secondary" data-hm-view="grid" title="Cards" aria-pressed="true"><i class="bi bi-grid-3x2-gap"></i> <span>Grid</span></button>
+      <button type="button" class="btn btn-outline-secondary" data-hm-view="list" title="A list with details" aria-pressed="false"><i class="bi bi-list-ul"></i> <span>List</span></button>
+    </div>
+  </div>
+  <div id="hmItems" class="hm-grid"></div>
+</div>
 
 <!-- ================= KEYS ================= -->
 <div class="tab-pane fade show active" id="tabKeys">
@@ -2501,7 +2541,7 @@
                 <div class="muted small mt-1">The same on every browser you log in from.</div></div>
               <div class="col-md-6"><label class="form-label">Start in</label>
                 <select class="form-select" name="start_tab">
-                  <option value="profiles">Profiles</option><option value="keys">Keys</option><option value="macros">Macros</option>
+                  <option value="home">Home</option><option value="profiles">Profiles</option><option value="keys">Keys</option><option value="macros">Macros</option>
                   <option value="music">Music</option><option value="clock">Clock screen</option><option value="claude">Claude</option>
                   <option value="wallpapers">Wallpapers</option><option value="device">Device</option><option value="logs">Logs</option></select></div>
               <div class="col-md-6"><label class="form-label">Time format</label>
@@ -2746,6 +2786,51 @@ function markDirty(on=true) {
   if (typeof renderProfileUi === 'function' && profiles) renderProfileUi();
 }
 const showTab = id => bootstrap.Tab.getOrCreateInstance(document.querySelector(`[data-bs-target="${id}"]`)).show();
+
+// ---- Home: the welcome page, every section as a card (grid) or a row with details (list) ----
+const HOME = {
+  '#tabProfiles': ['Sets of pages for each app or game', 'Each profile is a deck of its own, with its pages of keys and wallpaper. Switch between them here or on the deck.'],
+  '#tabKeys': ['What each of the 12 keys does', 'Choose a page and a key: open a program, press a shortcut, play a macro, control the music or open a screen. Then Sync to deck.'],
+  '#tabMacros': ['Record and play key sequences', 'Record what you type with its timing, change any step, and put the macro on a key.'],
+  '#tabMusic': ["The deck's music player", 'What plays in Spotify, Deezer, Apple Music or any player, with its cover and the controls, on the deck.'],
+  '#tabClock': ['The screen the deck shows when idle', 'The clock, the weather, three stock prices, the position and minimap, and after how long it shows.'],
+  '#tabClaude': ['Claude Code usage', 'Tokens today, this week and this month, and the gauges of your limits with their reset times. Also on the deck.'],
+  '#tabWallpapers': ['Backgrounds for the deck', "Upload an image or choose a preset, fitted to the deck's 320 x 240 screen."],
+  '#tabDevice': ['The deck itself', 'Its WiFi, brightness, firmware and SD card, what it runs, and updates over WiFi.'],
+  '#tabLogs': ['Every call to the deck', 'Each sync, key press, page and screen sent from here or the phone, with who sent it, and a search.'],
+  '#tabMonitor': ['This PC and the deck, live', 'Gauges, indicators and live charts of the processor, memory, disk, network, WiFi and temperature.'],
+  '#tabStore': ['Add-ons for your deck', 'Ready-made pages of keys and macros for your apps. Install one, then Sync to deck.'],
+  '#tabPrompts': ['A local AI that answers on the deck', "Type or speak a question. It looks in your notes, older conversations, the deck's configuration and the markets."],
+  '#tabMarkets': ['Charts, forecasts and a trading simulator', 'Live prices and indicators, a paper account, a bot that trades it, and forecasts trained on this PC.'],
+  '#tabVault': ['Passwords, opened with a code', 'Logins, cards, WiFi and notes, encrypted, opened with a code from your deck.'],
+};
+const hmView = () => localStorage.getItem('ndeck-home-view') === 'list' ? 'list' : 'grid';
+function renderHome() {
+  const view = hmView(), box = $('#hmItems');
+  box.className = view === 'list' ? 'hm-list' : 'hm-grid';
+  $$('[data-hm-view]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.hmView === view)));
+  let group = '';
+  const rows = [];
+  for (const el of $$('.modnav > li')) {
+    if (el.classList.contains('nav-group')) { group = el.textContent.trim(); continue; }
+    const b = el.querySelector('.nav-link');
+    if (!b || b.hasAttribute('data-home') || el.classList.contains('d-none')) continue;
+    const id = b.dataset.bsTarget, info = HOME[id];
+    if (!info) continue;
+    const key = b.getAttribute('aria-keyshortcuts') || '';
+    const c = getComputedStyle(b).getPropertyValue('--c').trim() || 'var(--acc)';
+    rows.push(`<button type="button" class="hm-it" data-go="${id}" style="--c:${c}">
+      <span class="hm-ic">${b.querySelector('i').outerHTML}</span>
+      <span class="hm-body"><span class="hm-t">${esc(b.querySelector('.lbl').textContent)} <span class="hm-g">${esc(group)}</span></span>
+        <span class="hm-d d-block">${esc(info[0])}</span><span class="hm-more d-block">${esc(info[1])}</span></span>
+      ${key ? `<span class="hm-k">${esc(key)}</span>` : ''}</button>`);
+  }
+  box.innerHTML = rows.join('');
+}
+$$('[data-hm-view]').forEach(b => b.addEventListener('click', () => { localStorage.setItem('ndeck-home-view', b.dataset.hmView); renderHome(); }));
+$('#hmItems').addEventListener('click', e => { const it = e.target.closest('[data-go]'); if (it) showTab(it.dataset.go); });
+document.querySelector('[data-bs-target="#tabHome"]').addEventListener('show.bs.tab', renderHome);
+renderHome();
 
 // ---------- keyboard names (browser key code -> deck key name) ----------
 const CODE_KEYS = {Escape:'ESC', Tab:'TAB', Enter:'ENTER', Backspace:'BACKSPACE', Space:'SPACE', Insert:'INSERT', Delete:'DELETE',
@@ -5504,9 +5589,9 @@ document.fonts?.ready.then(() => { navInk(); navFades(); });
 navInk(); navFades();
 // on a phone the sections are a bottom bar wider than the screen: keep the one you open in view
 document.addEventListener('shown.bs.tab', e => { if (innerWidth < 576 && e.target.closest('.modnav')) e.target.scrollIntoView({inline: 'center', block: 'nearest', behavior: 'smooth'}); });
-document.addEventListener('keydown', e => {          // Alt+1..9 jump to a section
-  if (!e.altKey || e.ctrlKey || e.metaKey || !/^[1-9]$/.test(e.key)) return;
-  const b = navList.querySelectorAll('.nav-link')[+e.key - 1];
+document.addEventListener('keydown', e => {          // Alt+1..9 jump to a section, Alt+0 to Home
+  if (!e.altKey || e.ctrlKey || e.metaKey || !/^[0-9]$/.test(e.key)) return;
+  const b = e.key === '0' ? navList.querySelector('.nav-link[data-home]') : navList.querySelectorAll('.nav-link:not([data-home])')[+e.key - 1];
   if (b) { e.preventDefault(); bootstrap.Tab.getOrCreateInstance(b).show(); }
 });
 let mktFrom = '#tabKeys';                              // where Back on Markets returns to
@@ -6271,7 +6356,7 @@ addEventListener('resize', () => { if (tour) tourGo(tour.i); });
   await loadDevices();
   await refreshProfiles();
   renderMacroList(); openMacro(null);
-  const tab = {'#keys':'#tabKeys', '#claude':'#tabClaude', '#wallpapers':'#tabWallpapers', '#macros':'#tabMacros', '#music':'#tabMusic', '#profiles':'#tabProfiles', '#clock':'#tabClock', '#device':'#tabDevice', '#logs':'#tabLogs', '#monitor':'#tabMonitor', '#store':'#tabStore', '#markets':'#tabMarkets'}[location.hash.split('?')[0]];
+  const tab = {'#home':'#tabHome', '#keys':'#tabKeys', '#claude':'#tabClaude', '#wallpapers':'#tabWallpapers', '#macros':'#tabMacros', '#music':'#tabMusic', '#profiles':'#tabProfiles', '#clock':'#tabClock', '#device':'#tabDevice', '#logs':'#tabLogs', '#monitor':'#tabMonitor', '#store':'#tabStore', '#markets':'#tabMarkets'}[location.hash.split('?')[0]];
   if (!hasProfile()) showTab('#tabProfiles');        // 1. choose a profile, 2. keys and settings
   else if (tab && document.querySelector(`[data-bs-target="${tab}"]`)) showTab(tab);   // Markets: admins only
   else if (window.ndeckProfile && ndeckProfile.start_tab && ndeckProfile.start_tab !== 'keys')

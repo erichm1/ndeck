@@ -233,8 +233,9 @@ def new_conversation():
     _bump(conv="", turn=0)
 
 
-def ask(text, user=None, device=None, source="deck", new=False, conversation=None):
+def ask(text, user=None, device=None, source="deck", new=False, conversation=None, market=False):
     """Start answering `text`, on the conversation now (or a new one: new=True, or another one: its uid).
+    market: the memory may look in the user's markets (deck/market_memory.py): NUI.os with Trading open only.
     Returns the Prompt. LLMError when another prompt is answering."""
     text = (text or "").strip()[:MAX_TEXT]
     if not text:
@@ -266,7 +267,8 @@ def ask(text, user=None, device=None, source="deck", new=False, conversation=Non
     _cancel.clear()
     _bump(id=p.pk, uid=str(p.uid), state="run", text=text, answer="", model=cfg.model, error="", source=source,
           started=time.time(), conv=str(conv.uid), turn=turn, sources=[])
-    threading.Thread(target=_answer, args=(p.pk,), daemon=True, name="prompt").start()
+    threading.Thread(target=_answer, args=(p.pk, user if market and getattr(user, "pk", None) else None),
+                     daemon=True, name="prompt").start()
     return p
 
 
@@ -347,7 +349,7 @@ def _tool_calls(calls, msgs, lang=""):
     return pending
 
 
-def _answer(pk):
+def _answer(pk, market_user=None):
     cfg = PromptSettings.get()
     p = Prompt.objects.get(pk=pk)
     answer, saved, err, pending = "", time.time(), "", None
@@ -355,7 +357,7 @@ def _answer(pk):
         if not ensure_running(cfg):
             raise LLMError("Ollama is not running: install it or start it (Prompts tab)")
         msgs = [{"role": "system", "content": system_prompt(cfg)}] + history(p, cfg)
-        found = look_up(p, cfg)
+        found = look_up(p, cfg, market_user)
         if found:
             Prompt.objects.filter(pk=pk).update(sources=[{k: h[k] for k in ("kind", "title", "score")} for h in found])
             _bump(sources=[{k: h[k] for k in ("kind", "title", "score")} for h in found])
@@ -460,13 +462,18 @@ def history(p, cfg):
     return out
 
 
-def look_up(p, cfg):
-    """What deck/rag.py finds for the prompt ([] when the memory is off or nothing helps)."""
+def look_up(p, cfg, market_user=None):
+    """What deck/rag.py finds for the prompt ([] when the memory is off or nothing helps). market_user: the
+    markets of this user are looked in too (deck/market_memory.py)."""
     if not cfg.rag:
         return []
     try:
         from . import rag
-        return rag.search(p.text, cfg, exclude_conversation=p.conversation_id)
+        extra = []
+        if market_user is not None and cfg.rag_market:
+            from . import market_memory
+            extra = [("market", t, x) for t, x in market_memory.parts(market_user)]
+        return rag.search(p.text, cfg, exclude_conversation=p.conversation_id, extra=extra)
     except Exception:                                # the memory never stops an answer
         log.exception("looking up the memory")
         return []
@@ -491,7 +498,7 @@ def deck_state():
 
 
 SETTINGS = ("ollama_url", "model", "system", "speak", "auto_speak", "voice", "lang", "max_words", "memory_turns",
-            "memory_minutes", "rag", "rag_chats", "rag_notes", "rag_config", "rag_k", "embed_model", "actions")
+            "memory_minutes", "rag", "rag_chats", "rag_notes", "rag_config", "rag_market", "rag_k", "embed_model", "actions")
 
 
 def _prompt_json(p):

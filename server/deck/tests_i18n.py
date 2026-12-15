@@ -78,8 +78,8 @@ class EngineTests(SimpleTestCase):
         return json.loads(r.stdout)
 
     def test_exact_phrases_keep_their_whitespace_and_unknown_text_stays(self):
-        got = self.run_engine("pt-BR", ["Sync to deck", "  Pages \n", "Media"])
-        self.assertEqual(got, ["Sincronizar com o deck", "  Páginas \n", "Media"])
+        got = self.run_engine("pt-BR", ["Sync to deck", "  Pages \n", "Zorblax 42"])
+        self.assertEqual(got, ["Sincronizar com o deck", "  Páginas \n", "Zorblax 42"])
 
     def test_patterns_fill_in_values_and_can_reorder_them(self):
         self.assertEqual(self.run_engine("pt-BR", ["Page 3 of 7: Gaming"]), ["Página 3 de 7: Gaming"])

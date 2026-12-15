@@ -37,6 +37,7 @@ const NOTE = {
   refused: 'The order was refused',
   by_you: 'Turned off by you',
   loss_limit: 'Loss limit reached: turned off and closed its trades',
+  learned_skip: 'What it learned gives this trade too small a chance to win',
 };
 const SKILL = {none: 'None', weak: 'Weak', some: 'Some'};
 const TREND = {'1': 'Up', '-1': 'Down', '0': 'Sideways'};
@@ -89,7 +90,8 @@ function open(el, {api, esc, toast, ask, symbols, chart}) {
           <td class="${x.trend > 0 ? 'up' : x.trend < 0 ? 'down' : ''}">${x.trend == null ? '-' : TREND[String(x.trend)]} <small class="muted">${esc(x.chart || '')}</small></td>
           <td class="r">${x.rsi == null ? '-' : num(x.rsi, 0)}</td>
           <td class="${actCls(x.act)}"><b>${x.act ? ACT[x.act] || esc(x.act) : '-'}</b></td>
-          <td class="small">${x.note ? reasonHtml(x.note, x) : '<span class="muted">Waiting for the first round</span>'}</td></tr>`;
+          <td class="small">${x.note ? reasonHtml(x.note, x) : '<span class="muted">Waiting for the first round</span>'}${
+            x.p_win != null ? ` · <span class="muted">${`Learned chance to win: ${num(x.p_win * 100, 0)}%`}</span>` : ''}</td></tr>`;
       }).join('')}</tbody></table>`;
   }
 
@@ -120,6 +122,41 @@ function open(el, {api, esc, toast, ask, symbols, chart}) {
         <td class="r">${price(t.entry)}</td><td class="r">${price(t.exit)}</td><td class="r ${cls(t.profit)}">${money(t.profit)}</td>
         <td class="small"><span>${CLOSED_BY[t.why] || esc(t.why || '')}</span></td></tr>`).join('')}
       </tbody></table></div>`;
+  }
+
+  // what it learned from the forecasts' own test days (forecast/learn.py): the filter against the rule, judged on
+  // days it never saw, what weighs most, and each symbol's calibration
+  function learnedHtml(b) {
+    const L = b.learned || {}, F = L.filter;
+    const pct = x => x == null ? '-' : `${num(x * 100, 1)}%`, r = x => x == null ? '-' : (x > 0 ? '+' : '') + num(x, 3);
+    const row = (name, s) => `<tr><td>${name}</td><td class="r">${s.trades}</td><td class="r">${pct(s.won)}</td>
+      <td class="r ${cls(s.avg_r)}">${r(s.avg_r)}</td><td class="r ${cls(s.total_r)}">${s.total_r == null ? '-' : num(s.total_r, 1)}</td>
+      <td class="r">${s.profit_factor == null ? '-' : num(s.profit_factor, 2)}</td></tr>`;
+    let html = '';
+    if (!F) html = '<div class="muted small">Nothing learned yet: it learns from the forecasts of the stocks you open in Forecast, after their next build.</div>';
+    else {
+      html = `<p class="small mb-1">${F.use
+          ? `<span class="up"><b>It did better than the rule on days it never saw.</b></span> <span>${`With the switch on, a trade needs a learned chance to win of ${num(F.threshold * 100, 0)}% or more.`}</span>`
+          : '<b>It did not do better than the rule on days it never saw:</b> <span>the bot ignores it, even with the switch on.</span>'}</p>
+        <table class="wl-t bot-learn"><thead><tr><th><span>${`Test: ${F.cut} to ${F.to}`}</span></th><th class="r">Trades</th><th class="r">Won</th>
+          <th class="r" title="The average result of a trade, in units of its risk (the distance to its stop loss)">Average (R)</th><th class="r">Total (R)</th>
+          <th class="r" title="What the winners made over what the losers lost">Profit factor</th></tr></thead><tbody>
+          ${row('The bot\'s rule', F.test.rule)}${row('The rule with what it learned', F.test.filtered)}</tbody></table>
+        <p class="muted small mt-1"><span>${`Learned from ${F.train_rows} replayed trades of ${F.stocks} stocks, ${F.from} to ${F.cut}; judged on ${F.test_rows} more it never saw.`}</span>
+          ${L.daily ? '' : ' <span class="bot-warn">The Active pace trades hourly charts: the filter is not used there.</span>'}</p>
+        <div class="bot-weights"><span class="muted small">What weighs most:</span> ${F.weights.slice(0, 5).map(w =>
+          `<span class="bot-w ${w.w > 0 ? 'up' : 'down'}" title="${w.w > 0 ? 'More of it: more often a win' : 'More of it: less often a win'}"><span>${esc(w.name)}</span> ${w.w > 0 ? '+' : '−'}</span>`).join('')}</div>`;
+    }
+    const cal = L.calibration || [];
+    if (cal.length) html += `<div class="mkt-ptip-k mt-2">The forecasts' chances, calibrated</div>
+      <table class="wl-t"><thead><tr><th>Symbol</th><th>Calibration</th><th class="r" title="Brier score on the days it never saw: lower is better">Raw</th>
+        <th class="r">History's rate</th><th class="r">Calibrated</th></tr></thead><tbody>
+      ${cal.map(c => `<tr><td><b>${esc(c.symbol)}</b></td><td>${c.reversed ? '<span class="bot-warn">Used, reversed</span>'
+          : c.use ? '<span class="up">Used</span>' : '<span class="muted">Not used: no better</span>'}</td>
+        <td class="r">${num(c.brier.raw, 4)}</td><td class="r">${num(c.brier.base, 4)}</td><td class="r ${c.use ? 'up' : ''}">${num(c.brier.calibrated, 4)}</td></tr>`).join('')}
+      </tbody></table>
+      <p class="muted small mt-1">Reversed: the forecast was right less often than a coin, steadily, so its chance is turned around. A calibration is used only when it beat both the raw chance and history's own rate on the last 40% of the test days.</p>`;
+    return html + '<p class="muted small">Past results, on paper: they say how it would have done, not how it will.</p>';
   }
 
   function logRows(b) {
@@ -164,6 +201,8 @@ function open(el, {api, esc, toast, ask, symbols, chart}) {
       ${numIn('max_positions', b.max_positions, lim.max_positions, 1, 'Open positions at most', 'The strongest signals go first.')}
       ${numIn('loss_limit_pct', b.loss_limit_pct, lim.loss_limit_pct, 1, 'Loss limit (% of equity)', 'It turns itself off and closes its trades after losing this much since it was turned on.')}
       <label class="bot-f bot-chk"><input type="checkbox" name="allow_short" ${b.allow_short ? 'checked' : ''}> <span>Sell short when a fall is likely</span></label>
+      <label class="bot-f bot-chk"><input type="checkbox" name="learn" ${b.learn ? 'checked' : ''}> <span>Use what it learned</span>
+        <small class="muted">A buy or sell waits when the chance to win it learned from past forecasts is under its threshold. Daily charts only (Careful, Always in the market), and only while it did better than the rule on days it never saw.</small></label>
       <div class="bot-actions"><button class="btn btn-sm btn-ghost" type="submit"><i class="bi bi-check2 me-1"></i>Save settings</button></div>
     </form>`;
   }
@@ -199,6 +238,8 @@ function open(el, {api, esc, toast, ask, symbols, chart}) {
       ${openRows(b)}
       <h6 class="fc-h">Its trade history <small class="muted">${(b.history || []).length ? `<span>${`Closed trades: ${r.closed}`}</span> · <span>${`Won ${r.won}`}</span> · <span class="${cls(r.realized)}">${`Realised: ${money(r.realized)} USD`}</span>` : ''}</small></h6>
       ${historyRows(b)}
+      <h6 class="fc-h">What it learned <small class="muted">from the forecasts' test days</small></h6>
+      ${learnedHtml(b)}
       <h6 class="fc-h">Settings <small class="muted">You can change them while it runs.</small></h6>
       <div id="botSetHost">${formHtml || ''}</div>
       <details class="bot-how"><summary>How it decides</summary>
@@ -223,7 +264,7 @@ function open(el, {api, esc, toast, ask, symbols, chart}) {
     return {symbols: [...f.querySelectorAll('[name=sym]:checked')].map(x => x.value), horizon: f.horizon.value,
             min_chance: +f.min_chance.value / 100, min_skill: f.min_skill.value, risk_pct: +f.risk_pct.value,
             max_alloc_pct: +f.max_alloc_pct.value, max_positions: +f.max_positions.value, loss_limit_pct: +f.loss_limit_pct.value,
-            allow_short: f.allow_short.checked, pace: f.pace.value, round_min: +f.round_min.value};
+            allow_short: f.allow_short.checked, pace: f.pace.value, round_min: +f.round_min.value, learn: f.learn.checked};
   }
 
   function wire() {

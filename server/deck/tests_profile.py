@@ -35,7 +35,7 @@ class ProfileTests(TestCase):
         me = r.json()
         self.assertEqual((me["username"], me["email"]), ("ana", "ana@example.com"))
         s = me["settings"]
-        self.assertEqual((s["start_tab"], s["pw_length"], s["vault_minutes"], s["notify_sync"]), ("keys", 14, 0, True))
+        self.assertEqual((s["start_tab"], s["pw_length"], s["vault_minutes"], s["notify_sync"]), ("home", 14, 0, True))
         self.assertEqual(r["Cache-Control"], "no-store")
 
     def test_change_settings_and_email(self):

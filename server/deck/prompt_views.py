@@ -160,6 +160,16 @@ def _admin(request):
     return user, None
 
 
+def _trading_open(request):
+    """The prompt may look in the markets: Trading is open in this NUI.os (/api/prompts/ is PC-only, like
+    Trading). Asking does not keep Trading open longer."""
+    user, session = _who(request)
+    try:
+        return bool(vault.is_admin(user) and vault.deck_online() and vault.is_open(session, "trading"))
+    except Exception:
+        return False
+
+
 @api_view(["GET", "POST"])
 def prompts(request):
     """GET: the prompt now, the history, the settings, speech. POST {text}: send a prompt."""
@@ -170,7 +180,7 @@ def prompts(request):
         d = request.data
         try:
             llm.ask(d.get("text", ""), user=user, device=Device.objects.first(), source="web", new=bool(d.get("new")),
-                    conversation=d.get("conversation") or None)
+                    conversation=d.get("conversation") or None, market=_trading_open(request))
         except llm.LLMError as e:
             return Response({"error": str(e)}, status=409)
     out = llm.panel_state(user)
@@ -213,7 +223,7 @@ def prompt_settings(request):
                 setattr(cfg, k, max(lo, min(hi, int(d[k]))))
             except (TypeError, ValueError):
                 return Response({"error": f"{name}: a number"}, status=400)
-    for k in ("rag", "rag_chats", "rag_notes", "rag_config", "actions"):
+    for k in ("rag", "rag_chats", "rag_notes", "rag_config", "rag_market", "actions"):
         if k in d:
             setattr(cfg, k, bool(d[k]))
     embed_was = cfg.embed_model

@@ -617,7 +617,7 @@ class VaultEntry(models.Model):
 
 class UserSettings(models.Model):
     """A login's own settings, from the web panel's Profile & settings (user_profile.py)."""
-    TABS = [("profiles", "Profiles"), ("keys", "Keys"), ("macros", "Macros"), ("music", "Music"),
+    TABS = [("home", "Home"), ("profiles", "Profiles"), ("keys", "Keys"), ("macros", "Macros"), ("music", "Music"),
             ("clock", "Clock screen"), ("claude", "Claude"), ("wallpapers", "Wallpapers"), ("device", "Device"),
             ("logs", "Logs")]
     TIME_FORMATS = [("", "As the language does"), ("24h", "24-hour"), ("12h", "12-hour (AM / PM)")]
@@ -627,7 +627,7 @@ class UserSettings(models.Model):
                                help_text="Profile photo: a 256 x 256 JPEG (user_profile.photo); none = the initial on the colour")
     photo_at = models.DateTimeField(null=True, blank=True, editable=False, help_text="When the photo was set (its URL changes with it)")
     language = models.CharField(max_length=8, blank=True, help_text="'' = the language picked in this browser")
-    start_tab = models.CharField(max_length=12, choices=TABS, default="keys")
+    start_tab = models.CharField(max_length=12, choices=TABS, default="home")
     time_format = models.CharField(max_length=3, choices=TIME_FORMATS, blank=True, default="")
     pw_length = models.PositiveSmallIntegerField(default=14, validators=[MinValueValidator(8), MaxValueValidator(14)],
                                                  help_text="The password generator's starting length")
@@ -748,6 +748,7 @@ class TradingBot(models.Model):
     max_alloc_pct = models.FloatField(default=20.0)         # of the equity in one symbol at most
     max_positions = models.SmallIntegerField(default=30)
     allow_short = models.BooleanField(default=False)
+    learn = models.BooleanField(default=False)              # filter its signals with what it learned (forecast/learn.py)
     loss_limit_pct = models.FloatField(default=10.0)        # the bot turns itself off after losing this much
     pace = models.CharField(max_length=8, choices=PACES, default="careful")   # how picky it is (deck/bot.py)
     round_min = models.SmallIntegerField(choices=ROUNDS, default=1)          # a round every this many minutes
@@ -794,6 +795,7 @@ class PromptSettings(models.Model):
     rag_chats = models.BooleanField(default=True)                           # in older conversations
     rag_notes = models.BooleanField(default=True)                           # in the notes and files
     rag_config = models.BooleanField(default=True)                          # in the deck's configuration
+    rag_market = models.BooleanField(default=True)                          # in the markets: NUI.os, Trading open
     rag_k = models.PositiveSmallIntegerField(default=4)                     # pieces added to a prompt at most
     embed_model = models.CharField(max_length=80, default="nomic-embed-text")
     actions = models.BooleanField(default=True)                             # prompts may act (deck/actions.py)

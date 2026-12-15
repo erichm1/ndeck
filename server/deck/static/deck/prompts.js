@@ -20,7 +20,7 @@ function mount(el, {api: api0, esc, toast, ask}) {
   const fmtTime = iso => { const d = new Date(iso); return d.toLocaleString(undefined, {day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit'}); };
   const SRC = {deck: ['bi-grid-3x3-gap', 'Deck'], web: ['bi-window', 'Web panel']};
   const STATE = {run: 'Answering…', done: 'Done', error: 'Failed', stop: 'Stopped', wait: 'Waiting', ask: 'Waiting for your Confirm'};
-  const KIND = {note: ['bi-journal-text', 'Note or file'], chat: ['bi-chat-left-dots', 'Earlier conversation'], config: ['bi-grid-3x3-gap', 'Deck configuration']};
+  const KIND = {note: ['bi-journal-text', 'Note or file'], chat: ['bi-chat-left-dots', 'Earlier conversation'], config: ['bi-grid-3x3-gap', 'Deck configuration'], market: ['bi-graph-up-arrow', 'Markets']};
 
   el.innerHTML = `
     <div class="pr-top">
@@ -130,6 +130,7 @@ function mount(el, {api: api0, esc, toast, ask}) {
               <div class="form-check"><input class="form-check-input" type="checkbox" name="rag_notes" id="prRagN"><label class="form-check-label" for="prRagN">Notes and files</label></div>
               <div class="form-check"><input class="form-check-input" type="checkbox" name="rag_chats" id="prRagC"><label class="form-check-label" for="prRagC">Older conversations</label></div>
               <div class="form-check"><input class="form-check-input" type="checkbox" name="rag_config" id="prRagD"><label class="form-check-label" for="prRagD">The deck's configuration</label></div>
+              <div class="form-check" title="Your paper account, its trades, the bot and the forecasts: only for prompts sent from here while Trading is open"><input class="form-check-input" type="checkbox" name="rag_market" id="prRagM"><label class="form-check-label" for="prRagM">The markets (with Trading open)</label></div>
             </div>
             <div class="row g-2 mb-1">
               <div class="col-sm-4"><label class="form-label" for="prK">Pieces at most</label>
@@ -272,7 +273,7 @@ function mount(el, {api: api0, esc, toast, ask}) {
     if (formDirty) return;
     const s = st.settings, f = $('#prSet');
     for (const k of ['max_words', 'ollama_url', 'system', 'memory_turns', 'memory_minutes', 'rag_k', 'embed_model']) f[k].value = s[k];
-    for (const k of ['auto_speak', 'rag', 'rag_notes', 'rag_chats', 'rag_config', 'actions']) f[k].checked = s[k];
+    for (const k of ['auto_speak', 'rag', 'rag_notes', 'rag_chats', 'rag_config', 'rag_market', 'actions']) f[k].checked = s[k];
     f.lang.innerHTML = st.choices.lang.map(([v, n]) => `<option value="${v}"${v === s.lang ? ' selected' : ''}>${esc(n)}</option>`).join('');
     f.speak.innerHTML = st.choices.speak.map(([v, n]) => `<option value="${v}"${v === s.speak ? ' selected' : ''}>${esc(n)}</option>`).join('');
     const vs = (st.speech.voices || []);
@@ -465,7 +466,7 @@ function mount(el, {api: api0, esc, toast, ask}) {
       st = await api('/api/prompts/settings/', {method: 'POST', json: {model: f.model.value, ollama_url: f.ollama_url.value,
         system: f.system.value, max_words: +f.max_words.value, lang: f.lang.value, speak: f.speak.value, voice: f.voice.value,
         auto_speak: f.auto_speak.checked, memory_turns: +f.memory_turns.value, memory_minutes: +f.memory_minutes.value,
-        rag: f.rag.checked, rag_notes: f.rag_notes.checked, rag_chats: f.rag_chats.checked, rag_config: f.rag_config.checked,
+        rag: f.rag.checked, rag_notes: f.rag_notes.checked, rag_chats: f.rag_chats.checked, rag_config: f.rag_config.checked, rag_market: f.rag_market.checked,
         actions: f.actions.checked,
         rag_k: +f.rag_k.value, embed_model: f.embed_model.value}});
       formDirty = false; ollamaAt = 0; render(); toast('Saved'); load(true);

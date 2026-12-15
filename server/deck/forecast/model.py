@@ -55,10 +55,11 @@ def fit(X, y, horizon_days, names, tick=None):
     tick(rows) is called after each model is fitted, with the rows it learned from."""
     tick = tick or (lambda rows: None)
     known = ~np.isnan(y)
+    rows = np.flatnonzero(known)                   # where each labelled row sits in X
     Xl, yl = X[known], y[known].astype(int)
     if len(yl) < MIN_ROWS or len(set(yl)) < 2:
         return None
-    oos_p, oos_y, base_hits, last = [], [], 0, None
+    oos_p, oos_y, oos_i, base_hits, last = [], [], [], 0, None
     for tr_end, te_start, te_end in _folds(len(yl), horizon_days):
         ytr = yl[:tr_end]
         if len(set(ytr)) < 2:
@@ -72,6 +73,7 @@ def fit(X, y, horizon_days, names, tick=None):
         base_hits += int((yt == majority).sum())
         oos_p.append(p)
         oos_y.append(yt)
+        oos_i.append(rows[te_start:te_end])
         last = (m, Xl[te_start:te_end], yt)
     if not oos_p:
         return None
@@ -87,7 +89,9 @@ def fit(X, y, horizon_days, names, tick=None):
     base_up = float(yl.mean())
     return {"model": final, "hit": round(hit, 4), "base": round(base, 4), "auc": round(auc, 4) if auc else None,
             "edge": round(hit - base, 4), "tested": int(len(yt)), "base_up": round(base_up, 4),
-            "skill": skill_of(auc, hit - base), "drivers": drivers}
+            "skill": skill_of(auc, hit - base), "drivers": drivers,
+            # the walk-forward test's own answers, on rows it never learned from (learn.py calibrates and replays them)
+            "oos": {"i": np.concatenate(oos_i), "p": p, "y": yt}}
 
 
 def importance(m, Xt, yt, names, repeats=3, top=8):
@@ -115,9 +119,13 @@ def shown_chance(p_model, base_up, auc):
     return base_up + w * (p_model - base_up)
 
 
-def predict(fitted, x_now):
+def predict(fitted, x_now, cal=None):
+    """The chance now: through the calibration when it beat the raw chance on days it never saw (learn.py),
+    else the model's pulled toward history's rate as far as its skill is weak."""
+    from .learn import calibrated
     p = float(fitted["model"].predict_proba(x_now.reshape(1, -1))[0])
-    return {"p_model": round(p, 4), "p_up": round(shown_chance(p, fitted["base_up"], fitted["auc"]), 4)}
+    shown = calibrated(cal, p) if cal and cal.get("use") else shown_chance(p, fitted["base_up"], fitted["auc"])
+    return {"p_model": round(p, 4), "p_up": round(shown, 4), "calibrated": bool(cal and cal.get("use"))}
 
 
 def fit_all(X, y_by_h, names):

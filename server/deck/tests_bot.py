@@ -9,7 +9,7 @@ from django.utils import timezone
 
 from . import bot as tb
 from . import markets, paper
-from .forecast import engine
+from .forecast import engine, learn
 from .models import BotLog, PaperTrade, TradingBot
 from .stocks import StockError
 from .tests_markets import H, TradingBase
@@ -316,6 +316,36 @@ class BotRoundTests(TradingBase):
         self.assertEqual(self.c.post("/api/trading/bot/stop/", {}, format="json").status_code, 403)
         guest = APIClient_for(get_user_model().objects.get(username="guest"))
         self.assertEqual(guest.post("/api/trading/bot/stop/", {}, format="json", **H).status_code, 403)
+
+    def learned(self, threshold, use=True):
+        n = len(learn.FEATURES)
+        stats = {"trades": 120, "won": 0.5, "avg_r": 0.2, "total_r": 24.0, "profit_factor": 1.4}
+        return {"use": use, "threshold": threshold, "w": [-5.0] + [0.0] * n, "mu": [0.0] * n, "sd": [1.0] * n,
+                "test": {"rule": stats, "filtered": stats}, "train_rows": 900, "test_rows": 600, "from": "2010-01-01",
+                "cut": "2020-01-01", "to": "2026-01-01", "weights": [], "stocks": 3}
+
+    def test_what_it_learned_filters_its_signals_only_when_on_and_earned(self):
+        with mock.patch.object(engine, "learned", return_value=self.learned(0.5)):
+            self.turn_on(learn=False)
+            tb.run_due()
+            self.assertEqual(self.bot_trades().count(), 2)                # off: the rule alone
+            self.post("bot/stop/", {"close": True})
+            PaperTrade.objects.filter(via="bot").delete()
+            self.turn_on(learn=True)                                     # its first round runs now
+            self.assertEqual(self.bot_trades(closed__isnull=True).count(), 0)   # a learned chance of 0.7%: they wait
+            st = self.bot().state["NVDA"]
+            self.assertEqual((st["act"], st["note"]), ("wait", "learned_skip"))
+            self.assertLess(st["p_win"], 0.01)
+            s = self.post("bot/", {}).json()
+            self.assertTrue(s["learn"])
+            self.assertEqual(s["learned"]["filter"]["threshold"], 0.5)
+        with mock.patch.object(engine, "learned", return_value=self.learned(0.5, use=False)):
+            tb.run_round(self.bot(), now=timezone.now())
+            self.assertEqual(self.bot_trades(closed__isnull=True).count(), 2)   # it did not earn its use: the rule
+
+    def test_the_active_pace_does_not_use_it(self):
+        with mock.patch.object(engine, "learned", return_value=self.learned(0.5)):
+            self.assertIsNone(tb.learned_gate(tb.bot_of(self.admin), {"learn": True, "pace": "active"}, {"p_up": 0.7}, {"bars": []}, {"act": "buy"}))
 
     def test_the_status(self):
         self.turn_on()

@@ -1,0 +1,36 @@
+Home: every section of NUI.os || Главная: все разделы NUI.os || الرئيسية: كل أقسام NUI.os
+Welcome to NUI.os || Добро пожаловать в NUI.os || مرحبًا بك في NUI.os
+Everything that sets up your NDeck, in one place. Choose a section to open it. || Всё для настройки NDeck в одном месте. Выберите раздел, чтобы открыть его. || كل ما يضبط NDeck في مكان واحد. اختر قسمًا لفتحه.
+Show the sections as || Показывать разделы как || عرض الأقسام كـ
+Grid || Сетка || شبكة
+List || Список || قائمة
+Cards || Карточки || بطاقات
+A list with details || Список с подробностями || قائمة مع التفاصيل
+Sets of pages for each app or game || Наборы страниц для каждого приложения или игры || مجموعات صفحات لكل تطبيق أو لعبة
+Each profile is a deck of its own, with its pages of keys and wallpaper. Switch between them here or on the deck. || Каждый профиль — отдельная дека со своими страницами клавиш и обоями. Переключайте их здесь или на деке. || كل ملف شخصي لوحة مستقلة بصفحات مفاتيحها وخلفيتها. بدّل بينها هنا أو على اللوحة.
+What each of the 12 keys does || Что делает каждая из 12 клавиш || ما يفعله كل مفتاح من المفاتيح الـ 12
+Choose a page and a key: open a program, press a shortcut, play a macro, control the music or open a screen. Then Sync to deck. || Выберите страницу и клавишу: открыть программу, нажать сочетание, запустить макрос, управлять музыкой или открыть экран. Затем синхронизируйте с декой. || اختر صفحة ومفتاحًا: افتح برنامجًا أو اضغط اختصارًا أو شغّل ماكرو أو تحكم بالموسيقى أو افتح شاشة. ثم زامن مع اللوحة.
+Record and play key sequences || Запись и воспроизведение последовательностей клавиш || تسجيل تسلسلات المفاتيح وتشغيلها
+Record what you type with its timing, change any step, and put the macro on a key. || Запишите ввод с его ритмом, измените любой шаг и назначьте макрос на клавишу. || سجّل ما تكتبه بتوقيته، وعدّل أي خطوة، وضع الماكرو على مفتاح.
+The deck's music player || Музыкальный плеер деки || مشغل الموسيقى في اللوحة
+What plays in Spotify, Deezer, Apple Music or any player, with its cover and the controls, on the deck. || Что играет в Spotify, Deezer, Apple Music или любом плеере, с обложкой и управлением, на деке. || ما يُشغَّل في Spotify أو Deezer أو Apple Music أو أي مشغل، مع الغلاف وأزرار التحكم، على اللوحة.
+The screen the deck shows when idle || Экран деки в режиме ожидания || الشاشة التي تعرضها اللوحة عند الخمول
+The clock, the weather, three stock prices, the position and minimap, and after how long it shows. || Часы, погода, три котировки, положение и мини-карта, и через сколько он появляется. || الساعة والطقس وثلاثة أسعار أسهم والموقع والخريطة المصغرة، ومتى تظهر.
+Claude Code usage || Использование Claude Code || استخدام Claude Code
+Tokens today, this week and this month, and the gauges of your limits with their reset times. Also on the deck. || Токены за сегодня, неделю и месяц и шкалы ваших лимитов со временем сброса. Также на деке. || الرموز اليوم وهذا الأسبوع وهذا الشهر، ومقاييس حدودك مع أوقات إعادة الضبط. وعلى اللوحة أيضًا.
+Backgrounds for the deck || Фоны для деки || خلفيات للوحة
+Upload an image or choose a preset, fitted to the deck's 320 x 240 screen. || Загрузите изображение или выберите готовое, подогнанное под экран 320 x 240. || ارفع صورة أو اختر نموذجًا جاهزًا، يُضبط على شاشة اللوحة 320 x 240.
+The deck itself || Сама дека || اللوحة نفسها
+Its WiFi, brightness, firmware and SD card, what it runs, and updates over WiFi. || Её WiFi, яркость, прошивка и SD-карта, что она выполняет, и обновления по WiFi. || شبكة WiFi والسطوع والبرنامج الثابت وبطاقة SD، وما تشغّله، والتحديثات عبر WiFi.
+Every call to the deck || Каждое обращение к деке || كل استدعاء للوحة
+Each sync, key press, page and screen sent from here or the phone, with who sent it, and a search. || Каждая синхронизация, нажатие, страница и экран, отправленные отсюда или с телефона, с отправителем, и поиск. || كل مزامنة وضغطة مفتاح وصفحة وشاشة أُرسلت من هنا أو من الهاتف، مع المرسل، وبحث.
+This PC and the deck, live || Этот ПК и дека в реальном времени || هذا الحاسوب واللوحة مباشرة
+Gauges, indicators and live charts of the processor, memory, disk, network, WiFi and temperature. || Шкалы, индикаторы и живые графики процессора, памяти, диска, сети, WiFi и температуры. || مقاييس ومؤشرات ورسوم مباشرة للمعالج والذاكرة والقرص والشبكة وWiFi والحرارة.
+Add-ons for your deck || Дополнения для вашей деки || إضافات للوحتك
+Ready-made pages of keys and macros for your apps. Install one, then Sync to deck. || Готовые страницы клавиш и макросов для ваших приложений. Установите, затем синхронизируйте с декой. || صفحات جاهزة من المفاتيح والماكرو لتطبيقاتك. ثبّت واحدة ثم زامن مع اللوحة.
+A local AI that answers on the deck || Локальный ИИ, отвечающий на деке || ذكاء اصطناعي محلي يجيب على اللوحة
+Type or speak a question. It looks in your notes, older conversations, the deck's configuration and the markets. || Напишите или произнесите вопрос. Он ищет в заметках, прошлых разговорах, настройках деки и рынках. || اكتب سؤالًا أو قله. يبحث في ملاحظاتك والمحادثات السابقة وإعدادات اللوحة والأسواق.
+Charts, forecasts and a trading simulator || Графики, прогнозы и торговый симулятор || رسوم بيانية وتوقعات ومحاكي تداول
+Live prices and indicators, a paper account, a bot that trades it, and forecasts trained on this PC. || Живые цены и индикаторы, учебный счёт, бот, торгующий на нём, и прогнозы, обученные на этом ПК. || أسعار ومؤشرات مباشرة، وحساب تجريبي، وروبوت يتداول عليه، وتوقعات مدرّبة على هذا الحاسوب.
+Passwords, opened with a code || Пароли, открываемые кодом || كلمات مرور تُفتح برمز
+Logins, cards, WiFi and notes, encrypted, opened with a code from your deck. || Логины, карты, WiFi и заметки, зашифрованные, открываются кодом с деки. || بيانات الدخول والبطاقات وWiFi والملاحظات، مشفّرة، تُفتح برمز من لوحتك.

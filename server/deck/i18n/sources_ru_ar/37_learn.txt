@@ -1,0 +1,42 @@
+What it learned gives this trade too small a chance to win || По изученному у этой сделки слишком мало шансов на выигрыш || ما تعلّمه يعطي هذه الصفقة فرصة ربح ضئيلة جدًا
+Use what it learned || Использовать изученное || استخدام ما تعلّمه
+A buy or sell waits when the chance to win it learned from past forecasts is under its threshold. Daily charts only (Careful, Always in the market), and only while it did better than the rule on days it never saw. || Покупка или продажа ждёт, если шанс выигрыша, изученный по прошлым прогнозам, ниже порога. Только дневные графики (Осторожно, Всегда в рынке) и только пока он был лучше правила на днях, которых не видел. || ينتظر الشراء أو البيع عندما تكون فرصة الربح التي تعلّمها من التوقعات السابقة أقل من حدّها. على الرسوم اليومية فقط (حذر، دائمًا في السوق)، وفقط ما دام أفضل من القاعدة في أيام لم يرها.
+Learned chance to win: {1}% || Изученный шанс выигрыша: {1}% || فرصة الربح المتعلَّمة: {1}%
+What it learned || Что он изучил || ما تعلّمه
+from the forecasts' test days || по тестовым дням прогнозов || من أيام اختبار التوقعات
+Nothing learned yet: it learns from the forecasts of the stocks you open in Forecast, after their next build. || Пока ничего не изучено: он учится на прогнозах инструментов, открытых в Прогнозе, после их следующей сборки. || لم يتعلّم شيئًا بعد: يتعلّم من توقعات الأصول التي تفتحها في التوقع، بعد بنائها التالي.
+It did better than the rule on days it never saw. || Он был лучше правила на днях, которых не видел. || كان أفضل من القاعدة في أيام لم يرها.
+With the switch on, a trade needs a learned chance to win of {1}% or more. || При включённом переключателе сделке нужен изученный шанс выигрыша {1}% или больше. || عند التفعيل تحتاج الصفقة إلى فرصة ربح متعلَّمة بنسبة {1}% أو أكثر.
+It did not do better than the rule on days it never saw: || Он не был лучше правила на днях, которых не видел: || لم يكن أفضل من القاعدة في أيام لم يرها:
+the bot ignores it, even with the switch on. || бот его игнорирует, даже при включённом переключателе. || يتجاهله الروبوت حتى عند التفعيل.
+Test: {1} to {2} || Тест: с {1} по {2} || الاختبار: من {1} إلى {2}
+Average (R) || Среднее (R) || المتوسط (R)
+Total (R) || Итого (R) || المجموع (R)
+The average result of a trade, in units of its risk (the distance to its stop loss) || Средний результат сделки в единицах её риска (расстояния до стоп-лосса) || متوسط نتيجة الصفقة بوحدات مخاطرتها (المسافة إلى وقف الخسارة)
+What the winners made over what the losers lost || Прибыль выигрышных к убытку проигрышных || ما ربحته الرابحة مقابل ما خسرته الخاسرة
+The bot's rule || Правило бота || قاعدة الروبوت
+The rule with what it learned || Правило с изученным || القاعدة مع ما تعلّمه
+Learned from {1} replayed trades of {2} stocks, {3} to {4}; judged on {5} more it never saw. || Изучено на {1} воспроизведённых сделках {2} инструментов, с {3} по {4}; оценено ещё на {5}, которых он не видел. || تعلّم من {1} صفقة مُعادة لـ {2} أصول، من {3} إلى {4}؛ وقُيّم على {5} أخرى لم يرها.
+The Active pace trades hourly charts: the filter is not used there. || Темп «Активно» торгует по часовым графикам: фильтр там не используется. || الوتيرة النشطة تتداول على الرسوم الساعية: لا يُستخدم المرشح هناك.
+What weighs most: || Что важнее всего: || الأكثر تأثيرًا:
+More of it: more often a win || Чем больше, тем чаще выигрыш || كلما زاد، زاد الربح
+More of it: less often a win || Чем больше, тем реже выигрыш || كلما زاد، قلّ الربح
+The forecasts' chances, calibrated || Шансы прогнозов, откалиброванные || فرص التوقعات، معايَرة
+Calibration || Калибровка || المعايرة
+Brier score on the days it never saw: lower is better || Оценка Брайера на днях, которых он не видел: меньше — лучше || درجة براير في أيام لم يرها: الأقل أفضل
+Raw || Исходная || الخام
+History's rate || Историческая доля || المعدل التاريخي
+Calibrated || Откалиброванная || المعايَرة
+Used, reversed || Используется, обращена || مستخدمة، معكوسة
+Used || Используется || مستخدمة
+Not used: no better || Не используется: не лучше || غير مستخدمة: ليست أفضل
+Reversed: the forecast was right less often than a coin, steadily, so its chance is turned around. A calibration is used only when it beat both the raw chance and history's own rate on the last 40% of the test days. || Обращена: прогноз стабильно ошибался чаще монетки, поэтому его шанс переворачивается. Калибровка используется, только если на последних 40% тестовых дней она лучше и исходного шанса, и исторической доли. || معكوسة: كان التوقع مصيبًا بثبات أقل من عملة معدنية، لذا تُقلب فرصته. لا تُستخدم المعايرة إلا إذا تفوقت على الفرصة الخام والمعدل التاريخي في آخر 40% من أيام الاختبار.
+Past results, on paper: they say how it would have done, not how it will. || Прошлые результаты на бумаге: они показывают, как было бы, а не как будет. || نتائج سابقة على الورق: تقول كيف كان سيؤدي، لا كيف سيؤدي.
+The forecast's lean || Наклон прогноза || ميل التوقع
+Buy or sell || Покупка или продажа || شراء أو بيع
+The trend || Тренд || الاتجاه
+SMA 20 over SMA 50 || SMA 20 к SMA 50 || SMA 20 مقابل SMA 50
+The price over SMA 50 || Цена к SMA 50 || السعر مقابل SMA 50
+Volatility (ATR) || Волатильность (ATR) || التقلب (ATR)
+Momentum, 20 days || Моментум, 20 дней || الزخم، 20 يومًا
+Momentum, 5 days || Моментум, 5 дней || الزخم، 5 أيام

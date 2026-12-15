@@ -34,7 +34,7 @@ from django.db import close_old_connections
 from django.utils import timezone
 
 from . import markets, paper
-from .forecast import engine
+from .forecast import engine, learn
 from .forecast.features import _rsi, _sma
 from .models import BotLog, PaperTrade, TradingBot
 from .stocks import StockError
@@ -56,7 +56,7 @@ SKILL_RANK = {"none": 0, "weak": 1, "some": 2}
 LIMITS = {"min_chance": (0.51, 0.9), "risk_pct": (0.1, 5), "max_alloc_pct": (1, 100), "max_positions": (1, 30),
           "loss_limit_pct": (1, 50)}
 SETTINGS = ("symbols", "horizon", "min_chance", "min_skill", "risk_pct", "max_alloc_pct", "max_positions",
-            "allow_short", "loss_limit_pct", "pace", "round_min")
+            "allow_short", "loss_limit_pct", "pace", "round_min", "learn")
 HISTORY = 200                                    # the bot's closed trades its window lists
 WHY = {"signal": "Bot signal", "time": "Bot time out", "off": "Bot stopped", "limit": "Loss limit"}   # PaperTrade.why
 
@@ -191,7 +191,7 @@ def _clean(data, bot):
             if v not in ROUND_MIN:
                 raise BotError("A round every 1, 5 or 15 minutes")
             out[k] = v
-        elif k == "allow_short":
+        elif k in ("allow_short", "learn"):
             out[k] = v in (True, "true", "1", 1, "on")
         else:
             lo, hi = LIMITS[k]
@@ -327,7 +327,13 @@ def run_round(bot, prev=None, now=None):
                                            closed__gte=now - timedelta(hours=COOLDOWN_H[bot.pace])).exists():
                 st.update(act="wait", note="cooldown")
             else:
-                wants.append((strength(fc), sym, d, fc, ind, c))
+                gate = learned_gate(bot, cfg, fc, c, d)
+                if gate:
+                    st["p_win"] = gate["p_win"]
+                if gate and not gate["ok"]:
+                    st.update(act="wait", note="learned_skip")
+                else:
+                    wants.append((strength(fc), sym, d, fc, ind, c))
     slots = cfg["max_positions"] - len(held)
     wants.sort(key=lambda w: -w[0])
     for k, (_, sym, d, fc, ind, c) in enumerate(wants):
@@ -359,8 +365,56 @@ def run_round(bot, prev=None, now=None):
         held[sym] = side
         BotLog.objects.create(bot=bot, symbol=sym, act=d["act"], note=d["note"],
                               data={"qty": t.qty, "price": t.entry, "sl": t.sl, "tp": t.tp, "p_up": fc["p_up"],
-                                    "skill": fc.get("skill"), "rsi": round(ind["rsi"], 1), "trade": str(t.uid)})
+                                    "skill": fc.get("skill"), "rsi": round(ind["rsi"], 1), "trade": str(t.uid),
+                                    **({"p_win": state[sym]["p_win"]} if "p_win" in state[sym] else {})})
     TradingBot.objects.filter(pk=bot.pk).update(state=state, error="")
+
+
+# ---------------- what it learned (forecast/learn.py) ----------------
+def learned_model(bot, cfg=None):
+    """The learned filter for the bot's horizon and settings, or None (not built yet, or too few stocks)."""
+    try:
+        return engine.learned(bot.horizon, cfg or {k: getattr(bot, k) for k in SETTINGS})
+    except Exception:
+        log.exception("trading bot: the learned filter")
+        return None
+
+
+def learned_gate(bot, cfg, fc, chart, d):
+    """{p_win, ok} for a buy or sell signal, when the bot uses what it learned and that passed its test; else None.
+    Daily charts only (careful, always): it learned from daily bars."""
+    if not cfg.get("learn") or CHART[cfg.get("pace", "careful")] != "D1":
+        return None
+    m = learned_model(bot, cfg)
+    if not m or not m["use"] or m["threshold"] is None:
+        return None
+    bars = chart.get("bars") or []
+    if len(bars) < 60:
+        return None
+    dd = learn.daily([b["c"] for b in bars], [b["h"] for b in bars], [b["l"] for b in bars])
+    side = 1 if d["act"] == "buy" else -1
+    x = learn.feature_row(dd, len(bars) - 1, fc.get("p_model", fc["p_up"]), side)
+    if not np.isfinite(x).all():
+        return None
+    p = learn.p_win(m, x)
+    return {"p_win": round(p, 4), "ok": p >= m["threshold"]}
+
+
+def learned_view(bot):
+    """What the panel shows of the learning: the filter's test against the bot's rule, and each symbol's calibration."""
+    cfg = {k: getattr(bot, k) for k in SETTINGS}
+    m = learned_model(bot, cfg)
+    cal = []
+    for sym in bot.symbols:
+        try:
+            r = engine.result(sym) or {}
+        except Exception:
+            r = {}
+        c = ((r.get("horizons") or {}).get(bot.horizon) or {}).get("cal")
+        if c:
+            cal.append({"symbol": sym, "use": c["use"], "reversed": c["reversed"], "brier": c["brier"], "tested": c["tested"]})
+    keys = ("use", "threshold", "test", "train_rows", "test_rows", "from", "cut", "to", "weights", "stocks")
+    return {"filter": {k: m[k] for k in keys} if m else None, "daily": CHART[bot.pace] == "D1", "calibration": cal}
 
 
 # ---------------- what the panel shows ----------------
@@ -393,6 +447,7 @@ def status(user):
             "started": int(bot.started.timestamp()) if bot.started else None, "start_equity": bot.start_equity,
             "equity": acc["equity"] if acc else None,
             "since": since_on(bot, acc) if acc and bot.on else None,
+            "learned": learned_view(bot),
             "last_run": int(bot.last_run.timestamp()) if bot.last_run else None,
             "next_run": int(nxt.timestamp()) if nxt else None, "error": bot.error,
             "state": bot.state or {}, "open": open_rows,

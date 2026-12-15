@@ -1,0 +1,2 @@
+The markets (with Trading open) || Рынки (при открытом Трейдинге) || الأسواق (مع فتح التداول)
+Your paper account, its trades, the bot and the forecasts: only for prompts sent from here while Trading is open || Ваш учебный счёт, его сделки, бот и прогнозы: только для запросов отсюда при открытом Трейдинге || حسابك التجريبي وصفقاته والروبوت والتوقعات: فقط للطلبات المرسلة من هنا أثناء فتح التداول

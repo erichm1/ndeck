@@ -29,7 +29,7 @@ import requests
 from django.conf import settings
 
 from ..stocks import StockError
-from . import features, model, sentiment, simulate, sources
+from . import features, learn, model, sentiment, simulate, sources
 
 log = logging.getLogger(__name__)
 RETRAIN_H = 6                    # a tracked stock trains again after this many hours
@@ -450,11 +450,13 @@ def _build(symbol, clock):
         raise StockError(f"{symbol}: not enough history to train")
     step("finish", "Checking past forecasts")
     x_now = X[-1]
+    cals = _learn(symbol, px, dates, close, fits, start_i)
     horizons = {}
     for h, f in fits.items():
         if not f:
             continue
-        horizons[h] = {**model.predict(f, x_now), **{k: f[k] for k in ("hit", "base", "auc", "edge", "tested", "base_up", "skill")},
+        horizons[h] = {**model.predict(f, x_now, cals.get(h)), **{k: f[k] for k in ("hit", "base", "auc", "edge", "tested", "base_up", "skill")},
+                       "cal": cals.get(h),
                        "drivers": [{**x, "name": features.FEATURE_NAMES.get(x["f"], _feature_name(x["f"]))} for x in f["drivers"]]}
     d = _safe(symbol)
     with open(_file("stocks", d, "model.pkl"), "wb") as fh:
@@ -480,6 +482,34 @@ def _build(symbol, clock):
     _frames[symbol] = (dates, X, names, close)
     refresh_news(symbol)                                     # the news catches up on its own thread
     return result
+
+
+def _learn(symbol, px, dates, close, fits, start_i):
+    """Calibrate each horizon's chance and replay the trades a bot could have made on the test's days
+    (learn.py: stocks/<SYMBOL>/learn.npz). {horizon: calibration}. Learning never stops a forecast."""
+    cals, by_h = {}, {}
+    try:
+        rows = {r["d"]: r for r in px["rows"]}
+        hi = np.array([rows[d]["h"] if d in rows else c for d, c in zip(dates, close)], float)
+        lo = np.array([rows[d]["l"] if d in rows else c for d, c in zip(dates, close)], float)
+        for h, f in fits.items():
+            if not f:
+                continue
+            cal = learn.calibrate(f["oos"]["p"], f["oos"]["y"])
+            cals[h] = cal
+            shown = ((lambda p, c=cal: learn.calibrated(c, p)) if cal and cal["use"]
+                     else (lambda p, f=f: model.shown_chance(p, f["base_up"], f["auc"])))
+            by_h[h] = learn.candidates(dates, close, hi, lo, f, shown, features.HORIZONS[h], offset=start_i)
+        learn.save(_file("stocks", _safe(symbol), "learn.npz"), by_h)
+    except Exception:
+        log.exception("forecast %s: learning from the test failed", symbol)
+    return cals
+
+
+def learned(horizon, cfg):
+    """The bot's learned filter for this horizon and settings, pooled over every stock with a replay (learn.py)."""
+    paths = sorted(p for p in (_root() / "stocks").glob("*/learn.npz")) if (_root() / "stocks").exists() else []
+    return learn.model_for(paths, horizon, cfg) if paths else None
 
 
 def _feature_name(f):

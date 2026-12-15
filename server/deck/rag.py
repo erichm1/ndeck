@@ -5,6 +5,8 @@ Three kinds of pieces (MemoryChunk), each with an embedding from a small Ollama 
   note    the notes written in the Prompts tab and the text of files sent there (Knowledge)
   chat    every answered prompt (question and answer), so older conversations are remembered
   config  the deck's configuration: pages, keys and what they do, the clock and its settings
+A fourth kind, market (the paper account, the bot, the forecasts: deck/market_memory.py), is built for a
+prompt from NUI.os with Trading open and never stored: prices move.
 Pieces are written at once without an embedding; a background job embeds them (kick()). Until the
 embedding model is downloaded, or when Ollama is off, the search falls back to the words in common.
 The conversation itself (the turns before a prompt) is sent by deck/llm.py, not looked up here.
@@ -325,11 +327,13 @@ def _matrix(model):
     return data
 
 
-def search(query, cfg=None, exclude_conversation=None, k=None):
-    """The pieces that help answer `query`: [{kind, title, text, score}], best first."""
+def search(query, cfg=None, exclude_conversation=None, k=None, extra=None):
+    """The pieces that help answer `query`: [{kind, title, text, score}], best first.
+    extra: [(kind, title, text)] built for this prompt only (deck/market_memory.py), scored like the stored ones."""
     cfg = cfg or PromptSettings.get()
     kinds = {kd for kd, on in (("note", cfg.rag_notes), ("chat", cfg.rag_chats), ("config", cfg.rag_config)) if on}
-    if not cfg.rag or not kinds or not query.strip():
+    extra = list(extra or [])
+    if not cfg.rag or not (kinds or extra) or not query.strip():
         return []
     if "config" in kinds:
         try:
@@ -337,42 +341,56 @@ def search(query, cfg=None, exclude_conversation=None, k=None):
         except Exception:
             log.exception("deck configuration for the memory")
     rows, ok, M, words = _matrix(cfg.embed_model)
-    if not rows:
+    if not rows and not extra:
         return []
     k = k or max(1, min(cfg.rag_k, 10))
     allowed = np.array([r[1] in kinds and (exclude_conversation is None or r[2] != exclude_conversation)
                         for r in rows], dtype=bool)
     qw = set(_words(query))
-    share = np.array([len(qw & w) / len(qw) if qw else 0.0 for w in words], dtype=np.float32)
-    scores, by_meaning = None, False
-    if ok.any() and M.shape[1]:
+
+    def share_of(ws):
+        return np.array([len(qw & w) / len(qw) if qw else 0.0 for w in ws], dtype=np.float32)
+
+    share = share_of(words)
+    xshare = share_of([set(_words(t + " " + x)) for _, t, x in extra])
+    scores, xscores, by_meaning = None, None, False
+    if (ok.any() and M.shape[1]) or extra:
         try:
-            q = embed([query], "query", cfg)[0]
-            if len(q) == M.shape[1]:
+            q = np.array(embed([query], "query", cfg)[0], dtype=np.float32)
+            if ok.any() and M.shape[1] and len(q) == M.shape[1]:
                 scores, by_meaning = M @ q + WORD_WEIGHT * share, True
                 scores[~ok] = NO_VECTOR + WORD_WEIGHT * share[~ok]
+            if extra:
+                V = np.array(embed([t + "\n" + x for _, t, x in extra], "doc", cfg), dtype=np.float32)
+                if V.ndim == 2 and V.shape[1] == len(q):
+                    xscores, by_meaning = V @ q + WORD_WEIGHT * xshare, True
         except RagError as e:
             _state["error"] = str(e)
-    if scores is None:                               # no embeddings: the words in common
-        scores = np.where(share >= MIN_WORDS, share, 0).astype(np.float32)
+    if scores is None:
+        scores = (NO_VECTOR + WORD_WEIGHT * share if by_meaning
+                  else np.where(share >= MIN_WORDS, share, 0)).astype(np.float32)
+    if xscores is None:                              # no embeddings: the words in common
+        xscores = (NO_VECTOR + WORD_WEIGHT * xshare if by_meaning
+                   else np.where(xshare >= MIN_WORDS, xshare, 0)).astype(np.float32)
     if (~ok).any() and by_meaning:
         kick()                                       # some pieces still wait for their embedding
     floor = MIN_SCORE if by_meaning else MIN_WORDS
-    order = [i for i in np.argsort(-scores) if allowed[i] and scores[i] >= floor][:k]
+    cands = [(float(scores[i]), rows[i][1], rows[i][3], rows[i][4]) for i in range(len(rows)) if allowed[i]]
+    cands += [(float(xscores[i]), *extra[i]) for i in range(len(extra))]
+    cands = sorted((c for c in cands if c[0] >= floor), key=lambda c: -c[0])[:k]
     out, used = [], 0
-    for i in order:
-        r = rows[i]
-        text = r[4]
+    for score, kind, title, text in cands:
         if used + len(text) > CONTEXT_CHARS:
             text = text[:max(0, CONTEXT_CHARS - used)]
             if len(text) < 120:
                 break
         used += len(text)
-        out.append({"kind": r[1], "title": r[3], "text": text, "score": round(float(scores[i]), 3)})
+        out.append({"kind": kind, "title": title, "text": text, "score": round(score, 3)})
     return out
 
 
-KIND_NAMES = {"note": "Note", "chat": "Earlier conversation", "config": "Deck configuration"}
+KIND_NAMES = {"note": "Note", "chat": "Earlier conversation", "config": "Deck configuration",
+              "market": "Markets (the user's paper trading)"}
 
 
 def context(hits):
