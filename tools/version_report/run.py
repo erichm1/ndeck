@@ -171,12 +171,20 @@ def extract(tag, dest):
     if dest.exists():
         shutil.rmtree(dest, ignore_errors=True)
     dest.mkdir(parents=True)
-    p = subprocess.Popen(["git", "-C", str(REPO), "archive", "--format=tar", tag], stdout=subprocess.PIPE,
-                         creationflags=NOFLAGS)
-    with tarfile.open(fileobj=p.stdout, mode="r|") as tf:
-        tf.extractall(dest, filter="data")
-    if p.wait():
-        raise RuntimeError(f"git archive {tag} failed")
+    # to a file first, never through a pipe: the tar reader stops at the archive's end marker and leaves the
+    # padding after it unread; when that is more than the pipe holds (Windows: 4 KB), git waits to write it
+    # and this waited for git, both for ever (a run stuck on "Extracting the release from git")
+    tar = dest.parent / f"{dest.name}.tar"
+    try:
+        r = subprocess.run(["git", "-C", str(REPO), "archive", "--format=tar", "-o", str(tar), tag],
+                           capture_output=True, text=True, encoding="utf-8", errors="replace",
+                           creationflags=NOFLAGS, timeout=600)
+        if r.returncode:
+            raise RuntimeError(f"git archive {tag} failed: {r.stderr.strip()}")
+        with tarfile.open(tar) as tf:
+            tf.extractall(dest, filter="data")
+    finally:
+        tar.unlink(missing_ok=True)
     (dest / ".env").write_text(PLACEHOLDER_ENV, encoding="utf-8")
 
 

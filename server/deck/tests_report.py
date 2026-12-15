@@ -130,6 +130,31 @@ class RunnerTests(TestCase):
         for v in ("sentinel-k-91", "sentinel-p-92", "sentinel-s-93"):
             self.assertNotIn(v, self.R.PLACEHOLDER_ENV)
 
+    def test_a_release_is_extracted_and_its_tar_removed(self):
+        # git archive writes to a file: read from its pipe, the tar reader stopped at the end marker with
+        # git's padding still in the pipe, and v8.4.0 waited on git for ever (it depends on how the reads split)
+        import subprocess
+        import threading
+        repo, out = Path(tempfile.mkdtemp()), Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, repo, True)
+        self.addCleanup(shutil.rmtree, out, True)
+        g = lambda *a: subprocess.run(["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@t", *a],
+                                      check=True, capture_output=True)
+        g("init", "-q")
+        (repo / "a.txt").write_text("x")
+        g("add", "a.txt")
+        g("commit", "-q", "-m", "one")
+        g("tag", "v1.0.0")
+        dest = out / "v1.0.0"
+        with mock.patch.object(self.R, "REPO", repo):
+            t = threading.Thread(target=self.R.extract, args=("v1.0.0", dest), daemon=True)
+            t.start()
+            t.join(60)
+        self.assertFalse(t.is_alive(), "git archive and the tar reader waited on each other")
+        self.assertEqual((dest / "a.txt").read_text(), "x")
+        self.assertTrue((dest / ".env").is_file())
+        self.assertFalse((out / "v1.0.0.tar").exists())
+
     def test_the_managers_starting_mark_is_not_another_run(self):
         d = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, d, True)
