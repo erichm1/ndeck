@@ -824,6 +824,18 @@ def stock_watch(request):
 
 
 @api_view(["GET"])
+def stock_seasonals(request):
+    """Markets: /api/stocks/seasonals/?symbol=AAPL -> each of the last years in % from its first day, and their average"""
+    from .vault_views import trading_guard
+    if (no := trading_guard(request)) is not None:
+        return no
+    try:
+        return Response(markets.seasonals(request.query_params.get("symbol", "")))
+    except stocks.StockError as e:
+        return Response({"error": str(e)}, status=404)
+
+
+@api_view(["GET"])
 def stock_catalog(request):
     """The list of symbols to pick from: [{"kind", "group", "items": [{"symbol", "name"}]}]
     (kind: stock, fund, fx or crypto; crypto is grouped by network)."""
@@ -1175,3 +1187,38 @@ def board_monitor(request):
     except ValueError:
         window = 300
     return Response(monitor.board(window, device.pk))
+
+
+@api_view(["GET"])
+def weather_forecast(request):
+    """The Weather tab: /api/weather/?device=<id> (the deck's city) or ?lat=&lon= (somewhere else) -> deck/weather.py"""
+    from . import weather
+    q = request.query_params
+    device = Device.objects.filter(pk=q.get("device")).first() if q.get("device") else Device.objects.first()
+    fahrenheit = q.get("units") == "f" if q.get("units") in ("c", "f") else bool(device and device.fahrenheit)
+    try:
+        if q.get("lat") and q.get("lon"):
+            lat, lon, label = float(q["lat"]), float(q["lon"]), q.get("label", "")[:120]
+            if not (-90 <= lat <= 90 and -180 <= lon <= 180):
+                raise ValueError
+        elif device and device.latitude is not None and device.longitude is not None:
+            lat, lon, label = device.latitude, device.longitude, device.weather_city
+        else:
+            return Response({"error": "No city yet: set one in Clock screen, or search for a place."}, status=404)
+    except ValueError:
+        return Response({"error": "Not a place."}, status=400)
+    try:
+        data = weather.forecast(lat, lon, fahrenheit)
+    except weather.WeatherError as e:
+        return Response({"error": str(e)}, status=502)
+    return Response({**data, "label": label, "home": not q.get("lat")})
+
+
+@api_view(["GET"])
+def weather_search(request):
+    """/api/weather/search/?q=Bolzano -> [{label, latitude, longitude}]"""
+    from . import weather
+    try:
+        return Response(weather.search(request.query_params.get("q", "")))
+    except weather.GeocodeError as e:
+        return Response({"error": str(e)}, status=502)

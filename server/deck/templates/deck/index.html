@@ -165,6 +165,7 @@
   .modnav [data-bs-target="#tabDevice"] { --c: #94a3b8; }
   .modnav [data-bs-target="#tabLogs"] { --c: #2dd4bf; }
   .modnav [data-bs-target="#tabMonitor"] { --c: #818cf8; }
+  .modnav [data-bs-target="#tabWeather"] { --c: #fcd34d; }
   .modnav [data-bs-target="#tabStore"] { --c: #fbbf24; }
   .modnav [data-bs-target="#tabPrompts"] { --c: #c084fc; }
   .modnav [data-bs-target="#tabMarkets"] { --c: #22d3ee; }
@@ -363,6 +364,48 @@
   .cl-model .track { height: 8px; border-radius: 4px; background: var(--bg3); overflow: hidden; }
   .cl-model .fill { height: 100%; border-radius: 4px; }
   @media (max-width: 767px) { .cl-tiles, .cl-gauges { grid-template-columns: 1fr; } }
+  /* Weather (static/deck/weather.js) */
+  .wx-ico { color: #fcd34d; }
+  .wx-places { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; }
+  .wx-place { background: var(--bg1); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; cursor: pointer; position: relative; min-height: 112px; }
+  .wx-place:hover { border-color: #3a3a42; } .wx-place.on { border-color: #fcd34d; box-shadow: 0 0 0 1px #fcd34d inset; }
+  .wx-place.wx-add { cursor: default; border-style: dashed; }
+  .wx-pl-h { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; }
+  .wx-pl-n { font-weight: 600; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .wx-tag { font-size: 11px; color: #9a9aa3; border: 1px solid var(--line); border-radius: 999px; padding: 0 7px; }
+  .wx-x { background: none; border: 0; color: #8a8a93; padding: 0 2px; line-height: 1; } .wx-x:hover { color: #f07a78; }
+  .wx-pl-now { display: flex; align-items: center; gap: 8px; font-size: 26px; } .wx-pl-now i { color: #fcd34d; }
+  .wx-pl-c { font-size: 13px; } .wx-pl-hl { font-size: 12px; white-space: pre; }
+  .wx-hits { position: absolute; left: 8px; right: 8px; top: 74px; z-index: 20; background: #16161a; border: 1px solid var(--line); border-radius: 8px;
+             max-height: 240px; overflow: auto; box-shadow: 0 8px 24px rgba(0,0,0,.5); }
+  .wx-hits button { display: block; width: 100%; text-align: left; background: none; border: 0; color: #e6e6ea; padding: 6px 10px; font-size: 13px; }
+  .wx-hits button:hover { background: var(--bg3); }
+  .wx-hero { display: flex; flex-direction: column; justify-content: center; }
+  .wx-big { display: flex; align-items: center; gap: 14px; font-size: 54px; font-weight: 300; line-height: 1.1; } .wx-big i { color: #fcd34d; }
+  .wx-big .wx-lo { font-size: 30px; color: #8a8a93; }
+  .wx-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(165px, 1fr)); gap: 10px; }
+  .wx-tile { background: var(--bg1); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; }
+  .wx-tl { font-size: 12px; color: #9a9aa3; display: flex; gap: 6px; align-items: center; }
+  .wx-tv { font-size: 20px; font-weight: 600; margin-top: 2px; } .wx-ts { font-size: 12px; color: #9a9aa3; margin-top: 2px; }
+  .wx-dir { display: inline-block; font-size: 15px; }
+  .wx-st-w { color: #e6e6ea; font-weight: 600; }
+  .wx-strip { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 6px; margin-bottom: 8px; }
+  .wx-h { flex: 1 0 64px; min-width: 64px; text-align: center; background: var(--bg1); border: 1px solid var(--line); border-radius: 10px; padding: 6px 4px; }
+  .wx-h > i { display: block; font-size: 20px; color: #fcd34d; margin: 2px 0; } .wx-pp { font-size: 11px; color: #7fb6f5; min-height: 15px; }
+  .wx-pp i, .wx-dpp i { font-size: 10px; color: #7fb6f5; margin-right: 2px; }
+  .wx-ch-t { font-size: 12px; color: #9a9aa3; margin: 6px 0 2px; }
+  .wx-chart svg { display: block; }
+  #tabWeather .panel-b { position: relative; }
+  .wx-tip { position: absolute; pointer-events: none; background: #111114; border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px;
+            font-size: 12px; line-height: 1.45; white-space: nowrap; transform: translate(-50%, -100%); display: none; z-index: 5; }
+  .wx-days { display: flex; flex-direction: column; }
+  .wx-day { display: grid; grid-template-columns: 110px 28px 56px 44px 1fr 44px; gap: 10px; align-items: center; background: none; border: 0;
+            border-top: 1px solid var(--line); color: #e6e6ea; padding: 9px 16px; text-align: left; }
+  .wx-day:first-child { border-top: 0; } .wx-day:hover { background: var(--bg1); } .wx-day.on { background: var(--bg3); }
+  .wx-day > i { font-size: 18px; color: #fcd34d; } .wx-dpp { font-size: 12px; color: #7fb6f5; } .wx-dlo { color: #8a8a93; text-align: right; }
+  .wx-range { position: relative; height: 6px; border-radius: 3px; background: var(--bg3); }
+  .wx-range span { position: absolute; top: 0; bottom: 0; border-radius: 3px; background: linear-gradient(90deg, #338ced, #e76624); }
+  @media (max-width: 575px) { .wx-day { grid-template-columns: 84px 24px 48px 36px 1fr 36px; gap: 6px; padding: 8px 10px; } }
   /* Monitor (static/deck/monitor.js) */
   .mn-ico { color: #818cf8; }
   .mn-chips { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -692,6 +735,7 @@
   .mkt-inds button { border: 1px solid var(--line); border-radius: 20px; padding: 2px 9px; font-size: 11px; }
   .mkt-inds button.on { border-color: var(--acc); color: #fff; background: rgba(68,214,44,.12); }
   .mkt-chart-wrap { position: relative; flex: 1; min-height: 0; margin: 0 6px 6px; border-radius: 8px; overflow: hidden; }
+  .mkt-watching .mkt-chart-row { margin-left: 6px; }
   /* Watch: the live candles alone (no indicators, tools, signal or trading) */
   .mkt.mkt-watching { grid-template-columns: 250px minmax(0, 1fr); }
   .mkt-watching #mktFc { display: none !important; }
@@ -1013,6 +1057,98 @@
   /* simulation tools, the terminal (trades, history, analysis), the overlays on the chart */
   .mkt-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding: 0 10px 6px; }
   .mkt-grp.mkt-grp-l { margin-left: 0; }
+  /* the bar's drop-downs: chart type, more timeframes */
+  .mkt-dd { position: relative; display: inline-flex; }
+  .mkt-dd > .mkt-chip { display: inline-flex; align-items: center; gap: 6px; }
+  .mkt-dd > .mkt-chip.on { border-color: var(--acc); color: var(--acc); }
+  .mkt-menu { position: absolute; top: calc(100% + 4px); left: 0; z-index: 40; min-width: 210px; max-height: 70vh; overflow: auto;
+    background: var(--bg2); border: 1px solid var(--line); border-radius: 10px; padding: 6px; box-shadow: 0 12px 30px rgba(0,0,0,.45); }
+  .mkt-menu button { display: flex; align-items: center; gap: 10px; width: 100%; background: none; border: 0; color: #d6d6dc;
+    font-size: 12.5px; padding: 6px 9px; border-radius: 6px; text-align: left; }
+  .mkt-menu button b { min-width: 34px; color: #fff; }
+  .mkt-menu button:hover, .mkt-menu button:focus-visible { background: var(--bg3); }
+  .mkt-menu button.on { background: var(--acc-dim); color: var(--acc); }
+  .mkt-menu button i { font-size: 15px; width: 18px; text-align: center; }
+  .mkt-menu-h { font-size: 10.5px; text-transform: uppercase; letter-spacing: .05em; color: #8b8b94; padding: 8px 9px 3px; }
+  .mkt-menu-f { display: flex; gap: 6px; padding: 6px 4px 2px; }
+  .mkt-menu .mkt-menu-f button { width: auto; flex: none; justify-content: center; background: var(--acc); color: #0b0b0c; font-weight: 600; padding: 3px 10px; }
+  .mkt-menu .mkt-menu-f button:hover { background: var(--acc); filter: brightness(1.1); }
+  .mkt-menu-f input { flex: 1; min-width: 0; background: var(--bg1); border: 1px solid var(--line); border-radius: 6px; color: #fff; padding: 3px 8px; font-size: 12.5px; }
+  .mkt-menu-n { font-size: 11px; color: #8b8b94; padding: 4px 6px 2px; max-width: 220px; }
+  .mkt-menu-types { min-width: 240px; }
+  /* the drawing toolbar left of the chart, its menus, and the selected drawing's bar */
+  .mkt-chart-row { display: flex; flex: 1; min-height: 0; margin: 0 6px 6px 0; }
+  .mkt-grid { flex: 1; min-width: 0; display: grid; gap: 4px; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
+  .mkt-grid > .mkt-chart-wrap { margin: 0; min-width: 0; isolation: isolate; }   /* the chart's own layers (one is z-index 50) stay under the menus */
+  .mkt-dd.mkt-dtb-w { display: flex; flex-direction: column; flex: none; width: 42px; }
+  .mkt-dtb { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 0 4px; overflow-y: auto; scrollbar-width: none; min-height: 0; }
+  .mkt-dtb button { position: relative; flex: none; width: 32px; height: 32px; display: grid; place-items: center; background: none; border: 0;
+                    border-radius: 6px; color: #a9a9b2; font-size: 16px; padding: 0; }
+  .mkt-dtb button:hover { background: var(--bg3); color: #fff; }
+  .mkt-dtb button.on { background: var(--acc-dim); color: var(--acc); }
+  .mkt-dtb button.off { opacity: .35; }
+  .mkt-dtb .dtb-more { position: absolute; right: 0; bottom: 0; width: 12px; height: 12px; cursor: pointer; }
+  .mkt-dtb .dtb-more::after { content: ''; position: absolute; right: 2px; bottom: 2px; border-left: 5px solid transparent; border-bottom: 5px solid currentColor; opacity: .55; }
+  .mkt-dtb .dtb-more:hover::after { opacity: 1; }
+  .mkt-dtb .dtb-sep { flex: none; width: 22px; height: 1px; background: var(--line); margin: 4px 0; }
+  .dt-ic { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+  .dt-ic circle { fill: var(--bg1); }
+  .mkt-menu.mkt-dtfly { top: 0; left: calc(100% + 2px); min-width: 220px; }
+  .mkt-dtsel { position: absolute; top: 26px; left: 8px; z-index: 5; display: flex; align-items: center; gap: 2px;
+               padding: 3px 4px; background: var(--bg2); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 6px 18px rgba(0,0,0,.45); }
+  .mkt-dtsel[hidden] { display: none; }
+  .mkt-dtsel button { display: grid; place-items: center; min-width: 26px; height: 26px; padding: 0 4px; background: none; border: 0; border-radius: 5px; color: #c9c9d1; font-size: 14px; }
+  .mkt-dtsel button:hover { background: var(--bg3); color: #fff; }
+  .mkt-dtsel button.on { background: var(--acc-dim); color: var(--acc); }
+  .mkt-dtsel .sw { min-width: 18px; width: 18px; height: 18px; margin: 0 2px; padding: 0; border-radius: 50%; background: var(--c); box-shadow: inset 0 0 0 1px rgba(0,0,0,.45); }
+  .mkt-dtsel .sw:hover { background: var(--c); transform: scale(1.12); }
+  .mkt-dtsel .sw.on { background: var(--c); outline: 2px solid #fff; outline-offset: 1px; }
+  .mkt-dtsel .sep { width: 1px; height: 18px; background: var(--line); margin: 0 3px; }
+  .mkt-dtsel .wd { display: block; width: 16px; background: currentColor; border-radius: 2px; }
+  .mkt-dt-input { position: absolute; z-index: 6; width: 190px; background: var(--bg1); border: 1px solid var(--acc); border-radius: 5px; color: #fff; font-size: 13px; padding: 3px 7px; }
+  .mkt-studio .hit.hitf { pointer-events: all; cursor: pointer; }   /* a text, an arrow, a measure: picked inside too */
+  .mkt-studio .dw.on { filter: drop-shadow(0 0 2px rgba(255,255,255,.45)); }
+  .mkt-studio.erasing .hit { cursor: crosshair; }
+  .mkt-studio.erasing .dw:hover { opacity: .4; }
+  .mkt-studio .dt-text { font-size: 13px; }
+  .mkt-watching .mkt-dtb-w { display: none !important; }
+  /* layouts: up to 16 charts in the tab; the first is the main one */
+  .mkt-grid > .mkt-chart-wrap.act, .mkt-cell.act { outline: 1px solid var(--acc); outline-offset: -1px; }   /* the active chart: Market Watch opens there */
+  .mkt-cell { position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; border-radius: 8px; overflow: hidden; background: #0b0b0c; border: 1px solid var(--line); isolation: isolate; }
+  .mkt-cell-h { display: flex; align-items: center; gap: 4px; padding: 3px 5px; border-bottom: 1px solid var(--line); font-size: 11.5px; min-width: 0; }
+  .mkt-cell-symb { display: inline-flex; align-items: center; gap: 4px; min-width: 0; max-width: 130px; background: none; border: 1px solid transparent; border-radius: 5px; color: #fff; font-size: 12px; padding: 1px 5px; }
+  .mkt-cell-symb:hover, .mkt-cell-symb[aria-expanded="true"] { border-color: var(--line); background: var(--bg1); }
+  .mkt-cell-symb b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .mkt-cell-symb i { font-size: 9px; color: #8b8b94; }
+  .mkt-menu.mkt-cell-menu { position: fixed; top: 0; left: 0; z-index: 1060; width: 260px; max-height: 320px; }
+  .mkt-cell-menu > .mkt-dd { display: block; }
+  .mkt-cell-menu button { justify-content: flex-start; }
+  .mkt-cell-menu button span { flex: 1; min-width: 0; text-align: left; }
+  .mkt-cell-h select { background: var(--bg1); border: 1px solid var(--line); border-radius: 5px; color: #c9c9d1; font-size: 11px; padding: 1px 2px; max-width: 92px; min-width: 0; }
+  .mkt-cell-h select:disabled { opacity: .6; }
+  .mkt-cell-px { margin-left: auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #c9c9d1; font-variant-numeric: tabular-nums; }
+  .mkt-cell-px .up { color: #26a69a; } .mkt-cell-px .down { color: #ef5350; }
+  .mkt-cell-go { flex: none; background: none; border: 0; color: #a9a9b2; border-radius: 5px; padding: 1px 5px; }
+  .mkt-cell-go:hover { background: var(--bg3); color: #fff; }
+  .mkt-cell-c { position: relative; flex: 1; min-height: 0; }
+  .mkt-cell-msg { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 3; color: #8b8b94; font-size: 12px; text-align: center; padding: 0 10px; }
+  .mkt-menu.mkt-menu-lay { min-width: 260px; }
+  .mkt-lay-g { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; padding: 4px; }
+  .mkt-menu .mkt-lay-t { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 6px 4px; }
+  .mkt-lay-t b { min-width: 0 !important; font-size: 11px; color: #a9a9b2 !important; }
+  .mkt-lay-t.on b { color: var(--acc) !important; }
+  .mkt-lay-p { display: grid; gap: 2px; width: 34px; height: 24px; }
+  .mkt-lay-p i { display: block; border: 1px solid currentColor; border-radius: 2px; opacity: .8; }
+  /* the range buttons under the chart */
+  .mkt-ranges { display: flex; align-items: center; gap: 2px; padding: 0 10px 4px; }
+  .mkt-ranges button { background: none; border: 0; color: #a9a9b2; font-size: 12px; font-weight: 600; padding: 2px 7px; border-radius: 5px; }
+  .mkt-ranges button:hover { background: var(--bg3); color: #fff; }
+  .mkt-ranges button.on { color: var(--acc); }
+  .mkt-ranges-n { margin-left: auto; font-size: 11.5px; }
+  .mkt-replay .mkt-rp-sell, .mkt-replay .mkt-rp-buy { color: #fff; border-radius: 5px; padding: 2px 10px; font-weight: 600; }
+  .mkt-replay .mkt-rp-sell { background: #c62828; } .mkt-replay .mkt-rp-buy { background: #1e63d6; }
+  .mkt-ohlc em { font-style: normal; color: #8b8b94; margin-right: 6px; }
+  .mkt-grp button:disabled, .mkt-chip:disabled { opacity: .35; cursor: not-allowed; }
   .mkt-chip { border: 1px solid var(--line); border-radius: 20px; background: none; color: #a9a9b2; font-size: 11px; font-weight: 600; padding: 3px 10px; }
   .mkt-chip.on { border-color: #c77dff; color: #fff; background: rgba(199,125,255,.14); }
   .mkt-replay { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; background: rgba(78,161,255,.1); border: 1px solid #2b4a70; border-radius: 8px; padding: 2px 6px; }
@@ -1410,6 +1546,7 @@
       <li class="nav-item" role="presentation"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabDevice" type="button" role="tab" title="Device  (Alt+8)" aria-keyshortcuts="Alt+8"><i class="bi bi-cpu"></i><span class="lbl">Device</span></button></li>
       <li class="nav-item" role="presentation"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabLogs" type="button" role="tab" title="Logs  (Alt+9)" aria-keyshortcuts="Alt+9"><i class="bi bi-journal-text"></i><span class="lbl">Logs</span></button></li>
       <li class="nav-item" role="presentation"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabMonitor" type="button" role="tab" title="Monitor: this PC and the deck, live"><i class="bi bi-speedometer2"></i><span class="lbl">Monitor</span></button></li>
+      <li class="nav-item" role="presentation"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabWeather" type="button" role="tab" title="Weather: now, the next hours and 10 days, for up to 5 cities"><i class="bi bi-cloud-sun"></i><span class="lbl">Weather</span></button></li>
       <li class="nav-group" role="presentation" aria-hidden="true">Tools</li>
       <li class="nav-item" role="presentation"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabStore" type="button" role="tab" title="Store: add-ons for your deck, ready-made pages of keys and macros"><i class="bi bi-bag-heart"></i><span class="lbl">Store</span></button></li>
       {% if user.is_staff and on_pc %}<li class="nav-item" role="presentation"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabPrompts" type="button" role="tab" title="Prompts: a small AI on this PC answers what you type or say on the deck (admins)"><i class="bi bi-chat-square-text"></i><span class="lbl">Prompts</span></button></li>{% endif %}
@@ -2211,6 +2348,8 @@
 
 <!-- ================= MONITOR (static/deck/monitor.js) ================= -->
 <div class="tab-pane fade" id="tabMonitor"></div>
+<!-- ================= WEATHER (static/deck/weather.js) ================= -->
+<div class="tab-pane fade" id="tabWeather"></div>
 
 <!-- ================= SYNC LOGS ================= -->
 <div class="tab-pane fade" id="tabLogs">
@@ -2606,7 +2745,7 @@
         </div>
       </div>
       <div class="modal-footer">
-        <button type="button" class="btn btn-ghost" data-bs-dismiss="modal">Cancel</button>
+        <button type="button" class="btn btn-ghost" data-bs-dismiss="modal" id="askCancel">Cancel</button>
         <button type="submit" class="btn btn-acc" id="askOk">OK</button>
       </div>
     </form>
@@ -2722,8 +2861,10 @@ function toast(msg, err=false) {
 }
 /* ask(message, {ok, danger}) -> Promise<true|false>: the panel's own confirm(). askText(label, value) ->
    Promise<string|null>: its prompt(). A blank line starts a new paragraph, "- " a bullet; each line is its own
-   element, so i18n.js translates it line by line like it did for confirm(). */
-function askOpen(msg, {ok = 'OK', danger = false, input = null} = {}) {
+   element, so i18n.js translates it line by line like it did for confirm(). note(message) is its alert(): only OK.
+   The page never shows the browser's own alert, confirm or prompt: the scripts of the tabs (markets.js,
+   portfolio.js...) reach these as window.ndeckAsk / ndeckAskText / ndeckNote, and window.alert is this modal too. */
+function askOpen(msg, {ok = 'OK', danger = false, input = null, note = false} = {}) {
   const body = $('#askBody'); body.innerHTML = '';
   let para = null, list = null;
   for (const line of String(msg).split('\n')) {
@@ -2738,7 +2879,8 @@ function askOpen(msg, {ok = 'OK', danger = false, input = null} = {}) {
       const span = document.createElement('span'); span.textContent = line; para.append(span);
     }
   }
-  $('#askIcon').className = 'bi ask-icon ' + (danger ? 'bi-exclamation-triangle danger' : input !== null ? 'bi-pencil-square' : 'bi-question-circle');
+  $('#askIcon').className = 'bi ask-icon ' + (danger ? 'bi-exclamation-triangle danger' : input !== null ? 'bi-pencil-square' : note ? 'bi-info-circle' : 'bi-question-circle');
+  $('#askCancel').classList.toggle('d-none', note);
   const okBtn = $('#askOk'); okBtn.textContent = ok;
   okBtn.className = danger ? 'btn btn-ghost text-danger' : 'btn btn-acc';
   const inp = $('#askInput'); inp.classList.toggle('d-none', input === null); inp.value = input ?? '';
@@ -2761,6 +2903,9 @@ function askOpen(msg, {ok = 'OK', danger = false, input = null} = {}) {
 }
 const ask = (msg, opts) => askOpen(msg, opts).then(a => a === true);
 const askText = (label, value = '', ok = 'OK') => askOpen(label, {ok, input: value}).then(a => a === null ? null : a.trim() || null);
+const note = msg => askOpen(msg, {note: true}).then(() => undefined);
+Object.assign(window, {ndeckAsk: ask, ndeckAskText: askText, ndeckNote: note});
+window.alert = msg => { note(msg); };                 // no raw browser box, even from a script that forgets
 async function api(path, opts={}) {
   const o = {...opts};
   if (o.json !== undefined) { o.body = JSON.stringify(o.json); o.headers = {...(o.headers || {}), 'Content-Type':'application/json'}; delete o.json; }
@@ -2799,6 +2944,7 @@ const HOME = {
   '#tabDevice': ['The deck itself', 'Its WiFi, brightness, firmware and SD card, what it runs, and updates over WiFi.'],
   '#tabLogs': ['Every call to the deck', 'Each sync, key press, page and screen sent from here or the phone, with who sent it, and a search.'],
   '#tabMonitor': ['This PC and the deck, live', 'Gauges, indicators and live charts of the processor, memory, disk, network, WiFi and temperature.'],
+  '#tabWeather': ['The weather in up to 5 cities', 'Now, every hour and the next 10 days: feels like, wind, rain, UV, air quality, sunrise and sunset.'],
   '#tabStore': ['Add-ons for your deck', 'Ready-made pages of keys and macros for your apps. Install one, then Sync to deck.'],
   '#tabPrompts': ['A local AI that answers on the deck', "Type or speak a question. It looks in your notes, older conversations, the deck's configuration and the markets."],
   '#tabMarkets': ['Charts, forecasts and a trading simulator', 'Live prices and indicators, a paper account, a bot that trades it, and forecasts trained on this PC.'],
@@ -5634,6 +5780,17 @@ function monitorTick() {
 }
 document.addEventListener('shown.bs.tab', monitorTick);
 document.addEventListener('visibilitychange', monitorTick);
+// ---------- Weather (static/deck/weather.js): up to 5 cities, now, by the hour and 10 days ----------
+let weatherView = null;
+function weatherTick() {
+  const on = $('#tabWeather').classList.contains('active') && !document.hidden;
+  if (on && !window.Weather) { const s = document.createElement('script'); s.src = '/static/deck/weather.js?v=' + ASSET_V; s.onload = weatherTick; document.head.appendChild(s); return; }
+  if (!window.Weather) return;
+  if (!weatherView) weatherView = window.Weather.mount($('#tabWeather'), {api, esc, toast, locale: uiLocale, device: () => device});
+  on ? weatherView.show() : weatherView.hide();
+}
+document.addEventListener('shown.bs.tab', weatherTick);
+document.addEventListener('visibilitychange', weatherTick);
 // ---------- Prompts (static/deck/prompts.js): the local model answers prompts from the deck or here ----------
 let prompts = null;
 function openPrompts() {
@@ -5659,7 +5816,9 @@ function openMarkets() {
   if (!tradeSt || !tradeSt.open) { tradeRefresh(); return; }
   if (markets) { markets.resume(); if (newsFeed) newsFeed.resume(); return; }
   if (!window.TradingBot) { const s = document.createElement('script'); s.src = '/static/deck/bot.js?v=' + ASSET_V; s.onload = openMarkets; document.head.appendChild(s); return; }
+  if (!window.ChartTypes) { const s = document.createElement('script'); s.src = '/static/deck/market_charts.js?v=' + ASSET_V; s.onload = openMarkets; document.head.appendChild(s); return; }
   if (!window.MarketStudio) { const s = document.createElement('script'); s.src = '/static/deck/market_studio.js?v=' + ASSET_V; s.onload = openMarkets; document.head.appendChild(s); return; }
+  if (!window.MarketLayout) { const s = document.createElement('script'); s.src = '/static/deck/market_layout.js?v=' + ASSET_V; s.onload = openMarkets; document.head.appendChild(s); return; }
   if (!window.Markets) { const s = document.createElement('script'); s.src = '/static/deck/markets.js?v=' + ASSET_V; s.onload = openMarkets; document.head.appendChild(s); return; }
   markets = Markets.mount($('#mkt'), {api: marketsApi, esc, toast, forecast: openForecast, wallet: openWallet, portfolio: openPortfolio, bot: openBot, defaults: (device?.stocks || '').split(',').map(x => x.trim()).filter(Boolean)});
   openNews();

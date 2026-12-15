@@ -1,0 +1,122 @@
+# Markets: chart types, timeframes, spreads, the drawing toolbar and the layouts of several charts
+Hollow candles || Полые свечи || شموع مجوفة
+Volume candles || Свечи объёма || شموع الحجم
+Heikin-Ashi || Хейкин-Аши || هايكن آشي
+Line with markers || Линия с маркерами || خط مع علامات
+Step line || Ступенчатая линия || خط متدرج
+Area || Область || مساحة
+HLC area || Область HLC || مساحة HLC
+Baseline || Базовая линия || خط الأساس
+Columns || Столбцы || أعمدة
+High-low || Максимум-минимум || الأعلى-الأدنى
+Renko || Ренко || رينكو
+Line break || Пробой линий || كسر الخط
+Kagi || Каги || كاجي
+Point & figure || Крестики-нолики || النقطة والرقم
+Bars and candles || Бары и свечи || أعمدة وشموع
+Lines and areas || Линии и области || خطوط ومساحات
+No time axis: a box when the price moves || Без оси времени: клетка при движении цены || بلا محور زمني: مربع كلما تحرك السعر
+Hollow when it closed above its open, filled when below; green or red against the last close || Полая, если закрылась выше открытия, заполненная — если ниже; зелёная или красная относительно прошлого закрытия || مجوفة إذا أغلقت فوق افتتاحها ومملوءة إذا أغلقت تحته؛ خضراء أو حمراء مقارنة بالإغلاق السابق
+Each candle as wide as its volume: the busy bars stand out || Ширина свечи равна её объёму: активные бары заметнее || عرض كل شمعة بقدر حجمها: تبرز الأعمدة النشطة
+Averaged candles: the trend is easier to see, but the prices are not the market's || Усреднённые свечи: тренд виден лучше, но цены не рыночные || شموع بمتوسطات: يسهل رؤية الاتجاه لكن الأسعار ليست أسعار السوق
+The band from the low to the high of each bar, around the closing line || Полоса от минимума до максимума каждого бара вокруг линии закрытия || النطاق من أدنى إلى أعلى كل عمود حول خط الإغلاق
+The closing line, green above the middle of its range and red below || Линия закрытия: зелёная выше середины диапазона и красная ниже || خط الإغلاق، أخضر فوق منتصف نطاقه وأحمر تحته
+A column at each close, green when it rose and red when it fell || Столбец на каждом закрытии: зелёный при росте, красный при падении || عمود عند كل إغلاق، أخضر عند الصعود وأحمر عند الهبوط
+Each bar's range from its low to its high || Диапазон каждого бара от минимума до максимума || نطاق كل عمود من أدناه إلى أعلاه
+A brick each time the price moves a box: two boxes back to turn || Кирпич каждый раз, когда цена проходит клетку; для разворота — две клетки назад || طوبة كلما تحرك السعر مربعًا: مربعان للخلف للانعكاس
+A new line when the close passes the last one; back only past the last 3 lines || Новая линия, когда закрытие превышает прошлое; разворот только за последними 3 линиями || خط جديد عندما يتجاوز الإغلاق السابق؛ الانعكاس فقط بعد تجاوز آخر 3 خطوط
+A line that turns after a reversal: thick above the last top, thin below the last bottom || Линия, поворачивающая после разворота: толстая выше последней вершины, тонкая ниже последнего дна || خط ينعطف بعد الانعكاس: سميك فوق آخر قمة ورفيع تحت آخر قاع
+Columns of X while the price rises and O while it falls, a box each; a new column after a 3-box reversal || Столбцы X при росте цены и O при падении, по клетке; новый столбец после разворота на 3 клетки || أعمدة من X أثناء صعود السعر ومن O أثناء هبوطه، مربع لكل منها؛ عمود جديد بعد انعكاس 3 مربعات
+A new bar each time the price covers the same range || Новый бар каждый раз, когда цена проходит одинаковый диапазон || عمود جديد كلما قطع السعر النطاق نفسه
+Built from smaller bars. The shortest is a minute: Yahoo has no seconds. || Строится из меньших баров. Самый короткий — минута: у Yahoo нет секунд. || يُبنى من أعمدة أصغر. الأقصر دقيقة واحدة: لا توجد ثوانٍ في Yahoo.
+Drawing tools || Инструменты рисования || أدوات الرسم
+The selected drawing || Выбранный рисунок || الرسم المحدد
+Your own timeframe || Свой таймфрейм || إطارك الزمني الخاص
+Add a symbol or NVDA / AMD || Добавьте символ или NVDA / AMD || أضف رمزًا أو NVDA / AMD
+A symbol, or a spread: a formula of symbols such as NVDA / AMD or BTC-USD - ETH-USD (spaces around a minus) || Символ или спред: формула из символов, например NVDA / AMD или BTC-USD - ETH-USD (пробелы вокруг минуса) || رمز أو فارق: صيغة من الرموز مثل NVDA / AMD أو BTC-USD - ETH-USD (مسافات حول علامة الطرح)
+Buy at the replay's price (practice) || Купить по цене повтора (практика) || شراء بسعر الإعادة (تدريب)
+Sell at the replay's price (practice) || Продать по цене повтора (практика) || بيع بسعر الإعادة (تدريب)
+Previous bar || Предыдущий бар || العمود السابق
+Chart type || Тип графика || نوع الرسم البياني
+Layout: up to 16 charts in this tab, in sync || Макет: до 16 синхронных графиков в этой вкладке || التخطيط: حتى 16 رسمًا بيانيًا متزامنًا في هذا التبويب
+More timeframes, or your own (M3, H2, D2…) || Другие таймфреймы или свой (M3, H2, D2…) || أطر زمنية أخرى أو إطارك الخاص (M3، H2، D2…)
+A timeframe is M, H, D or W and a number: M3, H2, D2 || Таймфрейм — это M, H, D или W и число: M3, H2, D2 || الإطار الزمني هو M أو H أو D أو W ورقم: M3، H2، D2
+box || клетка || مربع
+Go || Перейти || انتقال
+{1} minutes || {1} мин || {1} دقيقة
+{1} hours || {1} ч || {1} ساعة
+{1} weeks || {1} нед. || {1} أسبوع
+month || месяц || شهر
+Start again || Начать заново || البدء من جديد
+Trend line || Линия тренда || خط الاتجاه
+Ray || Луч || شعاع
+Extended line || Продлённая линия || خط ممتد
+Horizontal line || Горизонтальная линия || خط أفقي
+Horizontal ray || Горизонтальный луч || شعاع أفقي
+Vertical line || Вертикальная линия || خط عمودي
+Parallel channel || Параллельный канал || قناة متوازية
+Fibonacci retracement || Коррекция Фибоначчи || تصحيح فيبوناتشي
+Measure || Измерить || قياس
+Brush || Кисть || فرشاة
+Arrow up || Стрелка вверх || سهم لأعلى
+Arrow down || Стрелка вниз || سهم لأسفل
+Lines || Линии || خطوط
+Fibonacci and measure || Фибоначчи и измерение || فيبوناتشي والقياس
+Shapes || Фигуры || أشكال
+Text and arrows || Текст и стрелки || نص وأسهم
+Click the chart at the bar || Щёлкните по бару на графике || انقر على العمود في الرسم البياني
+Draw its first line, then click where the other line goes || Нарисуйте первую линию, затем щёлкните, где пройдёт вторая || ارسم الخط الأول ثم انقر حيث يمر الخط الآخر
+Hold the mouse button and draw || Удерживайте кнопку мыши и рисуйте || اضغط باستمرار على زر الفأرة وارسم
+Click where the text goes || Щёлкните, где будет текст || انقر حيث تريد النص
+Click the bar to mark || Щёлкните по бару, который нужно отметить || انقر على العمود المراد تمييزه
+Click a drawing to delete it || Щёлкните по рисунку, чтобы удалить его || انقر على رسم لحذفه
+Thin line || Тонкая линия || خط رفيع
+Medium line || Средняя линия || خط متوسط
+Thick line || Толстая линия || خط سميك
+Dashed line || Пунктирная линия || خط متقطع
+Change the text || Изменить текст || تغيير النص
+Unlock this drawing || Разблокировать рисунок || إلغاء قفل هذا الرسم
+Lock this drawing: it can't be moved or erased || Заблокировать рисунок: его нельзя сдвинуть или стереть || قفل هذا الرسم: لا يمكن تحريكه أو مسحه
+Delete (Del) || Удалить (Del) || حذف (Del)
+Cursor: select and move drawings, move the chart || Курсор: выбор и перемещение рисунков, перемещение графика || المؤشر: تحديد الرسومات وتحريكها وتحريك الرسم البياني
+Eraser: click a drawing to delete it || Ластик: щёлкните по рисунку, чтобы удалить его || الممحاة: انقر على رسم لحذفه
+Magnet: points snap to the bar's open, high, low or close (hold Alt: they don't) || Магнит: точки притягиваются к открытию, максимуму, минимуму или закрытию бара (с Alt — нет) || المغناطيس: تلتصق النقاط بافتتاح العمود أو أعلاه أو أدناه أو إغلاقه (مع الضغط على Alt: لا تلتصق)
+Lock all drawings: they can't be moved or erased || Заблокировать все рисунки: их нельзя сдвинуть или стереть || قفل كل الرسومات: لا يمكن تحريكها أو مسحها
+Hide all drawings || Скрыть все рисунки || إخفاء كل الرسومات
+Delete all the drawings of this chart (Ctrl+Z brings them back) || Удалить все рисунки этого графика (Ctrl+Z вернёт их) || حذف كل رسومات هذا الرسم البياني (Ctrl+Z يعيدها)
+Only horizontal lines on this chart type: it has no time axis || На этом типе графика только горизонтальные линии: у него нет оси времени || خطوط أفقية فقط في هذا النوع: ليس له محور زمني
+This drawing is locked || Этот рисунок заблокирован || هذا الرسم مقفل
+No drawings on this chart || На этом графике нет рисунков || لا رسومات في هذا الرسم البياني
+Drawings deleted: Ctrl+Z brings them back || Рисунки удалены: Ctrl+Z вернёт их || حُذفت الرسومات: Ctrl+Z يعيدها
+bars || бар. || أعمدة
+Timeframe || Таймфрейм || الإطار الزمني
+Crosshair || Перекрестие || التقاطع
+Every chart shows the main chart's symbol: one market on several timeframes || Все графики показывают символ основного: один рынок на разных таймфреймах || كل رسم يعرض رمز الرسم الرئيسي: سوق واحد على عدة أطر زمنية
+The main chart's timeframe and its 1D…All buttons change every chart; each chart's own menu changes only it || Таймфрейм основного графика и его кнопки 1D…All меняют все графики; меню графика меняет только его || الإطار الزمني للرسم الرئيسي وأزرار 1D…All تغيّر كل الرسوم؛ قائمة كل رسم تغيّره وحده
+The crosshair shows the same moment on every chart || Перекрестие показывает один и тот же момент на всех графиках || يعرض التقاطع اللحظة نفسها في كل الرسوم
+Scrolling or zooming one chart moves the others to the same dates || Прокрутка или масштаб одного графика переносит остальные на те же даты || تمرير أو تكبير رسم واحد ينقل الرسوم الأخرى إلى التواريخ نفسها
+One chart || Один график || رسم بياني واحد
+{1} charts || Графиков: {1} || {1} رسوم بيانية
+Charts in this tab || Графики в этой вкладке || الرسوم البيانية في هذا التبويب
+Keep in sync || Синхронизировать || المزامنة
+The first chart has every tool. Bring another one there with its button at the top right. || У первого графика есть все инструменты. Перенесите туда другой кнопкой в его правом верхнем углу. || الرسم الأول يملك كل الأدوات. انقل رسمًا آخر إليه بزره في الأعلى يمينًا.
+Bring to the main chart, with every tool || Перенести на основной график со всеми инструментами || نقل إلى الرسم الرئيسي مع كل الأدوات
+Bring to the main chart || Перенести на основной график || نقل إلى الرسم الرئيسي
+A spread can't be traded: trade the symbols in it || Спредом нельзя торговать: торгуйте символами из него || لا يمكن تداول الفارق: تداول الرموز التي فيه
+spread: put spaces around a minus (BTC-USD - ETH-USD) || спред: поставьте пробелы вокруг минуса (BTC-USD - ETH-USD) || الفارق: ضع مسافات حول علامة الطرح (BTC-USD - ETH-USD)
+spread: the formula ends too soon || спред: формула обрывается || الفارق: تنتهي الصيغة مبكرًا
+spread: a ( is not closed || спред: скобка ( не закрыта || الفارق: قوس ( غير مغلق
+spread: a symbol or a number is missing || спред: не хватает символа или числа || الفارق: ينقص رمز أو رقم
+spread: empty || спред: пусто || الفارق: فارغ
+spread: no symbol in it || спред: в нём нет символа || الفارق: لا يحتوي على رمز
+spread: something is left over || спред: есть лишние символы || الفارق: هناك شيء زائد
+spread: can't read '{1}' || спред: не удаётся прочитать '{1}' || الفارق: تعذرت قراءة '{1}'
+spread: {1} symbols at most || спред: не более {1} символов || الفارق: {1} رموز على الأكثر
+unknown timeframe {1}: use M, H, D or W and a number (M3, H2, D2) || неизвестный таймфрейм {1}: используйте M, H, D или W и число (M3, H2, D2) || إطار زمني غير معروف {1}: استخدم M أو H أو D أو W ورقمًا (M3، H2، D2)
+{1}: {2} goes from 1 to {3} || {1}: {2} — от 1 до {3} || {1}: {2} من 1 إلى {3}
+seasonals need one symbol || для сезонности нужен один символ || الموسمية تحتاج رمزًا واحدًا
+Choose this chart's symbol || Выбрать символ этого графика || اختيار رمز هذا الرسم البياني
+Search: NVDA, Petrobras, BTC… || Поиск: NVDA, Petrobras, BTC… || بحث: NVDA، Petrobras، BTC…
+Search a symbol || Найти символ || البحث عن رمز
+Symbol sync is off: each chart shows its own symbol || Синхронизация символа выключена: каждый график показывает свой символ || أُوقفت مزامنة الرمز: كل رسم يعرض رمزه الخاص
+Empty || Пусто || فارغ

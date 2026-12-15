@@ -1,0 +1,66 @@
+# Weather: the tab with now, the hours and 10 days, for up to 5 cities
+Download the forecast again || Baixar a previsão de novo || Descargar el pronóstico de nuevo || Télécharger à nouveau les prévisions || Vorhersage neu laden || Scarica di nuovo le previsioni || 予報を再取得 || 重新下载预报
+The deck shows its clock and weather screen now || O deck mostra agora a tela de relógio e clima || El deck muestra ahora la pantalla de reloj y clima || Le deck affiche maintenant l'écran horloge et météo || Das Deck zeigt jetzt den Uhr- und Wetterbildschirm || Il deck mostra ora la schermata orologio e meteo || デッキに今すぐ時計と天気の画面を表示 || 设备现在显示时钟和天气屏幕
+The deck shows its clock and weather screen || O deck mostra a tela de relógio e clima || El deck muestra la pantalla de reloj y clima || Le deck affiche l'écran horloge et météo || Das Deck zeigt den Uhr- und Wetterbildschirm || Il deck mostra la schermata orologio e meteo || デッキに時計と天気の画面を表示しました || 设备显示时钟和天气屏幕
+Add a city || Adicionar uma cidade || Añadir una ciudad || Ajouter une ville || Stadt hinzufügen || Aggiungi una città || 都市を追加 || 添加城市
+Up to 5 cities: remove one first || Até 5 cidades: remova uma primeiro || Hasta 5 ciudades: quita una primero || 5 villes au plus : retirez-en une d'abord || Höchstens 5 Städte: zuerst eine entfernen || Fino a 5 città: rimuovine prima una || 都市は5つまで:先に1つ削除してください || 最多 5 个城市:请先删除一个
+Search a city || Buscar uma cidade || Buscar una ciudad || Chercher une ville || Stadt suchen || Cerca una città || 都市を検索 || 搜索城市
+Remove this city || Remover esta cidade || Quitar esta ciudad || Retirer cette ville || Diese Stadt entfernen || Rimuovi questa città || この都市を削除 || 删除此城市
+See its details || Ver os detalhes || Ver sus detalles || Voir ses détails || Details ansehen || Vedi i dettagli || 詳細を見る || 查看详情
+No city yet. Set the deck's city in Clock screen, or add a city above. || Nenhuma cidade ainda. Defina a cidade do deck em Tela de relógio ou adicione uma cidade acima. || Aún no hay ciudad. Elige la ciudad del deck en Pantalla de reloj o añade una ciudad arriba. || Pas encore de ville. Choisissez la ville du deck dans Écran horloge, ou ajoutez une ville ci-dessus. || Noch keine Stadt. Lege die Stadt des Decks unter Uhrbildschirm fest oder füge oben eine Stadt hinzu. || Nessuna città ancora. Imposta la città del deck in Schermata orologio o aggiungi una città qui sopra. || まだ都市がありません。時計画面でデッキの都市を設定するか、上で都市を追加してください。 || 还没有城市。请在时钟屏幕中设置设备的城市,或在上方添加城市。
+No city yet: set one in Clock screen, or search for a place. || Nenhuma cidade ainda: defina uma em Tela de relógio ou busque um lugar. || Aún no hay ciudad: elige una en Pantalla de reloj o busca un lugar. || Pas encore de ville : choisissez-en une dans Écran horloge, ou cherchez un lieu. || Noch keine Stadt: lege eine unter Uhrbildschirm fest oder suche einen Ort. || Nessuna città ancora: impostane una in Schermata orologio o cerca un luogo. || まだ都市がありません:時計画面で設定するか、場所を検索してください。 || 还没有城市:请在时钟屏幕中设置,或搜索一个地点。
+Not a place. || Não é um lugar. || No es un lugar. || Ce n'est pas un lieu. || Kein Ort. || Non è un luogo. || 場所ではありません。 || 不是一个地点。
+That city is already in the list || Essa cidade já está na lista || Esa ciudad ya está en la lista || Cette ville est déjà dans la liste || Diese Stadt ist schon in der Liste || Questa città è già nell'elenco || その都市はすでに一覧にあります || 该城市已在列表中
+Feels like || Sensação térmica || Sensación térmica || Ressenti || Gefühlt || Percepita || 体感温度 || 体感温度
+Humidity || Umidade || Humedad || Humidité || Luftfeuchtigkeit || Umidità || 湿度 || 湿度
+Dew point || Ponto de orvalho || Punto de rocío || Point de rosée || Taupunkt || Punto di rugiada || 露点 || 露点
+Wind || Vento || Viento || Vent || Wind || Vento || 風 || 风
+Gusts || Rajadas || Ráfagas || Rafales || Böen || Raffiche || 突風 || 阵风
+UV index || Índice UV || Índice UV || Indice UV || UV-Index || Indice UV || UV指数 || 紫外线指数
+Pressure || Pressão || Presión || Pression || Luftdruck || Pressione || 気圧 || 气压
+Visibility || Visibilidade || Visibilidad || Visibilité || Sichtweite || Visibilità || 視程 || 能见度
+Cloud cover || Nebulosidade || Nubosidad || Couverture nuageuse || Bewölkung || Copertura nuvolosa || 雲量 || 云量
+Precipitation || Precipitação || Precipitación || Précipitations || Niederschlag || Precipitazioni || 降水量 || 降水量
+Daylight || Luz do dia || Luz del día || Durée du jour || Tageslicht || Ore di luce || 日照時間 || 日照时长
+Air quality || Qualidade do ar || Calidad del aire || Qualité de l'air || Luftqualität || Qualità dell'aria || 大気質 || 空气质量
+Chance || Chance || Probabilidad || Probabilité || Wahrscheinlichkeit || Probabilità || 確率 || 概率
+Back to now || Voltar para agora || Volver a ahora || Revenir à maintenant || Zurück zu jetzt || Torna ad adesso || 現在に戻る || 回到现在
+The next 24 hours || As próximas 24 horas || Las próximas 24 horas || Les 24 prochaines heures || Die nächsten 24 Stunden || Le prossime 24 ore || 今後24時間 || 未来 24 小时
+Hour by hour || Hora a hora || Hora a hora || Heure par heure || Stunde für Stunde || Ora per ora || 1時間ごと || 逐小时
+Temperature || Temperatura || Temperatura || Température || Temperatur || Temperatura || 気温 || 气温
+Chance of rain || Chance de chuva || Probabilidad de lluvia || Risque de pluie || Regenwahrscheinlichkeit || Probabilità di pioggia || 降水確率 || 降雨概率
+10 days || 10 dias || 10 días || 10 jours || 10 Tage || 10 giorni || 10日間 || 10 天
+Click a day for its hours and details || Clique em um dia para ver as horas e os detalhes || Haz clic en un día para ver sus horas y detalles || Cliquez sur un jour pour voir ses heures et ses détails || Klicke auf einen Tag für seine Stunden und Details || Fai clic su un giorno per le sue ore e i dettagli || 日をクリックすると時間ごとの予報と詳細を表示 || 点击某一天查看逐小时预报和详情
+Tomorrow || Amanhã || Mañana || Demain || Morgen || Domani || 明日 || 明天
+Clear sky || Céu limpo || Cielo despejado || Ciel dégagé || Klarer Himmel || Cielo sereno || 快晴 || 晴朗
+Mainly clear || Predominantemente limpo || Mayormente despejado || Plutôt dégagé || Überwiegend klar || Prevalentemente sereno || おおむね晴れ || 大部晴朗
+Partly cloudy || Parcialmente nublado || Parcialmente nublado || Partiellement nuageux || Teilweise bewölkt || Parzialmente nuvoloso || 晴れ時々曇り || 局部多云
+Overcast || Encoberto || Cubierto || Couvert || Bedeckt || Coperto || 曇り || 阴天
+Fog || Neblina || Niebla || Brouillard || Nebel || Nebbia || 霧 || 雾
+Freezing fog || Nevoeiro gelado || Niebla helada || Brouillard givrant || Gefrierender Nebel || Nebbia gelata || 着氷性の霧 || 冻雾
+Light drizzle || Garoa fraca || Llovizna ligera || Bruine légère || Leichter Nieselregen || Pioviggine leggera || 弱い霧雨 || 小毛毛雨
+Drizzle || Garoa || Llovizna || Bruine || Nieselregen || Pioviggine || 霧雨 || 毛毛雨
+Heavy drizzle || Garoa forte || Llovizna intensa || Bruine forte || Starker Nieselregen || Pioviggine intensa || 強い霧雨 || 大毛毛雨
+Freezing drizzle || Garoa congelante || Llovizna helada || Bruine verglaçante || Gefrierender Nieselregen || Pioviggine gelata || 着氷性の霧雨 || 冻毛毛雨
+Light rain || Chuva fraca || Lluvia ligera || Pluie légère || Leichter Regen || Pioggia leggera || 小雨 || 小雨
+Rain || Chuva || Lluvia || Pluie || Regen || Pioggia || 雨 || 雨
+Heavy rain || Chuva forte || Lluvia intensa || Forte pluie || Starker Regen || Pioggia forte || 大雨 || 大雨
+Freezing rain || Chuva congelante || Lluvia helada || Pluie verglaçante || Gefrierender Regen || Pioggia gelata || 着氷性の雨 || 冻雨
+Light snow || Neve fraca || Nevada ligera || Neige légère || Leichter Schneefall || Neve leggera || 小雪 || 小雪
+Heavy snow || Neve forte || Nevada intensa || Forte neige || Starker Schneefall || Neve forte || 大雪 || 大雪
+Snow grains || Grãos de neve || Granos de nieve || Neige en grains || Schneegriesel || Granelli di neve || 霧雪 || 米雪
+Rain showers || Pancadas de chuva || Chubascos || Averses || Regenschauer || Rovesci di pioggia || にわか雨 || 阵雨
+Violent rain showers || Pancadas de chuva fortes || Chubascos fuertes || Fortes averses || Heftige Regenschauer || Rovesci violenti || 激しいにわか雨 || 强阵雨
+Snow showers || Pancadas de neve || Chubascos de nieve || Averses de neige || Schneeschauer || Rovesci di neve || にわか雪 || 阵雪
+Heavy snow showers || Pancadas de neve fortes || Chubascos de nieve fuertes || Fortes averses de neige || Starke Schneeschauer || Forti rovesci di neve || 強いにわか雪 || 强阵雪
+Thunderstorm || Trovoada || Tormenta || Orage || Gewitter || Temporale || 雷雨 || 雷暴
+Thunderstorm with hail || Trovoada com granizo || Tormenta con granizo || Orage avec grêle || Gewitter mit Hagel || Temporale con grandine || ひょうを伴う雷雨 || 雷暴伴有冰雹
+Moderate || Moderado || Moderado || Modéré || Mäßig || Moderato || 中程度 || 中等
+Extreme || Extremo || Extremo || Extrême || Extrem || Estremo || 極端 || 极端
+Good || Boa || Buena || Bonne || Gut || Buona || 良好 || 优
+Poor || Ruim || Mala || Médiocre || Schlecht || Scadente || 悪い || 差
+Very poor || Muito ruim || Muy mala || Très médiocre || Sehr schlecht || Molto scadente || 非常に悪い || 很差
+Extremely poor || Extremamente ruim || Extremadamente mala || Extrêmement médiocre || Extrem schlecht || Estremamente scadente || 極めて悪い || 极差
+Weather: now, the next hours and 10 days, for up to 5 cities || Clima: agora, as próximas horas e 10 dias, para até 5 cidades || Clima: ahora, las próximas horas y 10 días, para hasta 5 ciudades || Météo : maintenant, les prochaines heures et 10 jours, pour 5 villes au plus || Wetter: jetzt, die nächsten Stunden und 10 Tage, für bis zu 5 Städte || Meteo: adesso, le prossime ore e 10 giorni, per fino a 5 città || 天気:現在、この先の数時間と10日間、最大5都市 || 天气:现在、未来几小时和 10 天,最多 5 个城市
+The weather in up to 5 cities || O clima em até 5 cidades || El clima en hasta 5 ciudades || La météo de 5 villes au plus || Das Wetter in bis zu 5 Städten || Il meteo di fino a 5 città || 最大5都市の天気 || 最多 5 个城市的天气
+Now, every hour and the next 10 days: feels like, wind, rain, UV, air quality, sunrise and sunset. || Agora, hora a hora e os próximos 10 dias: sensação térmica, vento, chuva, UV, qualidade do ar, nascer e pôr do sol. || Ahora, hora a hora y los próximos 10 días: sensación térmica, viento, lluvia, UV, calidad del aire, amanecer y atardecer. || Maintenant, heure par heure et les 10 prochains jours : ressenti, vent, pluie, UV, qualité de l'air, lever et coucher du soleil. || Jetzt, Stunde für Stunde und die nächsten 10 Tage: gefühlte Temperatur, Wind, Regen, UV, Luftqualität, Sonnenauf- und -untergang. || Adesso, ora per ora e i prossimi 10 giorni: temperatura percepita, vento, pioggia, UV, qualità dell'aria, alba e tramonto. || 現在、1時間ごと、今後10日間:体感温度、風、雨、UV、大気質、日の出と日の入り。 || 现在、逐小时和未来 10 天:体感温度、风、雨、紫外线、空气质量、日出和日落。

@@ -343,7 +343,13 @@ if (typeof module !== 'undefined' && module.exports) { module.exports = MarketsM
 // ---------------- the screen ----------------
 const LWC_URL = 'https://cdn.jsdelivr.net/npm/lightweight-charts@5.0.9/dist/lightweight-charts.standalone.production.js';
 const TFS = ['M1', 'M5', 'M15', 'M30', 'H1', 'H4', 'D1', 'W1', 'MN'];
-const TYPES = [['candles', 'bi-bar-chart-steps', 'Candles'], ['bars', 'bi-distribute-vertical', 'Bars'], ['line', 'bi-graph-up', 'Line']];
+const MORE_TFS = ['M2', 'M3', 'M10', 'M45', 'H2', 'H3', 'H6', 'H12', 'D2', 'W2'];   // built by the manager from smaller bars
+const TF_UNITS = {M: ['minute', 'minutes'], H: ['hour', 'hours'], D: ['day', 'days'], W: ['week', 'weeks']};
+const tfName = tf => { const m = /^([MHDW])(\d+)$/.exec(tf); return m ? `${m[2]} ${TF_UNITS[m[1]][+m[2] === 1 ? 0 : 1]}` : tf === 'MN' ? 'month' : tf; };
+// the range buttons under the chart: [label, timeframe, seconds shown (0: from 1 January, -1: all)]
+const RANGES = [['1D', 'M1', 86400], ['5D', 'M5', 5 * 86400], ['1M', 'M30', 31 * 86400], ['3M', 'H1', 92 * 86400],
+                ['6M', 'H4', 183 * 86400], ['YTD', 'D1', 0], ['1Y', 'D1', 365 * 86400], ['5Y', 'W1', 5 * 365 * 86400], ['All', 'MN', -1]];
+const CT = root.ChartTypes;                        // the chart types (market_charts.js)
 const INDICATORS = [['sma20', 'SMA 20'], ['sma50', 'SMA 50'], ['ema', 'EMA 9 / 21'], ['bb', 'Bollinger'], ['vol', 'Volume'],
                     ['rsi', 'RSI'], ['macd', 'MACD'], ['marks', 'Cross signals']];
 // What each indicator and pattern is, for someone new to markets (the hover cards), with references.
@@ -488,7 +494,7 @@ const TOOLS = [['cursor', 'bi-cursor', 'Move the chart'], ['select', 'bi-boundin
 const DRAWING = ['select', 'compare', 'similar', 'replay'];
 const HINTS = {select: 'Drag across the chart to select a range', compare: 'Drag range A, then range B',
                similar: 'Drag across a shape to find others like it', replay: 'Click the bar to start the replay from'};
-const SPEEDS = [1, 2, 5, 10];
+const SPEEDS = [0.1, 0.25, 0.5, 1, 2, 3, 5, 7, 10];       // the replay's speeds
 const MAX_WATCH = 40;                             // symbols in Market Watch (markets.MAX_WATCH)
 const UP = '#26a69a', DOWN = '#ef5350', LIVE_MS = 2000, WATCH_MS = 4000, REPLAY_MS = 900;
 const STORE = 'ndeck-markets', SIM_STORE = 'ndeck-markets-sim';
@@ -496,6 +502,7 @@ const RATING_COL = {'Strong buy': '#26c281', 'Buy': '#5fd39a', 'Neutral': '#9a9a
 const ease = x => 1 - (1 - x) ** 3;
 const calm = () => root.matchMedia && root.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const tr = s => (root.ndeckI18n ? root.ndeckI18n.t(s) : s);       // text drawn on the canvas (the page translates the rest)
+const ask = (msg, opts) => (root.ndeckAsk ? root.ndeckAsk(msg, opts) : Promise.resolve(false));   // the page's modal (index.html)
 
 function loadLib() {
   if (root.LightweightCharts) return Promise.resolve(root.LightweightCharts);
@@ -530,18 +537,20 @@ function mount(el, {api, esc, toast, defaults = [], forecast = null, wallet = nu
   let liveT = null, watchT = null, loading = 0, markersApi = null, plines = [];
   let tool = 'cursor', sel = {A: null, B: null, S: []}, drag = null, cmpNext = 'A', pats = [], ana = null;
   let rp = null;                                  // the replay: {i, playing, speed, timer}
-  let studio = null;                              // the drawings, the analysis and the strategies (market_studio.js)
+  let studio = null, layout = null;               // layout: the other charts of the tab (market_layout.js)                              // the drawings, the analysis and the strategies (market_studio.js)
   let shown = null, anim = 0, animTo = null, introT = 0, lastDir = 1;
   const lastPx = {};
   const watching = () => st.mode === 'watch';
-  const ind = () => watching() ? {} : st.ind;                // the indicators drawn (none while watching)
-  const patOn = () => st.pat && !watching();
-  const ctype = () => watching() ? 'candles' : st.type;      // the chart type drawn (Watch: candles)
+  const ind = () => watching() || CT.timeless(ctype()) ? {} : st.ind;   // the indicators drawn (none while watching, none on bricks or columns: they have no time)
+  const patOn = () => st.pat && !watching() && CT.real(ctype());
+  const ctype = () => watching() || !CT.known(st.type) ? 'candles' : st.type;      // the chart type drawn (Watch: candles)
+  const typeOf = id => CT.TYPES.find(t => t[0] === id) || CT.TYPES[1];
+  let rangeWant = null;                           // a range button: the span to show once its timeframe is loaded
 
   el.innerHTML = `
     <aside class="mkt-watch">
       <div class="mkt-h"><span>Market Watch</span><span class="mkt-live" title="Prices refresh every few seconds while this tab is open"><i></i>Live</span></div>
-      <div class="mkt-add"><input class="form-control form-control-sm" id="mktQ" placeholder="Add a symbol" aria-label="Add a symbol">
+      <div class="mkt-add"><input class="form-control form-control-sm" id="mktQ" placeholder="Add a symbol or NVDA / AMD" aria-label="Add a symbol" title="A symbol, or a spread: a formula of symbols such as NVDA / AMD or BTC-USD - ETH-USD (spaces around a minus)">
         <button class="btn btn-sm btn-ghost" id="mktGo" title="Search"><i class="bi bi-search"></i></button>
         <button class="btn btn-sm btn-ghost" id="mktBrowse" title="All symbols: stocks, ETFs, currencies and crypto by network"><i class="bi bi-grid-3x3-gap"></i></button></div>
       <div id="mktHits"></div>
@@ -555,7 +564,22 @@ function mount(el, {api, esc, toast, defaults = [], forecast = null, wallet = nu
           <button type="button" data-mode="watch" title="Only the live candles: no tools, nothing to trade"><i class="bi bi-eye me-1"></i>Watch</button>
           <button type="button" data-mode="trade" title="Indicators, tools, the signal and paper trades"><i class="bi bi-graph-up-arrow me-1"></i>Trade</button></div>
         <div class="mkt-grp" id="mktTf">${TFS.map(t => `<button type="button" data-tf="${t}">${t}</button>`).join('')}</div>
-        <div class="mkt-grp" id="mktType">${TYPES.map(([id, ic, name]) => `<button type="button" data-type="${id}" title="${name}"><i class="bi ${ic}"></i></button>`).join('')}</div>
+        <div class="mkt-dd" id="mktTfDd"><button type="button" class="mkt-chip" id="mktTfBtn" aria-haspopup="true" aria-expanded="false"
+            title="More timeframes, or your own (M3, H2, D2…)"><i class="bi bi-clock-history"></i><span id="mktTfMore"></span><i class="bi bi-chevron-down ms-1 small"></i></button>
+          <div class="mkt-menu" id="mktTfMenu" hidden>
+            ${MORE_TFS.map(t => `<button type="button" data-tf="${t}"><b>${t}</b>${tfName(t)}</button>`).join('')}
+            <form class="mkt-menu-f" id="mktTfForm"><input id="mktTfIn" maxlength="4" placeholder="M3, H2, D2…" aria-label="Your own timeframe"><button class="btn btn-sm btn-acc">Go</button></form>
+            <div class="mkt-menu-n">Built from smaller bars. The shortest is a minute: Yahoo has no seconds.</div>
+          </div></div>
+        <div class="mkt-dd" id="mktTypeDd"><button type="button" class="mkt-chip" id="mktTypeBtn" aria-haspopup="true" aria-expanded="false" title="Chart type">
+            <i class="bi" id="mktTypeIc"></i><span id="mktTypeName"></span><i class="bi bi-chevron-down ms-1 small"></i></button>
+          <div class="mkt-menu mkt-menu-types" id="mktTypeMenu" hidden role="menu">
+            ${CT.GROUPS.map(([g, gname]) => `<div class="mkt-menu-h">${gname}</div>` + CT.TYPES.filter(t => t[3] === g).map(([id, ic, name]) =>
+              `<button type="button" role="menuitemradio" data-type="${id}" title="${esc(CT.INFO[id] || name)}"><i class="bi ${ic}"></i>${name}</button>`).join('')).join('')}
+          </div></div>
+        <div class="mkt-dd" id="mktLayDd"><button type="button" class="mkt-chip" id="mktLayBtn" aria-haspopup="true" aria-expanded="false"
+            title="Layout: up to 16 charts in this tab, in sync"><i class="bi bi-grid-1x2"></i><span id="mktLayN"></span><i class="bi bi-chevron-down ms-1 small"></i></button>
+          <div class="mkt-menu mkt-menu-lay" id="mktLayMenu" role="menu" hidden></div></div>
         <button type="button" class="mkt-chip mkt-al" id="mktAl" title="Price alerts: a window when a price falls to your buy level or rises to your sell level"><i class="bi bi-bell me-1"></i>Alerts <b id="mktAlN"></b></button>
         ${bot ? `<button type="button" class="mkt-chip mkt-al mkt-bot" id="mktBot" title="A bot that buys and sells on the paper account by itself, from the forecasts, until you turn it off"><i class="bi bi-robot me-1"></i>Bot</button>` : ''}
         ${wallet ? `<button type="button" class="mkt-chip mkt-wl" id="mktWl" title="Your paper account as a wallet: what you hold, by kind of asset, and every buy and sell"><i class="bi bi-wallet2 me-1"></i>Wallet</button>` : ''}
@@ -568,18 +592,26 @@ function mount(el, {api, esc, toast, defaults = [], forecast = null, wallet = nu
         <button type="button" class="mkt-chip" id="mktPat" title="Mark the candle patterns on the chart"><i class="bi bi-stars me-1"></i>Patterns</button>
         <span class="mkt-studio-tools" id="mktStudioTools"></span>
         <div class="mkt-replay" id="mktReplay" hidden>
+          <button type="button" data-rp="back" title="Previous bar"><i class="bi bi-skip-start-fill"></i></button>
           <button type="button" data-rp="play" title="Play / pause"><i class="bi bi-pause-fill"></i></button>
           <button type="button" data-rp="step" title="Next bar"><i class="bi bi-skip-end-fill"></i></button>
           <span class="mkt-grp mkt-grp-l">${SPEEDS.map(s => `<button type="button" data-speed="${s}">${s}x</button>`).join('')}</span>
           <span class="muted" id="mktRpAt"></span>
+          <button type="button" class="mkt-rp-sell" data-rp="sell" title="Sell at the replay's price (practice)">Sell</button>
+          <button type="button" class="mkt-rp-buy" data-rp="buy" title="Buy at the replay's price (practice)">Buy</button>
           <button type="button" data-rp="stop" title="End the replay"><i class="bi bi-stop-fill me-1"></i>End</button>
         </div>
         <span class="mkt-hint" id="mktHint"></span>
       </div>
-      <div class="mkt-chart-wrap"><div class="mkt-chart" id="mktChart"></div>
+      <div class="mkt-chart-row"><div class="mkt-dd mkt-dtb-w"><div class="mkt-dtb" id="mktDtb" role="toolbar" aria-orientation="vertical" aria-label="Drawing tools"></div>
+        <div class="mkt-menu mkt-dtfly" id="mktDtFly" role="menu" hidden></div></div>
+      <div class="mkt-grid" id="mktGrid"><div class="mkt-chart-wrap"><div class="mkt-chart" id="mktChart"></div>
         <div class="mkt-bands" id="mktBands"></div><svg class="mkt-studio" id="mktStudio" data-no-t aria-label="Drawings and analysis"></svg><div class="mkt-pulse" id="mktPulse" hidden></div>
         <div class="mkt-ohlc" id="mktOhlc"></div><div class="mkt-loading" id="mktLoading" hidden>Loading…</div>
-        <div class="mkt-msg" id="mktMsg" hidden></div><div class="mkt-ptip" id="mktPTip" hidden></div></div>
+        <div class="mkt-msg" id="mktMsg" hidden></div><div class="mkt-ptip" id="mktPTip" hidden></div>
+        <div class="mkt-dtsel" id="mktDtSel" role="toolbar" aria-label="The selected drawing" hidden></div></div></div></div>
+      <div class="mkt-ranges" id="mktRanges">${RANGES.map(([k]) => `<button type="button" data-range="${k}">${k}</button>`).join('')}
+        <span class="mkt-ranges-n muted" id="mktRangeN"></span></div>
       <div class="mkt-split" id="mktSplit" role="separator" aria-orientation="horizontal" tabindex="0" aria-label="Resize the trade panel"
            title="Drag to resize the trade panel (double-click: back to its size)"></div>
       <div class="mkt-term">
@@ -643,9 +675,19 @@ function mount(el, {api, esc, toast, defaults = [], forecast = null, wallet = nu
   const money = v => v == null ? '-' : (v > 0 ? '+' : v < 0 ? '-' : '') + Math.abs(v).toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2});
   const cash = v => v.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2});
   const cls = v => v > 0 ? 'up' : v < 0 ? 'down' : '';
-  const daily = () => /^(D1|W1|MN)$/.test(st.tf);
+  const daily = () => /^(D\d+|W\d+|MN)$/.test(st.tf);
   const when = t => new Date(t * 1000).toLocaleString(undefined, daily() ? {dateStyle: 'medium'} : {dateStyle: 'short', timeStyle: 'short'});
-  const view = () => rp ? bars.slice(0, rp.i + 1) : bars;       // what the chart shows (a replay: up to its bar)
+  const raw = () => rp ? bars.slice(0, rp.i + 1) : bars;        // the market's bars (a replay: up to its bar)
+  let memo = null;
+  function shaped() {                                            // the bars the chart type draws (Renko: its bricks), and its box
+    const r = raw(), type = ctype(), last = r[r.length - 1] || {};
+    if (CT.real(type)) return {bars: r, box: null};
+    if (memo && memo.type === type && memo.src === bars && memo.n === r.length && memo.t === last.t && memo.c === last.c && memo.h === last.h && memo.l === last.l) return memo.out;
+    const out = CT.shape(type, r);
+    memo = {type, src: bars, n: r.length, t: last.t, c: last.c, h: last.h, l: last.l, out};
+    return out;
+  }
+  const view = () => shaped().bars;                              // what the chart shows
 
   // ---- Market Watch ----
   function renderWatch() {
@@ -656,6 +698,7 @@ function mount(el, {api, esc, toast, defaults = [], forecast = null, wallet = nu
       if (e.target.closest('[data-del]')) {
         st.watch = st.watch.filter(s => s !== tr.dataset.sym); save(); renderWatch(); return;
       }
+      if (layout && layout.openActive(tr.dataset.sym)) return;      // the layout's active chart, when it isn't this one
       open(tr.dataset.sym);
     });
     pollWatch();
@@ -838,6 +881,12 @@ function mount(el, {api, esc, toast, defaults = [], forecast = null, wallet = nu
   }
   async function search() {
     const q = $('#mktQ').value.trim(); if (!q) return;
+    if (/[/*+()]| - /.test(q)) {                       // a spread: a formula of symbols (NVDA / AMD, BTC-USD - ETH-USD)
+      const sym = q.toUpperCase();
+      if (!addWatch(sym)) return;
+      $('#mktHits').innerHTML = ''; $('#mktQ').value = '';
+      renderWatch(); open(sym); return;
+    }
     $('#mktHits').innerHTML = '<div class="muted small p-1">Searching…</div>';
     try {
       const hits = await api('/api/stocks/search/?q=' + encodeURIComponent(q));
@@ -848,7 +897,8 @@ function mount(el, {api, esc, toast, defaults = [], forecast = null, wallet = nu
         if (!st.watch.includes(b.dataset.sym)) st.watch.unshift(b.dataset.sym);
         st.watch = st.watch.slice(0, MAX_WATCH); save();
         $('#mktHits').innerHTML = ''; $('#mktQ').value = '';
-        renderWatch(); open(b.dataset.sym);
+        renderWatch();
+        if (!(layout && layout.openActive(b.dataset.sym))) open(b.dataset.sym);
       });
     } catch (e) { $('#mktHits').innerHTML = ''; toast(e.message, true); }
   }
@@ -903,7 +953,15 @@ function mount(el, {api, esc, toast, defaults = [], forecast = null, wallet = nu
   // ---- toolbar: every filter changes the chart in place (no new chart, no blink) ----
   function renderBar() {
     $$('#mktTf [data-tf]').forEach(b => b.classList.toggle('on', b.dataset.tf === st.tf));
-    $$('#mktType [data-type]').forEach(b => b.classList.toggle('on', b.dataset.type === st.type));
+    $$('#mktTfMenu [data-tf]').forEach(b => b.classList.toggle('on', b.dataset.tf === st.tf));
+    $('#mktTfMore').textContent = TFS.includes(st.tf) ? '' : st.tf;
+    $('#mktTfBtn').classList.toggle('on', !TFS.includes(st.tf));
+    const ty = typeOf(ctype());
+    $$('#mktTypeMenu [data-type]').forEach(b => { b.classList.toggle('on', b.dataset.type === ty[0]); b.setAttribute('aria-checked', String(b.dataset.type === ty[0])); });
+    $('#mktTypeIc').className = 'bi ' + ty[1]; $('#mktTypeName').textContent = tr(ty[2]);
+    const tl = CT.timeless(ctype());                      // no time axis: the range and replay tools need one
+    $$('#mktToolGrp [data-tool]').forEach(b => { b.disabled = tl && b.dataset.tool !== 'cursor'; });
+    $('#mktPat').disabled = !CT.real(ctype());
     $$('#mktInds [data-ind]').forEach(b => b.classList.toggle('on', !!st.ind[b.dataset.ind]));
     $$('#mktToolGrp [data-tool]').forEach(b => b.classList.toggle('on', b.dataset.tool === tool || (b.dataset.tool === 'replay' && !!rp)));
     $('#mktPat').classList.toggle('on', st.pat);
@@ -914,7 +972,7 @@ function mount(el, {api, esc, toast, defaults = [], forecast = null, wallet = nu
     el.classList.toggle('mkt-watching', watching());
     $$('#mktMode [data-mode]').forEach(b => b.classList.toggle('on', b.dataset.mode === st.mode));
     if (watching()) { if (rp) stopReplay(true); setTool('cursor'); if (ana) showAnalysis(null); }
-    if (chart) { syncSeries(); draw(); finishDraw(); }
+    if (chart) { syncSeries(); draw(); fitColumns(); finishDraw(); }
   }
   if (forecast) $('#mktFc').onclick = () => forecast(st.symbol);
   if (wallet) $('#mktWl').onclick = () => wallet();
@@ -926,19 +984,68 @@ function mount(el, {api, esc, toast, defaults = [], forecast = null, wallet = nu
     st.mode = b.dataset.mode; save(); applyMode();
   });
   $$('#mktTf [data-tf]').forEach(b => b.onclick = () => { if (st.tf === b.dataset.tf) return; st.tf = b.dataset.tf; save(); renderBar(); load(); });
-  $$('#mktType [data-type]').forEach(b => b.onclick = () => {
-    st.type = b.dataset.type; save(); renderBar();
-    if (chart) { syncSeries(); draw(); finishDraw(); }
+  // the drop-down menus of the bar: one open at a time, closed by a click outside or Esc
+  function menu(btn, box, open) {
+    const on = open ?? box.hidden;
+    $$('.mkt-menu').forEach(m => { if (m !== box) { m.hidden = true; } });
+    $$('.mkt-dd > button').forEach(b => b.setAttribute('aria-expanded', 'false'));
+    box.hidden = !on; btn.setAttribute('aria-expanded', String(on));
+    if (on) { const f = box.querySelector('input'); if (f) setTimeout(() => f.focus(), 0); }
+  }
+  document.addEventListener('pointerdown', e => { if (!e.target.closest('.mkt-dd')) $$('.mkt-menu').forEach(m => { m.hidden = true; }); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') $$('.mkt-menu').forEach(m => { m.hidden = true; }); });
+  $('#mktTypeBtn').onclick = () => menu($('#mktTypeBtn'), $('#mktTypeMenu'));
+  $('#mktTfBtn').onclick = () => menu($('#mktTfBtn'), $('#mktTfMenu'));
+  function setType(id) {
+    if (!CT.known(id)) return;
+    if (CT.timeless(id)) { if (rp) stopReplay(true); if (tool !== 'cursor') setTool('cursor'); }
+    if (!CT.real(id) && ana === 'patterns') showAnalysis(null);
+    st.type = id; save(); renderBar();
+    if (chart) { syncSeries(); draw(); fitColumns(); finishDraw(); }
+    if (layout) layout.mainChanged();
+  }
+  // bricks and columns are few and have no time: the last 80 of them fill the chart
+  function fitColumns() {
+    if (!chart || !CT.timeless(ctype())) return;
+    const n = view().length;
+    chart.timeScale().setVisibleLogicalRange({from: Math.max(-0.5, n - 80), to: n + 3});
+  }
+  $$('#mktTypeMenu [data-type]').forEach(b => b.onclick = () => { menu($('#mktTypeBtn'), $('#mktTypeMenu'), false); setType(b.dataset.type); });
+  function setTf(tf) {
+    tf = String(tf || '').trim().toUpperCase();
+    if (!/^(MN|[MHDW]\d{1,3})$/.test(tf)) { toast(tr('A timeframe is M, H, D or W and a number: M3, H2, D2'), true); return false; }
+    if (st.tf === tf) return true;
+    st.tf = tf; save(); renderBar(); load(); return true;
+  }
+  $$('#mktTfMenu [data-tf]').forEach(b => b.onclick = () => { menu($('#mktTfBtn'), $('#mktTfMenu'), false); setTf(b.dataset.tf); });
+  $('#mktTfForm').onsubmit = e => { e.preventDefault(); if (setTf($('#mktTfIn').value)) { $('#mktTfIn').value = ''; menu($('#mktTfBtn'), $('#mktTfMenu'), false); } };
+  $$('#mktRanges [data-range]').forEach(b => b.onclick = () => {
+    const [k, tf, span] = RANGES.find(r => r[0] === b.dataset.range);
+    rangeWant = {k, span};
+    $$('#mktRanges [data-range]').forEach(x => x.classList.toggle('on', x === b));
+    if (layout) layout.span(span);                      // the other charts of the layout too
+    if (st.tf !== tf) { st.tf = tf; save(); renderBar(); load(); } else showRange();
   });
+  function showRange() {                               // after the timeframe of a range button is loaded
+    if (!rangeWant || !chart || !bars.length) return;
+    const {span} = rangeWant, last = bars[bars.length - 1].t;
+    rangeWant = null;
+    if (span < 0) { chart.timeScale().fitContent(); return; }
+    const from = span === 0 ? Date.UTC(new Date(last * 1000).getUTCFullYear(), 0, 1) / 1000 : last - span;
+    const i = Math.max(0, view().findIndex(x => x.t >= from));
+    chart.timeScale().setVisibleLogicalRange({from: i - 0.5, to: view().length - 1 + 4});
+  }
   $$('#mktInds [data-ind]').forEach(b => b.onclick = () => {
     st.ind[b.dataset.ind] = st.ind[b.dataset.ind] ? 0 : 1; save(); renderBar();
     if (chart) { syncSeries(); draw(); refreshMarkers(); placeOverlays(); }
+    if (layout) layout.refresh();                       // every chart of the layout shows the same indicators
   });
   $$('#mktToolGrp [data-tool]').forEach(b => b.onclick = () => setTool(b.dataset.tool));
   $('#mktPat').onclick = () => {
     st.pat = !st.pat; save(); renderBar();
     pats = st.pat ? patterns(view()) : [];
     refreshMarkers();
+    if (layout) layout.refresh();
     if (st.pat) showAnalysis('patterns'); else if (ana === 'patterns') showAnalysis(null);
   };
 
@@ -968,6 +1075,9 @@ function mount(el, {api, esc, toast, defaults = [], forecast = null, wallet = nu
       syncSeries();
       chart.timeScale().resetTimeScale();
       intro();
+      if (layout) layout.mainChanged();
+      if (rangeWant) setTimeout(showRange, 750);         // after the opening animation
+      else $$('#mktRanges [data-range]').forEach(x => x.classList.remove('on'));
       loadAcct();                                     // the account, with this symbol's exchange rate
       liveT = setTimeout(live, LIVE_MS);
     } catch (e) {
@@ -992,7 +1102,7 @@ function mount(el, {api, esc, toast, defaults = [], forecast = null, wallet = nu
       }
       if (before != null && quote.price !== before) { lastDir = quote.price > before ? 1 : -1; if (!rp) flash($('#mktPx'), lastDir > 0); }
       if (!rp) {                                       // a replay shows the past: the new bars wait for it
-        if (redraw || added > 1) { draw(); finishDraw(); }
+        if (redraw || added > 1 || !CT.real(ctype())) { draw(); finishDraw(); }
         else {
           const b = bars[bars.length - 1];
           if (b) { tween(b, 600); if (series.vol) series.vol.update(volPoint(b)); }
@@ -1005,8 +1115,8 @@ function mount(el, {api, esc, toast, defaults = [], forecast = null, wallet = nu
     } catch (e) { /* keep the chart; try again */ }
     if (my === loading) liveT = setTimeout(live, LIVE_MS);
   }
-  const point = b => ctype() === 'line' ? {time: tzShift(b.t), value: b.c}
-                                        : {time: tzShift(b.t), open: b.o, high: b.h, low: b.l, close: b.c};
+  const point = (b, prev) => ({time: tzShift(b.t), ...CT.point(ctype(), b, prev)});
+  const prevOf = b => { const v = view(), k = v.length - 1; return v[k] && v[k].t === b.t ? v[k - 1] : v[k]; };
   const volPoint = b => ({time: tzShift(b.t), value: b.v, color: b.c >= b.o ? 'rgba(38,166,154,.45)' : 'rgba(239,83,80,.45)'});
   const line = (pane, color, width = 1, extra = {}) => chart.addSeries(L.LineSeries, {color, lineWidth: width, priceLineVisible: false,
     lastValueVisible: false, crosshairMarkerVisible: false, ...extra}, pane);
@@ -1207,7 +1317,8 @@ function mount(el, {api, esc, toast, defaults = [], forecast = null, wallet = nu
       rightPriceScale: {borderColor: '#26262b'},
       timeScale: {borderColor: '#26262b', secondsVisible: false, rightOffset: 6},
     });
-    chart.subscribeCrosshairMove(p => { dataWindow(p.time != null ? p.time : null); patTip(p); });
+    chart.subscribeCrosshairMove(p => { dataWindow(p.time != null ? p.time : null); patTip(p); if (layout) layout.mainCross(p); });
+    chart.timeScale().subscribeVisibleTimeRangeChange(r => { if (layout) layout.mainRange(r); });
     chart.subscribeClick(p => {                        // a click on a pattern keeps its tooltip open (links, news)
       if (tool !== 'cursor') return;
       const hit = patAt(p.time), i = p.point ? candleAt(p.time) : -1;
@@ -1224,9 +1335,7 @@ function mount(el, {api, esc, toast, defaults = [], forecast = null, wallet = nu
     const prec = precOf(), priceFormat = {type: 'price', precision: prec, minMove: 1 / 10 ** prec};
     if (!main || mainType !== ctype()) {                // a new main series first, then the old one goes (pane 0 never empties)
       const old = main;
-      if (ctype() === 'line') main = chart.addSeries(L.AreaSeries, {lineColor: '#4ea1ff', topColor: 'rgba(78,161,255,.25)', bottomColor: 'rgba(78,161,255,0)', lineWidth: 2, priceFormat}, 0);
-      else if (ctype() === 'bars') main = chart.addSeries(L.BarSeries, {upColor: UP, downColor: DOWN, thinBars: false, priceFormat}, 0);
-      else main = chart.addSeries(L.CandlestickSeries, {upColor: UP, downColor: DOWN, borderVisible: false, wickUpColor: UP, wickDownColor: DOWN, priceFormat}, 0);
+      main = CT.makeMain(L, chart, ctype(), priceFormat);
       if (old) { if (markersApi) markersApi.detach(); chart.removeSeries(old); }
       markersApi = null; plines = []; mainType = ctype(); shown = null;
     }
@@ -1269,7 +1378,8 @@ function mount(el, {api, esc, toast, defaults = [], forecast = null, wallet = nu
     if (!main) return;
     const v = view(), s = k == null ? v : v.slice(0, k);
     cancelAnimationFrame(anim); anim = 0; animTo = null;
-    main.setData(s.map(point));
+    main.setData(s.map((b, i) => point(b, s[i - 1])));
+    CT.afterData(ctype(), main, s, shaped().box);
     if (series.vol) series.vol.setData(s.map(volPoint));
     drawIndicators(s);
     shown = s.length ? {...s[s.length - 1]} : null;
@@ -1281,7 +1391,9 @@ function mount(el, {api, esc, toast, defaults = [], forecast = null, wallet = nu
   // a new symbol or timeframe: the series is drawn from left to right
   function intro() {
     cancelAnimationFrame(introT);
+    if (markersApi) markersApi.setMarkers([]);    // the old markers' times aren't in the new bars: finishDraw sets them again
     draw();
+    if (CT.timeless(ctype())) { fitColumns(); finishDraw(); return; }
     const n = view().length, range = chart.timeScale().getVisibleLogicalRange();
     if (n < 3 || calm() || !range) { finishDraw(); return; }
     const from = Math.max(1, Math.min(n - 1, Math.floor(range.from))), t0 = performance.now(), D = 700;
@@ -1297,17 +1409,18 @@ function mount(el, {api, esc, toast, defaults = [], forecast = null, wallet = nu
   // the last bar moves to its new values instead of jumping (a new bar grows from its opening price)
   function tween(to, D) {
     if (!main) return;
-    if (anim) { cancelAnimationFrame(anim); if (animTo && animTo.t !== to.t) main.update(point(animTo)); }
+    if (!CT.real(ctype())) { draw(); placePulse(); return; }    // Heikin-Ashi, bricks: worked out again from the bars
+    if (anim) { cancelAnimationFrame(anim); if (animTo && animTo.t !== to.t) main.update(point(animTo, prevOf(animTo))); }
     const from = shown && shown.t === to.t ? {...shown} : {t: to.t, o: to.o, h: to.o, l: to.o, c: to.o, v: 0};
     if (to.c !== from.c) lastDir = to.c > from.c ? 1 : -1;
     animTo = to;
-    if (calm() || D < 60) { main.update(point(to)); shown = {...to}; anim = 0; placePulse(); return; }
+    if (calm() || D < 60) { main.update(point(to, prevOf(to))); shown = {...to}; anim = 0; placePulse(); return; }
     const t0 = performance.now();
     const step = now => {
       const x = ease(Math.min(1, (now - t0) / D)), m = k => from[k] + (to[k] - from[k]) * x;
       const b = {t: to.t, o: to.o, c: m('c'), v: to.v};
       b.h = Math.max(m('h'), b.c, b.o); b.l = Math.min(m('l'), b.c, b.o);
-      main.update(point(x < 1 ? b : to)); shown = x < 1 ? b : {...to};
+      main.update(point(x < 1 ? b : to, prevOf(to))); shown = x < 1 ? b : {...to};
       placePulse();
       anim = x < 1 ? requestAnimationFrame(step) : 0;
       if (!anim) animTo = null;
@@ -1414,6 +1527,7 @@ function mount(el, {api, esc, toast, defaults = [], forecast = null, wallet = nu
   function setTool(t) {
     if (studio) studio.cancel();
     if (t === 'replay' && rp) { stopReplay(); t = 'cursor'; }
+    if (CT.timeless(ctype()) && t !== 'cursor') t = 'cursor';      // no time axis: no ranges and no replay
     if (t !== tool && DRAWING.includes(t)) {            // another tool starts afresh
       sel = {A: null, B: null, S: []};
       if (ana && ana !== 'patterns') showAnalysis(null);
@@ -1516,6 +1630,7 @@ function mount(el, {api, esc, toast, defaults = [], forecast = null, wallet = nu
     if (!rp) return;
     $('[data-rp="play"] i').className = 'bi ' + (rp.playing ? 'bi-pause-fill' : 'bi-play-fill');
     $$('#mktReplay [data-speed]').forEach(b => b.classList.toggle('on', +b.dataset.speed === rp.speed));
+    $('[data-rp="back"]').disabled = rp.i <= 5;
     $('#mktRpAt').textContent = `${when(bars[rp.i].t)} · ${rp.i + 1} / ${bars.length}`;
   }
   $$('#mktReplay [data-rp]').forEach(b => b.onclick = () => {
@@ -1524,6 +1639,8 @@ function mount(el, {api, esc, toast, defaults = [], forecast = null, wallet = nu
     if (a === 'stop') { stopReplay(); return; }
     if (a === 'play') { rp.playing = !rp.playing; if (rp.playing && rp.i >= bars.length - 1) rp.playing = false; rpSchedule(); }
     if (a === 'step') { rp.playing = false; clearTimeout(rp.timer); rpStep(); }
+    if (a === 'back' && rp.i > 5) { rp.playing = false; clearTimeout(rp.timer); rp.i--; draw(); finishDraw(); renderReplay(); }
+    if (a === 'buy' || a === 'sell') order(a === 'buy' ? 1 : -1);
   });
   $$('#mktReplay [data-speed]').forEach(b => b.onclick = () => { if (rp) { rp.speed = +b.dataset.speed; rpSchedule(); } });
 
@@ -1636,7 +1753,7 @@ function mount(el, {api, esc, toast, defaults = [], forecast = null, wallet = nu
     }
   };
   $('#mktReset').onclick = async () => {
-    if (!confirm(tr('Start again with 10,000 of paper money? Open trades and the history are cleared.'))) return;
+    if (!await ask('Start again with 10,000 of paper money? Open trades and the history are cleared.', {ok: 'Start again', danger: true})) return;
     try { setAcct((await api('/api/trading/reset/', {method: 'POST', json: {}})).account); toast('The account starts again with 10,000 USD'); }
     catch (e) { toast(e.message, true); }
   };
@@ -1779,7 +1896,7 @@ function mount(el, {api, esc, toast, defaults = [], forecast = null, wallet = nu
     $('#mktChg').className = cls(quote.change_pct);
   }
   function analyse() {
-    const v = view(), s = v.length >= 30 ? summary(v) : null;
+    const v = raw(), s = v.length >= 30 ? summary(v) : null;
     const col = s ? RATING_COL[s.rating] : '#9a9aa3';
     $('#mktRating').textContent = s ? s.rating : 'Not enough data';
     $('#mktRating').style.color = col;
@@ -1795,20 +1912,31 @@ function mount(el, {api, esc, toast, defaults = [], forecast = null, wallet = nu
     const rows = [['Date', when(raw.t)], ['Opening', fmt(raw.o)], ['High', fmt(raw.h)], ['Low', fmt(raw.l)], ['Closing', fmt(raw.c)],
                   ['Volume', fmtVol(raw.v)], ['Change', pct(raw.o ? (raw.c - raw.o) / raw.o * 100 : null)]];
     $('#mktData').innerHTML = rows.map(([k, x]) => `<tr><td>${k}</td><td class="r">${x}</td></tr>`).join('');
-    $('#mktOhlc').innerHTML = `<b>${esc(st.symbol)}, ${st.tf}</b> O <span>${fmt(raw.o)}</span> H <span>${fmt(raw.h)}</span> L <span>${fmt(raw.l)}</span> C <span class="${raw.c >= raw.o ? 'up' : 'down'}">${fmt(raw.c)}</span>`;
+    const ty = typeOf(ctype()), box = shaped().box;
+    $('#mktOhlc').innerHTML = `<b>${esc(st.symbol)}, ${st.tf}</b>${ty[0] !== 'candles' ? ` <em>${esc(tr(ty[2]))}${box ? ' · ' + tr('box') + ' ' + fmt(box) : ''}</em>` : ''} O <span>${fmt(raw.o)}</span> H <span>${fmt(raw.h)}</span> L <span>${fmt(raw.l)}</span> C <span class="${raw.c >= raw.o ? 'up' : 'down'}">${fmt(raw.c)}</span>`;
   }
 
   if (root.MarketStudio) studio = root.MarketStudio.attach({
     $, esc, api, toast, overlay, beep, fmt: p => fmt(p), prec: () => precOf(), visible, showTerm,
-    chart: () => chart, main: () => main, bars: () => view(), symbol: () => st.symbol, tf: () => st.tf,
+    chart: () => chart, main: () => main, bars: () => view(), raw: () => raw(), symbol: () => st.symbol, tf: () => st.tf, timeless: () => CT.timeless(ctype()),
     setCursor: () => { if (tool !== 'cursor') setTool('cursor'); },
     open: (symbol, tf) => { if (tf && tf !== st.tf) { st.tf = tf; save(); renderBar(); } if (symbol !== st.symbol) open(symbol); else load(); },
     refresh: () => loadAcct(),
+    analysisChanged: () => { if (layout) layout.refresh(); },
+  });
+  if (root.MarketLayout) layout = root.MarketLayout.attach({
+    $, esc, api, toast, CT, tzShift, decimals, visible, lib: () => (L ? Promise.resolve(L) : loadLib().then(x => (L = L || x))),
+    chart: () => chart, series: () => main, bars: () => view(), times: () => view().map(b => tzShift(b.t)),
+    symbol: () => st.symbol, tf: () => st.tf, type: () => ctype(), watch: () => st.watch.slice(), tfs: () => [...TFS, ...MORE_TFS],
+    open: (symbol, tf) => { if (tf && tf !== st.tf) { st.tf = tf; save(); renderBar(); } if (symbol !== st.symbol) open(symbol); else load(); },
+    // the main chart's indicators, patterns and analysis tools, drawn on every chart of the layout too
+    ind: () => st.ind, pat: () => st.pat, an: () => (studio ? studio.analysis() : {}), tr, up: UP, down: DOWN,
+    calc: {sma, ema, rsi, macd, bollinger, crosses, patterns}, math: root.StudioMath,
   });
   renderBar(); renderWatch(); renderTerminal(); renderAnalysis(); applyMode(); load(); loadAlerts();
   return {
-    resume() { pollWatch(); clearTimeout(liveT); if (main) liveT = setTimeout(live, 100); else load(); if (rp) rpSchedule(); if (studio) studio.resume(); },
-    pause() { clearTimeout(liveT); clearTimeout(watchT); if (rp) clearTimeout(rp.timer); if (studio) studio.pause(); },
+    resume() { pollWatch(); clearTimeout(liveT); if (main) liveT = setTimeout(live, 100); else load(); if (rp) rpSchedule(); if (studio) studio.resume(); if (layout) layout.resume(); },
+    pause() { clearTimeout(liveT); clearTimeout(watchT); if (rp) clearTimeout(rp.timer); if (studio) studio.pause(); if (layout) layout.pause(); },
     open(symbol) { if (symbol && symbol !== st.symbol) open(symbol); },     // the wallet's "Chart"
     watchList() { return st.watch.slice(); },
     botNow() { if (visible()) loadBot(); },

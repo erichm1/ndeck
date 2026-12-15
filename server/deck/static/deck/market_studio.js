@@ -8,7 +8,10 @@
    - Fibonacci: the retracement levels of the last swing, and an ABCD projection;
    - expected range: the likely high and low of the next bars, from recent volatility (one standard deviation,
      about two times in three).
-   Drawing: trendlines and levels, and strategies: an entry line (breakout or pullback), a stop loss and a take
+   Drawing (the toolbar left of the chart): trend lines, rays, extended, horizontal and vertical lines, parallel
+   channels, Fibonacci retracements, a measure, rectangles, a brush, text and arrows; an eraser, a magnet (points
+   snap to the bar's open, high, low or close), lock, hide and delete all, and a bar to colour, thicken, dash, lock
+   or delete the selected drawing (Ctrl+Z undoes). And strategies: an entry line (breakout or pullback), a stop loss and a take
    profit, each a level or a trendline. A strategy can be backtested on the chart's bars and saved: the manager
    then trades it on the paper account (deck/strategies.py), with the same rule for where a trendline is at a
    bar (valueAt), so the backtest, the chart and the manager agree. Clues and paper money, not advice. */
@@ -296,9 +299,46 @@ if (typeof module !== 'undefined' && module.exports) { module.exports = StudioMa
 // or changes its timeframe; x comes from the bar index (indexOf), the same rule as the backtest and the
 // manager's strategies.py.
 const TF_S = {M1: 60, M5: 300, M15: 900, M30: 1800, H1: 3600, H4: 14400, D1: 86400, W1: 604800, MN: 2592000};
+const TF_UNIT = {M: 60, H: 3600, D: 86400, W: 604800};
+const tfSec = tf => TF_S[tf] || (/^[MHDW]\d+$/.test(tf) ? TF_UNIT[tf[0]] * +tf.slice(1) : 3600);   // M3, H2, D2...
 const DRAW_STORE = 'ndeck-markets-draw', AN_STORE = 'ndeck-markets-analysis', POLL_MS = 5000;
 const COL = {entry: '#4f8cff', stop: '#ef5350', take: '#26c281', draw: '#f5b942', level: '#c77dff', fib: '#e0a3ff', shape: '#5fd3e6'};
 const SLOTS = [['entry', 'Entry'], ['stop', 'Stop loss'], ['take', 'Take profit']];
+// the drawing tools: name, points (0: as many as the mouse draws), hint
+const DT = {
+  trend: ['Trend line', 2], ray: ['Ray', 2], extended: ['Extended line', 2], hline: ['Horizontal line', 1],
+  hray: ['Horizontal ray', 1], vline: ['Vertical line', 1], channel: ['Parallel channel', 3],
+  fib: ['Fibonacci retracement', 2], measure: ['Measure', 2], rect: ['Rectangle', 2], brush: ['Brush', 0],
+  text: ['Text', 1], arrowup: ['Arrow up', 1], arrowdown: ['Arrow down', 1],
+};
+const DT_GROUPS = [['lines', 'Lines', ['trend', 'ray', 'extended', 'hline', 'hray', 'vline', 'channel']],
+                   ['fib', 'Fibonacci and measure', ['fib', 'measure']], ['shapes', 'Shapes', ['rect', 'brush']],
+                   ['notes', 'Text and arrows', ['text', 'arrowup', 'arrowdown']]];
+const DT_HINT = {2: 'Drag along the chart, or click its two points', 1: 'Click the chart at the price',
+                 vline: 'Click the chart at the bar', channel: 'Draw its first line, then click where the other line goes',
+                 brush: 'Hold the mouse button and draw', text: 'Click where the text goes', arrowup: 'Click the bar to mark',
+                 arrowdown: 'Click the bar to mark', eraser: 'Click a drawing to delete it'};
+const ICON = {                                               // 18 × 18 line icons
+  trend: '<path d="M3 15 15 3"/><circle cx="3" cy="15" r="1.8"/><circle cx="15" cy="3" r="1.8"/>',
+  ray: '<path d="M4 14 17 1"/><circle cx="4" cy="14" r="1.8"/>',
+  extended: '<path d="M1 17 17 1"/><circle cx="6.5" cy="11.5" r="1.8"/><circle cx="11.5" cy="6.5" r="1.8"/>',
+  hline: '<path d="M1 9h16"/><circle cx="9" cy="9" r="1.8"/>',
+  hray: '<path d="M4 9h13"/><circle cx="4" cy="9" r="1.8"/>',
+  vline: '<path d="M9 1v16"/><circle cx="9" cy="9" r="1.8"/>',
+  channel: '<path d="M1 11 11 1M7 17 17 7"/><path d="M4 14 14 4" stroke-dasharray="2 2"/>',
+  fib: '<path d="M2 3h14M2 7h14M2 11h14M2 15h14"/><path d="M4 15 14 3" stroke-dasharray="2 2"/>',
+  measure: '<path d="M9 2v14M5 6l4-4 4 4M5 12l4 4 4-4"/>',
+  rect: '<rect x="3" y="5" width="12" height="8" rx="1"/>',
+  brush: '<path d="M2 14c3-1 3-6 6-6s2 5 5 4 3-6 3-6"/>',
+  text: '<path d="M4 4h10M9 4v11M7 15h4"/>',
+  arrowup: '<path d="M9 16V3M4 8l5-5 5 5"/>',
+  arrowdown: '<path d="M9 2v13M4 10l5 5 5-5"/>',
+  dash: '<path d="M1 9h4M7 9h4M13 9h4"/>',
+};
+const FIB_DRAW = [0, 0.236, 0.382, 0.5, 0.618, 0.786, 1];
+const SWATCH = ['#f5b942', '#4f8cff', '#26c281', '#ef5350', '#c77dff', '#5fd3e6', '#e8e8ea'];
+const WIDTHS = [['Thin line', 1], ['Medium line', 2], ['Thick line', 3]];
+const PREF_STORE = 'ndeck-markets-drawprefs';
 const ANALYSES = [['levels', 'bi-distribute-vertical', 'Key levels'], ['shapes', 'bi-triangle', 'Chart shapes'],
                   ['fib', 'bi-percent', 'Fibonacci'], ['range', 'bi-arrows-expand', 'Expected range']];
 const AN_INFO = {
@@ -310,6 +350,7 @@ const AN_INFO = {
 const STATE = {waiting: ['Waiting for its entry', 'st-w'], open: ['In a trade', 'st-o'], done: ['Done', 'st-d'], off: ['Off', 'st-x']};
 const tr = s => (root.ndeckI18n ? root.ndeckI18n.t(s) : s);
 const uid = () => Math.random().toString(36).slice(2, 10);
+const ask = (msg, opts) => (root.ndeckAsk ? root.ndeckAsk(msg, opts) : Promise.resolve(false));   // the page's modal (index.html)
 
 function attach(c) {
   const {$, esc, api, toast} = c;
@@ -318,7 +359,16 @@ function attach(c) {
   try { an = JSON.parse(localStorage.getItem(AN_STORE)) || an; } catch (e) { /* the defaults */ }
   let drawings = {};
   try { drawings = JSON.parse(localStorage.getItem(DRAW_STORE)) || {}; } catch (e) { /* none */ }
-  let tool = null, drag = null, pending = null, selId = null, res = null, resKey = '', stats = null;
+  // a drawing is {id, kind, pts: [{t, p}], c: colour, w: width, dash, lock, text}; the first ones were {a, b} or {p}
+  for (const k in drawings) {
+    drawings[k] = drawings[k].filter(d => d && (d.pts || d.a || d.p != null)).map(d => d.pts ? d
+      : d.kind === 'hline' ? {id: d.id, kind: 'hline', pts: [{t: 0, p: d.p}]} : {id: d.id, kind: 'trend', pts: [d.a, d.b]});
+  }
+  let pref = {magnet: 1, lock: 0, hide: 0, last: {}, col: null, w: 2};
+  try { pref = {...pref, ...JSON.parse(localStorage.getItem(PREF_STORE))}; } catch (e) { /* the defaults */ }
+  const savePref = () => localStorage.setItem(PREF_STORE, JSON.stringify(pref));
+  let tool = null, drag = null, building = null, erasing = false, selId = null, res = null, resKey = '', stats = null;
+  const undo = [];                                       // the drawings before each change: Ctrl+Z
   let list = {strategies: [], events: []}, bt = null, pollT = 0, insHtml = '';
   const announced = new Set();
   const key = () => c.symbol() + '|' + c.tf();
@@ -335,8 +385,8 @@ function attach(c) {
     if (x0 == null || x1 == null) return null;
     let h = 300;
     try { h = chart.panes()[0].getHeight(); } catch (e) { /* one pane */ }
-    const times = bars.map(b => b.t), tfS = TF_S[c.tf()] || 3600, sp = x1 - x0 || 1;
-    return {bars, times, tfS, w: ts.width(), h, n: bars.length,
+    const times = bars.map(b => b.t), tfS = tfSec(c.tf()), sp = x1 - x0 || 1;
+    return {bars, times, tfS, w: ts.width(), h, n: bars.length, tl: !!(c.timeless && c.timeless()),
             xL: L => x0 + L * sp, xT: t => x0 + indexOf(times, t, tfS) * sp, y: p => main.priceToCoordinate(p),
             p: y => main.coordinateToPrice(y), L: x => (x - x0) / sp, t: x => timeAt(times, (x - x0) / sp, tfS)};
   }
@@ -344,7 +394,7 @@ function attach(c) {
     const r = svg.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
     let p = g.p(y);
     const i = Math.round(g.L(x));
-    if (snap && !e.altKey && g.bars[i]) {
+    if (snap && pref.magnet && !e.altKey && g.bars[i]) {
       const b = g.bars[i];
       let best = null;
       for (const v of [b.h, b.l, b.c, b.o]) { const d = Math.abs(g.y(v) - y); if (d < 8 && (!best || d < best.d)) best = {v, d}; }
@@ -354,14 +404,16 @@ function attach(c) {
   }
 
   // ---- drawing ----
-  const line = (x1, y1, x2, y2, col, extra = '') => `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="${col}" ${extra}/>`;
-  const label = (x, y, text, col, anchor = 'start') => `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" fill="${col}" text-anchor="${anchor}">${esc(text)}</text>`;
+  const ok = (...v) => v.every(x => x != null && isFinite(x));       // a point off the price scale has no coordinate
+  const line = (x1, y1, x2, y2, col, extra = '') => !ok(x1, y1, x2, y2) ? '' : `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="${col}" ${extra}/>`;
+  const label = (x, y, text, col, anchor = 'start') => !ok(x, y) ? '' : `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" fill="${col}" text-anchor="${anchor}">${esc(text)}</text>`;
   const tag = (g, y, text, col) => {                       // a price tag at the right edge
+    if (!ok(y)) return '';
     const w = text.length * 6 + 10;
     return `<rect x="${g.w - w - 2}" y="${(y - 8).toFixed(1)}" width="${w}" height="16" rx="3" fill="${col}"/>` +
            `<text x="${g.w - w / 2 - 2}" y="${(y + 4).toFixed(1)}" fill="#0b0b0c" text-anchor="middle">${esc(text)}</text>`;
   };
-  const handle = (x, y, ref, col) => `<circle class="hd" data-h="${ref}" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="5" fill="#0b0b0c" stroke="${col}" stroke-width="2"/>`;
+  const handle = (x, y, ref, col) => !ok(x, y) ? '' : `<circle class="hd" data-h="${ref}" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="5" fill="#0b0b0c" stroke="${col}" stroke-width="2"/>`;
   // a strategy's line: a level across the chart, a trendline from its first point on to the right edge
   function stratLine(g, ln, col, text, refs, dim) {
     if (!ln) return '';
@@ -372,6 +424,7 @@ function attach(c) {
       out.push(`<g${op}>${label(6, y - 4, text, col)}${tag(g, y, c.fmt(ln.price), col)}</g>`);
       if (refs) out.push(handle(g.w * 0.6, y, refs + ':p', col));
     } else {
+      if (g.tl) return '';                               // bricks and columns: no time to draw a trendline on
       const xa = g.xT(ln.a.t), xb = g.xT(ln.b.t), ya = g.y(ln.a.p), yb = g.y(ln.b.p);
       if ([xa, xb, ya, yb].some(v => v == null)) return '';
       const L1 = g.L(g.w), v1 = valueAt(ln, g.times, L1, g.tfS), y1 = g.y(v1);
@@ -382,10 +435,101 @@ function attach(c) {
     }
     return out.join('');
   }
+  // a drawing as SVG: what is seen (vis), where it is picked (hit) and its handles ([point, x, y])
+  const along = (a, b, x) => Math.abs(b.x - a.x) < 0.5 ? null : a.y + (b.y - a.y) * (x - a.x) / (b.x - a.x);
+  const pts = v => v.map(q => q.x.toFixed(1) + ',' + q.y.toFixed(1)).join(' ');
+  function shapeOf(g, d, id) {
+    const col = d.c || COL.draw, w = d.w || 2, st = `stroke-width="${w}"${d.dash ? ' stroke-dasharray="7 5"' : ''}`;
+    const q = d.pts.map(x => ({x: g.xT(x.t), y: g.y(x.p)})), [a, b, c3] = q;
+    if (d.kind !== 'vline' && !q.every(v => ok(v.y))) return null;
+    const pick = id ? `data-sel="${id}" ` : '';
+    const vis = [], hit = [], hd = [];
+    const seg = (u, v) => { vis.push(line(u.x, u.y, v.x, v.y, col, st)); hit.push(line(u.x, u.y, v.x, v.y, 'transparent', `${pick}class="hit" stroke-width="10"`)); };
+    const box = (x, y, text, fill) => {                  // a label on a filled box, its text in the page's ink
+      const bw = text.length * 6.2 + 12;
+      return ok(x, y) ? `<rect x="${(x - bw / 2).toFixed(1)}" y="${(y - 9).toFixed(1)}" width="${bw.toFixed(1)}" height="18" rx="4" fill="${fill}"/>` +
+                        `<text x="${x.toFixed(1)}" y="${(y + 4).toFixed(1)}" fill="#0b0b0c" text-anchor="middle">${esc(text)}</text>` : '';
+    };
+    switch (d.kind) {
+      case 'trend': seg(a, b || a); hd.push([0, a.x, a.y], [1, (b || a).x, (b || a).y]); break;
+      case 'ray': case 'extended': {
+        const B = b || a, xr = B.x >= a.x ? g.w + 5 : -5, yr = along(a, B, xr);
+        const end = yr == null ? {x: a.x, y: B.y >= a.y ? g.h : 0} : {x: xr, y: yr};
+        let start = a;
+        if (d.kind === 'extended') { const xl = B.x >= a.x ? -5 : g.w + 5, yl = along(a, B, xl); start = yl == null ? {x: a.x, y: B.y >= a.y ? 0 : g.h} : {x: xl, y: yl}; }
+        seg(start, end); hd.push([0, a.x, a.y], [1, B.x, B.y]); break;
+      }
+      case 'hline': seg({x: 0, y: a.y}, {x: g.w, y: a.y}); vis.push(tag(g, a.y, c.fmt(d.pts[0].p), col)); hd.push([0, g.w * 0.4, a.y]); break;
+      case 'hray': seg(a, {x: Math.max(a.x, g.w), y: a.y}); vis.push(tag(g, a.y, c.fmt(d.pts[0].p), col)); hd.push([0, a.x, a.y]); break;
+      case 'vline': if (!ok(a.x)) return null; seg({x: a.x, y: 0}, {x: a.x, y: g.h}); hd.push([0, a.x, g.h / 2]); break;
+      case 'channel': {
+        const B = b || a;
+        if (c3) {                                        // the other line: a→b moved to the third point
+          const ya = along(a, B, c3.x), dy = ya == null ? 0 : c3.y - ya, a2 = {x: a.x, y: a.y + dy}, b2 = {x: B.x, y: B.y + dy};
+          vis.push(`<polygon points="${pts([a, B, b2, a2])}" fill="${col}" fill-opacity=".08" stroke="none"/>`);
+          seg(a2, b2);
+          vis.push(line(a.x, a.y + dy / 2, B.x, B.y + dy / 2, col, 'stroke-width="1" stroke-dasharray="4 4" opacity=".7"'));
+          hd.push([2, c3.x, c3.y]);
+        }
+        seg(a, B); hd.push([0, a.x, a.y], [1, B.x, B.y]); break;
+      }
+      case 'rect': {
+        const B = b || a, x = Math.min(a.x, B.x), y = Math.min(a.y, B.y), W = Math.abs(B.x - a.x), H = Math.abs(B.y - a.y);
+        vis.push(`<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${W.toFixed(1)}" height="${H.toFixed(1)}" fill="${col}" fill-opacity=".1" stroke="${col}" ${st}/>`);
+        hit.push(`<rect ${pick}class="hit" x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${W.toFixed(1)}" height="${H.toFixed(1)}" fill="none" stroke="transparent" stroke-width="10"/>`);
+        hd.push([0, a.x, a.y], [1, B.x, B.y]); break;
+      }
+      case 'fib': {                                       // 1 at the first point, 0 at the second, as most charts do
+        const B = b || a, x0 = Math.min(a.x, B.x), x1 = Math.max(a.x, B.x, x0 + 40), p0 = d.pts[0].p, p1 = (d.pts[1] || d.pts[0]).p;
+        vis.push(line(a.x, a.y, B.x, B.y, col, 'stroke-width="1" stroke-dasharray="4 4" opacity=".6"'));
+        let prev = null;
+        FIB_DRAW.forEach(f => {
+          const p = p1 + (p0 - p1) * f, y = g.y(p);
+          if (!ok(y)) return;
+          if (prev != null) vis.push(`<rect x="${x0.toFixed(1)}" y="${Math.min(prev, y).toFixed(1)}" width="${(x1 - x0).toFixed(1)}" height="${Math.abs(y - prev).toFixed(1)}" fill="${col}" fill-opacity="${f === 0.5 || f === 0.618 ? '.1' : '.04'}"/>`);
+          seg({x: x0, y}, {x: x1, y});
+          vis.push(label(x0 + 4, y - 3, `${f} (${c.fmt(p)})`, col));
+          prev = y;
+        });
+        hd.push([0, a.x, a.y], [1, B.x, B.y]); break;
+      }
+      case 'measure': {
+        const B = b || a, p0 = d.pts[0].p, p1 = (d.pts[1] || d.pts[0]).p, dp = p1 - p0, up = dp >= 0, mc = up ? COL.take : COL.stop;
+        const x = Math.min(a.x, B.x), y = Math.min(a.y, B.y), W = Math.abs(B.x - a.x), H = Math.abs(B.y - a.y), mx = (a.x + B.x) / 2;
+        const nb = Math.round(indexOf(g.times, (d.pts[1] || d.pts[0]).t, g.tfS) - indexOf(g.times, d.pts[0].t, g.tfS));
+        const pct = p0 ? dp / p0 * 100 : 0, sg = v => (v >= 0 ? '+' : '');
+        vis.push(`<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${W.toFixed(1)}" height="${H.toFixed(1)}" fill="${mc}" fill-opacity=".14"/>`);
+        vis.push(line(mx, a.y, mx, B.y, mc, 'stroke-width="1.5"'), line(a.x, (a.y + B.y) / 2, B.x, (a.y + B.y) / 2, mc, 'stroke-width="1.5"'));
+        vis.push(box(mx, up ? y - 14 : y + H + 14, `${sg(dp)}${c.fmt(dp)} (${sg(pct)}${pct.toFixed(2)}%) · ${nb} ${tr('bars')}`, mc));
+        hit.push(`<rect ${pick}class="hit hitf" x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${Math.max(W, 6).toFixed(1)}" height="${Math.max(H, 6).toFixed(1)}" fill="transparent"/>`);
+        hd.push([0, a.x, a.y], [1, B.x, B.y]); break;
+      }
+      case 'brush':
+        if (q.length < 2) return null;
+        vis.push(`<polyline points="${pts(q)}" fill="none" stroke="${col}" ${st} stroke-linecap="round" stroke-linejoin="round"/>`);
+        hit.push(`<polyline ${pick}class="hit" points="${pts(q)}" fill="none" stroke="transparent" stroke-width="10"/>`);
+        break;
+      case 'text': {
+        const t = d.text || '', tw = Math.max(20, t.length * 7.4);
+        vis.push(`<text class="dt-text" x="${a.x.toFixed(1)}" y="${a.y.toFixed(1)}" fill="${col}">${esc(t)}</text>`);
+        hit.push(`<rect ${pick}class="hit hitf" x="${(a.x - 3).toFixed(1)}" y="${(a.y - 15).toFixed(1)}" width="${(tw + 6).toFixed(1)}" height="20" fill="transparent"/>`);
+        break;
+      }
+      case 'arrowup': case 'arrowdown': {
+        const s1 = d.kind === 'arrowup' ? 1 : -1, x = a.x, y = a.y + s1 * 4;   // under the low, or over the high
+        const path = `M${x} ${y} l7 ${8 * s1} h-4 v${10 * s1} h-6 v${-10 * s1} h-4 z`;
+        vis.push(`<path d="${path}" fill="${col}" stroke="#0b0b0c" stroke-width="1"/>`);
+        hit.push(`<rect ${pick}class="hit hitf" x="${(x - 9).toFixed(1)}" y="${(s1 > 0 ? y : y - 20).toFixed(1)}" width="18" height="20" fill="transparent"/>`);
+        break;
+      }
+      default: return null;
+    }
+    return {vis, hit, hd, col};
+  }
   function analysisLayer(g) {
     if (!res) return '';
     const out = [];
-    if (an.range && res.range) {
+    if (an.range && res.range && ok(...res.range.points.flatMap(q => [g.y(q.hi), g.y(q.lo)]))) {
       const r = res.range, top = r.points.map(q => `${g.xL(g.n - 1 + q.h).toFixed(1)},${g.y(q.hi).toFixed(1)}`);
       const bot = r.points.slice().reverse().map(q => `${g.xL(g.n - 1 + q.h).toFixed(1)},${g.y(q.lo).toFixed(1)}`);
       const x0 = g.xL(g.n - 1), y0 = g.y(r.price);
@@ -412,7 +556,7 @@ function attach(c) {
         out.push(label(Math.min(xa, xb) + 2, y - 3, `${(l.r * 100).toFixed(1)}%`, COL.fib));
       });
       const d = res.fib.abcd;
-      if (d) {
+      if (d && ok(...[d.a, d.b, d.c].map(q => g.y(q.p)), g.y(d.d[0]), g.y(d.d[1]))) {
         const pts = [d.a, d.b, d.c].map(q => `${g.xL(q.i).toFixed(1)},${g.y(q.p).toFixed(1)}`).join(' ');
         out.push(`<polyline points="${pts}" fill="none" stroke="${COL.fib}" stroke-width="1.5"/>`);
         const x1 = g.xL(d.c.i), x2 = g.xL(d.c.i + Math.max(3, d.b.i - d.a.i)), y1 = g.y(d.d[1]), y2 = g.y(d.d[0]);
@@ -423,7 +567,8 @@ function attach(c) {
     }
     if (an.shapes) res.shapes.forEach(p => {
       const u = p.upper, l = p.lower, X = g.xL;
-      out.push(`<polygon points="${X(u.i1)},${g.y(u.p1)} ${X(u.i2)},${g.y(u.p2)} ${X(l.i2)},${g.y(l.p2)} ${X(l.i1)},${g.y(l.p1)}" fill="rgba(95,211,230,.07)"/>`);
+      if (ok(g.y(u.p1), g.y(u.p2), g.y(l.p1), g.y(l.p2)))
+        out.push(`<polygon points="${X(u.i1)},${g.y(u.p1)} ${X(u.i2)},${g.y(u.p2)} ${X(l.i2)},${g.y(l.p2)} ${X(l.i1)},${g.y(l.p1)}" fill="rgba(95,211,230,.07)"/>`);
       out.push(line(X(u.i1), g.y(u.p1), X(u.i2), g.y(u.p2), COL.shape, 'stroke-width="2"'), line(X(l.i1), g.y(l.p1), X(l.i2), g.y(l.p2), COL.shape, 'stroke-width="2"'));
       out.push(label(X(u.i1), g.y(Math.max(u.p1, l.p1)) - 6, tr(p.name), COL.shape));
       const ahead = Math.max(10, p.last - p.from), xa = X(p.end), xb = X(p.end + ahead);
@@ -454,20 +599,13 @@ function attach(c) {
     if (!g) { svg.innerHTML = ''; return; }
     svg.setAttribute('width', g.w); svg.setAttribute('height', g.h);
     svg.style.width = g.w + 'px'; svg.style.height = g.h + 'px';
-    const out = [analysisLayer(g)];
-    mine().forEach(d => {
-      const on = d.id === selId, col = COL.draw, w = on ? 2.5 : 1.5;
-      if (d.kind === 'hline') {
-        const y = g.y(d.p); if (y == null) return;
-        out.push(line(0, y, g.w, y, 'transparent', `class="hit" data-sel="${d.id}" stroke-width="9"`), line(0, y, g.w, y, col, `stroke-width="${w}"`), tag(g, y, c.fmt(d.p), col));
-        if (on) out.push(handle(g.w * 0.4, y, `d:${d.id}:p`, col), `<g class="hd" data-del="${d.id}"><circle cx="${g.w * 0.4 + 18}" cy="${y}" r="7" fill="#2a1416" stroke="${COL.stop}"/>${label(g.w * 0.4 + 18, y + 3.5, '×', COL.stop, 'middle')}</g>`);
-      } else {
-        const xa = g.xT(d.a.t), ya = g.y(d.a.p), xb = g.xT(d.b.t), yb = g.y(d.b.p);
-        if ([ya, yb].some(v => v == null)) return;
-        out.push(line(xa, ya, xb, yb, 'transparent', `class="hit" data-sel="${d.id}" stroke-width="9"`), line(xa, ya, xb, yb, col, `stroke-width="${w}"`));
-        out.push(handle(xa, ya, `d:${d.id}:a`, col), handle(xb, yb, `d:${d.id}:b`, col));
-        if (on) { const mx = (xa + xb) / 2, my = (ya + yb) / 2 - 14; out.push(`<g class="hd" data-del="${d.id}"><circle cx="${mx}" cy="${my}" r="7" fill="#2a1416" stroke="${COL.stop}"/>${label(mx, my + 3.5, '×', COL.stop, 'middle')}</g>`); }
-      }
+    const out = [g.tl ? '' : analysisLayer(g)];
+    if (!pref.hide) mine().forEach(d => {
+      if (g.tl && d.kind !== 'hline') return;            // bricks and columns: only levels, they need no time
+      const sh = shapeOf(g, d, d.id); if (!sh) return;
+      const on = d.id === selId;
+      out.push(`<g class="dw${on ? ' on' : ''}${d.lock || pref.lock ? ' locked' : ''}">${sh.vis.join('')}${sh.hit.join('')}</g>`);
+      if (on && !d.lock && !pref.lock) sh.hd.forEach(([i, x, y]) => out.push(handle(x, y, `d:${d.id}:${i}`, sh.col)));
     });
     list.strategies.filter(s => s.symbol === c.symbol() && s.tf === c.tf() && s.uid !== draft.uid).forEach(s => {
       const name = s.name || tr(s.side > 0 ? 'Buy' : 'Sell');
@@ -475,92 +613,271 @@ function attach(c) {
     });
     const sideName = tr(draft.side > 0 ? 'Buy' : 'Sell');
     SLOTS.forEach(([k, n]) => out.push(stratLine(g, draft[k], COL[k], k === 'entry' ? `${sideName} · ${tr(draft.trigger === 'pullback' ? 'Pullback' : 'Breakout')}` : tr(n), 's:' + k)));
-    out.push(backtestLayer(g));
-    if (drag && drag.mode === 'new' && drag.b) {
-      const col = drag.slot ? COL[drag.slot] : COL.draw;
-      out.push(line(g.xT(drag.a.t), g.y(drag.a.p), g.xT(drag.b.t), g.y(drag.b.p), col, 'stroke-width="1.5"'));
+    if (!g.tl) out.push(backtestLayer(g));
+    const pv = drag && (drag.mode === 'new' || drag.mode === 'brush') ? drag.d : building;    // a drawing being made
+    if (pv) {
+      const d = pv.slot ? {kind: pv.kind === 'level' ? 'hline' : 'trend', pts: pv.pts, c: COL[pv.slot], w: 1.5} : {...pv, c: pref.col || COL.draw, w: pref.w || 2};
+      const sh = shapeOf(g, d, null); if (sh) out.push(sh.vis.join(''));
     }
     svg.innerHTML = out.join('');
+    renderSel();
   }
 
-  // ---- the tools: a trendline, a level, or a strategy's line ----
-  const toolsEl = $('#mktStudioTools');
-  toolsEl.innerHTML = `<div class="mkt-grp mkt-grp-l" id="mktDrawGrp">
-      <button type="button" data-dt="trend" title="Draw a trendline: drag along the chart"><i class="bi bi-slash-lg"></i></button>
-      <button type="button" data-dt="hline" title="Draw a level: click the chart at the price"><i class="bi bi-dash-lg"></i></button>
-      <button type="button" data-dt="clear" title="Delete the drawings of this chart"><i class="bi bi-eraser"></i></button></div>
-    ${ANALYSES.map(([id, ic, name]) => `<button type="button" class="mkt-chip" data-an="${id}" title="${esc(AN_INFO[id])}"><i class="bi ${ic} me-1"></i>${name}</button>`).join('')}`;
+  // ---- the drawing toolbar (left of the chart), the analysis chips, and the strategy's lines ----
+  const toolsEl = $('#mktStudioTools'), dtb = $('#mktDtb'), fly = $('#mktDtFly'), selBar = $('#mktDtSel');
+  toolsEl.innerHTML = ANALYSES.map(([id, ic, name]) => `<button type="button" class="mkt-chip" data-an="${id}" title="${esc(AN_INFO[id])}"><i class="bi ${ic} me-1"></i>${name}</button>`).join('');
+  const icon = k => `<svg viewBox="0 0 18 18" class="dt-ic" aria-hidden="true">${ICON[k]}</svg>`;
+  const lastOf = gr => gr[2].includes(pref.last[gr[0]]) ? pref.last[gr[0]] : gr[2][0];
+  const groupBtn = gr => {
+    const k = lastOf(gr);
+    return `<button type="button" class="dtb-g" data-dt="${k}" data-grp="${gr[0]}" title="${esc(DT[k][0])}" aria-label="${esc(DT[k][0])}">${icon(k)}` +
+           `<span class="dtb-more" data-fly="${gr[0]}" title="${esc(gr[1])}"></span></button>`;
+  };
+  dtb.innerHTML = `<button type="button" data-dtb="cursor" title="Cursor: select and move drawings, move the chart"><i class="bi bi-cursor"></i></button>
+    ${DT_GROUPS.map(groupBtn).join('')}<span class="dtb-sep"></span>
+    <button type="button" data-dtb="eraser" title="Eraser: click a drawing to delete it"><i class="bi bi-eraser"></i></button>
+    <button type="button" data-dtb="magnet" title="Magnet: points snap to the bar's open, high, low or close (hold Alt: they don't)"><i class="bi bi-magnet"></i></button>
+    <button type="button" data-dtb="lock" title="Lock all drawings: they can't be moved or erased"><i class="bi bi-lock"></i></button>
+    <button type="button" data-dtb="hide" title="Hide all drawings"><i class="bi bi-eye-slash"></i></button>
+    <button type="button" data-dtb="clear" title="Delete all the drawings of this chart (Ctrl+Z brings them back)"><i class="bi bi-trash3"></i></button>`;
+  const usable = k => !(c.timeless && c.timeless()) || k === 'hline';   // bricks and columns have no time
   function renderTools() {
-    toolsEl.querySelectorAll('[data-dt]').forEach(b => b.classList.toggle('on', !!tool && !tool.slot && tool.kind === b.dataset.dt));
     toolsEl.querySelectorAll('[data-an]').forEach(b => b.classList.toggle('on', !!an[b.dataset.an]));
     pane.querySelectorAll('[data-draw]').forEach(b => b.classList.toggle('on', !!tool && tool.slot === b.closest('[data-slot]').dataset.slot && tool.kind === b.dataset.draw));
+    dtb.querySelectorAll('[data-dt]').forEach(b => {
+      b.classList.toggle('on', !!tool && !tool.slot && tool.kind === b.dataset.dt);
+      b.classList.toggle('off', !usable(b.dataset.dt)); b.setAttribute('aria-disabled', String(!usable(b.dataset.dt)));
+    });
+    const on = {cursor: !tool && !erasing, eraser: erasing, magnet: !!pref.magnet, lock: !!pref.lock, hide: !!pref.hide};
+    dtb.querySelectorAll('[data-dtb]').forEach(b => { if (b.dataset.dtb in on) b.classList.toggle('on', on[b.dataset.dtb]); });
   }
-  const HINT = {trend: 'Drag along the chart, or click its two points', hline: 'Click the chart at the price',
-                line: 'Drag along the chart, or click its two points', level: 'Click the chart at the price'};
-  function setTool(t) {
-    if (t) c.setCursor();                                 // markets.js's own tools stop
-    tool = t; pending = null; drag = null;
+  const HINT = {line: 'Drag along the chart, or click its two points', level: 'Click the chart at the price'};
+  const hintOf = t => t.slot ? HINT[t.kind] : DT_HINT[t.kind] || DT_HINT[DT[t.kind][1]];
+  function setTool(t, erase = false) {
+    if (t || erase) c.setCursor();                       // markets.js's own tools stop
+    tool = t; erasing = !t && erase; building = null; drag = null;
+    if (t || erase) selId = null;                        // a tool: the selected drawing lets go
     svg.classList.toggle('active', !!t);
-    const h = $('#mktHint'); if (h) h.textContent = t ? tr(HINT[t.kind]) + ' · ' + tr('Esc to stop') : '';
+    svg.classList.toggle('erasing', erasing);
+    const h = $('#mktHint'); if (h) h.textContent = t || erasing ? tr(t ? hintOf(t) : DT_HINT.eraser) + ' · ' + tr('Esc to stop') : '';
+    fly.hidden = true;
     renderTools(); redraw();
   }
-  toolsEl.addEventListener('click', e => {
-    const d = e.target.closest('[data-dt]'), a = e.target.closest('[data-an]');
-    if (d) {
-      if (d.dataset.dt === 'clear') { drawings[key()] = []; selId = null; saveDrawings(); redraw(); return; }
-      setTool(tool && !tool.slot && tool.kind === d.dataset.dt ? null : {kind: d.dataset.dt});
-    } else if (a) {
-      an[a.dataset.an] = an[a.dataset.an] ? 0 : 1;
-      localStorage.setItem(AN_STORE, JSON.stringify(an));
-      renderTools(); redraw(); renderInsights(true);
+  function pick(k) {                                     // a drawing tool from the toolbar or its menu
+    if (!usable(k)) { toast(tr('Only horizontal lines on this chart type: it has no time axis'), true); return; }
+    const gr = DT_GROUPS.find(x => x[2].includes(k));
+    if (gr && pref.last[gr[0]] !== k) {
+      pref.last[gr[0]] = k; savePref();
+      const old = dtb.querySelector(`[data-grp="${gr[0]}"]`);
+      if (old) old.outerHTML = groupBtn(gr);
+    }
+    setTool(tool && !tool.slot && tool.kind === k ? null : {kind: k});
+  }
+  function openFly(grId, btn) {
+    const gr = DT_GROUPS.find(x => x[0] === grId);
+    if (!fly.hidden && fly.dataset.grp === grId) { fly.hidden = true; return; }
+    fly.dataset.grp = grId;
+    fly.innerHTML = `<div class="mkt-menu-h">${esc(gr[1])}</div>` + gr[2].map(k =>
+      `<button type="button" role="menuitem" data-pick="${k}" class="${tool && tool.kind === k ? 'on' : ''}"${usable(k) ? '' : ' disabled'}>${icon(k)}<span>${esc(DT[k][0])}</span></button>`).join('');
+    const rr = fly.parentElement.getBoundingClientRect(), br = btn.getBoundingClientRect();
+    fly.style.top = Math.max(0, br.top - rr.top) + 'px';
+    fly.hidden = false;
+  }
+  function remember() { undo.push([key(), JSON.stringify(mine())]); if (undo.length > 60) undo.shift(); }
+  const byId = id => mine().find(d => d.id === id);
+  function erase(id) {
+    const d = byId(id); if (!d) return;
+    if (d.lock || pref.lock) { toast(tr('This drawing is locked'), true); return; }
+    remember(); drawings[key()] = mine().filter(x => x.id !== id);
+    if (selId === id) selId = null;
+    saveDrawings(); redraw();
+  }
+  dtb.addEventListener('click', e => {
+    const more = e.target.closest('[data-fly]');
+    if (more) { e.stopPropagation(); openFly(more.dataset.fly, more.closest('button')); return; }
+    const d = e.target.closest('[data-dt]'), u = e.target.closest('[data-dtb]');
+    if (d) { pick(d.dataset.dt); return; }
+    if (!u) return;
+    const k = u.dataset.dtb;
+    if (k === 'cursor') setTool(null);
+    else if (k === 'eraser') setTool(null, !erasing);
+    else if (k === 'magnet' || k === 'lock' || k === 'hide') {
+      pref[k] = pref[k] ? 0 : 1; savePref();
+      if (k === 'hide' && pref.hide) selId = null;
+      renderTools(); redraw();
+    } else if (k === 'clear') {
+      const n = mine().length;
+      if (!n) { toast(tr('No drawings on this chart')); return; }
+      remember(); drawings[key()] = []; selId = null; saveDrawings(); redraw();
+      toast(tr('Drawings deleted: Ctrl+Z brings them back'));
     }
   });
+  fly.addEventListener('click', e => { const b = e.target.closest('[data-pick]'); if (b && !b.disabled) { fly.hidden = true; pick(b.dataset.pick); } });
+  document.addEventListener('pointerdown', e => { if (!fly.hidden && !e.target.closest('#mktDtFly') && !e.target.closest('[data-fly]')) fly.hidden = true; });
+  toolsEl.addEventListener('click', e => {
+    const a = e.target.closest('[data-an]');
+    if (!a) return;
+    an[a.dataset.an] = an[a.dataset.an] ? 0 : 1;
+    localStorage.setItem(AN_STORE, JSON.stringify(an));
+    renderTools(); redraw(); renderInsights(true);
+    if (c.analysisChanged) c.analysisChanged();          // the layout's other charts follow
+  });
+  const inField = () => /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || '') || document.activeElement?.isContentEditable;
   document.addEventListener('keydown', e => {
-    if (!c.visible()) return;
-    if (e.key === 'Escape' && tool) setTool(null);
-    if ((e.key === 'Delete' || e.key === 'Backspace') && selId && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || '')) {
-      drawings[key()] = mine().filter(d => d.id !== selId); selId = null; saveDrawings(); redraw();
+    if (!c.visible() || inField()) return;
+    if (e.key === 'Escape') { if (tool || erasing) setTool(null); else if (selId) { selId = null; redraw(); } fly.hidden = true; }
+    if ((e.key === 'Delete' || e.key === 'Backspace') && selId) {
+      remember(); drawings[key()] = mine().filter(d => d.id !== selId); selId = null; saveDrawings(); redraw();
+    }
+    if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z' && undo.length) {
+      e.preventDefault();
+      const [k, list] = undo.pop();
+      drawings[k] = JSON.parse(list); selId = null; saveDrawings(); redraw();
     }
   });
 
-  function finish(a, b) {                                 // a drawing or a strategy line is done
-    const t = tool;
-    if (t.slot) {
-      draft[t.slot] = t.kind === 'level' ? {kind: 'level', price: a.p} : {kind: 'line', a: a.t <= b.t ? a : b, b: a.t <= b.t ? b : a};
-      bt = null; setTool(null); renderForm();
-    } else {
-      const d = t.kind === 'hline' ? {id: uid(), kind: 'hline', p: a.p} : {id: uid(), kind: 'trend', a, b};
-      mine().push(d); saveDrawings(); selId = d.id; setTool(null);
-    }
+  // the selected drawing's bar: colour, width, dashes, lock, text, delete
+  let selSig = '';
+  function renderSel() {
+    const d = selId && !pref.hide ? byId(selId) : null;
+    if (!d) { selBar.hidden = true; selSig = ''; return; }
+    const col = d.c || COL.draw, w = d.w || 2, sig = JSON.stringify([d.id, col, w, !!d.dash, !!d.lock, d.kind]);
+    selBar.hidden = false;
+    if (sig !== selSig) { selSig = sig; fillSel(d, col, w); }
+    const el = svg.querySelector('.dw.on');               // over the drawing, or under it when it is at the top
+    if (!el) return;
+    const bb = el.getBBox(), W = svg.clientWidth || 600, Hh = svg.clientHeight || 300, bw = selBar.offsetWidth, bh = selBar.offsetHeight;
+    let top = bb.y - bh - 10;
+    if (top < 4) top = bb.y + bb.height + 10;
+    if (top + bh > Hh - 4) top = 26;
+    selBar.style.left = Math.max(4, Math.min(bb.x + bb.width / 2 - bw / 2, W - bw - 70)) + 'px';
+    selBar.style.top = Math.max(4, top) + 'px';
   }
+  function fillSel(d, col, w) {
+    selBar.innerHTML = SWATCH.map(x => `<button type="button" class="sw${x === col ? ' on' : ''}" data-col="${x}" style="--c:${x}" title="Colour" aria-label="Colour ${x}"></button>`).join('') +
+      '<span class="sep"></span>' +
+      WIDTHS.map(([name, v]) => `<button type="button" data-w="${v}" class="${v === w ? 'on' : ''}" title="${name}" aria-label="${name}"><span class="wd" style="height:${v}px"></span></button>`).join('') +
+      `<button type="button" data-dash class="${d.dash ? 'on' : ''}" title="Dashed line">${icon('dash')}</button><span class="sep"></span>` +
+      (d.kind === 'text' ? '<button type="button" data-edit title="Change the text"><i class="bi bi-pencil"></i></button>' : '') +
+      `<button type="button" data-lockone class="${d.lock ? 'on' : ''}" title="${d.lock ? 'Unlock this drawing' : 'Lock this drawing: it can\'t be moved or erased'}"><i class="bi bi-lock${d.lock ? '-fill' : ''}"></i></button>` +
+      '<button type="button" data-del title="Delete (Del)"><i class="bi bi-trash3"></i></button>';
+  }
+  selBar.addEventListener('click', e => {
+    const d = selId ? byId(selId) : null, b = e.target.closest('button');
+    if (!d || !b) return;
+    if (b.hasAttribute('data-del')) { remember(); drawings[key()] = mine().filter(x => x.id !== d.id); selId = null; saveDrawings(); redraw(); return; }
+    if (b.hasAttribute('data-edit')) { const r = svg.getBoundingClientRect(), g = geo(); if (g) askText(d.pts[0], {x: g.xT(d.pts[0].t) + r.left, y: g.y(d.pts[0].p) + r.top}, d); return; }
+    remember();
+    if (b.dataset.col) { d.c = b.dataset.col; pref.col = d.c; }
+    else if (b.dataset.w) { d.w = +b.dataset.w; pref.w = d.w; }
+    else if (b.hasAttribute('data-dash')) d.dash = d.dash ? 0 : 1;
+    else if (b.hasAttribute('data-lockone')) d.lock = d.lock ? 0 : 1;
+    savePref(); saveDrawings(); redraw();
+  });
+
+  // a text: typed in a box on the chart (Enter keeps it, Esc drops it)
+  function askText(pt, at, d) {
+    const wrap = svg.parentElement, r = wrap.getBoundingClientRect(), inp = document.createElement('input');
+    inp.className = 'mkt-dt-input'; inp.value = d ? d.text || '' : ''; inp.maxLength = 120;
+    inp.placeholder = tr('Text'); inp.setAttribute('data-no-t', '');
+    inp.style.left = Math.max(0, Math.min(at.x - r.left, r.width - 190)) + 'px';
+    inp.style.top = Math.max(0, at.y - r.top - 26) + 'px';
+    wrap.appendChild(inp); inp.focus();
+    let done = false;
+    const end = keep => {
+      if (done) return;
+      done = true;
+      const v = inp.value.trim(); inp.remove();
+      if (keep && v) { if (d) { remember(); d.text = v; saveDrawings(); redraw(); } else commit({kind: 'text', pts: [pt], text: v}); }
+      else if (!d) setTool(null);
+    };
+    inp.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') end(true); if (e.key === 'Escape') end(false); });
+    inp.addEventListener('blur', () => end(true));
+  }
+
+  const npts = t => t.slot ? (t.kind === 'level' ? 1 : 2) : DT[t.kind][1];
+  function commit(d) {                                    // a drawing or a strategy line is done
+    const t = tool;
+    building = null;
+    if (t && t.slot) {
+      const [a, b] = d.pts;
+      draft[t.slot] = t.kind === 'level' ? {kind: 'level', price: a.p} : {kind: 'line', a: a.t <= b.t ? a : b, b: a.t <= b.t ? b : a};
+      bt = null; setTool(null); renderForm(); return;
+    }
+    remember();
+    const nd = {id: uid(), kind: d.kind, pts: d.pts.map(q => ({t: q.t, p: q.p})), c: pref.col || COL.draw, w: pref.w || 2};
+    if (d.text) nd.text = d.text;
+    mine().push(nd); saveDrawings(); selId = nd.id; setTool(null);
+  }
+  let lastDown = {id: null, at: 0};
+  const local = e => { const r = svg.getBoundingClientRect(); return {x: e.clientX - r.left, y: e.clientY - r.top}; };
   svg.addEventListener('pointerdown', e => {
     if (e.button !== 0) return;
     const g = geo(); if (!g) return;
-    const del = e.target.closest('[data-del]');
-    if (del) { drawings[key()] = mine().filter(d => d.id !== del.dataset.del); selId = null; saveDrawings(); redraw(); return; }
     const h = e.target.closest('[data-h]');
-    if (h) {                                             // move a point
+    if (h && !tool) {                                    // move a point
       const [k, id, part] = h.dataset.h.split(':');
-      drag = {mode: 'move', k, id, part};
+      drag = {mode: 'move', k, id, part, saved: false};
       svg.setPointerCapture(e.pointerId); e.preventDefault(); return;
     }
     const s = e.target.closest('[data-sel]');
-    if (s && !tool) { selId = s.dataset.sel; redraw(); return; }
+    if (s && !tool) {
+      if (erasing) { erase(s.dataset.sel); return; }
+      const d = byId(s.dataset.sel), now = performance.now(), again = lastDown.id === s.dataset.sel && now - lastDown.at < 400;
+      lastDown = {id: s.dataset.sel, at: now};
+      if (again && d && d.kind === 'text') { e.preventDefault(); askText(d.pts[0], {x: e.clientX, y: e.clientY}, d); return; }   // a double click: change the text
+      selId = s.dataset.sel; redraw();
+      if (d && !d.lock && !pref.lock) {                   // drag it whole
+        const at = local(e);
+        drag = {mode: 'shift', id: d.id, x: e.clientX, y: e.clientY, L0: g.L(at.x), p0: g.p(at.y), orig: JSON.parse(JSON.stringify(d.pts)), saved: false};
+        svg.setPointerCapture(e.pointerId); e.preventDefault();
+      }
+      return;
+    }
     if (!tool) { if (selId) { selId = null; redraw(); } return; }
     const pt = pointAt(e, g); if (pt.p == null) return;
-    if (tool.kind === 'hline' || tool.kind === 'level') { finish(pt); return; }
-    if (pending) { const a = pending; pending = null; if (a.t !== pt.t) finish(a, pt); return; }
-    drag = {mode: 'new', a: pt, b: pt, slot: tool.slot, x: e.clientX, y: e.clientY};
+    const n = npts(tool);
+    if (tool.kind === 'brush') { drag = {mode: 'brush', d: {kind: 'brush', pts: [pt]}, x: e.clientX, y: e.clientY}; svg.setPointerCapture(e.pointerId); return; }
+    if (n === 1) {
+      if (tool.kind === 'text') { e.preventDefault(); askText(pt, {x: e.clientX, y: e.clientY}); }   // no default: the box keeps the focus
+      else commit({kind: tool.kind, pts: [pt]});
+      return;
+    }
+    if (building) {                                      // the clicks of a drawing: the next point
+      building.pts[building.pts.length - 1] = pt;
+      if (building.pts.length >= n) { const b = building; if (b.pts[0].t !== b.pts[1].t || b.pts[0].p !== b.pts[1].p) commit(b); else building = null; }
+      else building.pts.push(pt);
+      redraw(); return;
+    }
+    drag = {mode: 'new', d: {kind: tool.kind, slot: tool.slot, pts: [pt, pt]}, x: e.clientX, y: e.clientY};
     svg.setPointerCapture(e.pointerId);
   });
   svg.addEventListener('pointermove', e => {
-    if (!drag) return;
+    if (!drag && !building) return;
     const g = geo(); if (!g) return;
     const pt = pointAt(e, g); if (pt.p == null) return;
-    if (drag.mode === 'new') { drag.b = pt; redraw(); return; }
+    if (!drag) { building.pts[building.pts.length - 1] = pt; redraw(); return; }
+    if (drag.mode === 'new') { drag.d.pts[1] = pt; redraw(); return; }
+    if (drag.mode === 'brush') {
+      if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 3) return;
+      drag.x = e.clientX; drag.y = e.clientY; drag.d.pts.push(pointAt(e, g, false)); redraw(); return;
+    }
+    if (drag.mode === 'shift') {
+      if (!drag.saved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 3) return;
+      const d = byId(drag.id); if (!d) return;
+      if (!drag.saved) { drag.saved = true; d.pts = drag.orig; remember(); }
+      const at = local(e), dL = Math.round(g.L(at.x) - drag.L0), p = g.p(at.y);
+      if (p == null || drag.p0 == null) return;
+      const dp = p - drag.p0, prec = c.prec ? c.prec() : 6;
+      d.pts = drag.orig.map(q => ({t: q.t ? timeAt(g.times, indexOf(g.times, q.t, g.tfS) + dL, g.tfS) : q.t, p: +(q.p + dp).toFixed(prec)}));
+      redraw(); return;
+    }
     if (drag.k === 'd') {
-      const d = mine().find(x => x.id === drag.id); if (!d) return;
-      if (drag.part === 'p') d.p = pt.p; else d[drag.part] = pt;
+      const d = byId(drag.id); if (!d) return;
+      if (!drag.saved) { drag.saved = true; remember(); }
+      const i = +drag.part;
+      if (d.kind === 'hline') d.pts[0] = {t: d.pts[0].t, p: pt.p};
+      else if (d.pts[i]) d.pts[i] = pt;
     } else {
       const ln = draft[drag.id]; if (!ln) return;
       if (drag.part === 'p') ln.price = pt.p; else ln[drag.part] = pt;
@@ -571,23 +888,28 @@ function attach(c) {
   svg.addEventListener('pointerup', e => {
     if (!drag) return;
     const d = drag; drag = null;
+    if (d.mode === 'shift') { if (d.saved) saveDrawings(); redraw(); return; }
     if (d.mode === 'move') {
       if (d.k === 'd') saveDrawings();
       else { const ln = draft[d.id]; if (ln && ln.kind === 'line' && ln.a.t > ln.b.t) [ln.a, ln.b] = [ln.b, ln.a]; renderForm(); }
       redraw(); return;
     }
-    if (Math.hypot(e.clientX - d.x, e.clientY - d.y) < 5) { pending = d.a; redraw(); return; }   // a click: wait for the second point
-    if (d.a.t === d.b.t) { redraw(); return; }
-    finish(d.a, d.b);
+    if (d.mode === 'brush') { if (d.d.pts.length >= 2) commit(d.d); else redraw(); return; }
+    const [a, b] = d.d.pts, n = npts(tool || {kind: d.d.kind, slot: d.d.slot});
+    if (Math.hypot(e.clientX - d.x, e.clientY - d.y) < 5) { building = {...d.d, pts: [a, a]}; redraw(); return; }   // a click: the next points by clicks
+    if (a.t === b.t && a.p === b.p) { redraw(); return; }
+    if (n === 3) { building = {...d.d, pts: [a, b, b]}; redraw(); return; }    // a channel: now its other line
+    commit(d.d);
   });
 
   // ---- the analysis ----
+  const real = () => (c.raw ? c.raw() : c.bars());       // the market's own bars, whatever the chart type draws
   function compute() {
-    const bars = c.bars();
+    const bars = real();
     if (bars.length < 20) { res = null; return; }
     const k = key() + ':' + bars.length + ':' + bars[0].t;
     res = {levels: keyLevels(bars), shapes: emergingPatterns(bars), fib: fibPatterns(bars), range: expectedRange(bars, 10)};
-    if (k !== resKey) { resKey = k; stats = null; setTimeout(() => { if (resKey === k) { stats = patternStats(c.bars()); renderInsights(true); } }, 30); }
+    if (k !== resKey) { resKey = k; stats = null; setTimeout(() => { if (resKey === k) { stats = patternStats(real()); renderInsights(true); } }, 30); }
   }
   function renderInsights(force) {
     if (!ins) return;
@@ -694,7 +1016,7 @@ function attach(c) {
 
   function runBacktest(s) {
     if (!s.entry) { q('#stErr').textContent = tr('Draw the entry line first'); return; }
-    const bars = c.bars(), tfS = TF_S[c.tf()] || 3600, times = bars.map(b => b.t);
+    const bars = real(), tfS = tfSec(c.tf()), times = bars.map(b => b.t);
     const from = s.entry.kind === 'line' ? Math.max(1, Math.ceil(indexOf(times, s.entry.a.t, tfS))) : 1;
     bt = {key: key(), side: s.side > 0 ? 1 : -1, name: s.name || '', from, r: backtest(bars, s, tfS, from)};
     q('#stErr').textContent = '';
@@ -704,7 +1026,7 @@ function attach(c) {
     const box = q('#stBt');
     if (!bt || bt.key !== key()) { box.innerHTML = ''; return; }
     const r = bt.r, m = v => (v >= 0 ? '+' : '') + v.toLocaleString(undefined, {maximumFractionDigits: 2});
-    const bars = c.bars(), when = i => bars[i] ? new Date(bars[i].t * 1000).toLocaleString(undefined, {dateStyle: 'short', timeStyle: /^(D1|W1|MN)$/.test(c.tf()) ? undefined : 'short'}) : '';
+    const bars = real(), when = i => bars[i] ? new Date(bars[i].t * 1000).toLocaleString(undefined, {dateStyle: 'short', timeStyle: /^(D1|W1|MN)$/.test(c.tf()) ? undefined : 'short'}) : '';
     const rows = [...r.trades, ...(r.open ? [r.open] : [])];
     box.innerHTML = `<div class="st-bt"><h6><span>Backtest</span>${bt.name ? `<span data-no-t>· ${esc(bt.name)}</span>` : ''} <span class="muted small fw-normal">${bars.length - bt.from} bars of this chart</span>
         <button type="button" class="btn btn-sm btn-ghost ms-auto" data-btx title="Hide"><i class="bi bi-x"></i></button></h6>
@@ -746,7 +1068,7 @@ function attach(c) {
     const act = e.target.closest('[data-act]');
     if (!act) return;
     if (act.dataset.act === 'del') {
-      if (!confirm(tr('Delete this strategy?') + (s.state === 'open' ? '\n' + tr('Its open trade stays on the paper account.') : ''))) return;
+      if (!await ask('Delete this strategy?' + (s.state === 'open' ? '\nIts open trade stays on the paper account.' : ''), {ok: 'Delete', danger: true})) return;
       try { setList(await api('/api/trading/strategies/edit/', {method: 'POST', json: {uid: s.uid, delete: true}})); if (draft.uid === s.uid) draft = blank(); renderForm(); }
       catch (err) { toast(err.message, true); }
       return;
@@ -804,10 +1126,12 @@ function attach(c) {
   return {
     redraw,                                              // the chart scrolled, zoomed or resized
     data() {                                             // new bars (a load, a live update, a replay step)
-      compute(); renderInsights(); renderForm();
+      if (c.timeless && c.timeless() && tool && !tool.slot && tool.kind !== 'hline') setTool(null);
+      compute(); renderInsights(); renderForm(); renderTools();
       if (afterLoad) { const a = afterLoad; afterLoad = null; if (a === 'test') runBacktest(draft); }
     },
-    cancel() { if (tool) setTool(null); },                // markets.js chose one of its own tools
+    cancel() { if (tool || erasing) setTool(null); },                // markets.js chose one of its own tools
+    analysis: () => ({...an}),                                       // the analysis tools that are on
     resume() { poll(); },
     pause() { clearTimeout(pollT); },
   };

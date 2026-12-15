@@ -198,6 +198,8 @@ def order(user, symbol, side, qty, sl=None, tp=None, via="panel"):
     sl, tp = _number(sl, "Stop loss", True) or None, _number(tp, "Take profit", True) or None
     if not symbol:
         raise TradeError("Choose a symbol")
+    if markets.is_spread(symbol):
+        raise TradeError("A spread can't be traded: trade the symbols in it")
     if qty <= 0 or qty > 1e9:
         raise TradeError("Enter a volume")
     q = markets.day_quote(symbol)                     # StockError: unknown symbol / no price

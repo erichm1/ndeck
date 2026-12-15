@@ -61,8 +61,9 @@ class CandleTests(SimpleTestCase):
         self.assertEqual(d["bars"][-1]["c"], 110.0)            # the forming bar ends at the latest price
         self.assertEqual(d["bars"][-1]["h"], 110.0)
         self.assertEqual(len(live["bars"]), markets.LIVE_BARS)
-        with self.assertRaises(StockError):
-            markets.candles("NVDA", "M7")
+        for tf in ("S5", "M999", "X3"):                         # seconds, past a unit's most, an unknown unit (M7 is fine now)
+            with self.assertRaises(StockError):
+                markets.candles("NVDA", tf)
 
     def test_watch_lists_prices_and_errors(self):
         def fetch(symbol, *a):
@@ -181,6 +182,34 @@ class TradingLockTests(TradingBase):
         r = self.c.get("/api/trading/", REMOTE_ADDR="192.168.1.50", **H)
         self.assertIn(r.status_code, (401, 403, 404))
         self.assertNotIn("admin", r.content.decode())
+
+
+class ChartTypeTests(SimpleTestCase):
+    """The chart types' maths (static/deck/market_charts.js, under node), on series worked out by hand."""
+
+    def test_the_boxes_of_each_type(self):
+        node = os.environ.get("NODE") or shutil.which("node")
+        if not node:
+            self.skipTest("node is not installed (or set NODE)")
+        r = subprocess.run([node, str(HERE / "i18n" / "js_harness" / "charts_check.js"), str(HERE / "static" / "deck" / "market_charts.js")],
+                           capture_output=True, text=True, encoding="utf-8", timeout=30)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        d = json.loads(r.stdout)
+        self.assertEqual(d["nice"], [0.25, 1, 2, 2.5, 5, 10, 0.005])
+        self.assertEqual(d["heikin"], [10.5, 11.5])
+        # Renko, box 2: three bricks up, then two boxes back to turn
+        self.assertEqual(d["renko"], [[100, 102], [102, 104], [104, 106], [104, 102], [102, 100]])
+        self.assertEqual(d["renko_times"], [1060, 1061, 1062])        # one bar, three bricks: each its own time
+        # Line break (3): the reversal goes under the lowest of the last 3 lines
+        self.assertEqual(d["linebreak"], [[10, 11], [11, 12], [12, 13], [12, 9.5]])
+        # Kagi, reversal 2: thin from where it falls under the last waist (11)
+        self.assertEqual(d["kagi"], [[10, 15, True, None, True], [15, 11, True, None, True], [11, 17, True, None, True],
+                                     [17, 9, True, 11, False]])
+        # Point & figure, box 1, 3-box reversal
+        self.assertEqual(d["pnf"], [["X", 100, 110], ["O", 105, 109], ["X", 106, 109]])
+        self.assertEqual(d["range"], [[10, 11], [11, 12], [12, 13], [13, 13]])
+        self.assertTrue(d["shape_cap"])
+        self.assertEqual(d["shape_time"], 2)
 
 
 class IndicatorTests(SimpleTestCase):

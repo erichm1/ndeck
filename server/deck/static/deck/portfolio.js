@@ -4,6 +4,7 @@
    closes. Play money, not advice.
    Portfolio.open(el, {api, esc, toast, chart}) fills el and refreshes it while it is shown. */
 (function (root) {
+const ask = (msg, opts) => (root.ndeckAsk ? root.ndeckAsk(msg, opts) : Promise.resolve(false));   // the page's modal (index.html)
 'use strict';
 const PRESETS = [
   ['Classic 60/40', [['VTI', 60], ['BND', 40]]],
@@ -294,11 +295,11 @@ function open(el, {api, esc, toast, chart}) {
     else if (t.dataset.copy) { try { await navigator.clipboard.writeText(t.dataset.copy); toast('ID copied'); } catch (err) { /* no clipboard */ } }
     else if (t.dataset.act === 'invest') act('invest').then(d => d && toast('Cash invested by the weights'));
     else if (t.dataset.act === 'rebalance') {
-      if (!confirm(tr('Sell and buy to get back to the target weights?'))) return;
+      if (!await ask('Sell and buy to get back to the target weights?', {ok: 'Rebalance'})) return;
       act('rebalance').then(d => d && toast('Rebalanced'));
     }
     else if (t.dataset.act === 'edit') { const p = st.list.portfolios.find(x => x.uid === st.sel); st.form = blankForm(p); st.view = 'edit'; st.bt = null; render(); }
-    else if (t.dataset.act === 'del') { if (confirm(tr('Delete this portfolio and its history?'))) act('delete'); }
+    else if (t.dataset.act === 'del') { if (await ask('Delete this portfolio and its history?', {ok: 'Delete', danger: true})) act('delete'); }
     else if (t.dataset.act === 'test') {
       if (st.view === 'list' && st.det) runBacktest(st.det.targets, st.det.benchmark, st.det.contributed || 10000, st.det.monthly);
       else { readForm(); runBacktest(targetsOf(st.form.rows), st.form.bench, st.form.amount, st.form.monthly); }
