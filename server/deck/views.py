@@ -17,7 +17,7 @@ from .importer import import_defaults
 from .macros import MODIFIER_KEYS, board_ops
 from .log_query import filter_logs
 from .models import Button, Device, Macro, OptimizedPage, Page, Profile, SyncLog, Wallpaper
-from .serializers import (WallpaperSerializer, BrightnessSerializer, ButtonSerializer, DeviceSerializer,
+from .serializers import (WallpaperSerializer, BrightnessSerializer, RotateSerializer, ButtonSerializer, DeviceSerializer,
                           MacroSerializer, OptimizedPageSerializer, PageSerializer, PlayMacroSerializer, PressSerializer, ProfileSerializer,
                           SyncLogSerializer, WifiSerializer)
 
@@ -335,6 +335,19 @@ class DeviceViewSet(viewsets.ModelViewSet):
         v = s.validated_data["value"]
         return _board_call(BoardClient(self.get_object()).brightness, v,
                            request=request, action="brightness", info={"value": v})
+
+    @action(detail=True, methods=["post"])
+    def rotate(self, request, pk=None):
+        """Turn the deck's screen: {"value": 0} (USB on the right) or 180 (upside down). The deck keeps it."""
+        s = RotateSerializer(data=request.data)
+        s.is_valid(raise_exception=True)
+        v = s.validated_data["value"]
+        r = _board_call(BoardClient(self.get_object()).rotate, v,
+                        request=request, action="rotate", info={"value": v})
+        if r.status_code == 502 and "answered 404" in str(r.data.get("error", "")):   # a firmware before rotation
+            return Response({"error": "The deck's firmware can't rotate its screen yet: update it "
+                                      "(Device > Version tracker), then try again."}, status=409)
+        return r
 
     @action(detail=True, methods=["post"])
     def wifi(self, request, pk=None):

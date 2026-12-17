@@ -1667,6 +1667,11 @@
                 <input type="range" class="form-range" id="bright" min="10" max="100" step="10">
                 <i class="bi bi-brightness-high text-secondary"></i><span id="brightVal" class="muted" style="width:34px"></span>
               </div>
+              <div class="d-flex align-items-center gap-2 mt-2">
+                <button type="button" class="btn btn-ghost btn-sm" id="rotateBtn" title="Turn the deck's screen upside down, to stand it with the USB port on the other side">
+                  <i class="bi bi-arrow-clockwise me-1"></i>Rotate screen 180°</button>
+                <span class="muted small" id="rotateVal"></span>
+              </div>
             </div>
           </div>
         </div>
@@ -3186,6 +3191,16 @@ $('#iconsOnly').onchange = async e => {
   catch (err) { e.target.checked = !e.target.checked; toast(err.message, true); }
 };
 $('#bright').oninput = e => $('#brightVal').textContent = e.target.value + '%';
+let deckRotation = null;                       // 0 or 180, from the deck's status (null: unknown or an older firmware)
+function showRotation(r) {
+  deckRotation = r == null ? null : +r;
+  $('#rotateVal').textContent = deckRotation == null ? '' : deckRotation ? 'Upside down: USB on the left' : 'USB on the right';
+}
+$('#rotateBtn').onclick = async () => {
+  const to = deckRotation === 180 ? 0 : 180;
+  try { await api(`/api/devices/${device.id}/rotate/`, {method:'POST', json:{value: to}}); showRotation(to); toast('Screen rotated'); }
+  catch (err) { toast(err.message, true); }
+};
 $('#bright').onchange = async e => {
   try { await api(`/api/devices/${device.id}/brightness/`, {method:'POST', json:{value:+e.target.value}}); } catch (err) { toast(err.message, true); }
 };
@@ -4001,6 +4016,7 @@ function renderStatus(s, seen) {
       <span><span class="fw-badge me-1 ${meta && meta.firmware_latest && s.firmware !== meta.firmware_latest ? 'old' : 'ok'}">v${esc(s.firmware)}</span><span class="muted">firmware · ${s.deck.pages} pages (${esc(s.deck.source)})</span></span></div>`;
   renderFwBadge(s.firmware);
   $('#bright').value = s.deck.brightness; $('#brightVal').textContent = s.deck.brightness + '%';
+  showRotation(s.deck.rotation);
   setDot($('#hdrWifi'), w.connected); setDot($('#hdrBt'), s.bluetooth.connected);
   if (seen) { const t = 'seen ' + new Date(seen).toLocaleTimeString(uiLocale(), uiTimeOpts()); $('#seen').textContent = t; $('#seen2').textContent = t; }
 }
@@ -4782,7 +4798,7 @@ function logClient(l) {
 function logAction(l) {
   const d = l.details || {};
   const what = {press: `key ${(d.index ?? 0) + 1} · page ${(d.page ?? 0) + 1}`, page: `page ${(d.page ?? 0) + 1}`,
-                brightness: `${d.value}`, macro: `${d.steps} steps${d.repeat > 1 ? ' ×' + d.repeat : ''}`}[l.action];
+                brightness: `${d.value}`, rotate: `${d.value}°`, macro: `${d.steps} steps${d.repeat > 1 ? ' ×' + d.repeat : ''}`}[l.action];
   return `<span class="tag">${esc(l.action || 'sync')}</span>${what ? ` <span class="muted small">${esc(what)}</span>` : ''}`;
 }
 function logDetail(l) {

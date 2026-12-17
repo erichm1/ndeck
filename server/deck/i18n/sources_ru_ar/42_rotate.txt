@@ -1,0 +1,7 @@
+# Rotate the deck's screen 180 degrees (under the deck preview, Keys tab)
+Rotate screen 180° || Повернуть экран на 180° || تدوير الشاشة 180°
+Turn the deck's screen upside down, to stand it with the USB port on the other side || Перевернуть экран деки, чтобы поставить её USB-портом в другую сторону || اقلب شاشة الجهاز رأسًا على عقب لتضعه ومنفذ USB في الجهة الأخرى
+Upside down: USB on the left || Перевёрнут: USB слева || مقلوبة: منفذ USB على اليسار
+USB on the right || USB справа || منفذ USB على اليمين
+Screen rotated || Экран повёрнут || تم تدوير الشاشة
+The deck's firmware can't rotate its screen yet: update it (Device > Version tracker), then try again. || Прошивка деки пока не умеет поворачивать экран: обновите её (Устройство > Версии) и попробуйте снова. || لا يستطيع البرنامج الثابت للجهاز تدوير الشاشة بعد: حدّثه (الجهاز > متتبع الإصدارات) ثم حاول مرة أخرى.

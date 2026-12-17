@@ -237,6 +237,10 @@ class BoardClient:
     def brightness(self, value):
         return self._request("POST", "/api/brightness", data={"value": value})
 
+    def rotate(self, value):
+        """Turn the deck's screen: 0 (USB on the right) or 180 (upside down, USB on the left). Firmware 10.1+."""
+        return self._request("POST", "/api/rotate", data={"value": value})
+
     def set_wifi(self, ssid, password):
         """Board saves the network and reboots (the request may time out). False: it wasn't reached at all
         (its name not found, no connection): it isn't on this PC's network."""

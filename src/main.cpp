@@ -179,6 +179,7 @@ int  pressedIdx = -1;
 uint32_t lastActivity = 0;
 bool dimmed = false;
 int  brightnessPct = 100;    // 10..100, saved in flash
+bool screenFlip = false;     // the screen turned 180 degrees (USB on the left), saved in flash
 int  wifiLevel = -1;         // -1 no network configured, 0 disconnected, 1..4 signal bars
 
 String staSsid, staPass, apiKey;
@@ -2073,6 +2074,15 @@ bool optWaiting = false;                         // the Optimize switch was tapp
 bool optimizeOnPc(bool on);
 bool briDrag = false;                            // finger dragging the brightness slider
 
+// Rotate the screen: a circular arrow left of the logo in the Settings header (tap: turn 180 degrees)
+static const int ROT_CX = SCR_W - LOGO_S - 8 - 22;
+void drawRotateButton() {
+  int cy = ICON_Y;
+  tft.fillRect(ROT_CX - 12, 1, 24, BAR_H - 2, ST_BG);
+  tft.drawArc(ROT_CX, cy, 8, 6, 30, 300, TFT_WHITE, ST_BG, true);          // 0 = down, clockwise: open at the bottom
+  tft.fillTriangle(ROT_CX + 3, cy + 2, ROT_CX + 10, cy + 5, ROT_CX + 4, cy + 8, TFT_WHITE);   // its head, turning on
+}
+
 // "<- Title" app bar, the logo on the right (Settings, Network, About)
 void drawSettingsHeader(const char* title) {
   tft.fillRect(0, 0, SCR_W, BAR_H, ST_BG);
@@ -2085,6 +2095,7 @@ void drawSettingsHeader(const char* title) {
   tft.setTextFont(4);
   tft.setTextColor(TFT_WHITE, ST_BG);
   tft.drawString(title, 36, ICON_Y + 1);
+  if (inSettings) drawRotateButton();
   drawLogo(SCR_W - LOGO_S - 8, (BAR_H - LOGO_S) / 2, LOGO_S, ST_BG);
   tft.drawFastHLine(0, BAR_H - 1, SCR_W, ST_DIVIDER);
 }
@@ -2390,6 +2401,7 @@ void storageTouch(int x, int y) {
 }
 
 void enterNet();
+void setScreenFlip(bool on);
 void enterSettings() {
   aboutMode = netMode = false;
   inSettings = true;
@@ -2415,7 +2427,11 @@ void setBrightnessAt(int x, bool save) {        // slider position -> 10..100 %,
 }
 
 void settingsTouch(int x, int y) {
-  if (y < BAR_H) { if (x < 140) leaveSettings(); return; }
+  if (y < BAR_H) {
+    if (x < 140) leaveSettings();
+    else if (x >= ROT_CX - 16 && x < ROT_CX + 16) setScreenFlip(!screenFlip);
+    return;
+  }
   int i = (y - ST_Y0) / ST_H;
   if (y < ST_Y0 || i < 0 || i >= SR_COUNT) return;
   switch (i) {
@@ -2816,6 +2832,18 @@ void redraw() {
   else if (aboutMode) drawAbout();
   else if (inSettings) drawSettings();
   else drawPage();
+}
+
+// Turn the screen 180 degrees (the deck stands the other way up): the display and the touch both turn,
+// so every screen keeps its layout. Kept in flash; set from Settings, NUI.os (POST /api/rotate) or serial.
+void setScreenFlip(bool on) {
+  screenFlip = on;
+  prefs.putBool("flip", on);
+  tft.setRotation(on ? 3 : 1);
+  lastActivity = millis();
+  pageOnScreen = false;
+  tft.fillScreen(TFT_BLACK);
+  redraw();
 }
 
 void setBrightness(int pct) {
@@ -6149,6 +6177,9 @@ void serialTick() {
       prefs.putUChar("invert", tftInvert);
       tft.invertDisplay(tftInvert);
       Serial.printf("INVERT %d (saved)\n", tftInvert);
+    } else if (line == "ROTATE 0" || line == "ROTATE 180") {   // turn the screen (kept in flash)
+      setScreenFlip(line.endsWith("180"));
+      Serial.printf("ROTATE %d (saved)\n", screenFlip ? 180 : 0);
     } else if (line == "FLASH") {        // sent by tools/pio_flash_screen.py right before an upload
       flashWaitScreen();
     } else if (line == "FLASHTEST") {    // play both update screens (nothing is written)
@@ -6310,6 +6341,7 @@ void wifiTick() {
 //  POST /api/notify       text, c (b / s / i)       -> a message over the top bar (a Markets strategy's entry or exit)
 //  POST /api/page         index                     -> show a page
 //  POST /api/brightness   value (10..100)
+//  POST /api/rotate       value (0 | 180): turn the screen
 //  POST /api/idle         show the clock & weather screen now
 //  POST /api/flashtest    play the firmware update screens (nothing is written)
 //  POST /api/sd/format    erase the microSD card: FAT32 + an NDECK folder (sd.job in /api/info)
@@ -6517,6 +6549,7 @@ void handleInfo() {
   dk["current_page"] = page;
   dk["source"] = customConfig ? "manager" : "built-in";
   dk["brightness"] = brightnessPct;
+  dk["rotation"] = screenFlip ? 180 : 0;
   dk["idle_screen"] = idleMode;
   dk["player_screen"] = playerMode;
   dk["claude_screen"] = claudeMode;
@@ -6992,6 +7025,15 @@ void handleBrightness() {
   if (!requireAuth()) return;
   setBrightness(server.arg("value").toInt());
   if (inSettings) drawBrightness();
+  sendOk();
+}
+
+// POST /api/rotate  value=0|180: the screen's way up (180: USB on the left)
+void handleRotate() {
+  if (!requireAuth()) return;
+  int v = server.arg("value").toInt();
+  if (v != 0 && v != 180) { server.send(400, "application/json", "{\"error\":\"value: 0 or 180\"}"); return; }
+  setScreenFlip(v == 180);
   sendOk();
 }
 
@@ -8030,6 +8072,7 @@ void setupServer() {
   server.on("/api/press", HTTP_POST, handlePress);
   server.on("/api/page", HTTP_POST, handlePage);
   server.on("/api/brightness", HTTP_POST, handleBrightness);
+  server.on("/api/rotate", HTTP_POST, handleRotate);
   server.on("/api/idle", HTTP_POST, handleIdle);
   server.on("/api/flashtest", HTTP_POST, handleFlashTest);
   server.on("/api/sd/format", HTTP_POST, handleSdFormat);
@@ -8062,6 +8105,7 @@ bool readTouch(int& x, int& y) {
   if (p.z < 200) return false;
   x = constrain(map(p.x, TS_MINX, TS_MAXX, 0, SCR_W - 1), 0, SCR_W - 1);
   y = constrain(map(p.y, TS_MINY, TS_MAXY, 0, SCR_H - 1), 0, SCR_H - 1);
+  if (screenFlip) { x = SCR_W - 1 - x; y = SCR_H - 1 - y; }   // same calibration, turned
   return true;
 }
 
@@ -8105,7 +8149,8 @@ void setup() {
   // the serial command "INVERT 0" / "INVERT 1" overrides it and is kept in flash.
   tftInvert = prefs.getUChar("invert", DECK_TFT_INVERT);
   tft.invertDisplay(tftInvert);
-  tft.setRotation(1);           // landscape, USB on the right
+  screenFlip = prefs.getBool("flip", false);
+  tft.setRotation(screenFlip ? 3 : 1);   // landscape, USB on the right (or turned 180: on the left)
   tft.setSwapBytes(true);       // for pushImage() of icon buffers
   keyCanvasInit();
   dmaOk = tft.initDMA();        // icons are sent with DMA while the next rows are computed

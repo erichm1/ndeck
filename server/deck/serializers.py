@@ -243,6 +243,10 @@ class BrightnessSerializer(serializers.Serializer):
     value = serializers.IntegerField(min_value=10, max_value=100)
 
 
+class RotateSerializer(serializers.Serializer):
+    value = serializers.ChoiceField(choices=[0, 180])
+
+
 class WifiSerializer(serializers.Serializer):
     ssid = serializers.CharField(max_length=32)
     password = serializers.CharField(max_length=64, allow_blank=True, required=False, default="")

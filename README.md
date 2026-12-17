@@ -274,7 +274,7 @@ This is a web app for editing pages and buttons, uploading your own icons, and s
 - **Home**, the welcome page, is where NUI.os opens. It shows every section you can use, as **Grid** (a card each) or **List** (a row each, with what it does in detail and its Alt shortcut). Switch at any time: NUI.os remembers your choice in this browser. Click a section to open it. **Alt+0** comes back to Home. Prompts, Markets and the Vault are listed when you can open them. To open on another tab, choose it in **Profile & settings › Start in**.
 - The page (Bootstrap 5.3, dark theme) has these tabs:
   - **Profiles** (first): one card per profile. Click a name or description to edit it. **Use this profile** switches to it; you can also duplicate or delete a profile. A new profile can start from the deck's current keys, start empty, or copy another profile.
-  - **Keys:** pages on the left, the deck in the middle, the key editor on the right. Click a key, pick what it does (shortcut, hold, macro, program, media, text, clock screen), then set its look. Drag a key anywhere: onto a free slot to move it, onto another key to swap them (a full page too), or onto a page in the list (its first free slot). Rest on a page in the list, or beside the deck on the left or right, and the preview turns to that page while you drag. The theme, icons-only switch and brightness are under the deck.
+  - **Keys:** pages on the left, the deck in the middle, the key editor on the right. Click a key, pick what it does (shortcut, hold, macro, program, media, text, clock screen), then set its look. Drag a key anywhere: onto a free slot to move it, onto another key to swap them (a full page too), or onto a page in the list (its first free slot). Rest on a page in the list, or beside the deck on the left or right, and the preview turns to that page while you drag. The theme, icons-only switch, brightness and **Rotate screen 180°** are under the deck.
   - **Macros:** record and play key sequences (see below).
   - **Profiles:** save the whole setup and switch between setups.
   - **Clock screen:** city, delay and stocks.
@@ -301,7 +301,7 @@ The search bar uses the same query syntax as ante's log search. Terms are separa
 | `status:400`, `status:>=400`, `status:none` | the last HTTP status the deck answered; `none` means it never answered |
 | `device:cyd`, `host:192.168`, `source:web` | the device, the deck's address, and who started the sync (`web`, `admin` or `api`) |
 | `client:phone`, `client:desktop`, `client:none` | the app that called the deck: the phone remote, the web panel on the PC, or nothing (the admin, a script) |
-| `action:press` | `sync`, `press`, `page`, `brightness`, `macro`, `player`, `claude`, `idle`, `flash-test`, `reset-network`, `reset-config` |
+| `action:press` | `sync`, `press`, `page`, `brightness`, `rotate`, `macro`, `player`, `claude`, `idle`, `flash-test`, `reset-network`, `reset-config` |
 | `step:/api/icons/prune` | syncs that made this request to the deck |
 | `duration:>10000`, `pages:4`, `icons:>40`, `sent:>0` | numbers, compared with `> >= < <= !=` |
 | `since:1h` (also `30m`, `2d`, `45s`) | only recent syncs |
@@ -942,6 +942,7 @@ Prices come from Yahoo Finance through the manager (no API key). Some exchanges 
 ## Settings on the deck
 
 Tap the ⚙ gear in the deck's top bar. Settings is a list, like Android's:
+- **Rotate the screen:** the circular arrow left of the logo, in the Settings header, turns the screen 180° (and the touch with it), to stand the deck with its USB port on the left. Tap it again to turn it back. The deck keeps it after a restart. In NUI.os: **Rotate screen 180°** under the deck in Keys; over serial: `ROTATE 180` or `ROTATE 0`. Every screen keeps its layout: only upside down, not portrait.
 - **Network & internet** and **Bluetooth** show their status. Tap either one for the Network screen: setup WiFi, **Choose WiFi**, re-pair, or reset the network.
   - **Choose WiFi** lists the networks in range (the strongest first, *saved* or *password*). Tap one: a saved or open network joins at once; otherwise the deck's keyboard opens for its password (**JOIN**). The network is saved on the deck.
 
@@ -1009,7 +1010,7 @@ The manager's API lives at `/api/` (Django REST Framework). The Django admin is 
 
 | Endpoint | What |
 | --- | --- |
-| `/api/devices/` | Decks, plus actions such as `sync`, `status`, `press`, `brightness`, `wifi`, `services` and `add-page` |
+| `/api/devices/` | Decks, plus actions such as `sync`, `status`, `press`, `brightness`, `rotate` (`{"value": 0\|180}`), `wifi`, `services` and `add-page` |
 | `/api/pages/` · `/api/buttons/` | Pages and keys. `GET /api/pages/<id>/export/` gives a page as JSON; `POST /api/buttons/<id>/move/` `{page, position}` moves a key (swapping with the one there) |
 | `/api/profiles/` · `/api/profiles/<id>/pages/` | Profiles and their pages |
 | `/api/macros/` | Recorded macros |
