@@ -4,6 +4,19 @@ All notable changes to NDeck. The project follows [Semantic Versioning](https://
 New entries are written by the Release workflow (`tools/release.py`) from the commit messages on `main` (see [CONTRIBUTING.md](CONTRIBUTING.md)).
 The manager's version tracker shows this file.
 
+## [10.1.0](https://github.com/erichm1/ndeck/compare/v10.0.1...v10.1.0) (2026-12-17)
+
+
+### Features
+
+* rotate the deck's screen 180 degrees, from its Settings, from NUI.os or over serial ([698346f](https://github.com/erichm1/ndeck/commit/698346f379359945c1be337fcc106d0a0806b184))
+
+
+### Bug Fixes
+
+* a bot round running while NUI.os shuts down no longer fails with "cannot schedule new futures after interpreter shutdown" ([ec441d0](https://github.com/erichm1/ndeck/commit/ec441d05019f237ec239a29ddc4fa9a0ed3ff1ab))
+* **android:** expo 58.1.4, the patch version expo-doctor now expects (CI failed on 58.1.3) ([f7d5fd2](https://github.com/erichm1/ndeck/commit/f7d5fd2359a1d3dc56301e81fa0bd05e07bd6f1c))
+
 ## [10.0.1](https://github.com/erichm1/ndeck/compare/v10.0.0...v10.0.1) (2026-12-15)
 
 
