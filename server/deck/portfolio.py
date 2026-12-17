@@ -22,7 +22,6 @@ currency, with the contributions and a yearly (or quarterly, or no) rebalance; a
 import bisect
 import math
 import re
-from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, timedelta, timezone as dt_tz
 
 from django.db import transaction
@@ -454,8 +453,7 @@ def backtest(data):
     rebal = data.get("rebalance") if data.get("rebalance") in REBALANCE else "yearly"
     bench = _symbol(data.get("benchmark") or "^GSPC")
     syms = list(targets)
-    with ThreadPoolExecutor(max_workers=min(6, len(syms) + 1)) as pool:
-        weekly = dict(zip(syms + [bench], pool.map(_weekly, syms + [bench])))
+    weekly = dict(zip(syms + [bench], markets.pmap(_weekly, syms + [bench])))
     since = timezone.localdate() - timedelta(days=round(years * 365.25))
     weeks = sorted(set.intersection(*(set(weekly[s]) for s in syms)))
     young = max(syms, key=lambda s: min(weekly[s]) if weekly[s] else date.max)

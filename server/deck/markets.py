@@ -258,9 +258,8 @@ def spread(expr, tf="H1", live=False):
     tree = parse_spread(expr)
     syms = _symbols(tree)
     legs = {}
-    with ThreadPoolExecutor(max_workers=min(6, len(syms))) as pool:
-        for s, d in zip(syms, pool.map(lambda s: candles(s, tf, live), syms)):
-            legs[s] = d
+    for s, d in zip(syms, pmap(lambda s: candles(s, tf, live), syms)):
+        legs[s] = d
     times = set.intersection(*[{b["t"] for b in legs[s]["bars"]} for s in syms])
     by = {s: {b["t"]: b for b in legs[s]["bars"]} for s in syms}
     bars = []
@@ -372,6 +371,21 @@ def day_quote(symbol: str) -> dict:
     return q
 
 
+def pmap(fn, items, workers=6) -> list:
+    """[fn(x) for x in items], a few at a time. While Python shuts down (a reload, the manager closing) no new
+    thread may start: a background round still running then (the bot, the strategies) does them one by one."""
+    items = list(items)
+    if len(items) < 2:
+        return [fn(x) for x in items]
+    try:
+        with ThreadPoolExecutor(max_workers=min(workers, len(items))) as pool:
+            return list(pool.map(fn, items))
+    except RuntimeError as e:
+        if "shutdown" not in str(e):
+            raise
+        return [fn(x) for x in items]
+
+
 def watch(symbols) -> list[dict]:
     """Market Watch: the latest price of each symbol (a few seconds old)."""
     symbols = [s.strip().upper() for s in symbols if s and s.strip()][:MAX_WATCH]
@@ -388,5 +402,4 @@ def watch(symbols) -> list[dict]:
 
     if not symbols:
         return []
-    with ThreadPoolExecutor(max_workers=min(6, len(symbols))) as pool:
-        return list(pool.map(one, symbols))
+    return pmap(one, symbols)

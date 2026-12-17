@@ -11,7 +11,6 @@ import re
 import threading
 import time
 from bisect import bisect_right
-from concurrent.futures import ThreadPoolExecutor
 
 from .. import markets
 from ..stocks import StockError
@@ -119,9 +118,8 @@ def build(symbols):
         except (StockError, KeyError, TypeError, ValueError):
             return s, None
 
-    with ThreadPoolExecutor(max_workers=6) as pool:
-        got = list(pool.map(heads, symbols))
-        bars = dict(pool.map(series, symbols + [MARKET]))
+    got = markets.pmap(heads, symbols)
+    bars = dict(markets.pmap(series, symbols + [MARKET]))
     names = {s: n for s, n, _ in got}
     keys = {s: _keys(s, n) for s, n, _ in got}
 

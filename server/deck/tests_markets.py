@@ -551,3 +551,18 @@ class DeckViewsTests(TradingBase):
             req.assert_called_with("POST", "/api/sd/format")
             self.assertEqual(self.c.post(f"/api/devices/{self.dev.id}/sd-scan/").status_code, 200)
             req.assert_called_with("POST", "/api/sd/scan")
+
+
+class ShutdownTests(SimpleTestCase):
+    """While Python shuts down no thread may start: a round of the bot still running then got
+    'cannot schedule new futures after interpreter shutdown' from Market Watch."""
+    def test_market_watch_works_one_by_one_while_python_shuts_down(self):
+        refuse = RuntimeError("cannot schedule new futures after interpreter shutdown")
+        with mock.patch("concurrent.futures.ThreadPoolExecutor.submit", side_effect=refuse), \
+                mock.patch("deck.markets.day_quote", side_effect=lambda s: {"symbol": s, "price": 1.0}):
+            self.assertEqual([q["symbol"] for q in markets.watch(["AAPL", "MSFT"])], ["AAPL", "MSFT"])
+
+    def test_other_errors_are_not_hidden(self):
+        with mock.patch("concurrent.futures.ThreadPoolExecutor.submit", side_effect=RuntimeError("boom")):
+            with self.assertRaises(RuntimeError):
+                markets.pmap(str, [1, 2])
