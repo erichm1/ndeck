@@ -134,6 +134,13 @@ def note_deck(device_id, params, now=None):
         d["series"].append((now, heap, rssi, temp))
 
 
+def deck_last(device_id):
+    """What the deck said last with its lock check (memory, WiFi, temperature...), or None."""
+    with _lock:
+        d = _deck.get(device_id)
+        return dict(d["last"]) if d else None
+
+
 # ---------------- what the panel and the deck read ----------------
 def _series(rows, cols, since, names):
     """Columns of the rows after `since`, averaged down to SERIES_MAX points."""

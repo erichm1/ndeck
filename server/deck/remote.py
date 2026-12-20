@@ -11,6 +11,8 @@ all of it needs a logged-in user (LoginRequiredMiddleware).
   POST /api/remote/press/        {"page": n, "index": 0..11}  press a key on the deck
   POST /api/remote/page/         {"page": n}                  show a page on the deck
   POST /api/remote/brightness/   {"value": 10..100}
+
+The Android app also shows the deck's other screens (clock, player, Monitor, Settings...): remote_deck.py.
 """
 import hashlib
 import io
@@ -152,6 +154,7 @@ def icon(request, size, kind=""):
 @api_view(["GET"])
 def state(request):
     """Everything the phone shows: the device, the lock, and its pages with their keys."""
+    from . import remote_deck
     device = _device()
     if device is None:
         return Response({"device": None, "pages": []})
@@ -170,10 +173,13 @@ def state(request):
         pages.append({"index": i, "name": page.name, "keys": [keys.get(p) for p in range(12)]})
     return Response({
         "device": {"id": device.id, "name": device.name, "theme": 4 if device.optimize else device.theme,
-                   "optimize": device.optimize,
+                   "optimize": device.optimize, "icons_only": device.icons_only,
+                   "wallpaper": remote_deck._wallpaper_version(device, "keys"),
+                   "idle_minutes": device.idle_minutes, "player_minutes": device.player_after_minutes,
                    "firmware": (device.last_status or {}).get("firmware"),
                    "last_sync": device.last_sync},
         "lock": {"locked": s["locked"], "user": s["user"], "deck_online": seen is not None and seen < 60},
+        "bar": remote_deck.bar(device, s["locked"]),
         "you": app_tokens.who(request).get_username(),      # the session's or the Android app token's
         "pages": pages,
     })

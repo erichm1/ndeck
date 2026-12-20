@@ -370,10 +370,18 @@ to the deck.
 - **Sign in:** NUI.os's address on your network with its port (`192.168.1.10:8000`, the same address as the
   phone remote) and your NUI.os username or email and password. The phone keeps a token, in Android's secure
   storage, never the password.
-- **What it does:** the deck's pages as tabs (or swipe between them), its 12 keys as the deck draws them
-  (press one; it vibrates, and a green or red ring says if the deck did it), *follow on the deck* (changing
-  the page here changes it on the deck), what plays on the PC with previous / play-pause / next, and the deck's
-  brightness. Upright it shows 3 x 4 keys, sideways 4 x 3.
+- **The deck's own screen:** the app shows the same 320 x 240 layout as the device, as large as fits (sideways is
+  largest): the top bar with its tiles, the 4 x 3 keys in the deck's theme and wallpaper, **Settings** (brightness,
+  theme, button labels, Optimize, turn the screen), **Network**, **About NDeck**, **Storage**, the **clock**
+  (weather, forecast, stocks, Claude Code, Matrix), the **audio player**, **Claude Code**, the **Monitor** and the
+  lock screen. Tap where you would on the deck; swipe turns the page too, and Android's back button goes back.
+  A pressed key vibrates, and a green or red ring says if the deck did it.
+- **Follow on the deck** (the button beside the screen): pages and views opened here open on the deck too. Off, only
+  the phone changes. Settings always change the deck; theme, labels and Optimize sync it, which also sends any
+  other key edits not synced yet.
+- **Only on the deck:** WiFi setup, Bluetooth pairing and *Reset network* are shown greyed (they could cut the deck
+  off), and Markets, Prompt and the Vault's code stay on the deck and the PC. The WiFi's name is not shown.
+- **Versions:** the app and NUI.os go together: after updating the app, update NUI.os on the PC as well.
 - **Which remote:** the Device tab's *Phone remote* line says which one is in use, with a badge and a tag:
   **V1 · Browser** for the browser remote (`/m/`), **V2 · Android app** for this app (both when both were used
   in the last 10 minutes; a faded one is no longer open). The deck's top bar shows **P** for either.
@@ -1051,6 +1059,8 @@ The manager's API lives at `/api/` (Django REST Framework). The Django admin is 
 | `/api/geo/log/` | The Position log: `GET ?days=1\|7\|30`, `DELETE` empties it (admins, on this PC only) |
 | `/api/remote/…` · `/m/` | The phone remote: state, key pictures, press, page, brightness (login) |
 | `/api/board/monitor/?w=300\|1800\|3600` | The deck's Monitor view: this PC, the deck and the phone now, and 60 points of each over the window (the deck's API key) |
+| `/api/remote/deck/` · `clock/` · `claude/` · `monitor/` · `player/` · `map.png` · `wallpaper/<slot>.png` | What the Android app's screens show (login or app token, deck unlocked) |
+| `/api/remote/show/` · `rotate/` · `settings/` | Open a view on the deck, turn its screen, change its theme, labels or Optimize (then sync) |
 | `/api/app/` · `/api/app/login/` · `/api/app/logout/` | The [Android app](#android-app-nuios-remote): sign in for a token (`Authorization: Token …`), check it, end it |
 
 The web panel and its API need a login. From other devices on the network, the endpoints the deck calls (with its

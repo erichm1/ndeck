@@ -1,7 +1,7 @@
 from django.urls import include, path
 from rest_framework.routers import DefaultRouter
 
-from . import app_tokens, auth_views, icon_helper, remote, user_profile, vault_views, version_report, views, trading_views, forecast_views, prompt_views
+from . import app_tokens, auth_views, icon_helper, remote, remote_deck, user_profile, vault_views, version_report, views, trading_views, forecast_views, prompt_views
 
 router = DefaultRouter()
 router.register("devices", views.DeviceViewSet)
@@ -29,6 +29,17 @@ urlpatterns = [
     path("api/remote/press/", remote.press),
     path("api/remote/page/", remote.page),
     path("api/remote/brightness/", remote.brightness),
+    # the deck's other screens, for the Android app (remote_deck.py)
+    path("api/remote/deck/", remote_deck.deck),
+    path("api/remote/clock/", remote_deck.clock),
+    path("api/remote/map.png", remote_deck.map_png),
+    path("api/remote/wallpaper/<str:slot>.png", remote_deck.wallpaper_png),
+    path("api/remote/claude/", remote_deck.claude),
+    path("api/remote/monitor/", remote_deck.monitor),
+    path("api/remote/player/", remote_deck.player),
+    path("api/remote/show/", remote_deck.show),
+    path("api/remote/rotate/", remote_deck.rotate),
+    path("api/remote/settings/", remote_deck.settings),
     path("api/app/", app_tokens.me),                       # the Android remote app (android-remote/)
     path("api/app/login/", app_tokens.login),
     path("api/app/logout/", app_tokens.logout),

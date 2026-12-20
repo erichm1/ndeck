@@ -142,7 +142,9 @@ class Api(Base):
         self.assertNotIn("phones", self.c.get("/api/monitor/").json())
         phone = Client(REMOTE_ADDR=LAN)
         phone.force_login(self.user)
-        self.assertEqual(phone.post("/api/remote/monitor/", {}, content_type="application/json").status_code, 404)
+        # the app reads the Monitor there (remote_deck.py); a phone can send nothing about itself
+        self.assertEqual(phone.post("/api/remote/monitor/", {}, content_type="application/json").status_code, 405)
+        self.assertNotIn("phones", self.c.get("/api/monitor/").json())
 
 
     def test_show_on_the_deck(self):

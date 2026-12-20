@@ -1,21 +1,32 @@
-// The remote: the deck's pages and keys (swipe between pages), what plays on the PC, and the deck's brightness.
+// The deck on the phone: its screen, as large as fits, with the same bar, keys, menus and views as the device
+// (src/deck/), and beside it what only the phone has: follow on the deck, and sign out.
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
-import Slider from '@react-native-community/slider';
 import * as Haptics from 'expo-haptics';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import {
-  ActivityIndicator, AppState, FlatList, Image, LayoutChangeEvent, Pressable, ScrollView, StyleSheet, Text, View,
-  useWindowDimensions,
-} from 'react-native';
+import { Animated, BackHandler, LayoutChangeEvent, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Api, Key, NowPlaying, Page, SignedOut, State } from './api';
-import { Logo } from './Logo';
+import { Api, Bar as BarState, Command, DeckInfo, Key, Screen, Setting, SignedOut, State, Track } from './api';
+import { About, Storage, StorageTab } from './deck/About';
+import { Bar } from './deck/Bar';
+import { ClaudeView } from './deck/Claude';
+import { Clock } from './deck/Clock';
+import { usePoll } from './deck/hooks';
+import { Keys } from './deck/Keys';
+import { Lock, Splash } from './deck/Lock';
+import { MonitorView } from './deck/Monitor';
+import { Network } from './deck/Network';
+import { Player } from './deck/Player';
+import { Settings, THEMES } from './deck/Settings';
+import { BAD, BAR_H, Box, c565, fontStyle, OK, Scale, SCR_H, SCR_W } from './deck/ui';
 import { C, R } from './theme';
 
-const POLL_MS = 5000;
-const GAP = 8;
-const KEY_W = 80, KEY_H = 76;                       // a deck key's shape: its pictures are never cropped
+type View_ = 'keys' | 'settings' | 'network' | 'about' | 'storage' | Screen;
+const PARENT: Partial<Record<View_, View_>> = { storage: 'about', about: 'settings', network: 'settings' };   // the rest: the keys
+const VIEW_KEYS: Record<string, Screen> = { sleep: 'clock', player: 'player', claude: 'claude', monitor: 'monitor' };
+const DECK_ONLY: Record<string, string> = { markets: 'Markets', prompt: 'Prompt' };
+const NOTE = c565(0x2b0c);                             // the toast's blue, for what is no error
+const NO_BAR: BarState = { bt: false, rssi: null, sd: false, apps: '', music: false };
 
 type Props = { api: Api; onSignedOut: (why?: string) => void; onSignOut: () => void };
 
@@ -23,257 +34,248 @@ export function Remote({ api, onSignedOut, onSignOut }: Props) {
   const insets = useSafeAreaInsets();
   const { width: winW, height: winH } = useWindowDimensions();
   const landscape = winW > winH;
-  const [state, setState] = useState<State | null>(null);
-  const [np, setNp] = useState<NowPlaying | null>(null);
+  const [view, setView] = useState<View_>('keys');
+  const [tab, setTab] = useState<StorageTab>('internal');
   const [cur, setCur] = useState(0);
   const [follow, setFollow] = useState(true);
-  const [bright, setBright] = useState(80);
-  const [toast, setToast] = useState('');
+  const [toast, setToast] = useState<{ text: string; c: string } | null>(null);
   const [area, setArea] = useState({ w: 0, h: 0 });
-  const list = useRef<FlatList<Page>>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const touched = useRef(Date.now());
 
-  const say = useCallback((msg: string) => {
-    setToast(msg);
+  const say = useCallback((text: string, c = NOTE) => {
+    setToast({ text, c });
     clearTimeout(toastTimer.current);
-    toastTimer.current = setTimeout(() => setToast(''), 3500);
+    toastTimer.current = setTimeout(() => setToast(null), text.length > 40 ? 4000 : 2500);
   }, []);
-
+  /** A poll that failed shows on its own screen; only an ended sign-in matters here. */
+  const pollFailed = useCallback((e: unknown) => { if (e instanceof SignedOut) onSignedOut(e.message); }, [onSignedOut]);
   const fail = useCallback((e: unknown) => {
     if (e instanceof SignedOut) onSignedOut(e.message);
-    else say((e as Error).message);
+    else say((e as Error).message, BAD);
   }, [onSignedOut, say]);
 
-  const load = useCallback(async () => {
-    try { setState(await api.state()); } catch (e) { fail(e); }
-    try { setNp(await api.nowPlaying()); } catch { setNp(null); }
-  }, [api, fail]);
+  const { data: told, failed: offline, refresh } = usePoll<State>(() => api.state(), 5000, pollFailed);
+  // a setting changed here shows at once, until NUI.os says it too
+  const [mine, setMine] = useState<{ theme?: number; icons_only?: boolean; optimize?: boolean }>({});
+  const state: State | null = told && told.device ? { ...told, device: { ...told.device, ...mine } } : told;
 
-  // poll while the app is open (not in the background)
-  useEffect(() => {
-    let timer: ReturnType<typeof setInterval> | undefined;
-    const start = () => { load(); clearInterval(timer); timer = setInterval(load, POLL_MS); };
-    start();
-    const sub = AppState.addEventListener('change', s => (s === 'active' ? start() : clearInterval(timer)));
-    return () => { clearInterval(timer); sub.remove(); };
-  }, [load]);
+  const locked = !!state?.lock.locked, open = !!state && !locked;
+  const inMenu = open && ['settings', 'network', 'about', 'storage'].includes(view);
+  const { data: deckInfo, refresh: askDeck } = usePoll<{ at: number; info: DeckInfo } | null>(
+    async () => (inMenu ? { info: await api.deck(), at: Date.now() } : null), 6000, pollFailed, [inMenu]);
+  const wantTrack = open && (view === 'player' || view === 'clock' || !!state!.bar?.music);
+  const { data: song, failed: noSong, refresh: askSong } = usePoll<{ at: number; track: Track } | null>(
+    async () => (wantTrack ? { track: await api.track(), at: Date.now() } : null), view === 'player' ? 3000 : 5000, pollFailed, [wantTrack]);
 
-  const pages = state?.pages ?? [];
-  const page = Math.min(cur, Math.max(0, pages.length - 1));
+  const pages = state?.pages ?? [], page = Math.min(cur, Math.max(0, pages.length - 1));
 
-  // turned sideways or back: the pages are another width, so stay on the same one
-  useEffect(() => {
-    if (area.w > 0 && pages.length) list.current?.scrollToIndex({ index: page, animated: false });
-  }, [area.w]);      // eslint-disable-line react-hooks/exhaustive-deps
-
-  function goTo(i: number, fromSwipe = false) {
-    if (i === page && fromSwipe) return;
+  // ---- going around ----
+  /** Open a view here, and on the deck too while following. */
+  function show(screen: Screen) {
+    setView(screen);
+    if (follow) api.show(screen).catch(fail);
+  }
+  function home() {
+    const wasView = view in { clock: 1, player: 1, claude: 1, monitor: 1 };
+    setView('keys');
+    if (follow && wasView && pages[page]) api.showPage(pages[page].index).catch(fail);
+  }
+  const back = () => (PARENT[view] ? setView(PARENT[view]!) : home());
+  function turn(step: 1 | -1) {
+    if (pages.length < 2) return;
+    const i = (page + step + pages.length) % pages.length;
     setCur(i);
-    if (!fromSwipe) list.current?.scrollToIndex({ index: i, animated: true });
     Haptics.selectionAsync();
-    if (follow && pages[i]) api.showPage(pages[i].index).catch(fail);
+    if (follow) api.showPage(pages[i].index).catch(fail);
   }
 
-  // the keys: as large as fit, in the deck's shape (3 x 4 upright, 4 x 3 sideways)
-  const cols = landscape ? 4 : 3, rows = landscape ? 3 : 4;
-  const keyW = Math.max(0, Math.min((area.w - GAP * (cols - 1)) / cols,
-                                    ((area.h - GAP * (rows - 1)) / rows) * (KEY_W / KEY_H)));
-  const keyH = (keyW * KEY_H) / KEY_W;
+  // Android's back: to the screen before, and out of the app from the keys
+  const goBack = useRef(back);
+  goBack.current = back;
+  const away = open && view !== 'keys';
+  useEffect(() => {
+    if (!away) return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => { goBack.current(); return true; });
+    return () => sub.remove();
+  }, [away]);
+  useEffect(() => { if (locked) setView('keys'); }, [locked]);
 
-  const online = !!state?.lock.deck_online;
-  const locked = !!state?.lock.locked;
-  const fw = state?.device?.firmware ? ` · v${state.device.firmware}` : '';
+  // nobody touched it: the player (music plays) or the clock, after the same minutes as on the deck
+  const idle = state?.device?.idle_minutes ?? 0, auto = state?.device?.player_minutes ?? 0, playing = !!state?.bar?.music;
+  useEffect(() => {
+    const timer = setInterval(() => {
+      const min = (Date.now() - touched.current) / 60000;
+      if (!open || view === 'player' || view === 'claude' || view === 'monitor') return;
+      if (playing && auto && min >= auto) setView('player');
+      else if (view !== 'clock' && idle && min >= idle) setView('clock');
+    }, 5000);
+    return () => clearInterval(timer);
+  }, [open, view, idle, auto, playing]);
 
-  return (
-    <View style={[styles.screen, { paddingTop: insets.top, paddingLeft: insets.left, paddingRight: insets.right }]}>
-      {/* top bar */}
-      <View style={styles.bar}>
-        <Logo size={30} />
-        <View style={styles.titleBox}>
-          <Text style={styles.title} numberOfLines={1}>{state?.device?.name ?? 'NUI.os'}</Text>
-          <View style={styles.statusRow}>
-            <View style={[styles.dot, { backgroundColor: online ? C.green : C.red }]} />
-            <Text style={[styles.status, !online && { color: C.red }]} numberOfLines={1}>
-              {state ? (online ? `Online${fw}` : 'Deck offline') : 'Connecting…'}
-            </Text>
-          </View>
-        </View>
-        <View style={[styles.lock, { backgroundColor: locked ? C.redDim : C.greenDim }]}
-              accessibilityLabel={locked ? 'Locked' : 'Unlocked'} accessibilityRole="text">
-          <MaterialIcons name={locked ? 'lock' : 'lock-open'} size={18} color={locked ? C.red : C.green} />
-        </View>
-        <IconButton name="sync" on={follow} label={follow ? 'Follow on the deck: on' : 'Follow on the deck: off'}
-                    onPress={() => { setFollow(f => !f); say(follow ? 'Pages change here only' : 'Pages change on the deck too'); }} />
-        <IconButton name="logout" label="Sign out" onPress={onSignOut} />
-      </View>
-
-      {/* page tabs */}
-      {pages.length > 1 && (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.tabs} contentContainerStyle={{ paddingHorizontal: 8 }}>
-          {pages.map((p, i) => (
-            <Pressable key={p.index} onPress={() => goTo(i)} style={styles.tab} accessibilityRole="tab"
-                       accessibilityState={{ selected: i === page }}>
-              <Text style={[styles.tabText, i === page && { color: C.green }]} numberOfLines={1}>{p.name}</Text>
-              <View style={[styles.tabLine, i === page && { backgroundColor: C.green }]} />
-            </Pressable>
-          ))}
-        </ScrollView>
-      )}
-
-      {locked && state && (
-        <View style={styles.banner}>
-          <MaterialIcons name="lock" size={18} color={C.red} />
-          <Text style={styles.bannerText}>The deck is locked. Unlock it on NUI.os or with the deck's code.</Text>
-        </View>
-      )}
-
-      <View style={[styles.body, landscape && { flexDirection: 'row' }, { paddingBottom: insets.bottom + 10 }]}>
-        {/* the keys */}
-        <View style={styles.keys} onLayout={(e: LayoutChangeEvent) =>
-          setArea({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}>
-          {!state ? <ActivityIndicator color={C.green} size="large" /> :
-            pages.length === 0 ? <Text style={styles.empty}>No pages on the deck yet. Add some in NUI.os.</Text> :
-            area.w > 0 && (
-              <FlatList
-                ref={list}
-                data={pages}
-                horizontal
-                pagingEnabled
-                showsHorizontalScrollIndicator={false}
-                keyExtractor={p => String(p.index)}
-                getItemLayout={(_, i) => ({ length: area.w, offset: area.w * i, index: i })}
-                initialScrollIndex={page}
-                onMomentumScrollEnd={e => goTo(Math.round(e.nativeEvent.contentOffset.x / area.w), true)}
-                renderItem={({ item }) => (
-                  <View style={{ width: area.w, height: area.h, alignItems: 'center', justifyContent: 'center' }}>
-                    <View style={{ width: keyW * cols + GAP * (cols - 1), flexDirection: 'row', flexWrap: 'wrap', gap: GAP }}>
-                      {item.keys.slice(0, 12).map((k, i) => (
-                        <KeyView key={i} k={k} w={keyW} h={keyH} api={api}
-                                 onPress={() => api.press(item.index, i)} onError={fail} />
-                      ))}
-                    </View>
-                  </View>
-                )}
-              />
-            )}
-        </View>
-
-        {/* what plays on the PC, and the brightness */}
-        <View style={[styles.controls, landscape && { width: Math.min(320, winW * 0.4), justifyContent: 'center' }]}>
-          {np?.title ? (
-            <View style={[styles.card, styles.np]}>
-              <Image source={{ uri: api.url(`/api/nowplaying/art.png?v=${encodeURIComponent(np.art || np.title)}`),
-                               headers: api.imageHeaders }}
-                     style={styles.art} accessibilityIgnoresInvertColors />
-              <View style={{ flex: 1, minWidth: 0 }}>
-                <Text style={styles.npTitle} numberOfLines={1}>{np.title}</Text>
-                <Text style={styles.npSub} numberOfLines={1}>{[np.artist, np.app].filter(Boolean).join(' · ')}</Text>
-              </View>
-              <IconButton name="skip-previous" label="Previous" onPress={() => media('previous')} />
-              <Pressable onPress={() => media('play_pause')} accessibilityLabel={np.playing ? 'Pause' : 'Play'}
-                         style={({ pressed }) => [styles.play, { borderRadius: np.playing ? 22 : R.m }, pressed && { opacity: 0.8 }]}>
-                <MaterialIcons name={np.playing ? 'pause' : 'play-arrow'} size={26} color={C.onGreen} />
-              </Pressable>
-              <IconButton name="skip-next" label="Next" onPress={() => media('next')} />
-            </View>
-          ) : null}
-          <View style={[styles.card, styles.slider]}>
-            <MaterialIcons name="brightness-6" size={20} color={C.muted} />
-            <Slider style={{ flex: 1, height: 40 }} minimumValue={10} maximumValue={100} step={1} value={bright}
-                    minimumTrackTintColor={C.green} maximumTrackTintColor={C.line} thumbTintColor={C.green}
-                    accessibilityLabel="Deck brightness"
-                    onValueChange={setBright}
-                    onSlidingComplete={v => api.brightness(Math.round(v)).catch(fail)} />
-            <Text style={styles.sliderValue}>{Math.round(bright)}%</Text>
-          </View>
-        </View>
-      </View>
-
-      {toast ? (
-        <View style={[styles.toast, { bottom: insets.bottom + 16 }]} accessibilityLiveRegion="polite">
-          <Text style={styles.toastText}>{toast}</Text>
-        </View>
-      ) : null}
-    </View>
-  );
-
-  async function media(cmd: 'play_pause' | 'next' | 'previous') {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    try { await api.control(cmd); setTimeout(load, 400); } catch (e) { fail(e); }
-  }
-}
-
-function KeyView({ k, w, h, api, onPress, onError }: {
-  k: Key; w: number; h: number; api: Api; onPress: () => Promise<unknown>; onError: (e: unknown) => void;
-}) {
-  const [ring, setRing] = useState<'ok' | 'err' | null>(null);
-  if (!k) return <View style={[styles.keyEmpty, { width: w, height: h }]} />;
-  async function press() {
+  // ---- what the keys and the settings do ----
+  async function onKey(index: number, key: NonNullable<Key>) {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    const screen = VIEW_KEYS[key.action];
+    if (screen) { show(screen); return true; }
+    if (key.action === 'none') return true;
     try {
-      await onPress();
-      setRing('ok');
+      await api.press(pages[page].index, index);
+      if (DECK_ONLY[key.action]) say(`${DECK_ONLY[key.action]} opened on the deck: it isn't on the phone`);
+      return true;
     } catch (e) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-      setRing('err');
-      onError(e);
+      fail(e);
+      return false;
     }
-    setTimeout(() => setRing(null), 600);
   }
+  const setTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const unsent = useRef<typeof mine>({});
+  /** Change a setting: shown now, sent when the finger rests (tapping through the themes is one sync), then checked. */
+  function set(s: typeof mine) {
+    if (!state?.device) return;
+    setMine(m => ({ ...m, ...s }));
+    Object.assign(unsent.current, s);
+    clearTimeout(setTimer.current);
+    setTimer.current = setTimeout(async () => {
+      const { theme, ...others } = unsent.current;
+      unsent.current = {};
+      try {
+        for (const [name, on] of Object.entries(others)) await api.set({ [name]: on } as Setting);
+        if (theme !== undefined) await api.set({ theme });
+        say(theme !== undefined ? `Theme ${THEMES[theme]}: syncing the deck` : 'Syncing the deck');
+      } catch (e) { fail(e); }
+      refresh();
+      setTimeout(() => { if (!Object.keys(unsent.current).length) setMine({}); }, 1500);
+    }, 800);
+  }
+  async function command(c: Command) {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    try { await api.control(c); setTimeout(askSong, 400); } catch (e) { fail(e); }
+  }
+  async function rotate() {
+    if (!deckInfo) { say('Asking the deck: try again in a moment'); return; }
+    const to = deckInfo.info.deck.rotation === 180 ? 0 : 180;
+    try { await api.rotate(to); say("The deck's screen is turned", NOTE); askDeck(); } catch (e) { fail(e); }
+  }
+
+  // the moment it unlocks: the green badge, then it fades into the keys
+  const [unlocking, setUnlocking] = useState(false);
+  const fade = useRef(new Animated.Value(1)).current;
+  const was = useRef(false);
+  useEffect(() => {
+    if (was.current && open) {
+      setUnlocking(true);
+      fade.setValue(1);
+      Animated.timing(fade, { toValue: 0, delay: 1200, duration: 1200, useNativeDriver: true }).start(() => setUnlocking(false));
+    }
+    was.current = locked;
+  }, [locked, open, fade]);
+
+  // ---- the screen ----
+  const k = Math.max(0, Math.min(area.w / SCR_W, area.h / SCR_H)), bar = state?.bar ?? NO_BAR;
+  const d = state?.device, info = deckInfo?.info ?? null, online = !!state?.lock.deck_online && !offline;
+  let screen;
+  if (!state) screen = <Splash line={offline ? "Can't reach NUI.os: is the PC on?" : 'starting...'} />;
+  else if (!d) screen = <Splash line="No deck is set up in NUI.os yet" />;
+  else if (locked) screen = <Lock state={state} bar={bar} />;
+  else if (view === 'settings') {
+    screen = <Settings state={state} info={info} onBack={home} onNetwork={() => setView('network')} onAbout={() => setView('about')}
+                       onRotate={rotate} onBrightness={v => api.brightness(v).catch(fail)}
+                       onTheme={() => (d.optimize ? say('Optimize is on: E-ink only') : set({ theme: (d.theme + 1) % THEMES.length }))}
+                       onLabels={() => set({ icons_only: !d.icons_only })}
+                       onOptimize={() => set({ optimize: !d.optimize })} />;
+  } else if (view === 'network') screen = <Network info={info} onBack={back} onDeckOnly={what => say(`${what}: do it on the deck itself`)} />;
+  else if (view === 'about') screen = <About info={info} at={deckInfo?.at ?? 0} onBack={back} onStorage={() => { setTab('internal'); setView('storage'); }} />;
+  else if (view === 'storage') screen = <Storage info={info} tab={tab} onTab={setTab} onBack={back} />;
+  else if (view === 'clock') {
+    screen = <Clock api={api} track={song?.track ?? null} trackAt={song?.at ?? 0} onWake={home} onError={pollFailed}
+                    onStock={() => say('Markets is on the deck and the PC only')} />;
+  } else if (view === 'player') {
+    screen = <Player api={api} track={song?.track ?? null} at={song?.at ?? 0} failed={noSong} onBack={home} onCommand={command}
+                     onQuiet={() => (idle ? setView('clock') : home())} />;
+  } else if (view === 'claude') screen = <ClaudeView api={api} onBack={home} onError={pollFailed} />;
+  else if (view === 'monitor') screen = <MonitorView api={api} onBack={home} onError={pollFailed} />;
+  else {
+    screen = (
+      <>
+        <Keys api={api} page={pages[page]} theme={d.theme} wallpaper={d.wallpaper} onKey={onKey} onSwipe={turn} />
+        <Bar theme={d.theme} bar={bar} optimize={d.optimize} pages={pages.length} page={page} onPrev={() => turn(-1)} onNext={() => turn(1)}
+             onSleep={() => show('clock')} onSettings={() => setView('settings')} onStorage={() => { setTab('sd'); setView('storage'); }} />
+      </>
+    );
+  }
+
   return (
-    <Pressable onPress={press} accessibilityRole="button" accessibilityLabel={k.label || 'Key'}
-               style={({ pressed }) => [styles.key, { width: w, height: h, transform: [{ scale: pressed ? 0.94 : 1 }] },
-                 ring && { borderColor: ring === 'ok' ? C.green : C.red }]}>
-      <Image source={{ uri: api.url(k.img), headers: api.imageHeaders }} style={{ width: '100%', height: '100%' }}
-             resizeMode="cover" />
-    </Pressable>
+    <View style={[styles.root, { paddingTop: insets.top, paddingBottom: insets.bottom, paddingLeft: insets.left, paddingRight: insets.right },
+                  landscape && { flexDirection: 'row' }]}
+          onStartShouldSetResponderCapture={() => { touched.current = Date.now(); return false; }}>
+      <View style={styles.area} onLayout={(e: LayoutChangeEvent) => setArea({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}>
+        {k > 0 && (
+          <Scale.Provider value={k}>
+            <View style={{ width: SCR_W * k, height: SCR_H * k, backgroundColor: '#000000', overflow: 'hidden' }}>
+              {screen}
+              {unlocking && state && (
+                <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity: fade }]}><Lock state={state} bar={bar} open /></Animated.View>
+              )}
+              {toast && <Toast k={k} {...toast} />}
+            </View>
+          </Scale.Provider>
+        )}
+      </View>
+
+      {/* the phone's own controls, beside the deck's screen */}
+      <View style={[styles.side, landscape ? styles.sideRow : styles.sideCol]}>
+        {!landscape && (
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text style={styles.name} numberOfLines={1}>{d?.name ?? 'NUI.os'}{pages[page] && !locked ? `  ·  ${pages[page].name}` : ''}</Text>
+            <View style={styles.status}>
+              <View style={[styles.dot, { backgroundColor: online ? OK : BAD }]} />
+              <Text style={styles.statusText} numberOfLines={1}>
+                {offline ? 'NUI.os not reachable' : !state ? 'Connecting…' : online ? 'Deck online' : 'Deck offline'}</Text>
+            </View>
+          </View>
+        )}
+        <SideButton name="sync" on={follow} label={follow ? 'Follow on the deck: on' : 'Follow on the deck: off'}
+                    onPress={() => { setFollow(!follow); say(follow ? 'Only the phone changes now' : 'The deck follows the phone'); }} />
+        <SideButton name="logout" label="Sign out" onPress={onSignOut} />
+      </View>
+    </View>
   );
 }
 
-function IconButton({ name, label, onPress, on }: {
-  name: keyof typeof MaterialIcons.glyphMap; label: string; onPress: () => void; on?: boolean;
-}) {
+/** The deck's toast, over the bar (showToast); a long one takes two small lines. */
+function Toast({ k, text, c }: { k: number; text: string; c: string }) {
+  const long = text.length > 40;
   return (
-    <Pressable onPress={onPress} accessibilityLabel={label} accessibilityRole="button" hitSlop={4}
-               style={({ pressed }) => [styles.iconBtn, on && { backgroundColor: C.greenDim }, pressed && { opacity: 0.6 }]}>
+    <Box x={0} y={0} w={SCR_W} h={BAR_H} c={c}>
+      <View style={{ flex: 1, justifyContent: 'center' }} accessibilityLiveRegion="polite">
+        <Text numberOfLines={long ? 2 : 1} allowFontScaling={false}
+              style={[fontStyle(long ? 'small' : 'label', k, '#ffffff'), { textAlign: 'center', paddingHorizontal: 6 * k }, long && { lineHeight: 12 * k }]}>
+          {text}</Text>
+      </View>
+    </Box>
+  );
+}
+
+function SideButton({ name, label, onPress, on }: { name: keyof typeof MaterialIcons.glyphMap; label: string; onPress: () => void; on?: boolean }) {
+  return (
+    <Pressable onPress={onPress} accessibilityLabel={label} accessibilityRole="button"
+               style={({ pressed }) => [styles.button, on && { backgroundColor: C.greenDim }, pressed && { opacity: 0.6 }]}>
       <MaterialIcons name={name} size={22} color={on ? C.green : C.text} />
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: C.bg },
-  bar: { height: 56, flexDirection: 'row', alignItems: 'center', paddingLeft: 12, paddingRight: 4, gap: 4,
-         backgroundColor: C.surface },
-  titleBox: { flex: 1, minWidth: 0, marginLeft: 8 },
-  title: { color: C.text, fontSize: 16, fontWeight: '600' },
-  statusRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  root: { flex: 1, backgroundColor: C.bg },
+  area: { flex: 1, minWidth: 0, minHeight: 0, alignItems: 'center', justifyContent: 'center' },
+  side: { gap: 8, padding: 8 },
+  sideRow: { justifyContent: 'center' },
+  sideCol: { flexDirection: 'row', alignItems: 'center', paddingLeft: 16, backgroundColor: C.surface },
+  name: { color: C.text, fontSize: 15, fontWeight: '600' },
+  status: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 2 },
   dot: { width: 8, height: 8, borderRadius: 4 },
-  status: { color: C.muted, fontSize: 12.5 },
-  lock: { width: 34, height: 32, borderRadius: R.s, alignItems: 'center', justifyContent: 'center', marginRight: 2 },
-  iconBtn: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
-  tabs: { flexGrow: 0, backgroundColor: C.surface, borderBottomColor: C.line, borderBottomWidth: StyleSheet.hairlineWidth },
-  tab: { paddingHorizontal: 14, height: 44, justifyContent: 'center', minWidth: 64, alignItems: 'center' },
-  tabText: { color: C.muted, fontSize: 15, fontWeight: '600' },
-  tabLine: { position: 'absolute', bottom: 0, left: 10, right: 10, height: 3, borderTopLeftRadius: 3, borderTopRightRadius: 3 },
-  banner: { flexDirection: 'row', alignItems: 'center', gap: 8, margin: 12, marginBottom: 0, padding: 12,
-            borderRadius: R.m, backgroundColor: C.redDim },
-  bannerText: { color: C.text, flex: 1, fontSize: 13.5, lineHeight: 19 },
-  body: { flex: 1, minHeight: 0, padding: 12, gap: 10 },
-  keys: { flex: 1, minHeight: 0, alignItems: 'center', justifyContent: 'center' },
-  empty: { color: C.muted, fontSize: 15, textAlign: 'center', paddingHorizontal: 24 },
-  key: { borderRadius: R.m, overflow: 'hidden', backgroundColor: C.surfaceHigh, borderWidth: 2, borderColor: 'transparent' },
-  keyEmpty: { borderRadius: R.m, borderWidth: 1, borderStyle: 'dashed', borderColor: C.line },
-  controls: { gap: 8 },
-  card: { backgroundColor: C.surface, borderRadius: R.m },
-  np: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 64, paddingLeft: 8, paddingRight: 4 },
-  art: { width: 48, height: 48, borderRadius: R.s, backgroundColor: C.surfaceHigh, marginRight: 6 },
-  npTitle: { color: C.text, fontSize: 14, fontWeight: '600' },
-  npSub: { color: C.muted, fontSize: 12.5 },
-  play: { width: 44, height: 44, backgroundColor: C.green, alignItems: 'center', justifyContent: 'center' },
-  slider: { flexDirection: 'row', alignItems: 'center', gap: 10, height: 52, paddingHorizontal: 14 },
-  sliderValue: { color: C.muted, minWidth: 40, textAlign: 'right', fontVariant: ['tabular-nums'] },
-  toast: { position: 'absolute', left: 16, right: 16, padding: 14, borderRadius: R.s, backgroundColor: '#e6e6ea',
-           maxWidth: 560, alignSelf: 'center' },
-  toastText: { color: '#141416', fontSize: 14 },
+  statusText: { color: C.muted, fontSize: 12.5 },
+  button: { width: 48, height: 48, borderRadius: R.l, alignItems: 'center', justifyContent: 'center' },
 });
