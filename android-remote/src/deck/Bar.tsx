@@ -6,6 +6,7 @@ import { Bar as BarState } from '../api';
 import { Art, BAD, BAR_BG, BAR_H, BLACK, Box, c565, DeckLogo, Dot, Hit, Icon, IconName, INK, OK, SCR_W, SD_COL, W } from './ui';
 
 export const LIGHT = 3, EINK = 4, HD = 5;             // themes
+const LOGO_X = 22, APPS_X = 48, BADGES_X = APPS_X + 28, DOTS_END = 298;
 export const barBg = (theme: number) => (theme === EINK ? W : theme === HD ? c565(0x10e4) : BAR_BG);
 export const pageBg = (theme: number) => (theme === LIGHT ? c565(0xd69a) : theme === EINK ? W : theme === HD ? c565(0x0862) : BLACK);
 
@@ -70,21 +71,26 @@ export function Bar({ theme, bar, optimize, pages, page, onPrev, onNext, onSleep
   onPrev: () => void; onNext: () => void; onSleep: () => void; onSettings: () => void; onStorage: () => void;
 }) {
   const fg = theme === EINK ? BLACK : W;
-  // the tiles sit left of the page dots, 4 px apart
-  const dotsW = pages > 1 ? (pages - 1) * 6 + 5 : 0;
-  const bt = 292 - (dotsW ? dotsW + 4 : 0) - 20, wifi = bt - 24, gear = wifi - 24, moon = gear - 24, sd = moon - 24;
-  const opt = (bar.sd ? sd : moon) - 26, music = optimize ? opt - 28 : opt;
+  // The deck's order, with more air: its 3-4 px gaps look crammed as large as a phone shows them. The arrows sit
+  // nearer the edges, and the tiles are 6 px apart, or 5 or 4 (the deck's) when many pages take the room.
+  const dotsW = pages > 1 ? (pages - 1) * 6 + 5 : 0, bt = DOTS_END - (dotsW ? dotsW + 7 : 0) - 20;
+  const place = (gap: number) => {
+    const step = 20 + gap, wifi = bt - step, gear = wifi - step, moon = gear - step, sd = moon - step;
+    const opt = (bar.sd ? sd : moon) - step - 2, music = optimize ? opt - step - 4 : opt;
+    return { wifi, gear, moon, sd, opt, music };
+  };
+  const { wifi, gear, moon, sd, opt, music } = [6, 5].map(place).find(p => p.music >= BADGES_X) ?? place(4);
   const moonX = moon - (bar.sd || optimize || bar.music ? 2 : 8);       // its zone never covers a badge
   return (
     <>
       <Box x={0} y={0} w={SCR_W} h={BAR_H} c={barBg(theme)} />
       {(theme === EINK || theme === HD) && <Box x={0} y={BAR_H - 1} w={SCR_W} h={1} c={theme === HD ? c565(0x2987) : BLACK} />}
-      <DeckLogo x={24} y={4} s={20} />
+      <DeckLogo x={LOGO_X} y={4} s={20} />
       {bar.apps !== '' && (
-        <Glyph x={48} theme={theme} c={c565({ D: 0x3d9f, P: 0x46a5, B: 0xfd20 }[bar.apps])}
+        <Glyph x={APPS_X} theme={theme} c={c565({ D: 0x3d9f, P: 0x46a5, B: 0xfd20 }[bar.apps])}
                name={bar.apps === 'D' ? 'desktop-windows' : bar.apps === 'P' ? 'smartphone' : 'power'} />
       )}
-      {bar.music && music >= 76 && (
+      {bar.music && music >= BADGES_X && (
         <>
           <Neon x={music} edge={c565(0xb27f)} glowIn={c565(0x6973)} glowOut={c565(0x30a9)} />
           <Icon name="music-note" x={music + 4} y={8} s={12} c={c565(0xdd9f)} />
@@ -106,11 +112,11 @@ export function Bar({ theme, bar, optimize, pages, page, onPrev, onNext, onSleep
       {pages > 1 && (
         <>
           <Art w={SCR_W} h={BAR_H}>
-            <Polygon points="10,14.5 21,7 21,22" fill={fg} />
-            <Polygon points="307,14.5 296,7 296,22" fill={fg} />
+            <Polygon points="4,14.5 14,7.5 14,21.5" fill={fg} />
+            <Polygon points="316,14.5 306,7.5 306,21.5" fill={fg} />
           </Art>
           {Array.from({ length: pages }, (_, i) => (
-            <Dot key={i} x={294.5 - dotsW + i * 6} y={14.5} r={2.5} c={i === page ? fg : c565(theme === EINK ? 0xc618 : 0x4208)} />
+            <Dot key={i} x={DOTS_END + 2.5 - dotsW + i * 6} y={14.5} r={2.5} c={i === page ? fg : c565(theme === EINK ? 0xc618 : 0x4208)} />
           ))}
           <Hit x={0} y={0} w={44} h={BAR_H} label="Previous page" onPress={onPrev} />
           <Hit x={SCR_W - 44} y={0} w={44} h={BAR_H} label="Next page" onPress={onNext} />

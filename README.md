@@ -370,8 +370,8 @@ to the deck.
 - **Sign in:** NUI.os's address on your network with its port (`192.168.1.10:8000`, the same address as the
   phone remote) and your NUI.os username or email and password. The phone keeps a token, in Android's secure
   storage, never the password.
-- **The deck's own screen:** the app shows the same 320 x 240 layout as the device, as large as fits (sideways is
-  largest): the top bar with its tiles, the 4 x 3 keys in the deck's theme and wallpaper, **Settings** (brightness,
+- **The deck's own screen:** the app shows the same 320 x 240 layout as the device, as large as fits, and
+  like the device only in landscape (either way up, never upright): the top bar with its tiles, the 4 x 3 keys in the deck's theme and wallpaper, **Settings** (brightness,
   theme, button labels, Optimize, turn the screen), **Network**, **About NDeck**, **Storage**, the **clock**
   (weather, forecast, stocks, Claude Code, Matrix), the **audio player**, **Claude Code**, the **Monitor** and the
   lock screen. Tap where you would on the deck; swipe turns the page too, and Android's back button goes back.

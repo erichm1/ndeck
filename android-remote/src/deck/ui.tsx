@@ -147,7 +147,7 @@ export function ViewHeader({ onBack, children }: { onBack: () => void; children?
   return (
     <>
       <Box x={0} y={0} w={SCR_W} h={BAR_H} c={BAR_BG} />
-      <Art x={8} y={4} w={14} h={20}><Path d="M17.5 8L11.5 14L17.5 20" stroke={W} strokeWidth={2} fill="none" /></Art>
+      <Art x={4} y={4} w={14} h={20}><Path d="M13.5 8L7.5 14L13.5 20" stroke={W} strokeWidth={2} fill="none" /></Art>
       <DeckLogo x={24} y={4} s={20} />
       <T x={50} y={14} w={70}>NDeck</T>
       {children}

@@ -3,7 +3,7 @@
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import * as Haptics from 'expo-haptics';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Animated, BackHandler, LayoutChangeEvent, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Animated, BackHandler, LayoutChangeEvent, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Api, Bar as BarState, Command, DeckInfo, Key, Screen, Setting, SignedOut, State, Track } from './api';
@@ -32,8 +32,6 @@ type Props = { api: Api; onSignedOut: (why?: string) => void; onSignOut: () => v
 
 export function Remote({ api, onSignedOut, onSignOut }: Props) {
   const insets = useSafeAreaInsets();
-  const { width: winW, height: winH } = useWindowDimensions();
-  const landscape = winW > winH;
   const [view, setView] = useState<View_>('keys');
   const [tab, setTab] = useState<StorageTab>('internal');
   const [cur, setCur] = useState(0);
@@ -174,7 +172,7 @@ export function Remote({ api, onSignedOut, onSignOut }: Props) {
 
   // ---- the screen ----
   const k = Math.max(0, Math.min(area.w / SCR_W, area.h / SCR_H)), bar = state?.bar ?? NO_BAR;
-  const d = state?.device, info = deckInfo?.info ?? null, online = !!state?.lock.deck_online && !offline;
+  const d = state?.device, info = deckInfo?.info ?? null;
   let screen;
   if (!state) screen = <Splash line={offline ? "Can't reach NUI.os: is the PC on?" : 'starting...'} />;
   else if (!d) screen = <Splash line="No deck is set up in NUI.os yet" />;
@@ -207,8 +205,7 @@ export function Remote({ api, onSignedOut, onSignOut }: Props) {
   }
 
   return (
-    <View style={[styles.root, { paddingTop: insets.top, paddingBottom: insets.bottom, paddingLeft: insets.left, paddingRight: insets.right },
-                  landscape && { flexDirection: 'row' }]}
+    <View style={[styles.root, { paddingTop: insets.top, paddingBottom: insets.bottom, paddingLeft: insets.left, paddingRight: insets.right }]}
           onStartShouldSetResponderCapture={() => { touched.current = Date.now(); return false; }}>
       <View style={styles.area} onLayout={(e: LayoutChangeEvent) => setArea({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}>
         {k > 0 && (
@@ -225,17 +222,7 @@ export function Remote({ api, onSignedOut, onSignOut }: Props) {
       </View>
 
       {/* the phone's own controls, beside the deck's screen */}
-      <View style={[styles.side, landscape ? styles.sideRow : styles.sideCol]}>
-        {!landscape && (
-          <View style={{ flex: 1, minWidth: 0 }}>
-            <Text style={styles.name} numberOfLines={1}>{d?.name ?? 'NUI.os'}{pages[page] && !locked ? `  ·  ${pages[page].name}` : ''}</Text>
-            <View style={styles.status}>
-              <View style={[styles.dot, { backgroundColor: online ? OK : BAD }]} />
-              <Text style={styles.statusText} numberOfLines={1}>
-                {offline ? 'NUI.os not reachable' : !state ? 'Connecting…' : online ? 'Deck online' : 'Deck offline'}</Text>
-            </View>
-          </View>
-        )}
+      <View style={styles.side}>
         <SideButton name="sync" on={follow} label={follow ? 'Follow on the deck: on' : 'Follow on the deck: off'}
                     onPress={() => { setFollow(!follow); say(follow ? 'Only the phone changes now' : 'The deck follows the phone'); }} />
         <SideButton name="logout" label="Sign out" onPress={onSignOut} />
@@ -268,14 +255,8 @@ function SideButton({ name, label, onPress, on }: { name: keyof typeof MaterialI
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: C.bg },
+  root: { flex: 1, flexDirection: 'row', backgroundColor: C.bg },
   area: { flex: 1, minWidth: 0, minHeight: 0, alignItems: 'center', justifyContent: 'center' },
-  side: { gap: 8, padding: 8 },
-  sideRow: { justifyContent: 'center' },
-  sideCol: { flexDirection: 'row', alignItems: 'center', paddingLeft: 16, backgroundColor: C.surface },
-  name: { color: C.text, fontSize: 15, fontWeight: '600' },
-  status: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 2 },
-  dot: { width: 8, height: 8, borderRadius: 4 },
-  statusText: { color: C.muted, fontSize: 12.5 },
+  side: { gap: 8, padding: 8, justifyContent: 'center' },
   button: { width: 48, height: 48, borderRadius: R.l, alignItems: 'center', justifyContent: 'center' },
 });
