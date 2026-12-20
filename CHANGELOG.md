@@ -4,6 +4,13 @@ All notable changes to NDeck. The project follows [Semantic Versioning](https://
 New entries are written by the Release workflow (`tools/release.py`) from the commit messages on `main` (see [CONTRIBUTING.md](CONTRIBUTING.md)).
 The manager's version tracker shows this file.
 
+## [10.2.1](https://github.com/erichm1/ndeck/compare/v10.2.0...v10.2.1) (2026-12-20)
+
+
+### Bug Fixes
+
+* **android:** landscape only, like the deck, and more room between the top bar's icons ([5c0e029](https://github.com/erichm1/ndeck/commit/5c0e029138ef43de76f16755e04a6dccd0a5a5f0))
+
 ## [10.2.0](https://github.com/erichm1/ndeck/compare/v10.1.0...v10.2.0) (2026-12-20)
 
 
