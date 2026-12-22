@@ -205,8 +205,11 @@ def board(window_s=300, device_id=None, now=None):
     deck switches between them at once. Short keys, whole numbers; each series is DECK_POINTS
     averages over the window in time order (-1: nothing in that slice).
       PC     c r d (%), u w (KB/s up, down), b bc (battery, plugged), h m (CPU, RAM series),
-             os, pu (s since it started), pr (processes): the same indicators as the Monitor tab
-      deck   dh dq (memory in use, WiFi quality series)"""
+             nd nu (download, upload series, KB/s), os, pu (s since it started), pr (processes): the same
+             indicators as the Monitor tab
+      deck   dh (memory in use series), dr (WiFi signal series, dBm), dq (WiFi quality %, for firmware
+             before 10.3, which drew it on the memory's chart)
+    The deck draws the tab's four charts from them: CPU and memory, network, memory in use, WiFi signal."""
     now = time.time() if now is None else now
     window_s = window_s if window_s in DECK_WINDOWS else DECK_WINDOWS[0]
     if not _pc:
@@ -224,9 +227,11 @@ def board(window_s=300, device_id=None, now=None):
                    u=round(up), w=round(down), b=bat if bat is not None else -1,
                    bc=1 if info.get("plugged") else 0, os=info.get("os", "")[:16],
                    pu=round(now - info["boot"]) if info.get("boot") else -1, pr=info.get("procs", 0),
-                   h=_buckets(rows, 1, since, window_s), m=_buckets(rows, 2, since, window_s))
+                   h=_buckets(rows, 1, since, window_s), m=_buckets(rows, 2, since, window_s),
+                   nd=_buckets(rows, 5, since, window_s), nu=_buckets(rows, 4, since, window_s))
     q = [(r[0], wifi_quality(r[2])) for r in deck_rows]
-    out.update(dh=_buckets(deck_rows, 1, since, window_s), dq=_buckets(q, 1, since, window_s))
+    out.update(dh=_buckets(deck_rows, 1, since, window_s), dr=_buckets(deck_rows, 2, since, window_s),
+               dq=_buckets(q, 1, since, window_s))
     return out
 
 

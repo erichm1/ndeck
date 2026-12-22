@@ -83,6 +83,17 @@ class DeckView(Base):
         self.assertEqual(len(b["h"]), 60)
         self.assertEqual(len(b["m"]), 60)
         self.assertTrue(all(isinstance(v, int) for v in b["h"] + b["m"]))
+        self.assertEqual((len(b["nd"]), len(b["nu"])), (60, 60))           # the network chart's download, upload
+        self.assertTrue(all(isinstance(v, int) and v >= 0 for v in b["nd"] + b["nu"] if v != -1))
+
+    def test_the_network_series_is_kb_per_second(self):
+        counters = iter([mock.Mock(bytes_sent=0, bytes_recv=0), mock.Mock(bytes_sent=10240, bytes_recv=51200)])
+        with mock.patch("psutil.net_io_counters", side_effect=lambda: next(counters)):
+            monitor.sample_pc(100.0)
+            monitor.sample_pc(110.0)
+        b = monitor.board(now=111.0)
+        self.assertIn(5, b["nd"])                              # 50 KB in 10 s down
+        self.assertIn(1, b["nu"])                              # 10 KB up
 
     def test_5_min_30_min_or_1_h_with_gaps_where_nothing_was_sampled(self):
         rows = [(t, 50.0) for t in range(1000, 1600, 3)]    # 10 minutes of samples, then nothing
@@ -103,7 +114,8 @@ class DeckViewSources(Base):
         b = monitor.board(300, 7, now=1300.0)
         self.assertEqual(len(b["dh"]), 60)
         self.assertIn(75, b["dh"])                              # 75 % of the memory in use
-        self.assertIn(80, b["dq"])                              # -60 dBm: 80 % quality
+        self.assertIn(80, b["dq"])                              # -60 dBm: 80 % quality (firmware before 10.3)
+        self.assertIn(-60, b["dr"])                             # the WiFi signal chart: dBm, on its own axis
         self.assertNotIn("p", b)                                # no phone data in the Monitor
         self.assertEqual(monitor.board(300, 99, now=1300.0)["dh"], [-1] * 60)   # another deck: nothing
 

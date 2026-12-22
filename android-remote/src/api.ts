@@ -45,7 +45,7 @@ export type Claude = {
 };
 export type Monitor = {
   ok: number; n: string; os?: string; c?: number; r?: number; d?: number; b?: number; bc?: number; pu?: number; pr?: number;
-  h?: number[]; m?: number[]; dh: number[]; dq: number[]; online: boolean;
+  h?: number[]; m?: number[]; nd?: number[]; nu?: number[]; dh: number[]; dr?: number[]; online: boolean;   // series: -1 is a gap
   deck: { heap: number | null; wifi: number | null; rssi: number | null; temp: number | null; flash: number | null;
           uptime: number | null; ble: boolean; firmware: string } | null;
 };

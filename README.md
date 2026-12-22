@@ -524,17 +524,24 @@ API: `GET /api/store/?device=<id>` (`&refresh=1` asks GitHub again), `POST /api/
 
 ## Monitor (this PC and the deck)
 
-The **Monitor** tab (System) shows this PC and the deck linked to it, live. Choose **All**, **This PC** or **NDeck** to see one of them. The deck shows the same gauges and indicators:
+The **Monitor** tab (System) shows this PC and the deck linked to it, live. Choose **All**, **This PC** or **NDeck** to see one of them. The deck shows the same gauges, indicators and charts:
 
 - **Gauges:** this PC's CPU, memory, disk and battery; the deck's memory, WiFi quality, chip temperature and flash storage in use. Each has its state (Normal, High, Very high…).
 - **Indicators:** this PC's name and system, uptime, battery (Plugged in, OK, Low, Very low) and processes; the deck online or not, its WiFi signal, Bluetooth, chip temperature, uptime and firmware.
 - **Charts** over 5 min, 30 min or 1 h: CPU and memory, network download and upload, the deck's memory and WiFi signal. Point at a chart to read the values at that moment, or open **Table** under it.
 - **Show on the deck** opens the deck's Monitor view. A key can open it too: choose **Monitor** as its action.
 
-On the deck, the buttons under the header choose the source (**PC**, **DECK**) and the time (**5m**, **30m**, **1h**). Each source has its four gauges, its indicators and a chart:
+On the deck, the buttons under the header choose the source (**PC**, **DECK**) and the time (**5m**, **30m**, **1h**). Each source has its four gauges, its indicators and the tab's two charts for it, one at a time: **tap the
+chart** for the other one (the two dots beside its title say which).
 
-- **PC:** CPU, memory, disk and battery; its name and system, uptime, battery and processes; CPU and memory over time.
-- **DECK:** memory, WiFi quality, chip temperature and flash; online, WiFi dBm, Bluetooth, chip, uptime and firmware; memory and WiFi over time.
+- **PC:** CPU, memory, disk and battery; its name and system, uptime, battery and processes; the charts *CPU and
+  memory* (%) and *Network* (download and upload, KB/s).
+- **DECK:** memory, WiFi quality, chip temperature and flash; online, WiFi dBm, Bluetooth, chip, uptime and firmware;
+  the charts *Memory in use* (%) and *WiFi signal* (dBm).
+
+Like the tab's, each chart has its legend, its scale (the network's grows with the traffic), the times under it,
+and its last values written at the lines' ends; a line breaks where nothing came for more than 45 seconds. The
+Android app shows the same charts.
 
 It refreshes every 3 seconds. Each part is drawn off screen and shown in one go, so the screen doesn't blink. Tap the header to go back.
 

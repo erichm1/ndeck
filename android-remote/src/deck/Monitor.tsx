@@ -1,11 +1,12 @@
-// The Monitor view (drawMonView): this PC or the deck, over 5 min, 30 min or 1 h. Four gauges, indicators, a chart.
+// The Monitor view (drawMonView): this PC or the deck, over 5 min, 30 min or 1 h. Four gauges, indicators, and
+// NUI.os's charts, two a source (tap for the other one), like monChart().
 import { Fragment, useState } from 'react';
 import { View } from 'react-native';
-import { Line, Path } from 'react-native-svg';
+import { Circle, Line, Path } from 'react-native-svg';
 
 import { Api, Monitor } from '../api';
 import { usePoll } from './hooks';
-import { arc, Art, Box, c565, DIM, Gauge, Hit, Inline, SCR_W, T, useK, ViewHeader, W } from './ui';
+import { arc, Art, Box, c565, DIM, Gauge, Hit, Inline, SCR_H, SCR_W, T, useK, ViewHeader, W } from './ui';
 
 const BLUE = '#338ced', ORANGE = '#e76624', WINDOWS = [300, 1800, 3600];
 const BUTTONS: [number, number, string][] = [[4, 62, 'PC'], [70, 62, 'DECK'], [214, 32, '5m'], [248, 36, '30m'], [286, 30, '1h']];
@@ -54,30 +55,103 @@ function deckChips(m: Monitor): ChipData[] {
   return out;
 }
 
-// the chart: 60 points from left to right, 0 to 100 %
-const L = 28, R = SCR_W - 8, TOP = 188, BOTTOM = 234;
-const atX = (i: number) => L + ((R - L) * i) / 59, atY = (v: number) => BOTTOM - ((BOTTOM - TOP) * Math.min(v, 100)) / 100;
-/** A series as a line; -1 is a gap, and a short one is joined (the deck reports less often than the PC). */
-function linePath(a: number[] = []) {
-  let d = '', last = -1;
-  a.forEach((v, i) => {
-    if (v < 0) return;
-    d += `${last >= 0 && i - last <= 6 ? 'L' : 'M'}${atX(i)} ${atY(v)}`;
-    last = i;
+// NUI.os's four charts (static/deck/monitor.js specs()): their series, names, axis and unit (hi 0: from the data)
+type Spec = { title: string; k: (keyof Monitor)[]; n: string[]; lo: number; hi: number; unit: 0 | 1 | 2 };
+const SPECS: Spec[] = [
+  { title: 'CPU and memory', k: ['h', 'm'], n: ['CPU', 'Memory'], lo: 0, hi: 100, unit: 0 },
+  { title: 'Network', k: ['nd', 'nu'], n: ['Download', 'Upload'], lo: 0, hi: 0, unit: 1 },
+  { title: 'Memory in use', k: ['dh'], n: ['In use'], lo: 0, hi: 100, unit: 0 },
+  { title: 'WiFi signal', k: ['dr'], n: ['Signal'], lo: -100, hi: -20, unit: 2 },
+];
+const fmt = (v: number, u: number) => (u === 1 && v >= 1024 ? `${Math.floor(v / 1024)}.${Math.floor(((v % 1024) * 10) / 1024)} MB/s`
+  : `${v}${[' %', ' KB/s', ' dBm'][u]}`);
+const smallW = (s: string) => s.length * 5.4;          // the small font's width, near enough (the deck measures it)
+const CY = 170, PT = CY + 18, PB = SCR_H - 17, PL = 30;
+
+/** One chart like the tab's: title and legend, the scale, the times, lines broken over 45 s, the last values named. */
+function Chart({ m, spec, win, pick, failed }: { m: Monitor | null; spec: Spec; win: number; pick: number; failed: boolean }) {
+  const k = useK(), cols = [BLUE, ORANGE], ns = spec.k.length;
+  const series = spec.k.map(key => ((m?.[key] as number[] | undefined) ?? []));
+  const last = series.map(a => a.reduce((j, v, i) => (v !== -1 ? i : j), -1));
+  const top = Math.max(0, ...series.flat().filter(v => v !== -1));
+  const ends = series.map((a, s) => (last[s] < 0 ? '' : (ns > 1 ? spec.n[s] + ' ' : '') + fmt(a[last[s]], spec.unit)));
+  let hi = spec.hi;
+  if (!hi) {                                            // a round top over the highest, never under 4 (niceMax)
+    const x = Math.max(top * 11, 40);
+    let p = 1;
+    while (p * 100 <= x) p *= 10;
+    hi = (([10, 12, 16, 20, 24, 30, 40, 50, 60, 80, 100].find(v => v * p >= x) ?? 100) * p) / 10;
+  }
+  const lo = spec.lo, PR = SCR_W - 22 - Math.max(0, ...ends.map(smallW)), pw = PR - PL, ph = PB - PT;
+  const yOf = (v: number) => PB - (ph * (Math.min(hi, Math.max(lo, v)) - lo)) / (hi - lo);
+  const xOf = (i: number) => PL + (pw * (2 * i + 1)) / 120;
+  const gap = Math.floor(45 / (win / 60));
+  const lines = series.map(a => {
+    let d = '', prev = -1;
+    a.forEach((v, i) => {
+      if (v === -1) return;
+      d += `${prev >= 0 && i - prev - 1 <= gap ? 'L' : 'M'}${xOf(i)} ${yOf(v)}`;
+      prev = i;
+    });
+    return d;
   });
-  return d;
+  const ey = series.map((a, s) => (last[s] < 0 ? 0 : yOf(a[last[s]])));
+  if (ns > 1 && last[0] >= 0 && last[1] >= 0 && Math.abs(ey[0] - ey[1]) < 11) {
+    const u = ey[0] < ey[1] ? 0 : 1;
+    ey[1 - u] = ey[u] + 11;
+  }
+  // the times under the axis: whole minutes far enough apart to never touch, from the phone's clock
+  const now = new Date(), t1 = now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds() + 86400, t0 = t1 - win;
+  const st = [60, 120, 300, 600, 900, 1800].find(x => win / x <= 5 && (pw * x) / win >= 40) ?? 1800;
+  const times: [number, string][] = [];
+  for (let t = Math.floor(t0 / st) * st + st; t <= t1; t += st) {
+    const x = PL + (pw * (t - t0)) / win, p = (v: number) => String(v).padStart(2, '0');
+    if (x >= PL + 14 && x <= PR - 14) times.push([x, `${p(Math.floor(t / 3600) % 24)}:${p(Math.floor(t / 60) % 60)}`]);
+  }
+  const empty = last.every(j => j < 0);
+  return (
+    <>
+      <T x={4} y={CY + 6} f="small" w={150}>{spec.title}</T>
+      {ns > 1 && (                                     // the legend, right of the title, ending before the dots
+        <View style={{ position: 'absolute', right: 26 * k, top: CY * k, height: 12 * k, flexDirection: 'row', alignItems: 'center', gap: 4 * k }}>
+          {spec.n.map((name, s) => (
+            <Fragment key={name}>
+              <View style={{ width: 12 * k, height: 2 * k, backgroundColor: cols[s], marginLeft: s ? 14 * k : 0 }} />
+              <Inline f="small">{name}</Inline>
+            </Fragment>
+          ))}
+        </View>
+      )}
+      <Art y={CY} h={SCR_H - CY}>
+        {[0, 1].map(i => <Circle key={i} cx={SCR_W - 15 + i * 7} cy={CY + 6} r={2} fill={i === pick ? W : c565(0x4208)} />)}
+        {!empty && [0, 1, 2].map(i => (
+          <Line key={i} x1={PL} x2={PR} y1={PB - (ph * i) / 2} y2={PB - (ph * i) / 2} stroke={c565(i ? 0x2104 : 0x39c7)} strokeWidth={1} />))}
+        {!empty && times.map(([x]) => <Line key={x} x1={x} x2={x} y1={PB + 1} y2={PB + 4} stroke={c565(0x39c7)} strokeWidth={1} />)}
+        {lines.map((d, s) => (d ? <Path key={s} d={d} stroke={cols[s]} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" fill="none" /> : null))}
+        {ends.map((e, s) => (e ? <Line key={s} x1={PR + 4} x2={PR + 10} y1={ey[s]} y2={ey[s]} stroke={cols[s]} strokeWidth={2} /> : null))}
+      </Art>
+      {empty ? (
+        (m || failed) && <T x={160} y={(PT + PB) / 2} c={DIM} at="MC">
+          {failed ? 'NUI.os not reachable' : spec.k[0] === 'dh' || spec.k[0] === 'dr' ? 'No numbers from the deck yet' : 'Collecting this PC...'}</T>
+      ) : (
+        <>
+          {[0, 1, 2].map(i => <T key={i} x={PL - 4} y={PB - (ph * i) / 2} f="small" c={DIM} at="MR" w={28}>{String(lo + ((hi - lo) * i) / 2)}</T>)}
+          {times.map(([x, s]) => <T key={x} x={x} y={PB + 10} f="small" c={DIM} at="MC" w={36}>{s}</T>)}
+          {ends.map((e, s) => (e ? <T key={s} x={PR + 14} y={ey[s]} f="small" w={SCR_W - PR - 14}>{e}</T> : null))}
+        </>
+      )}
+    </>
+  );
 }
 
 export function MonitorView({ api, onBack, onError }: { api: Api; onBack: () => void; onError: (e: unknown) => void }) {
   const k = useK();
-  const [deck, setDeck] = useState(false), [win, setWin] = useState(0);
+  const [deck, setDeck] = useState(false), [win, setWin] = useState(0), [pick, setPick] = useState(0);
   const { data: m, failed, refresh } = usePoll<Monitor>(() => api.monitor(WINDOWS[win]), 3000, onError, [win]);
   const d = m?.deck, pc = m?.ok ? m : null;
   const gauges: [string, number | null | undefined][] = deck
     ? [['MEMORY', d?.heap], ['WIFI', d?.wifi], ['CHIP', d?.temp], ['FLASH', d?.flash]]
     : [['CPU', pc?.c], ['MEMORY', pc?.r], ['DISK', pc?.d], ['BATTERY', pc?.b]];
-  const series: [string, number[] | undefined, string][] = deck
-    ? [['MEMORY', m?.dh, BLUE], ['WIFI', m?.dq, ORANGE]] : [['CPU', m?.h, BLUE], ['MEMORY', m?.m, ORANGE]];
   return (
     <>
       <ViewHeader onBack={onBack}>
@@ -102,23 +176,9 @@ export function MonitorView({ api, onBack, onError }: { api: Api; onBack: () => 
         {m && (deck || pc) ? (deck ? deckChips(m) : pcChips(m)).map(c => <Chip key={c.name} {...c} />)
           : <Inline c={DIM}>{failed ? 'NUI.os not reachable' : 'asking NUI.os...'}</Inline>}
       </View>
-      <View style={{ position: 'absolute', left: L * k, top: 170 * k, height: 16 * k, flexDirection: 'row', alignItems: 'center', gap: 14 * k }}>
-        {series.map(([name, , c]) => (
-          <View key={name} style={{ flexDirection: 'row', alignItems: 'center', gap: 4 * k }}>
-            <View style={{ width: 12 * k, height: 2 * k, backgroundColor: c }} />
-            <Inline f="small">{name}</Inline>
-          </View>
-        ))}
-      </View>
-      {[0, 50, 100].map(v => <T key={v} x={L - 4} y={atY(v)} f="small" c={DIM} at="MR" w={24}>{String(v)}</T>)}
-      <Art y={170} h={70}>
-        {[0, 50, 100].map(v => <Line key={v} x1={L} x2={R} y1={atY(v)} y2={atY(v)} stroke={c565(v ? 0x2104 : 0x39c7)} strokeWidth={1} />)}
-        {series.map(([name, a, c]) => {
-          const p = linePath(a);
-          return p ? <Path key={name} d={p} stroke={c} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" fill="none" /> : null;
-        })}
-      </Art>
-      <Hit x={0} y={56} w={SCR_W} h={184} label="Refresh" onPress={refresh} />
+      <Chart m={m} spec={SPECS[(deck ? 2 : 0) + pick]} win={WINDOWS[win]} pick={pick} failed={failed && !m} />
+      <Hit x={0} y={56} w={SCR_W} h={CY - 56} label="Refresh" onPress={refresh} />
+      <Hit x={0} y={CY} w={SCR_W} h={SCR_H - CY} label="The other chart" onPress={() => setPick(1 - pick)} />
       {BUTTONS.map(([x, w, label], i) => {
         const on = i < 2 ? deck === (i === 1) : win === i - 2;
         return (

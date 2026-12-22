@@ -4152,7 +4152,8 @@ void exitClaude() {
 
 // ---------------- Monitor view: this PC or the deck ----------------
 // A "Monitor" key (or POST /api/monitor) opens it. The buttons under the header choose what it shows
-// (PC, DECK) and over how long (5m, 30m, 1h): the same gauges and indicators as NUI.os's Monitor tab.
+// (PC, DECK) and over how long (5m, 30m, 1h): the same gauges, indicators and charts as NUI.os's Monitor tab
+// (two charts a source, as there: tap the chart for the other one).
 // Every 3 s the deck asks
 //   GET <pcUrl>/api/board/monitor/?w=<seconds>&hp=..&hs=..&rs=..&tc=..&bt=..&fs=..  (with its own numbers)
 // and gets both at once (deck/monitor.py board()), so a source button changes the view at once.
@@ -4163,14 +4164,14 @@ struct MonData {
   int16_t c = -1, r = -1, d = -1, b = -1;
   uint16_t u = 0, w = 0, pr = 0;
   int32_t pu = -1;
-  uint8_t s[4][60];                               // CPU, RAM, deck memory, deck WiFi (255: a gap)
+  int16_t s[6][60];                               // CPU, RAM %, download, upload KB/s, deck memory %, WiFi dBm (-1: a gap)
   char nm[15] = "", os[17] = "";
 };
 MonData mon, monNew;
 volatile bool monReady = false;
 volatile int monHttp = 0;
 uint32_t monLast = 0;
-uint8_t monSrc = 0, monWin = 0;                   // PC / DECK, 5 min / 30 min / 1 h
+uint8_t monSrc = 0, monWin = 0, monPick = 0;      // PC / DECK, 5 min / 30 min / 1 h, the source's 1st or 2nd chart
 String monUrl;
 static const int MV_SY = 28, MV_GY = 52, MV_TY = 122, MV_CY = 170, MV_BH = 24;   // MV_TY: two rows of indicators
 static const int MVB_X[5] = {4, 70, 214, 248, 286}, MVB_W[5] = {62, 62, 32, 36, 30};
@@ -4200,15 +4201,14 @@ void monTask(void*) {
       strlcpy(monNew.os, doc["os"] | "", sizeof(monNew.os));
       monNew.pu = doc["pu"] | -1;
       monNew.pr = doc["pr"] | 0;
-      static const char* K[4] = {"h", "m", "dh", "dq"};
-      for (int k = 0; k < 4; k++) {
+      static const char* K[6] = {"h", "m", "nd", "nu", "dh", "dr"};
+      for (int k = 0; k < 6; k++) {
         int i = 0;
         for (JsonVariant v : doc[K[k]].as<JsonArray>()) {
           if (i >= 60) break;
-          int x = v.as<int>();
-          monNew.s[k][i++] = x < 0 ? 255 : min(x, 100);
+          monNew.s[k][i++] = constrain(v.as<int>(), -200, 30000);
         }
-        while (i < 60) monNew.s[k][i++] = 255;
+        while (i < 60) monNew.s[k][i++] = -1;
       }
       monReady = true;
     } else code = -2;
@@ -4318,38 +4318,101 @@ void monChips(TFT_eSPI& g, int oy, int row) {
   }
 }
 
-void monChart(TFT_eSPI& g, int oy) {             // two series like NUI.os's charts, one 0-100 % axis
-  const int PL = 28, PR = SCR_W - 8, PT = MV_CY + 18, PB = SCR_H - 6;
-  static const char* N[2][2] = {{"CPU", "MEMORY"}, {"MEMORY", "WIFI"}};
-  const uint8_t k0 = monSrc * 2;
-  const int ns = 2;
-  g.setTextDatum(ML_DATUM);
+// NUI.os's four charts (static/deck/monitor.js specs()), two a source: their series, names, axis and unit
+struct MonSpec { const char* title; int8_t k[2]; const char* n[2]; int16_t lo, hi; uint8_t unit; };   // hi 0: from the data
+static const MonSpec MV_SPEC[4] = {
+  {"CPU and memory", {0, 1}, {"CPU", "Memory"}, 0, 100, 0}, {"Network", {2, 3}, {"Download", "Upload"}, 0, 0, 1},
+  {"Memory in use", {4, -1}, {"In use", ""}, 0, 100, 0},     {"WiFi signal", {5, -1}, {"Signal", ""}, -100, -20, 2}};
+static const char* const MV_UNIT[3] = {" %", " KB/s", " dBm"};
+
+// One chart like the tab's: its title and legend, an axis with its scale, the times under it, each line
+// broken where nothing came for more than 45 s, and its last value written at its end.
+void monChart(TFT_eSPI& g, int oy) {
+  const MonSpec& c = MV_SPEC[monSrc * 2 + monPick];
+  const int ns = c.k[1] < 0 ? 1 : 2, PT = MV_CY + 18 - oy, PB = SCR_H - 17 - oy, PL = 30, TY = MV_CY + 6 - oy;
+  const uint16_t col[2] = {mvBlue(), mvOrange()};
   g.setTextColor(TFT_WHITE, TFT_BLACK, false);
-  for (int s = 0, lx = PL; s < ns; s++) {
-    g.drawWideLine(lx, MV_CY + 8 - oy, lx + 12, MV_CY + 8 - oy, 2, s ? mvOrange() : mvBlue(), TFT_BLACK);
-    g.drawString(N[monSrc][s], lx + 16, MV_CY + 8 - oy, 1);
-    lx += 30 + g.textWidth(N[monSrc][s], 1);
+  g.setTextDatum(ML_DATUM);
+  g.drawString(c.title, 4, TY, 1);
+  for (int i = 0; i < 2; i++) g.fillCircle(SCR_W - 15 + i * 7, TY, 2, i == monPick ? TFT_WHITE : (uint16_t)0x4208);   // 1 of 2
+  // the last values (named at the lines' ends), the highest one, the legend right of the title like the tab's
+  int last[2] = {-1, -1}, top = 0, endW = 0, rx = SCR_W - 26;
+  char end[2][24];
+  for (int s = ns - 1; s >= 0; s--) {
+    const int16_t* a = mon.s[c.k[s]];
+    for (int i = 0; i < 60; i++) if (a[i] != -1) { last[s] = i; top = max<int>(top, a[i]); }
+    if (ns > 1) {
+      rx -= g.textWidth(c.n[s], 1);
+      g.drawString(c.n[s], rx, TY, 1);
+      g.drawWideLine(rx - 16, TY, rx - 4, TY, 2, col[s], TFT_BLACK);
+      rx -= 30;
+    }
+    if (last[s] < 0) continue;
+    int v = a[last[s]];
+    if (c.unit == 1 && v >= 1024) snprintf(end[s], 24, "%s%s%d.%d MB/s", ns > 1 ? c.n[s] : "", ns > 1 ? " " : "", v / 1024, v % 1024 * 10 / 1024);
+    else snprintf(end[s], 24, "%s%s%d%s", ns > 1 ? c.n[s] : "", ns > 1 ? " " : "", v, MV_UNIT[c.unit]);
+    endW = max<int>(endW, g.textWidth(end[s], 1));
   }
+  if (last[0] < 0 && last[1] < 0) {
+    g.setTextDatum(MC_DATUM);
+    g.setTextColor(TXT_DIM, TFT_BLACK, false);
+    if (mon.ok || monHttp == 200) g.drawString(monSrc ? "No numbers from the deck yet" : "Collecting this PC...", SCR_W / 2, (PT + PB) / 2, 2);
+    return;
+  }
+  int lo = c.lo, hi = c.hi;
+  if (!hi) {                                     // KB/s: a round top over the highest, never under 4 (niceMax)
+    int x = max(top * 11, 40), p = 1;            // tenths
+    while (p * 100 <= x) p *= 10;
+    static const uint8_t NICE[] = {10, 12, 16, 20, 24, 30, 40, 50, 60, 80, 100};
+    for (uint8_t m : NICE) if (m * p >= x) { hi = m * p / 10; break; }
+  }
+  const int PR = SCR_W - 22 - endW, pw = PR - PL, ph = PB - PT, span = hi - lo;
   g.setTextDatum(MR_DATUM);
   g.setTextColor(TXT_DIM, TFT_BLACK, false);
   for (int k = 0; k <= 2; k++) {
-    int y = PB - (PB - PT) * k / 2 - oy;
-    g.drawFastHLine(PL, y, PR - PL, k ? (uint16_t)0x2104 : (uint16_t)0x39C7);
-    g.drawString(k == 2 ? "100" : k ? "50" : "0", PL - 4, y, 1);
+    int y = PB - ph * k / 2;
+    g.drawFastHLine(PL, y, pw, k ? (uint16_t)0x2104 : (uint16_t)0x39C7);
+    g.drawNumber(lo + span * k / 2, PL - 4, y, 1);
   }
-  for (int s = 0; s < ns; s++) {
-    const uint8_t* a = mon.s[k0 + s];
-    int last = -1;
-    for (int i = 0; i < 60; i++) {
-      if (a[i] == 255) continue;
-      if (last >= 0 && i - last <= 6) {          // short gaps (the deck and phone report less often) are joined
-        float x0 = PL + (PR - PL) * last / 59.0f, x1 = PL + (PR - PL) * i / 59.0f;
-        float y0 = PB - (PB - PT) * a[last] / 100.0f - oy, y1 = PB - (PB - PT) * a[i] / 100.0f - oy;
-        if (max(y0, y1) >= -2 && min(y0, y1) <= MV_BH + 2)
-          g.drawWideLine(x0, y0, x1, y1, 2, s ? mvOrange() : mvBlue(), TFT_BLACK);
-      }
-      last = i;
+  // the times under the axis: whole minutes, far enough apart to never touch
+  const int win = MV_WIN_S[monWin];
+  struct tm now;
+  if (localTime(now)) {
+    int st = 1800;
+    for (int x : {60, 120, 300, 600, 900, 1800}) if (win / x <= 5 && pw * x / win >= 40) { st = x; break; }
+    long t1 = now.tm_hour * 3600L + now.tm_min * 60 + now.tm_sec + 86400, t0 = t1 - win;
+    g.setTextDatum(MC_DATUM);
+    for (long t = t0 / st * st + st; t <= t1; t += st) {
+      int x = PL + pw * (t - t0) / win;
+      if (x < PL + 14 || x > PR - 14) continue;
+      char hm[6];
+      snprintf(hm, 6, "%02ld:%02ld", t / 3600 % 24, t / 60 % 60);
+      g.drawFastVLine(x, PB + 1, 3, 0x39C7);
+      g.drawString(hm, x, PB + 10, 1);
     }
+  }
+  const int gap = 45 / (win / 60);               // empty slices a line may cross: 45 s at most
+  int ey[2] = {-999, -999};
+  for (int s = 0; s < ns; s++) {
+    const int16_t* a = mon.s[c.k[s]];
+    int prev = -1, py = 0;
+    for (int i = 0; i < 60; i++) {
+      if (a[i] == -1) continue;
+      int y = PB - ph * (constrain(a[i], lo, hi) - lo) / span, x = PL + pw * (2 * i + 1) / 120;
+      if (prev >= 0 && i - prev - 1 <= gap) g.drawWideLine(PL + pw * (2 * prev + 1) / 120, py, x, y, 2, col[s], TFT_BLACK);
+      prev = i, py = ey[s] = y;
+    }
+  }
+  if (ns > 1 && last[0] >= 0 && last[1] >= 0 && abs(ey[0] - ey[1]) < 11) {   // end labels never overlap
+    int u = ey[0] < ey[1] ? 0 : 1;
+    ey[1 - u] = ey[u] + 11;
+  }
+  g.setTextDatum(ML_DATUM);
+  g.setTextColor(TFT_WHITE, TFT_BLACK, false);
+  for (int s = 0; s < ns; s++) {
+    if (last[s] < 0) continue;
+    g.drawWideLine(PR + 4, ey[s], PR + 10, ey[s], 2, col[s], TFT_BLACK);
+    g.drawString(end[s], PR + 14, ey[s], 1);
   }
 }
 
@@ -4365,17 +4428,18 @@ void monBody() {
     if (ok) b.fillSprite(TFT_BLACK);
     else { tft.fillRect(0, y, SCR_W, min(MV_BH, SCR_H - y), TFT_BLACK); tft.setViewport(0, y, SCR_W, min(MV_BH, SCR_H - y), false); }
     if (y == MV_SY) monSel(g, oy); else if (y < MV_CY) monChips(g, oy, (y - MV_TY) / MV_BH); else monChart(g, oy);
-    if (y == MV_CY && !mon.ok && monHttp != 0 && monHttp != 200) {
+    if (y >= MV_CY && !mon.ok && monHttp != 0 && monHttp != 200) {
       g.setTextDatum(MC_DATUM);
       g.setTextColor(TXT_DIM, TFT_BLACK, false);
-      g.drawString("NUI.os not reachable", SCR_W / 2, MV_CY + 16 - oy, 2);
+      g.drawString("NUI.os not reachable", SCR_W / 2, MV_CY + 36 - oy, 2);
     }
     if (ok) b.pushSprite(0, y); else tft.resetViewport();
   }
   if (ok) b.deleteSprite();
 }
 
-void monTouch(int x, int y) {                     // a source or a time button; elsewhere: refresh now
+void monTouch(int x, int y) {                     // a source or a time button, the chart: the other one; elsewhere: refresh now
+  if (y >= MV_CY) { monPick ^= 1; monBody(); return; }
   if (y >= MV_SY && y < MV_GY + 4)
     for (int i = 0; i < 5; i++)
       if (x >= MVB_X[i] - 3 && x < MVB_X[i] + MVB_W[i] + 3) {
