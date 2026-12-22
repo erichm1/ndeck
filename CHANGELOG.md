@@ -4,6 +4,13 @@ All notable changes to NDeck. The project follows [Semantic Versioning](https://
 New entries are written by the Release workflow (`tools/release.py`) from the commit messages on `main` (see [CONTRIBUTING.md](CONTRIBUTING.md)).
 The manager's version tracker shows this file.
 
+## [10.3.0](https://github.com/erichm1/ndeck/compare/v10.2.1...v10.3.0) (2026-12-22)
+
+
+### Features
+
+* the deck's Monitor charts are laid out like NUI.os's Monitor tab ([b02636c](https://github.com/erichm1/ndeck/commit/b02636ca3453061081a416b0c7b327f3fb948343))
+
 ## [10.2.1](https://github.com/erichm1/ndeck/compare/v10.2.0...v10.2.1) (2026-12-20)
 
 
