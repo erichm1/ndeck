@@ -1322,6 +1322,16 @@
   .wp-preset-grid { grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); }
   .wp-preset { padding: 0; text-align: left; color: inherit; width: 100%; }
   .wp-preset .bi-plus-lg { color: var(--acc); }
+  .ph-card { cursor: default; }
+  .ph-card:hover { transform: none; }
+  .ph-card.off img { opacity: .35; }
+  .ph-card .ph-img { position: relative; }
+  .ph-card .ph-img .wp-tag { position: absolute; left: 8px; top: 8px; background: rgba(0,0,0,.72); color: #ffd166; }
+  .ph-card .btn { padding: 2px 7px; }
+  .ph-card .form-select { font-size: 12px; padding: 3px 20px 3px 7px; background-position: right 5px center; background-size: 10px; }
+  .ph-bar { height: 6px; border-radius: 3px; background: var(--bg2); overflow: hidden; max-width: 420px; }
+  .ph-bar i { display: block; height: 100%; background: var(--acc); }
+  .ph-bar.full i { background: #ffd166; }
   .wp-add.drag { border-color: var(--acc); background: var(--acc-dim); }
   .wp-stage { position: relative; width: 100%; max-width: 640px; aspect-ratio: 4 / 3; border-radius: 14px; overflow: hidden;
               background: #000; border: 8px solid #1b1b1f; box-shadow: 0 10px 30px rgba(0,0,0,.5); }
@@ -1959,6 +1969,26 @@
     </div>
   </div>
   </form>
+  <div class="panel mt-3" id="phPanel">
+    <div class="panel-h"><i class="bi bi-images"></i>Photos on the standby screen</div>
+    <div class="panel-b">
+      <div class="d-flex flex-wrap align-items-end gap-3 mb-2">
+        <div><label class="form-label small mb-1" for="phMode">Show photos</label>
+          <select class="form-select form-select-sm w-auto" id="phMode">
+            <option value="0">Off</option><option value="1">In turn with the clock</option><option value="2">Photos only</option></select></div>
+        <div><label class="form-label small mb-1" for="phSecs">Each one for</label>
+          <select class="form-select form-select-sm w-auto" id="phSecs">
+            <option value="10">10 s</option><option value="20">20 s</option><option value="30">30 s</option><option value="60">1 min</option>
+            <option value="180">3 min</option><option value="600">10 min</option></select></div>
+      </div>
+      <p class="muted small mb-3">The deck shows them full screen when nobody uses it, with the time and the date in a corner. In turn with the clock: one photo after the last card, then the clock is back. A tap brings the keys back.</p>
+      <div class="ph-bar mb-1" id="phBar"><i style="width:0"></i></div>
+      <div class="small muted mb-3" id="phRoom"></div>
+      <div class="wp-grid wp-preset-grid" id="phGrid"></div>
+      <input type="file" id="phFile" accept="image/*" multiple class="d-none">
+      <p class="muted small mt-3 mb-0">The originals stay on this PC. The deck gets a small copy of each (at most 20 KB) and keeps up to 12, after its icons and wallpapers.</p>
+    </div>
+  </div>
 </div>
 
 <!-- ================= MUSIC ================= -->
@@ -2943,7 +2973,7 @@ const HOME = {
   '#tabKeys': ['What each of the 12 keys does', 'Choose a page and a key: open a program, press a shortcut, play a macro, control the music or open a screen. Then Sync to deck.'],
   '#tabMacros': ['Record and play key sequences', 'Record what you type with its timing, change any step, and put the macro on a key.'],
   '#tabMusic': ["The deck's music player", 'What plays in Spotify, Deezer, Apple Music or any player, with its cover and the controls, on the deck.'],
-  '#tabClock': ['The screen the deck shows when idle', 'The clock, the weather, three stock prices, the position and minimap, and after how long it shows.'],
+  '#tabClock': ['The screen the deck shows when idle', 'The clock, the weather, three stock prices, the position and minimap, your photos, and after how long it shows.'],
   '#tabClaude': ['Claude Code usage', 'Tokens today, this week and this month, and the gauges of your limits with their reset times. Also on the deck.'],
   '#tabWallpapers': ['Backgrounds for the deck', "Upload an image or choose a preset, fitted to the deck's 320 x 240 screen."],
   '#tabDevice': ['The deck itself', 'Its WiFi, brightness, firmware and SD card, what it runs, and updates over WiFi.'],
@@ -3947,6 +3977,7 @@ $('#btnSync').onclick = async () => {
         if (r.warning) toast(r.warning, true);
         else if (notify('sync')) toast(`Synced ${r.pages} pages, ${r.icons} icons` + (r.icons_sent ? ` (${r.icons_sent} new, ${fmtB(r.icon_bytes)})` : ' (icons unchanged)')
                    + (r.wallpapers_downloading?.length ? `. The deck is downloading the ${r.wallpapers_downloading.join(' and ')} wallpaper (a few seconds)` : ''));
+        if (r.photos_downloading) phFollow();
         refreshStatus(true); refreshProfiles(); }
   catch (e) { toast(e.message, true); }
   deckLive.sync = false; renderScreenBar();
@@ -5619,6 +5650,112 @@ $('#tabWallpapers').addEventListener('click', async e => {
     toast(use ? 'Set. Press Sync to deck to send it' : 'Removed. Press Sync to deck');
   } catch (err) { toast(err.message, true); }
 });
+// ---------- photos on the standby screen (deck/photos.py), in the Clock screen tab ----------
+// These apply at once (no Save button); the deck gets them with the next sync and downloads them by itself.
+let phList = [], phDeck = null, phTimer = null;
+async function loadPhotos() {
+  try { phList = await api('/api/photos/'); await phRoomLoad(); } catch (e) { return toast(e.message, true); }
+  refreshStatus(true).then(phRoomLoad).catch(() => {});      // the deck's storage as it is now
+}
+async function phRoomLoad() { phDeck = await api(`/api/photos/deck/?device=${device.id}`); renderPhotos(); }
+function renderPhotos() {
+  $('#phMode').value = device.photos_mode; $('#phSecs').value = device.photo_seconds;
+  const d = phDeck, on = +device.photos_mode > 0, full = d.fit < d.chosen;
+  $('#phBar').classList.toggle('full', full);
+  $('#phBar i').style.width = d.room ? Math.min(100, Math.round(d.bytes * 100 / d.room)) + '%' : '0';
+  const lines = [d.room == null ? `${d.chosen} of ${d.max} photos chosen` : `${d.chosen} of ${d.max} photos chosen: ${fmtB(d.bytes)} of the ${fmtB(d.room)} the deck has for them`];
+  if (full) lines.push(`Only the first ${d.fit} fit. Take some off the deck, or remove a wallpaper.`);
+  if (on && d.room != null) lines.push(d.stored == null ? "The deck's firmware can't show photos yet: update it (Device > Version tracker)."
+                                                        : `${d.stored} on the deck now`);
+  $('#phRoom').innerHTML = lines.map(l => `<div>${esc(l)}</div>`).join('');
+  let n = 0;
+  const opt = (v, cur, t) => `<option value="${v}"${v === cur ? ' selected' : ''}>${t}</option>`;
+  $('#phGrid').innerHTML = `<button type="button" class="wp-add" id="phAdd"><i class="bi bi-cloud-arrow-up fs-3"></i>
+      <b>Add photos</b><span class="small">or drop them here</span></button>` + phList.map((p, i) => {
+    const noRoom = p.on_deck && ++n > d.fit;
+    return `<div class="wp-card ph-card${p.on_deck ? '' : ' off'}" data-ph="${p.id}">
+      <div class="ph-img"><img src="${p.preview_url}" alt="${esc(p.name)}" loading="lazy">${noRoom ? '<span class="wp-tag">No room</span>' : ''}</div>
+      <div class="wp-meta"><button type="button" class="btn btn-ghost btn-sm" data-ph-move="-1" title="Earlier"${i ? '' : ' disabled'}><i class="bi bi-chevron-left"></i></button>
+        <button type="button" class="btn btn-ghost btn-sm" data-ph-move="1" title="Later"${i < phList.length - 1 ? '' : ' disabled'}><i class="bi bi-chevron-right"></i></button>
+        <div class="form-check form-switch mb-0 ms-1" title="Show it on the deck"><input class="form-check-input" type="checkbox" role="switch" data-ph-set="on_deck" aria-label="Show it on the deck"${p.on_deck ? ' checked' : ''}></div>
+        <button type="button" class="btn btn-ghost btn-sm text-danger ms-auto" data-ph-del title="Delete"><i class="bi bi-trash"></i></button></div>
+      <div class="wp-meta pt-0"><select class="form-select form-select-sm" data-ph-set="fit" aria-label="Fit">
+          ${opt('cover', p.fit, 'Fill (crop)')}${opt('contain', p.fit, 'Fit (bars)')}</select>
+        <select class="form-select form-select-sm" data-ph-set="position" aria-label="Position">
+          ${opt('center', p.position, 'Center')}${opt('top', p.position, 'Top')}${opt('bottom', p.position, 'Bottom')}${opt('left', p.position, 'Left')}${opt('right', p.position, 'Right')}</select></div></div>`;
+  }).join('');
+}
+async function phChanged() {                                 // something the deck shows changed
+  phList = await api('/api/photos/');
+  await phRoomLoad();
+  if (+device.photos_mode) markDirty();
+}
+async function phSetting(json) {
+  try {
+    device = await api(`/api/devices/${device.id}/`, {method: 'PATCH', json});
+    devices = devices.map(d => d.id === device.id ? device : d);
+    renderPhotos(); markDirty();
+  } catch (e) { toast(e.message, true); renderPhotos(); }
+}
+$('#phMode').onchange = e => phSetting({photos_mode: +e.target.value});
+$('#phSecs').onchange = e => phSetting({photo_seconds: +e.target.value});
+async function phUpload(files) {
+  const list = [...files].filter(f => f.type.startsWith('image/')), first = !phList.length;
+  if (!list.length) return toast('Choose a picture (JPG, PNG, WebP…)', true);
+  let ok = 0, err = '';
+  for (const f of list) {                                    // one at a time: phone photos are large
+    $('#phAdd').disabled = true;
+    $('#phAdd b').textContent = `Adding ${ok + 1} of ${list.length}…`;
+    const fd = new FormData();
+    fd.append('image', f);
+    fd.append('name', f.name.replace(/\.[^.]+$/, '').slice(0, 60).trim() || 'Photo');
+    try { await api('/api/photos/', {method: 'POST', body: fd}); ok++; } catch (e) { err = `${f.name}: ${e.message}`; }
+  }
+  try {
+    if (ok && first && !+device.photos_mode) await phSetting({photos_mode: 1});     // the first photos: show them
+    await phChanged();
+  } catch (e) { err = err || e.message; }
+  if (err) toast(err, true); else toast('Photos added. Press Sync to deck to send them');
+}
+$('#phFile').onchange = e => { const f = [...e.target.files]; e.target.value = ''; phUpload(f); };
+$('#phGrid').addEventListener('click', async e => {
+  if (e.target.closest('#phAdd')) return $('#phFile').click();
+  const card = e.target.closest('[data-ph]'), mv = e.target.closest('[data-ph-move]'), del = e.target.closest('[data-ph-del]');
+  if (!card || !(mv || del)) return;
+  const i = phList.findIndex(p => p.id === +card.dataset.ph);
+  try {
+    if (mv) {
+      const ids = phList.map(p => p.id), j = i + +mv.dataset.phMove;
+      [ids[i], ids[j]] = [ids[j], ids[i]];
+      await api('/api/photos/order/', {method: 'POST', json: {ids}});
+    } else {
+      if (!await ask(`Delete the photo "${phList[i].name}"?`, {ok: 'Delete', danger: true})) return;
+      await api(`/api/photos/${phList[i].id}/`, {method: 'DELETE'});
+    }
+    await phChanged();
+  } catch (err) { toast(err.message, true); }
+});
+$('#phGrid').addEventListener('change', async e => {
+  const f = e.target.dataset.phSet, card = e.target.closest('[data-ph]');
+  if (!f) return;
+  try { await api(`/api/photos/${card.dataset.ph}/`, {method: 'PATCH', json: {[f]: f === 'on_deck' ? e.target.checked : e.target.value}}); }
+  catch (err) { toast(err.message.replace(/^on_deck: /, ''), true); }
+  await phChanged();
+});
+['dragenter', 'dragover', 'dragleave', 'drop'].forEach(t => $('#phPanel').addEventListener(t, e => {
+  if (![...e.dataTransfer.types].includes('Files')) return;
+  e.preventDefault();
+  $('#phAdd')?.classList.toggle('drag', t.startsWith('dragen') || t === 'dragover');
+  if (t === 'drop') phUpload(e.dataTransfer.files);
+}));
+function phFollow(tries = 15) {                              // after a sync: the count, while the deck downloads
+  clearTimeout(phTimer);
+  if (!tries || !$('#tabClock').classList.contains('active')) return;
+  phTimer = setTimeout(async () => {
+    try { await refreshStatus(true); await phRoomLoad(); } catch (e) { /* the deck is busy */ }
+    if (phDeck.stored != null && phDeck.stored < phDeck.fit) phFollow(tries - 1);
+  }, 4000);
+}
 // ---- ready-made wallpapers (wallpaper_presets.py): a gallery; picking one adds it to the list above ----
 let wpPresetList = null;
 async function wpPresetsOpen() {
@@ -5769,7 +5906,7 @@ $$('[data-bs-toggle="tab"]').forEach(t => t.addEventListener('shown.bs.tab', e =
   if (id === '#tabDevice') { refreshStatus(true); loadServices(true); }
   if (id === '#tabLogs') logView === 'geo' ? loadGeoLog() : loadLogs();
   if (id === '#tabWallpapers') loadWallpapers();
-  if (id === '#tabClock') loadGeo();
+  if (id === '#tabClock') { loadGeo(); loadPhotos(); }
   if (id === '#tabMusic') pollNow();
   if (id === '#tabMarkets') openMarkets();
   if (id === '#tabPrompts') openPrompts(); else if (prompts) prompts.hide();

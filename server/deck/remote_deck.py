@@ -8,6 +8,7 @@ While the deck is locked all of it answers 423: the deck shows none of this on i
   GET  /api/remote/clock/            the clock screen: place, weather, stocks, position, what is on
   GET  /api/remote/map.png           its minimap
   GET  /api/remote/wallpaper/<slot>.png   keys | clock, as the deck shows it
+  GET  /api/remote/photo/<id>.jpg   a photo of the standby screen
   GET  /api/remote/claude/           Claude Code usage
   GET  /api/remote/monitor/?w=300    this PC and the deck over 300, 1800 or 3600 seconds
   GET  /api/remote/player/           what plays on this PC, with the player's background colour
@@ -115,7 +116,8 @@ def _weather(device):
 @api_view(["GET"])
 @unlocked
 def clock(request, device):
-    from . import geo, stocks
+    from . import geo, photos, stocks
+    ph = photos.board_fields(device)
     symbols = stocks.parse_symbols(device.stocks)
     pos = geo.board_fields(device)
     return Response({
@@ -126,6 +128,7 @@ def clock(request, device):
         "music_on": device.music_on_idle, "claude_on": device.claude_on_idle, "matrix_s": device.matrix_seconds,
         "position": {"lat": pos["la"], "lon": pos["lo"], "map": pos["g"]} if pos["g"] else None,
         "wallpaper": _wallpaper_version(device, "clock"),
+        "photos": {"mode": ph["m"], "seconds": ph["s"], "ids": [p[0] for p in ph["l"]]},
     })
 
 
@@ -156,6 +159,16 @@ def wallpaper_png(request, device, slot):
     from . import wallpapers
     wp = getattr(device, f"wallpaper_{slot}") if slot in ("keys", "clock") else None
     return _png(wallpapers.preview_png(wp)) if wp else HttpResponse(status=404)
+
+
+@api_view(["GET"])
+@unlocked
+def photo_jpg(request, device, fid):
+    from . import photos
+    data = photos.by_id(fid)
+    if data is None:
+        return HttpResponse(status=404)
+    return HttpResponse(data, content_type="image/jpeg", headers={"Cache-Control": "private, max-age=86400"})
 
 
 @api_view(["GET"])

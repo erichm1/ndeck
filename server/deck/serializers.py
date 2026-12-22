@@ -5,7 +5,7 @@ from rest_framework import serializers
 from . import keymap
 from .icons import codepoints
 from .macros import DELAY_MODES, MAX_BOARD_OPS, MacroError, board_ops, clean_steps
-from .models import Button, Device, Macro, OptimizedPage, Page, Profile, SyncLog, Wallpaper
+from .models import Button, Device, Macro, OptimizedPage, Page, Photo, Profile, SyncLog, Wallpaper
 from .stocks import MAX_STOCKS, StockError, parse_symbols, quote
 from .weather import GeocodeError, geocode
 
@@ -162,7 +162,7 @@ class DeviceSerializer(serializers.ModelSerializer):
         model = Device
         fields = ["id", "name", "host", "api_key", "pc_url", "idle_minutes", "weather_city",
                   "latitude", "longitude", "fahrenheit", "icons_only", "theme", "stocks", "stock_range", "music_on_idle", "player_after_minutes", "claude_on_idle", "show_position", "matrix_seconds", "page_count",
-                  "wallpaper_keys", "wallpaper_clock", "key_opacity", "firmware_auto_update",
+                  "wallpaper_keys", "wallpaper_clock", "photos_mode", "photo_seconds", "key_opacity", "firmware_auto_update",
                   "active_profile", "active_profile_name", "optimize", "last_status", "last_seen", "last_sync"]
         read_only_fields = ["latitude", "longitude", "active_profile", "last_status", "last_seen", "last_sync"]
 
@@ -293,6 +293,31 @@ class WallpaperSerializer(serializers.ModelSerializer):
         v = v.strip()
         if not v:
             raise serializers.ValidationError("give it a name")
+        return v
+
+
+class PhotoSerializer(serializers.ModelSerializer):
+    preview_url = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Photo
+        fields = ["id", "name", "image", "fit", "position", "on_deck", "order", "preview_url"]
+        read_only_fields = ["order"]
+        extra_kwargs = {"image": {"write_only": True}}
+
+    def get_preview_url(self, obj):
+        return f"/api/photos/{obj.pk}/preview/?v={int(obj.updated_at.timestamp() * 1000)}"
+
+    validate_image = WallpaperSerializer.validate_image
+    MAX_MB = WallpaperSerializer.MAX_MB
+    validate_name = WallpaperSerializer.validate_name
+
+    def validate_on_deck(self, v):
+        from .photos import MAX_PHOTOS
+        if v and self.instance is not None and not self.instance.on_deck \
+                and Photo.objects.filter(on_deck=True).count() >= MAX_PHOTOS:
+            raise serializers.ValidationError(
+                f"the deck keeps at most {MAX_PHOTOS} photos: take one off the deck first")
         return v
 
 

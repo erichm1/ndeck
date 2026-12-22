@@ -24,6 +24,12 @@
 #include <ArduinoJson.h>
 #include <Preferences.h>
 #include <esp_ota_ops.h>
+#define DWORD JD_DWORD       // ff.h (the SD card) has its own
+#include <esp32/rom/tjpgd.h>  // the JPEG decoder in the ROM (photos on the standby screen)
+#undef DWORD
+// by their own names in the ROM: the linker would take "jd_decomp" from the camera library (5 KB, another version)
+extern "C" JRESULT esp_rom_tjpgd_prepare(JDEC*, UINT (*)(JDEC*, BYTE*, UINT), void*, UINT, void*);
+extern "C" JRESULT esp_rom_tjpgd_decomp(JDEC*, UINT (*)(JDEC*, void*, JRECT*), BYTE);
 #include <Update.h>
 #include <time.h>
 #include <vector>
@@ -271,7 +277,17 @@ extern uint32_t lockOkAt;
 extern volatile int lockHttp;
 bool   matrixOn = false;     // clock screen: Matrix screen saver after the last card
 uint8_t matrixSlots = 2;     // ... for this many card turns of 10 s (the manager's 30 s, 1 min, 3 min)
-bool   matrixShowing = false;  // ...and it is on screen now
+enum : uint8_t { SV_NONE, SV_PHOTO, SV_MATRIX };
+uint8_t saver = SV_NONE;     // what covers the clock screen now: a photo or the Matrix
+
+// Photos on the standby screen (see "Photos" below): what the last sync asked for
+static const int PH_MAX = 12;
+enum : uint8_t { PH_MISSING, PH_STORED, PH_SKIP };           // SKIP: no room, or the manager hasn't got it
+struct Photo { char id[14]; uint16_t size; uint8_t st; };
+Photo ph[PH_MAX];
+uint8_t phN = 0, phMode = 0, phSlots = 3;                    // mode 1: in turn with the clock, 2: photos only
+bool phStale = true;                                         // the list changed: look at what is on flash
+int phStored() { int n = 0; for (int i = 0; i < phN; i++) n += ph[i].st == PH_STORED; return n; }
 bool   playerMode = false;   // the full-screen audio player is showing
 bool   claudeMode = false;
 bool   monView = false;     // claudeMode shows the Monitor instead (it shares the Claude view's ways out)
@@ -296,6 +312,7 @@ uint8_t theme = TH_CLASSIC;  // button theme (see drawButton)
 void resetSyncedSettings() {
   pcUrl = ""; idleMinutes = 5; hasLocation = false; wCity = ""; wFahrenheit = false; iconsOnly = false; theme = 0; keyAlpha = 255; optimizeOn = false;
   weatherDue = true; stocksOn = false; stocksDue = true; musicOnIdle = true; autoPlayerMin = 4; claudeOn = false; matrixOn = false; matrixSlots = 2;
+  phN = phMode = 0; phStale = true;
 }
 
 // ---------------- Helpers ----------------
@@ -729,6 +746,14 @@ bool parseConfigBody(fs::File& input, String& err) {
     wpRetryAt = 0;
     wpWantKnown = true;
   }
+  phMode = doc["ph"]["m"] | 0;                         // the standby screen's photos (wpTick downloads them)
+  phSlots = constrain((int)(doc["ph"]["s"] | 30) / 10, 1, 60);
+  for (JsonArray a : doc["ph"]["l"].as<JsonArray>()) {
+    if (phN >= PH_MAX) break;
+    strlcpy(ph[phN].id, a[0] | "", sizeof(ph[0].id));
+    ph[phN].size = a[1] | 0;
+    ph[phN++].st = PH_MISSING;
+  }
   if (cfgLive && doc["lock"].is<JsonObject>()) {      // the manager's lock state, sent with every sync (never
                                                        // from config.json at boot: that one may be old)
     JsonObject lk = doc["lock"];
@@ -821,9 +846,12 @@ bool packAttach() {                   // read the index; returns false if an ico
   return all;
 }
 
+void phYield(uint32_t need);
 void packBuild() {
+  uint32_t was = packFile ? packFile.size() : 0;
   if (packFile) packFile.close();
   if (!fsOk) return;
+  phYield(was + 65536);                // the new pack is written next to the old one
   uint32_t t0 = millis();
   fs::File out = LittleFS.open("/icons.tmp", "w");
   if (!out) return;
@@ -933,6 +961,36 @@ void wpLoad() {
       i.close();
     }
   }
+}
+
+// ---- Photos: small JPEGs (the manager makes them 320x240 and at most 20 KB), one file each ----
+// Icons and wallpapers come first: photos fill what is left of the flash, PH_RESERVE stays free, and
+// whatever needs more space takes it from them (phYield). They are downloaded again when there is room.
+static const uint32_t PH_RESERVE = 65536;
+String phPath(int i) { return String("/ph_") + ph[i].id; }
+uint32_t fsFree() { return LittleFS.totalBytes() - LittleFS.usedBytes(); }
+void phYield(uint32_t need) {
+  for (int i = phN - 1; i >= 0; i--) {
+    if (ph[i].st != PH_STORED) continue;
+    if (fsFree() >= need) return;
+    LittleFS.remove(phPath(i));
+    ph[i].st = PH_MISSING;
+  }
+}
+void phScan() {                        // which of the wanted photos are here; the others' files go
+  phStale = false;
+  std::vector<String> old;
+  fs::File root = LittleFS.open("/");
+  for (fs::File f = root.openNextFile(); f; f = root.openNextFile()) {
+    String n = f.name();
+    if (!n.startsWith("ph_")) continue;
+    int i = phN - 1;
+    while (i >= 0 && n != phPath(i).substring(1)) i--;
+    if (i >= 0 && f.size() == ph[i].size) ph[i].st = PH_STORED;
+    else old.push_back("/" + n);
+  }
+  root.close();
+  for (auto& n : old) LittleFS.remove(n);
 }
 
 bool wpOn(uint8_t s) { return (bool)wpFile[s]; }
@@ -2259,7 +2317,7 @@ int internalParts(StoPart* p, uint64_t& total, uint64_t& used) {
       String n = f.name();
       if (f.isDirectory()) { dirs.push_back("/" + n); continue; }
       if (n.startsWith("icons")) icons += f.size();
-      else if (n.startsWith("wp_") || n.startsWith("art")) walls += f.size();
+      else if (n.startsWith("wp") || n.startsWith("ph_") || n.startsWith("art")) walls += f.size();
     }
     for (auto& d : dirs) {
       fs::File dir = LittleFS.open(d);
@@ -2273,7 +2331,7 @@ int internalParts(StoPart* p, uint64_t& total, uint64_t& used) {
   p[n++] = {"Firmware", appUsed, 0x3D9F};
   p[n++] = {"System and update space", sys, 0x8410};
   p[n++] = {"Icons", icons, 0x2E8B};
-  p[n++] = {"Wallpapers and covers", walls, 0xA25F};
+  p[n++] = {"Wallpapers and photos", walls, 0xA25F};
   p[n++] = {"Pages and settings", files, 0xFE60};
   total = flash;
   used = appUsed + sys + fsUsed;
@@ -3237,7 +3295,7 @@ void weatherTick() {
     weather = weatherNew;
     weatherReady = false;
     tzOffset = weather.utcOffset;
-    if (idleMode) drawIdle();
+    if (idleMode && !saver) drawIdle();
   }
   if (!hasLocation || wifiLevel <= 0 || weatherBusy || stocksBusy || trackBusy || claudeBusy || lockBusy || netQuiet()) return;   // one download at a time
   uint32_t every = weather.ok && weatherHttp == 200 ? WEATHER_EVERY_MS : WEATHER_RETRY_MS;
@@ -3820,9 +3878,9 @@ void drawClaudeCard() {
 static const uint32_t BOTTOM_SWAP_MS = 10000;
 enum { BV_MSG, BV_FORECAST, BV_STOCKS, BV_MUSIC, BV_CLAUDE };
 bool musicOnBottom() { return musicOnIdle && track.ok && track.playing; }
-// The cards take turns (every 10 s): music, forecast, stocks, Claude Code. With the Matrix screen
-// saver on, it takes the whole screen for matrixSlots turns (30 s, 1 or 3 min) after the last card,
-// then the clock is back.
+// The cards take turns (every 10 s): music, forecast, stocks, Claude Code. After the last card a
+// photo takes the whole screen for phSlots turns, then the Matrix for matrixSlots turns (when they
+// are on), then the clock is back.
 int bottomCards(int* v) {
   int n = 0;
   if (musicOnBottom()) v[n++] = BV_MUSIC;
@@ -3831,20 +3889,21 @@ int bottomCards(int* v) {
   if (claudeOn) v[n++] = BV_CLAUDE;
   return n;
 }
-bool matrixTime() {
-  if (!matrixOn || !idleMode) return false;
-  int v[4], n = max(1, bottomCards(v));          // no cards: the clock alone has one turn
-  return (millis() / BOTTOM_SWAP_MS) % (n + matrixSlots) >= (uint32_t)n;
+int photoSlots() { return phMode && phStored() ? phSlots : 0; }
+int idleTurn() {                                 // what should cover the clock screen now
+  if (!idleMode) return SV_NONE;
+  int pn = photoSlots(), v[4], n = max(1, bottomCards(v));          // no cards: the clock alone has one turn
+  if (pn && phMode == 2) return SV_PHOTO;
+  int s = (millis() / BOTTOM_SWAP_MS) % (n + pn + (matrixOn ? matrixSlots : 0));
+  return s < n ? SV_NONE : s < n + pn ? SV_PHOTO : SV_MATRIX;
 }
 int bottomView() {
   int v[4], n = bottomCards(v);
   if (!n) return BV_MSG;
-  uint32_t slot = millis() / BOTTOM_SWAP_MS;
-  if (matrixOn) {                                // the Matrix turns keep the last card underneath
-    slot %= (n + matrixSlots);
-    if (slot >= (uint32_t)n) slot = n - 1;
-  }
-  return v[slot % n];
+  // while something covers the screen, the last card stays underneath
+  int slot = (millis() / BOTTOM_SWAP_MS) % (n + photoSlots() + (matrixOn ? matrixSlots : 0));
+  if (slot >= n) slot = n - 1;
+  return v[slot];
 }
 int bottomViewKey() {
   switch (bottomView()) {
@@ -3976,6 +4035,7 @@ void drawIdleBottom() {
 
 void drawIdle() {
   pageOnScreen = false;
+  if (phMode == 2 && phStored()) { saver = SV_NONE; return; }   // photos only: saverTick draws the next one
   wpRect(WP_CLOCK, 0, 0, SCR_W, SCR_H, TFT_BLACK);
   drawIdleClock();
   drawIdleWeather();
@@ -4989,7 +5049,7 @@ void enterIdle() {
 
 void exitIdle() {
   idleMode = false;
-  matrixShowing = false;
+  saver = SV_NONE;
   lastActivity = millis();
   drawPage();
 }
@@ -5659,7 +5719,7 @@ void drawIdleClock();
 void geoTick() {
   if (geoDone) {
     geoDone = false;
-    if (geoHttp == 200) { geoMapOk = true; if (idleMode) drawIdleWeather(); }
+    if (geoHttp == 200) { geoMapOk = true; if (idleMode && !saver) drawIdleWeather(); }
   }
   if (!geoHave() || geoMapVer == geoVer || geoBusy || !pcUrl.length() || wifiLevel <= 0 || lockBusy || weatherBusy ||
       stocksBusy || trackBusy || claudeBusy || prBusy || netQuiet()) return;
@@ -5676,7 +5736,7 @@ void geoApply(float la, float lo, uint32_t g) {
   bool moved = g != geoVer || fabsf(la - geoLat) > 1e-5f || fabsf(lo - geoLon) > 1e-5f;
   geoLat = la; geoLon = lo; geoVer = g;
   if (!g) { geoMapOk = false; geoMapVer = 0; }            // hidden (locked...): the map again when it is back
-  if (moved && idleMode) { drawIdleClock(); drawIdleWeather(); }
+  if (moved && idleMode && !saver) { drawIdleClock(); drawIdleWeather(); }
 }
 
 String geoText() {                                       // -23.55052, -46.63331
@@ -5726,7 +5786,6 @@ void mxPut(int c, int r, uint16_t col) {
   tft.drawString(g, x + 1, y);
 }
 void matrixStart() {
-  matrixShowing = true;
   pageOnScreen = false;
   tft.fillScreen(TFT_BLACK);
   for (int c = 0; c < MX_COLS; c++) {
@@ -5758,20 +5817,84 @@ void matrixFrame() {
   }
   tft.endWrite();
 }
-// called every loop: starts / runs / ends the screen saver in its turn of the clock screen
-void matrixTick() {
-  bool want = matrixTime();
-  if (want && !matrixShowing) matrixStart();
-  if (want) { matrixFrame(); return; }
-  if (matrixShowing) {
-    matrixShowing = false;
-    if (idleMode) drawIdle();
+// ---------------- Photos on the standby screen ----------------
+// The JPEG decoder in the ESP32's ROM (it takes no space in the firmware) hands over 16x16 blocks,
+// which go straight to the panel: a photo needs 3 KB of RAM while it is drawn. The time and the date
+// stand in a corner, on a dark plate that is redrawn every minute.
+int phCur = -1, phMinute = -1;
+uint32_t phAt = 0;
+
+UINT phRead(JDEC* jd, BYTE* buf, UINT n) {
+  fs::File& f = *(fs::File*)jd->device;
+  return buf ? f.read(buf, n) : f.seek(n, fs::SeekCur) ? n : 0;
+}
+UINT phBlock(JDEC*, void* rgb, JRECT* r) {
+  const uint8_t* s = (const uint8_t*)rgb;
+  uint16_t* o = lineBuf;
+  for (int y = r->top; y <= r->bottom; y++)
+    for (int x = r->left; x <= r->right; x++, s += 3) {
+      int d = ((x ^ y) & 1) * 4 + (y & 1) * 2;             // a light dither: no bands in a sky
+      *o++ = tft.color565(min(255, s[0] + d), min(255, s[1] + d / 2), min(255, s[2] + d));
+    }
+  tft.pushImage(r->left, r->top, r->right - r->left + 1, r->bottom - r->top + 1, lineBuf);
+  return 1;
+}
+bool phDraw(int i) {
+  fs::File f = LittleFS.open(phPath(i), "r");
+  void* pool = malloc(3100);
+  JDEC jd;
+  bool ok = f && pool && esp_rom_tjpgd_prepare(&jd, phRead, pool, 3100, &f) == JDR_OK && jd.width == SCR_W && jd.height == SCR_H &&
+            esp_rom_tjpgd_decomp(&jd, phBlock, 0) == JDR_OK;
+  free(pool);
+  if (f) f.close();
+  return ok;
+}
+void phClock() {
+  struct tm t;
+  if (!localTime(t)) { phMinute = -1; return; }
+  phMinute = t.tm_min;
+  char hm[6], d[12];
+  snprintf(hm, sizeof(hm), "%02d:%02d", t.tm_hour, t.tm_min);
+  snprintf(d, sizeof(d), "%s %d %.3s", WDAY3[t.tm_wday], t.tm_mday, MONTH[t.tm_mon]);
+  tft.fillRoundRect(8, SCR_H - 42, 166, 34, 10, CARD_BG);
+  tft.setTextDatum(ML_DATUM);
+  tft.setTextColor(TFT_WHITE, CARD_BG, false);
+  tft.setTextFont(4);
+  tft.drawString(hm, 18, SCR_H - 24);
+  tft.setTextFont(2);
+  tft.drawString(d, 92, SCR_H - 25);
+}
+void phNext() {
+  pageOnScreen = false;
+  for (int k = 0; k < phN; k++) {
+    phCur = (phCur + 1) % phN;
+    if (ph[phCur].st != PH_STORED) continue;
+    if (phDraw(phCur)) { phClock(); break; }
+    ph[phCur].st = PH_SKIP;                                // it can't be read: not again before the next sync
+    Serial.printf("Photo %s: can't be shown\n", ph[phCur].id);
   }
+  phAt = millis();
+}
+
+// called every loop: starts / runs / ends what takes the clock screen's place in its turn
+void saverTick() {
+  int want = idleTurn();
+  if (want != saver) {
+    saver = want;
+    if (want == SV_MATRIX) matrixStart();
+    else if (want == SV_PHOTO) phNext();
+    else if (idleMode) drawIdle();
+  }
+  if (saver == SV_MATRIX) matrixFrame();
+  if (saver != SV_PHOTO) return;
+  struct tm t;
+  if (phMode == 2 && phStored() > 1 && millis() - phAt >= phSlots * BOTTOM_SWAP_MS) phNext();
+  else if (localTime(t) && t.tm_min != phMinute) phClock();
 }
 
 void idleTick() {
   static uint32_t last = 0;
-  if (!idleMode || matrixShowing || millis() - last < 1000) return;
+  if (!idleMode || saver || millis() - last < 1000) return;
   last = millis();
   struct tm t;
   int m = localTime(t) ? t.tm_hour * 60 + t.tm_min : -2;
@@ -6584,6 +6707,10 @@ void handleInfo() {
   sto["app_total"] = appTotal;
   sto["fs_used"] = fsOk ? LittleFS.usedBytes() : 0;
   sto["fs_total"] = fsOk ? LittleFS.totalBytes() : 0;
+  uint32_t phBytes = 0;                            // photos on the standby screen: whole flash blocks
+  for (int i = 0; i < phN; i++) if (ph[i].st == PH_STORED) phBytes += (ph[i].size + 8191) / 4096 * 4096;
+  sto["photos"] = phStored();
+  sto["photo_bytes"] = phBytes;
   JsonObject sdj = d["sd"].to<JsonObject>();       // the microSD card, as the last probe found it
   sdj["present"] = sdCard.present;
   sdj["formatted"] = sdCard.mounted;
@@ -6725,6 +6852,7 @@ void handleConfigUpload() {
   if (up.status == UPLOAD_FILE_START) {
     cfgUploadOk = authOk() && fsOk;
     cfgUploadCut = false;
+    if (cfgUploadOk) phYield(49152);
     if (cfgUploadOk) cfgUpload = LittleFS.open("/config.tmp", "w");
     cfgUploadOk = cfgUploadOk && cfgUpload;
   } else if (up.status == UPLOAD_FILE_WRITE) {
@@ -6767,6 +6895,7 @@ void handleIconUpload() {
     String safe;
     for (char c : name) if (isalnum(c) || c == '.' || c == '_' || c == '-') safe += c;
     if (safe.isEmpty() || safe.length() > 24) { uploadAuthorized = false; return; }
+    phYield(24576);
     uploadFile = LittleFS.open("/icons/" + safe, "w");
     iconsChanged = true;
   } else if (up.status == UPLOAD_FILE_WRITE) {
@@ -6848,6 +6977,7 @@ void ibFeed(uint8_t c) {
       ibLeft |= (uint32_t)c << (8 * ibPos);
       if (++ibPos < 4) break;
       if (ibLeft == 0 || ibLeft > 65536) { ibFail("bad icon size"); return; }
+      phYield(24576);
       ibFile = LittleFS.open(String("/icons/") + ibName, "w");
       if (!ibFile) { ibFail("could not store an icon (flash full?)"); return; }
       iconsChanged = true;
@@ -7224,7 +7354,7 @@ void enterLock() {
   lockMode = true;
   idleMode = playerMode = claudeMode = netMode = aboutMode = inSettings = vaultCodeMode = vaultPadMode = pwMode = false;
   memset(pwText, 0, sizeof(pwText));                    // a password never waits behind the lock screen
-  matrixShowing = false;
+  saver = SV_NONE;
   toastUntil = 0;
   dimmed = false;
   unlockPhase = 0;
@@ -7412,7 +7542,7 @@ void drawVaultPad() {
 void vaultScreenOn() {                                    // what any Vault screen does first
   idleMode = playerMode = claudeMode = netMode = aboutMode = inSettings = pwMode = false;
   memset(pwText, 0, sizeof(pwText));
-  matrixShowing = false;
+  saver = SV_NONE;
   toastUntil = 0;
   dimmed = false;
   setBacklight(fullBacklight());
@@ -7601,7 +7731,7 @@ void leavePassword() {
 }
 void enterPassword() {
   idleMode = playerMode = claudeMode = netMode = aboutMode = inSettings = vaultCodeMode = vaultPadMode = false;
-  matrixShowing = false;
+  saver = SV_NONE;
   toastUntil = 0;
   dimmed = false;
   setBacklight(fullBacklight());
@@ -7826,7 +7956,7 @@ volatile bool wpBusy = false, wpReady = false;
 volatile uint32_t wpGot = 0;          // bytes downloaded so far (for /api/wallpaper)
 volatile int wpHttp = 0;
 uint8_t wpFails = 0, wpTaskSlot = 0;
-uint32_t wpRetryAt = 0;
+uint32_t wpRetryAt = 0, wpTaskSize = 0;
 String wpTaskUrl, wpTaskId;
 
 // Downloaded in chunks (?from=N&len=WP_CHUNK) and resumable: on a busy or lossy WiFi (and the
@@ -7843,7 +7973,7 @@ uint32_t wpTmpHave(const String& id) {                  // bytes of this picture
   fs::File f = LittleFS.open(WP_TMP, "r");
   uint32_t n = f ? f.size() : 0;
   if (f) f.close();
-  return n <= WP_BYTES ? n : 0;
+  return n <= wpTaskSize ? n : 0;
 }
 
 void wpTask(void*) {
@@ -7860,9 +7990,9 @@ void wpTask(void*) {
   int code = f ? 200 : -4;
   uint32_t first = total;
   wpGot = total;
-  while (code == 200 && total < WP_BYTES && misses < WP_MAX_MISSES) {
+  while (code == 200 && total < wpTaskSize && misses < WP_MAX_MISSES) {
     netQuietUntil = millis() + 20000;                   // the heavy downloads keep waiting
-    uint32_t want = min<uint32_t>(WP_CHUNK, WP_BYTES - total), got = 0;
+    uint32_t want = min<uint32_t>(WP_CHUNK, wpTaskSize - total), got = 0;
     WiFiClient c;
     int r = httpOpen(c, "GET", wpTaskUrl + "&from=" + String(total) + "&len=" + String(want), 5000, true);
     if (r == 200) {
@@ -7887,10 +8017,10 @@ void wpTask(void*) {
     if (got < want && code == 200) delay(500);          // stalled or failed: ask again from here
   }
   if (f) f.close();
-  bool ok = code == 200 && total == WP_BYTES;
-  if (code == 200 && total < WP_BYTES) code = -3;       // gave up for now: the next try goes on
+  bool ok = code == 200 && total == wpTaskSize;
+  if (code == 200 && total < wpTaskSize) code = -3;       // gave up for now: the next try goes on
   if (code == 409 || code == 404 || code == -4) { LittleFS.remove(WP_TMP); LittleFS.remove(WP_TMP_ID); }
-  Serial.printf("Wallpaper download: %u of %u bytes (%u now) in %lu ms (%d)\n", total, WP_BYTES, total - first,
+  Serial.printf("Wallpaper download: %u of %u bytes (%u now) in %lu ms (%d)\n", total, wpTaskSize, total - first,
                 (unsigned long)(millis() - t0), code);
   wpHttp = ok ? 200 : code;
   wpReady = ok;
@@ -7909,6 +8039,14 @@ void wpStore(int s, bool fromTmp) {                     // main loop only: nobod
   }
   wpLoad();
   wpDirty = true;
+}
+
+// a photo that arrived gets its own name, if the last sync still wants it
+void phKeep() {
+  LittleFS.remove(WP_TMP_ID);
+  for (int i = 0; i < phN; i++)
+    if (wpTaskId == ph[i].id && LittleFS.rename(WP_TMP, phPath(i))) { ph[i].st = PH_STORED; return; }
+  LittleFS.remove(WP_TMP);
 }
 
 // ---------------- Firmware update over WiFi ----------------
@@ -8057,37 +8195,62 @@ void handleOtaGet() {
   sendJson(200, d);
 }
 
+// may a download start now? A failed one is counted first, and waits a bit
+bool wpMayStart() {
+  if (wpFails >= WP_MAX_FAILS || (wpRetryAt && (int32_t)(millis() - wpRetryAt) < 0)) return false;
+  if (!pcUrl.length() || wifiLevel <= 0 || weatherBusy || stocksBusy || trackBusy || claudeBusy || lockBusy || launchBusy) return false;
+  if (wpHttp != 0 && wpHttp != 200) {
+    wpFails++;
+    wpRetryAt = millis() + WP_RETRY_MS;
+    Serial.printf("Picture download failed (%d), try %d of %d\n", wpHttp, wpFails, WP_MAX_FAILS);
+    wpHttp = 0;
+    return false;
+  }
+  return true;
+}
+void wpStart(uint8_t slot, const char* name, const String& id, uint32_t size) {
+  wpTaskSlot = slot;
+  wpTaskId = id;
+  wpTaskSize = size;
+  wpTaskUrl = pcUrl + "/api/board/wallpaper/" + name + "/?id=" + id;
+  wpRetryAt = 0;
+  wpBusy = true;
+  netQuietUntil = millis() + 60000;                     // the other downloads wait (RAM)
+  if (xTaskCreate(wpTask, "wallpaper", 6144, nullptr, 1, nullptr) != pdPASS) { wpBusy = false; netQuietUntil = 0; }
+}
+
+static const uint8_t WP_PHOTO = 2;                      // wpTaskSlot of a photo
 void wpTick() {
   if (otaBusy) return;
   if (wpReady && !wpBusy) {                             // a download finished
     wpReady = false;
     wpFails = 0;
-    wpStore(wpTaskSlot, true);
+    if (wpTaskSlot == WP_PHOTO) phKeep();
+    else if (wpTaskId == wpWant[wpTaskSlot]) wpStore(wpTaskSlot, true);   // (else a sync changed it meanwhile)
     netQuietUntil = millis() + 500;
-    Serial.printf("Wallpaper %s for %s: stored\n", wpWant[wpTaskSlot].c_str(), wpTaskSlot == WP_KEYS ? "keys" : "clock");
+    Serial.printf("Picture %s: stored\n", wpTaskId.c_str());
   }
-  if (wpBusy || !fsOk || !wpWantKnown) return;
-  for (int s = 0; s < 2; s++) {
+  if (wpBusy || !fsOk) return;
+  if (phStale) phScan();
+  if (wpTaskSlot == WP_PHOTO && (wpHttp == 404 || wpHttp == 409 || wpHttp == -4)) {   // this one won't come: the next
+    for (int i = 0; i < phN; i++) if (wpTaskId == ph[i].id) ph[i].st = PH_SKIP;
+    wpHttp = 0;
+  }
+  for (int s = 0; s < 2 && wpWantKnown; s++) {
     if (wpWant[s] == wpId[s]) continue;
     if (!wpWant[s].length()) { wpStore(s, false); continue; }   // removed in the manager
-    if (wpFails >= WP_MAX_FAILS || (wpRetryAt && (int32_t)(millis() - wpRetryAt) < 0)) return;
-    if (!pcUrl.length() || wifiLevel <= 0 || weatherBusy || stocksBusy || trackBusy || claudeBusy || lockBusy || launchBusy) return;
-    if (wpHttp != 0 && wpHttp != 200) {                 // the last try failed: count it, wait a bit
-      wpFails++;
-      wpRetryAt = millis() + WP_RETRY_MS;
-      Serial.printf("Wallpaper download failed (%d), try %d of %d\n", wpHttp, wpFails, WP_MAX_FAILS);
-      wpHttp = 0;
-      return;
-    }
-    // room for the new one next to the old one? If not, the old one goes first
-    if (LittleFS.totalBytes() - LittleFS.usedBytes() < WP_BYTES + 16384 && wpFile[s]) wpStore(s, false);
-    wpTaskSlot = s;
-    wpTaskId = wpWant[s];
-    wpTaskUrl = pcUrl + "/api/board/wallpaper/" + (s == WP_KEYS ? "keys" : "clock") + "/?id=" + wpWant[s];
-    wpRetryAt = 0;
-    wpBusy = true;
-    netQuietUntil = millis() + 60000;                   // the other downloads wait (RAM)
-    if (xTaskCreate(wpTask, "wallpaper", 6144, nullptr, 1, nullptr) != pdPASS) { wpBusy = false; netQuietUntil = 0; }
+    if (!wpMayStart()) return;
+    // room for the new one next to the old one? If not, photos make room, then the old one goes first
+    phYield(WP_BYTES + 16384);
+    if (fsFree() < WP_BYTES + 16384 && wpFile[s]) wpStore(s, false);
+    wpStart(s, s == WP_KEYS ? "keys" : "clock", wpWant[s], WP_BYTES);
+    return;
+  }
+  for (int i = 0; i < phN; i++) {
+    if (ph[i].st != PH_MISSING) continue;
+    if (!wpMayStart()) return;
+    if (fsFree() < ph[i].size + 8192 + PH_RESERVE) { ph[i].st = PH_SKIP; continue; }      // full: what is here stays
+    wpStart(WP_PHOTO, "photo", ph[i].id, ph[i].size);
     return;
   }
 }
@@ -8102,7 +8265,8 @@ void handleWallpaperGet() {
   d["busy"] = (bool)wpBusy;
   d["got"] = (uint32_t)wpGot;
   d["fails"] = wpFails;
-  d["free"] = fsOk ? LittleFS.totalBytes() - LittleFS.usedBytes() : 0;
+  d["photos"] = phStored();
+  d["free"] = fsOk ? fsFree() : 0;
   sendJson(200, d);
 }
 
@@ -8300,7 +8464,7 @@ void loop() {
   macroBadgeTick();
   syncTick();
   trackTick();
-  matrixTick();
+  saverTick();
   idleTick();
   playerTick();
   launchFeedback();
@@ -8310,7 +8474,7 @@ void loop() {
   pwTick();
   if (wpDirty) {                             // a wallpaper arrived or was removed
     wpDirty = false;
-    if (idleMode && !matrixShowing) drawIdle();
+    if (idleMode && !saver) drawIdle();
     else if (!deckHidden()) { pageOnScreen = false; drawPage(); }
   }
   if (toastUntil && (int32_t)(millis() - toastUntil) > 0) {
@@ -8359,7 +8523,7 @@ void loop() {
       padTouch(x, y);
       return;
     }
-    if (idleMode && !lockMode && stockCount && y >= FC_Y && bottomView() == BV_STOCKS) {   // a stock card: its chart
+    if (idleMode && !saver && !lockMode && stockCount && y >= FC_Y && bottomView() == BV_STOCKS) {   // a stock card: its chart
       const int gap = 4, w = (SCR_W - 8 - gap * (STOCK_MAX - 1)) / STOCK_MAX;
       int x0 = (SCR_W - (stockCount * w + (stockCount - 1) * gap)) / 2;
       int i = (x - x0) / (w + gap);

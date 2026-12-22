@@ -15,7 +15,7 @@ Record what you type with its timing, change any step, and put the macro on a ke
 The deck's music player || Музыкальный плеер деки || مشغل الموسيقى في اللوحة
 What plays in Spotify, Deezer, Apple Music or any player, with its cover and the controls, on the deck. || Что играет в Spotify, Deezer, Apple Music или любом плеере, с обложкой и управлением, на деке. || ما يُشغَّل في Spotify أو Deezer أو Apple Music أو أي مشغل، مع الغلاف وأزرار التحكم، على اللوحة.
 The screen the deck shows when idle || Экран деки в режиме ожидания || الشاشة التي تعرضها اللوحة عند الخمول
-The clock, the weather, three stock prices, the position and minimap, and after how long it shows. || Часы, погода, три котировки, положение и мини-карта, и через сколько он появляется. || الساعة والطقس وثلاثة أسعار أسهم والموقع والخريطة المصغرة، ومتى تظهر.
+The clock, the weather, three stock prices, the position and minimap, your photos, and after how long it shows. || Часы, погода, три котировки, положение и мини-карта, ваши фото, и через сколько он появляется. || الساعة والطقس وثلاثة أسعار أسهم والموقع والخريطة المصغرة وصورك، ومتى تظهر.
 Claude Code usage || Использование Claude Code || استخدام Claude Code
 Tokens today, this week and this month, and the gauges of your limits with their reset times. Also on the deck. || Токены за сегодня, неделю и месяц и шкалы ваших лимитов со временем сброса. Также на деке. || الرموز اليوم وهذا الأسبوع وهذا الشهر، ومقاييس حدودك مع أوقات إعادة الضبط. وعلى اللوحة أيضًا.
 Backgrounds for the deck || Фоны для деки || خلفيات للوحة

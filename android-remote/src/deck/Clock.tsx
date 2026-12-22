@@ -1,5 +1,5 @@
 // The clock screen (drawIdle): time and date, the weather with the minimap, and a bottom row that takes turns every
-// 10 s: music, the 4-day forecast, the stocks, Claude Code. Then the Matrix, when it is on.
+// 10 s: music, the 4-day forecast, the stocks, Claude Code. Then a photo and the Matrix, when they are on.
 import { Fragment } from 'react';
 import { Image, Text, View } from 'react-native';
 import { Line, Path, Polyline } from 'react-native-svg';
@@ -43,10 +43,14 @@ export function Clock({ api, track, trackAt, onWake, onStock, onError }: {
   if (c?.weather) cards.push('forecast');
   if (c?.stocks_on) cards.push('stocks');
   if (claudeOn) cards.push('claude');
-  // the cards take one turn each, then the Matrix its own ones (no cards: the clock alone has one turn)
-  const matrix = Math.round((c?.matrix_s || 0) / 10), n = Math.max(1, cards.length), turn = Math.floor(now / TURN_MS) % (n + matrix);
+  // the cards take one turn each, then a photo and the Matrix their own ones (no cards: the clock alone has one turn)
+  const ph = c?.photos, shots = ph?.mode ? ph.ids : [], photo = shots.length ? Math.max(1, Math.floor(ph!.seconds / 10)) : 0;
+  const matrix = Math.round((c?.matrix_s || 0) / 10), n = Math.max(1, cards.length), all = n + photo + matrix;
+  const step = Math.floor(now / TURN_MS), turn = step % all;
   const wake = <Hit x={0} y={0} w={SCR_W} h={SCR_H} label="Back to the keys" onPress={onWake} />;
-  if (turn >= n) return <><Matrix />{wake}</>;
+  if (photo && ph!.mode === 2) return <><Photo api={api} id={shots[Math.floor(step / photo) % shots.length]} now={now} />{wake}</>;
+  if (turn >= n + photo) return <><Matrix />{wake}</>;
+  if (turn >= n) return <><Photo api={api} id={shots[Math.floor(step / all) % shots.length]} now={now} />{wake}</>;
   const card = cards[turn];
 
   const d = new Date(now), p = (v: number) => String(v).padStart(2, '0'), wall = c?.wallpaper, faint = wall ? DIM : FAINT;
@@ -68,6 +72,20 @@ export function Clock({ api, track, trackAt, onWake, onStock, onError }: {
         : <Hint faint={faint} />}
       {wake}
       {card === 'stocks' && c!.stocks.length > 0 && <Hit x={4} y={FC_Y} w={SCR_W - 8} h={FC_H} round={8} label="Stocks" onPress={onStock} />}
+    </>
+  );
+}
+
+/** A photo of the library, full screen, with the time and the date on a dark plate in the corner (phClock). */
+function Photo({ api, id, now }: { api: Api; id: string; now: number }) {
+  const k = useK(), d = new Date(now), p = (v: number) => String(v).padStart(2, '0');
+  return (
+    <>
+      <Box x={0} y={0} w={SCR_W} h={SCR_H} c={BLACK} />
+      <Image source={api.image(`/api/remote/photo/${id}.jpg`)} style={{ position: 'absolute', width: SCR_W * k, height: SCR_H * k }} />
+      <Box x={8} y={SCR_H - 42} w={166} h={34} r={10} c={CARD} />
+      <T x={18} y={SCR_H - 24.5} f="big" at="ML" w={72}>{`${p(d.getHours())}:${p(d.getMinutes())}`}</T>
+      <T x={92} y={SCR_H - 25} at="ML" w={80}>{`${DAY[d.getDay()].slice(0, 3)} ${d.getDate()} ${MONTH[d.getMonth()].slice(0, 3)}`}</T>
     </>
   );
 }

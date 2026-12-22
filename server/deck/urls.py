@@ -11,6 +11,7 @@ router.register("buttons", views.ButtonViewSet, basename="button")
 router.register("profiles", views.ProfileViewSet)
 router.register("macros", views.MacroViewSet)
 router.register("wallpapers", views.WallpaperViewSet)
+router.register("photos", views.PhotoViewSet)
 
 urlpatterns = [
     path("", views.index, name="index"),
@@ -34,6 +35,7 @@ urlpatterns = [
     path("api/remote/clock/", remote_deck.clock),
     path("api/remote/map.png", remote_deck.map_png),
     path("api/remote/wallpaper/<str:slot>.png", remote_deck.wallpaper_png),
+    path("api/remote/photo/<str:fid>.jpg", remote_deck.photo_jpg),
     path("api/remote/claude/", remote_deck.claude),
     path("api/remote/monitor/", remote_deck.monitor),
     path("api/remote/player/", remote_deck.player),

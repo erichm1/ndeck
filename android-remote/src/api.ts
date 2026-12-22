@@ -34,6 +34,7 @@ export type Clock = {
              days: { t: number; code: number; hi: number; lo: number }[] } | null;
   stocks_on: boolean; stocks: Stock[]; music_on: boolean; claude_on: boolean; matrix_s: number;
   position: { lat: number; lon: number; map: number } | null; wallpaper: string;
+  photos?: { mode: 0 | 1 | 2; seconds: number; ids: string[] };       // 1: in turn with the clock, 2: photos only
 };
 export type Claude = {
   ok: number; act: number; bt: number; bl: number; br: string; td: number; to: number; tn: number; ts: number; m: string;

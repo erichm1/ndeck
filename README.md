@@ -103,7 +103,7 @@ Both are released together under one version. See [Releases and versions](#relea
 | **Macros** | Record in the browser, edit the steps, play once, N times, as a toggle, while held or step by step. |
 | **6 themes** | Classic, Neon, Glossy, Light, E-ink and HD. All are anti-aliased: smooth key corners, icons, text (Noto Sans) and top bar, drawn without flicker. |
 | **Open programs** | Any Start-menu app, Store app, Steam game, file, folder or URL, with its own icon on the key. |
-| **Clock & weather** | Time, date, weather and a 4-day forecast from Open-Meteo, with no API key. This PC's **latitude and longitude** (Windows Location) and a **minimap** around it. Rotating cards for up to 3 stocks, the song playing and Claude Code usage, plus a Matrix screen saver (30 s, 1 or 3 min). |
+| **Clock & weather** | Time, date, weather and a 4-day forecast from Open-Meteo, with no API key. This PC's **latitude and longitude** (Windows Location) and a **minimap** around it. Rotating cards for up to 3 stocks, the song playing and Claude Code usage, plus **your photos** full screen and a Matrix screen saver (30 s, 1 or 3 min). |
 | **Audio player** | Cover, song, artist and progress from any Windows player (Spotify, Deezer, Apple Music, VLC, browsers…), with media controls on the deck and in the web page. A badge in the player shows the source; a purple neon note in the deck's top bar while music plays. |
 | **Markets** (premium) | A chart window like a trading platform's in the web panel, opened with a code from the deck like the Vault: Market Watch with live prices, 18 chart types (candles, Heikin-Ashi, Renko, Kagi, point & figure…) on M1 to MN or your own timeframe, up to 16 charts in sync, a drawing toolbar (lines, channels, Fibonacci, measure, shapes, text, eraser), spreads such as NVDA / AMD, moving averages, Bollinger bands, volume, RSI, MACD, cross arrows, a buy / sell rating from eight indicators, candle and chart patterns explained with the market and the news of their day, a **news feed** tagging each headline with how its stocks moved after it, a trading simulator with a paper account, a **wallet** shared with the deck and a **bot** that trades it from the forecasts, and **forecasts**: a model per stock tested walk-forward, scenarios and target odds, trained on this PC. |
 | **Claude Code view** | Tokens today, this week and this month, 5-hour, daily and weekly gauges, your plan and the model in use, read locally from Claude Code's logs. |
@@ -373,7 +373,7 @@ to the deck.
 - **The deck's own screen:** the app shows the same 320 x 240 layout as the device, as large as fits, and
   like the device only in landscape (either way up, never upright): the top bar with its tiles, the 4 x 3 keys in the deck's theme and wallpaper, **Settings** (brightness,
   theme, button labels, Optimize, turn the screen), **Network**, **About NDeck**, **Storage**, the **clock**
-  (weather, forecast, stocks, Claude Code, Matrix), the **audio player**, **Claude Code**, the **Monitor** and the
+  (weather, forecast, stocks, Claude Code, photos, Matrix), the **audio player**, **Claude Code**, the **Monitor** and the
   lock screen. Tap where you would on the deck; swipe turns the page too, and Android's back button goes back.
   A pressed key vibrates, and a green or red ring says if the deck did it.
 - **Follow on the deck** (the button beside the screen): pages and views opened here open on the deck too. Off, only
@@ -769,6 +769,15 @@ With **Show this PC's latitude and longitude and a minimap on the clock screen**
 - The deck hears the position in its lock check (every 15 s, at once when it moves more than 25 m) and downloads a new minimap only when it moves.
 - The map is made of **OpenStreetMap** tiles (map data © OpenStreetMap contributors), downloaded by the manager and kept for a week in `server/map_cache/`. OpenStreetMap sees which area is asked for, never who asks. The weather still uses the city you chose.
 - **Position log:** each reading (every 2 minutes) is kept for 30 days with its coordinates, accuracy and the street nearby. See it in the **Logs** tab > **Position log**: only in NUI.os on this PC, for admins (not on the phone remote, not on the deck). Copy a position or open it on OpenStreetMap; the bin empties the log. The street comes from **OpenStreetMap Nominatim**, which receives the coordinates, asked only after a move of more than 25 m; `DECK_GEO_STREETS=0` in `.env` keeps coordinates only.
+
+### Photos on the standby screen
+In the **Clock screen** tab, **Photos on the standby screen** is a photo library: press **Add photos** (several at once) or drop them there, then **Sync to deck**. The deck shows them full screen when nobody uses it, with the time and the date in a corner; a tap brings the keys back.
+
+- **Show photos**: **In turn with the clock** (one photo after the last card, before the Matrix, then the clock is back) or **Photos only**. Each photo stays for 10 s to 10 min.
+- Under each photo: its place in the order, whether the deck shows it, how it fits (**Fill** or **Fit** with bars), which part is kept when it is cropped, and delete. These apply at once; the deck gets them with the next sync.
+- **They fit in the deck's memory.** The originals stay on this PC. The deck gets a 320 x 240 JPEG of each, at most 20 KB (a raw picture takes 150 KB of its 896 KB of storage), and up to 12 of them. The ESP32 decodes them with the JPEG decoder in its ROM.
+- Icons and wallpapers come first: the panel says how much room is left, and marks the photos that don't fit. When the deck needs the space for something else, it gives up photos and downloads them again when there is room. Turning photos off deletes them from the deck.
+- The copies carry no EXIF data: where and when a photo was taken stays on the PC.
 
 ### Matrix screen saver
 Choose how long the **Matrix** screen saver runs in the **Clock screen** tab (Claude Code usage panel): **30 s**, **1 min**, **3 min** or **Disabled**. Press **Save**, then **Sync to deck**. On the clock screen, after the last card (Claude Code, if it is on), green characters rain down over the whole screen for that long, then the clock and cards come back. (A deck with firmware older than 5.5 runs it for 20 s.) Each column has its own speed and trail, a white-green head that fades to dark green, and characters that flicker. A tap brings the deck back, as on the clock screen. Turn it off to keep the clock view all the time.

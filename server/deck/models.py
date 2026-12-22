@@ -70,6 +70,14 @@ class Device(models.Model):
                                        related_name="+", verbose_name="Wallpaper behind the keys")
     wallpaper_clock = models.ForeignKey("Wallpaper", null=True, blank=True, on_delete=models.SET_NULL,
                                         related_name="+", verbose_name="Wallpaper of the clock screen")
+    PHOTO_MODES = [(0, "Off"), (1, "In turn with the clock"), (2, "Photos only")]
+    PHOTO_TIMES = [(10, "10 s"), (20, "20 s"), (30, "30 s"), (60, "1 min"), (180, "3 min"), (600, "10 min")]
+    photos_mode = models.PositiveSmallIntegerField(
+        default=0, choices=PHOTO_MODES, verbose_name="Photos on the standby screen",
+        help_text="Full-screen photos of the library (with the time in a corner), after the clock's cards or "
+                  "instead of the clock")
+    photo_seconds = models.PositiveSmallIntegerField(default=30, choices=PHOTO_TIMES,
+                                                     verbose_name="Show each photo for")
     key_opacity = models.PositiveSmallIntegerField(
         default=100, validators=[MinValueValidator(20), MaxValueValidator(100)],
         verbose_name="Key opacity (%)",
@@ -541,6 +549,27 @@ class Wallpaper(models.Model):
 
     class Meta:
         ordering = ["-updated_at"]
+
+    def __str__(self):
+        return self.name
+
+
+class Photo(models.Model):
+    """A photo of the library for the standby screen. The upload is kept as it is; the deck gets a small
+    320x240 JPEG of it (see photos.py)."""
+    name = models.CharField(max_length=60)
+    image = models.ImageField(upload_to="photos/")
+    fit = models.CharField(max_length=8, choices=Wallpaper.FITS, default="cover")
+    position = models.CharField(max_length=8, choices=Wallpaper.POSITIONS, default="center")
+    on_deck = models.BooleanField(default=True, verbose_name="Show it on the deck")
+    order = models.PositiveIntegerField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    # the rest of a wallpaper's formatting (wallpapers.formatted): photos are shown as they are
+    zoom, brightness, contrast, saturation, blur = 100, 0, 0, 0, 0
+
+    class Meta:
+        ordering = ["order", "pk"]
 
     def __str__(self):
         return self.name

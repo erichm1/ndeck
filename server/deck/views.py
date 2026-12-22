@@ -9,15 +9,15 @@ from rest_framework.decorators import action, api_view
 from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.response import Response
 
-from . import claude_usage, keymap, lock, markets, vault, nowplaying, page_templates, programs, services, stocks, wallpapers
+from . import claude_usage, keymap, lock, markets, vault, nowplaying, page_templates, photos, programs, services, stocks, wallpapers
 from .middleware import LOCAL
 from .board import BoardClient, BoardError, build_payload
 from .icons import button_preview_png, codepoints, material_preview_png
 from .importer import import_defaults
 from .macros import MODIFIER_KEYS, board_ops
 from .log_query import filter_logs
-from .models import Button, Device, Macro, OptimizedPage, Page, Profile, SyncLog, Wallpaper
-from .serializers import (WallpaperSerializer, BrightnessSerializer, RotateSerializer, ButtonSerializer, DeviceSerializer,
+from .models import Button, Device, Macro, OptimizedPage, Page, Photo, Profile, SyncLog, Wallpaper
+from .serializers import (PhotoSerializer, WallpaperSerializer, BrightnessSerializer, RotateSerializer, ButtonSerializer, DeviceSerializer,
                           MacroSerializer, OptimizedPageSerializer, PageSerializer, PlayMacroSerializer, PressSerializer, ProfileSerializer,
                           SyncLogSerializer, WifiSerializer)
 
@@ -993,9 +993,13 @@ def board_wallpaper(request, slot):
     device = _board_device(request)
     if device is None:
         return HttpResponse('{"error":"missing or wrong X-Api-Key"}', status=401, content_type="application/json")
-    if slot not in ("keys", "clock"):
+    if slot == "photo":                       # one of the standby screen's photos, by its id (photos.py)
+        fid = request.GET.get("id", "")
+        data = photos.by_id(fid)
+    elif slot in ("keys", "clock"):
+        fid, data = wallpapers.deck_file(getattr(device, f"wallpaper_{slot}"))
+    else:
         return HttpResponse(status=404)
-    fid, data = wallpapers.deck_file(getattr(device, f"wallpaper_{slot}"))
     if not data:
         return HttpResponse('{"error":"no wallpaper"}', status=404, content_type="application/json")
     if request.GET.get("id") and request.GET["id"] != fid:
@@ -1084,6 +1088,50 @@ class WallpaperViewSet(viewsets.ModelViewSet):
         """{"device": id, "slot": "keys" | "clock" | "both"}: show it on the deck (after the next sync)."""
         wp = self.get_object()
         return _set_wallpaper(request, wp)
+
+
+# ---------------- Photos for the standby screen ----------------
+class PhotoViewSet(viewsets.ModelViewSet):
+    """The photo library of the standby screen (photos.py)."""
+    queryset = Photo.objects.all()
+    serializer_class = PhotoSerializer
+    parser_classes = [MultiPartParser, FormParser, JSONParser]
+
+    def perform_create(self, serializer):
+        last = Photo.objects.order_by("-order").first()
+        room = Photo.objects.filter(on_deck=True).count() < photos.MAX_PHOTOS
+        serializer.save(order=last.order + 1 if last else 0, on_deck=room)
+
+    def perform_destroy(self, photo):
+        path = photo.image.name
+        photo.delete()
+        if path:
+            photo.image.storage.delete(path)
+
+    @action(detail=True, methods=["get"])
+    def preview(self, request, pk=None):
+        """The very JPEG the deck gets."""
+        try:
+            data = photos.deck_file(self.get_object())[1]
+        except (OSError, ValueError) as e:
+            return Response({"error": f"can't read the picture: {e}"}, status=400)
+        return HttpResponse(data, content_type="image/jpeg", headers={"Cache-Control": "private, max-age=86400"})
+
+    @action(detail=False, methods=["post"])
+    def order(self, request):
+        """{"ids": [3, 1, 2]}: the order they are shown in."""
+        ids = request.data.get("ids")
+        if not isinstance(ids, list) or not all(isinstance(i, int) for i in ids):
+            return Response({"error": "ids must be a list of photo ids"}, status=400)
+        for n, i in enumerate(ids):
+            Photo.objects.filter(pk=i).update(order=n)     # not save(): the picture itself didn't change
+        return self.list(request)
+
+    @action(detail=False, methods=["get"])
+    def deck(self, request):
+        """How much of the deck's storage the chosen photos take, and how many of them fit."""
+        device = Device.objects.filter(pk=request.query_params.get("device")).first() or Device.objects.first()
+        return Response(photos.summary(device))
 
 
 @api_view(["GET"])

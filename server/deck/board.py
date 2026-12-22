@@ -11,6 +11,7 @@ import requests
 from django.conf import settings
 from django.utils import timezone
 
+from . import photos
 from .icons import button_icon_bytes
 from .stocks import parse_symbols
 
@@ -308,6 +309,17 @@ class BoardClient:
             if log.ok and isinstance(result, dict):
                 result["log_id"] = log.pk          # the same dict the caller gets back
 
+    def _photos_pending(self, config):
+        """How many photos the deck still has to download (like the wallpapers, by itself)."""
+        want = len((config.get("ph") or {}).get("l") or [])
+        if not want:
+            return 0
+        try:
+            have = self._request("GET", "/api/wallpaper", timeout=8).get("photos")
+        except BoardError:
+            return 0
+        return 0 if have is None else max(0, want - have)          # None: a firmware without photos
+
     def _wallpapers_pending(self, config):
         """The wallpapers the deck still has to download (it fetches them by itself after the
         sync, from /api/board/wallpaper/<slot>/). Firmware without wallpapers: none."""
@@ -397,6 +409,7 @@ class BoardClient:
         self.device.last_sync = timezone.now()
         self.device.save(update_fields=["last_sync"])
         result["wallpapers_downloading"] = self._wallpapers_pending(config)
+        result["photos_downloading"] = self._photos_pending(config)
         if self.device.optimize and not self.device.pages.filter(optimized__isnull=False).exists():
             result["warning"] = (f"Optimize is on but its list is empty: the deck got the first "
                                  f"{len(config['pages'])} pages. Choose the pages in the Keys tab.")
@@ -559,6 +572,7 @@ def build_payload(device, pc_url=""):
     config = {"version": 2, "pages": pages, "pc": pc_url, "idle": idle,
               "icons_only": device.icons_only, "theme": deck_theme(device), "key_opacity": device.key_opacity,
               "wp": wallpaper_ids(device),
+              "ph": photos.board_fields(device),       # the standby screen's photos
               "lock": _lock_state()}
     if device.optimize:
         config["opt"] = True             # the deck shows it in Settings > Optimize, and allows E-ink only
