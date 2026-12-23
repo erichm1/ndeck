@@ -78,6 +78,10 @@ class Device(models.Model):
                   "instead of the clock")
     photo_seconds = models.PositiveSmallIntegerField(default=30, choices=PHOTO_TIMES,
                                                      verbose_name="Show each photo for")
+    PHOTO_EFFECTS = [(0, "None"), (1, "Fade through black"), (2, "Crossfade"), (3, "Slide"), (4, "Wipe"), (5, "Split"),
+                     (6, "Box"), (7, "Blinds"), (8, "Checkerboard"), (9, "Dissolve"), (10, "Random")]   # FX_ in src/main.cpp
+    photo_effect = models.PositiveSmallIntegerField(default=0, choices=PHOTO_EFFECTS, verbose_name="Photo transition",
+                                                    help_text="How one photo turns into the next")
     key_opacity = models.PositiveSmallIntegerField(
         default=100, validators=[MinValueValidator(20), MaxValueValidator(100)],
         verbose_name="Key opacity (%)",

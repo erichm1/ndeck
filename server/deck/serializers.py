@@ -162,7 +162,7 @@ class DeviceSerializer(serializers.ModelSerializer):
         model = Device
         fields = ["id", "name", "host", "api_key", "pc_url", "idle_minutes", "weather_city",
                   "latitude", "longitude", "fahrenheit", "icons_only", "theme", "stocks", "stock_range", "music_on_idle", "player_after_minutes", "claude_on_idle", "show_position", "matrix_seconds", "page_count",
-                  "wallpaper_keys", "wallpaper_clock", "photos_mode", "photo_seconds", "key_opacity", "firmware_auto_update",
+                  "wallpaper_keys", "wallpaper_clock", "photos_mode", "photo_seconds", "photo_effect", "key_opacity", "firmware_auto_update",
                   "active_profile", "active_profile_name", "optimize", "last_status", "last_seen", "last_sync"]
         read_only_fields = ["latitude", "longitude", "active_profile", "last_status", "last_seen", "last_sync"]
 

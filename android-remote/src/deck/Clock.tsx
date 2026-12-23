@@ -8,6 +8,7 @@ import { Api, Claude, Clock as ClockData, Stock, Track } from '../api';
 import { Spark } from './Claude';
 import { useNow, usePoll } from './hooks';
 import { Matrix } from './Matrix';
+import { Photo } from './Photo';
 import { Cover, trackPos } from './Player';
 import { Art, BAD, BLACK, Box, c565, CARD, CLAUDE, DeckLogo, DIM, fmtTokens, fontStyle, Hit, Icon, IconName, Inline, mix, mmss, OK, Progress,
          SCR_H, SCR_W, T, useK, W } from './ui';
@@ -48,9 +49,9 @@ export function Clock({ api, track, trackAt, onWake, onStock, onError }: {
   const matrix = Math.round((c?.matrix_s || 0) / 10), n = Math.max(1, cards.length), all = n + photo + matrix;
   const step = Math.floor(now / TURN_MS), turn = step % all;
   const wake = <Hit x={0} y={0} w={SCR_W} h={SCR_H} label="Back to the keys" onPress={onWake} />;
-  if (photo && ph!.mode === 2) return <><Photo api={api} id={shots[Math.floor(step / photo) % shots.length]} now={now} />{wake}</>;
+  if (photo && ph!.mode === 2) return <><Photo api={api} id={shots[Math.floor(step / photo) % shots.length]} effect={ph!.effect ?? 0} now={now} />{wake}</>;
   if (turn >= n + photo) return <><Matrix />{wake}</>;
-  if (turn >= n) return <><Photo api={api} id={shots[Math.floor(step / all) % shots.length]} now={now} />{wake}</>;
+  if (turn >= n) return <><Photo api={api} id={shots[Math.floor(step / all) % shots.length]} effect={ph!.effect ?? 0} now={now} />{wake}</>;
   const card = cards[turn];
 
   const d = new Date(now), p = (v: number) => String(v).padStart(2, '0'), wall = c?.wallpaper, faint = wall ? DIM : FAINT;
@@ -72,20 +73,6 @@ export function Clock({ api, track, trackAt, onWake, onStock, onError }: {
         : <Hint faint={faint} />}
       {wake}
       {card === 'stocks' && c!.stocks.length > 0 && <Hit x={4} y={FC_Y} w={SCR_W - 8} h={FC_H} round={8} label="Stocks" onPress={onStock} />}
-    </>
-  );
-}
-
-/** A photo of the library, full screen, with the time and the date on a dark plate in the corner (phClock). */
-function Photo({ api, id, now }: { api: Api; id: string; now: number }) {
-  const k = useK(), d = new Date(now), p = (v: number) => String(v).padStart(2, '0');
-  return (
-    <>
-      <Box x={0} y={0} w={SCR_W} h={SCR_H} c={BLACK} />
-      <Image source={api.image(`/api/remote/photo/${id}.jpg`)} style={{ position: 'absolute', width: SCR_W * k, height: SCR_H * k }} />
-      <Box x={8} y={SCR_H - 42} w={166} h={34} r={10} c={CARD} />
-      <T x={18} y={SCR_H - 24.5} f="big" at="ML" w={72}>{`${p(d.getHours())}:${p(d.getMinutes())}`}</T>
-      <T x={92} y={SCR_H - 25} at="ML" w={80}>{`${DAY[d.getDay()].slice(0, 3)} ${d.getDate()} ${MONTH[d.getMonth()].slice(0, 3)}`}</T>
     </>
   );
 }

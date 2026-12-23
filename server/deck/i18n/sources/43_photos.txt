@@ -20,3 +20,15 @@ Adding {1} of {2}… || Adicionando {1} de {2}… || Añadiendo {1} de {2}… ||
 Photos added. Press Sync to deck to send them || Fotos adicionadas. Pressione Sincronizar com o deck para enviá-las || Fotos añadidas. Pulsa Sincronizar con el deck para enviarlas || Photos ajoutées. Appuyez sur Synchroniser le deck pour les envoyer || Fotos hinzugefügt. Drücke Mit Deck synchronisieren, um sie zu senden || Foto aggiunte. Premi Sincronizza con il deck per inviarle || 写真を追加しました。「デッキに同期」を押すと送信されます || 照片已添加。按“同步到设备”发送
 Delete the photo "{1}"? || Excluir a foto "{1}"? || ¿Eliminar la foto "{1}"? || Supprimer la photo « {1} » ? || Das Foto "{1}" löschen? || Eliminare la foto "{1}"? || 写真「{1}」を削除しますか? || 删除照片“{1}”?
 the deck keeps at most {1} photos: take one off the deck first || o deck guarda no máximo {1} fotos: tire uma do deck primeiro || el deck guarda como máximo {1} fotos: quita una del deck primero || le deck garde au plus {1} photos : retirez-en une d'abord || das Deck behält höchstens {1} Fotos: nimm zuerst eins herunter || il deck conserva al massimo {1} foto: toglierne prima una || デッキに保存できる写真は最大{1}枚です:先に1枚外してください || 设备最多保存 {1} 张照片:请先取下一张
+Transition || Transição || Transición || Transition || Übergang || Transizione || 切り替え効果 || 过渡效果
+Fade through black || Esmaecer pelo preto || Fundido a negro || Fondu au noir || Über Schwarz blenden || Dissolvenza in nero || 黒を挟んでフェード || 淡入淡出(经黑色)
+Crossfade || Fusão cruzada || Fundido cruzado || Fondu enchaîné || Überblenden || Dissolvenza incrociata || クロスフェード || 交叉淡化
+Slide || Deslizar || Deslizar || Glissement || Schieben || Scorrimento || スライド || 滑动
+Wipe || Varrer || Barrido || Balayage || Wischen || Tendina || ワイプ || 擦除
+Split || Dividir || Dividir || Séparation || Teilen || Divisione || スプリット || 分割
+Box || Caixa || Caja || Boîte || Rechteck || Riquadro || ボックス || 盒状
+Blinds || Persianas || Persianas || Stores || Jalousie || Veneziane || ブラインド || 百叶窗
+Checkerboard || Xadrez || Damero || Damier || Schachbrett || Scacchiera || チェッカーボード || 棋盘
+Dissolve || Dissolver || Disolver || Dissolution || Auflösen || Dissolvi || ディゾルブ || 溶解
+Random || Aleatória || Aleatoria || Aléatoire || Zufällig || Casuale || ランダム || 随机
+Preview of the transition || Prévia da transição || Vista previa de la transición || Aperçu de la transition || Vorschau des Übergangs || Anteprima della transizione || 切り替え効果のプレビュー || 过渡效果预览

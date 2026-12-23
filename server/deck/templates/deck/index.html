@@ -1329,6 +1329,8 @@
   .ph-card .ph-img .wp-tag { position: absolute; left: 8px; top: 8px; background: rgba(0,0,0,.72); color: #ffd166; }
   .ph-card .btn { padding: 2px 7px; }
   .ph-card .form-select { font-size: 12px; padding: 3px 20px 3px 7px; background-position: right 5px center; background-size: 10px; }
+  .ph-fx { display: flex; align-items: end; gap: 8px; }
+  .ph-fx canvas { width: 160px; height: 120px; border-radius: 8px; border: 1px solid var(--line); background: #000; }
   .ph-bar { height: 6px; border-radius: 3px; background: var(--bg2); overflow: hidden; max-width: 420px; }
   .ph-bar i { display: block; height: 100%; background: var(--acc); }
   .ph-bar.full i { background: #ffd166; }
@@ -1980,6 +1982,14 @@
           <select class="form-select form-select-sm w-auto" id="phSecs">
             <option value="10">10 s</option><option value="20">20 s</option><option value="30">30 s</option><option value="60">1 min</option>
             <option value="180">3 min</option><option value="600">10 min</option></select></div>
+        <div><label class="form-label small mb-1" for="phFx">Transition</label>
+          <select class="form-select form-select-sm w-auto" id="phFx">
+            <option value="0">None</option><option value="1">Fade through black</option><option value="2">Crossfade</option>
+            <option value="3">Slide</option><option value="4">Wipe</option><option value="5">Split</option><option value="6">Box</option>
+            <option value="7">Blinds</option><option value="8">Checkerboard</option><option value="9">Dissolve</option>
+            <option value="10">Random</option></select></div>
+        <div class="ph-fx"><canvas id="phFxView" width="320" height="240" role="img" aria-label="Preview of the transition"></canvas>
+          <button type="button" class="btn btn-ghost btn-sm" id="phFxPlay"><i class="bi bi-play-fill me-1"></i>Preview</button></div>
       </div>
       <p class="muted small mb-3">The deck shows them full screen when nobody uses it, with the time and the date in a corner. In turn with the clock: one photo after the last card, then the clock is back. A tap brings the keys back.</p>
       <div class="ph-bar mb-1" id="phBar"><i style="width:0"></i></div>
@@ -5659,7 +5669,7 @@ async function loadPhotos() {
 }
 async function phRoomLoad() { phDeck = await api(`/api/photos/deck/?device=${device.id}`); renderPhotos(); }
 function renderPhotos() {
-  $('#phMode').value = device.photos_mode; $('#phSecs').value = device.photo_seconds;
+  $('#phMode').value = device.photos_mode; $('#phSecs').value = device.photo_seconds; $('#phFx').value = device.photo_effect;
   const d = phDeck, on = +device.photos_mode > 0, full = d.fit < d.chosen;
   $('#phBar').classList.toggle('full', full);
   $('#phBar i').style.width = d.room ? Math.min(100, Math.round(d.bytes * 100 / d.room)) + '%' : '0';
@@ -5684,7 +5694,33 @@ function renderPhotos() {
         <select class="form-select form-select-sm" data-ph-set="position" aria-label="Position">
           ${opt('center', p.position, 'Center')}${opt('top', p.position, 'Top')}${opt('bottom', p.position, 'Bottom')}${opt('left', p.position, 'Left')}${opt('right', p.position, 'Right')}</select></div></div>`;
   }).join('');
+  phFxStill();
 }
+// ---- the transition's preview (static/deck/photo_fx.js), with the first two photos of the deck ----
+async function phFxPics() {
+  const load = src => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; });
+  const plain = (a, b) => {                                  // fewer than two photos: a colour stands in
+    const c = Object.assign(document.createElement('canvas'), {width: 320, height: 240}), g = c.getContext('2d');
+    const f = g.createLinearGradient(0, 0, 320, 240); f.addColorStop(0, a); f.addColorStop(1, b);
+    g.fillStyle = f; g.fillRect(0, 0, 320, 240); return c; };
+  const urls = phList.filter(p => p.on_deck).slice(0, 2).map(p => p.preview_url);
+  const pics = await Promise.all(urls.map(u => load(u).catch(() => plain('#444', '#111'))));
+  return [pics[0] || plain('#ffb24d', '#c2335b'), pics[1] || plain('#2b7fff', '#0b1d51')];
+}
+async function phFxStill() { const [a] = await phFxPics(); if (!phFxBusy) $('#phFxView').getContext('2d').drawImage(a, 0, 0, 320, 240); }
+let phFxBusy = 0;
+async function phFxPlay() {
+  phFxBusy++;
+  try {
+    if (!window.PhotoFx) await new Promise((ok, no) => {
+      const s = document.createElement('script'); s.src = '/static/deck/photo_fx.js?v=' + ASSET_V; s.onload = ok; s.onerror = no; document.head.appendChild(s); });
+    const [a, b] = await phFxPics();
+    await PhotoFx.play($('#phFxView'), a, b, +$('#phFx').value);
+  } catch (e) { /* no preview: the choice still counts */ }
+  phFxBusy--;
+}
+$('#phFxPlay').onclick = phFxPlay;
+$('#phFx').onchange = async e => { phFxPlay(); await phSetting({photo_effect: +e.target.value}); };
 async function phChanged() {                                 // something the deck shows changed
   phList = await api('/api/photos/');
   await phRoomLoad();

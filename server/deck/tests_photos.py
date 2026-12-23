@@ -146,13 +146,32 @@ class PhotoDeckTests(PhotoCase):
         self.add("A")
         self.add("B", color=(1, 2, 250))
         Page.objects.filter(device=self.dev).exists() or Page.objects.create(device=self.dev, name="P")
-        self.assertEqual(build_payload(self.dev)[0]["ph"], {"m": 0, "s": 30, "l": []})
+        self.assertEqual(build_payload(self.dev)[0]["ph"], {"m": 0, "s": 30, "x": 0, "l": []})
         self.turn_on(2, 60)
         ph = build_payload(self.dev)[0]["ph"]
         self.assertEqual((ph["m"], ph["s"], len(ph["l"])), (2, 60, 2))
         for fid, size in ph["l"]:
             self.assertEqual(len(photos.by_id(fid)), size)
         self.assertEqual(self.pc.patch(f"/api/devices/{self.dev.pk}/", {"photo_seconds": 7}, format="json").status_code, 400)
+
+    def test_the_transition_reaches_the_deck_and_the_app(self):
+        """Its numbers are the firmware's FX_ list, in the same order, and the preview's too."""
+        import pathlib
+        import re
+        root = pathlib.Path(__file__).resolve().parent
+        self.add()
+        self.turn_on(2)
+        url = f"/api/devices/{self.dev.pk}/"
+        self.assertEqual(self.pc.patch(url, {"photo_effect": 9}, format="json").json()["photo_effect"], 9)
+        self.assertEqual(self.pc.patch(url, {"photo_effect": 11}, format="json").status_code, 400)
+        self.dev.refresh_from_db()
+        self.assertEqual(photos.board_fields(self.dev)["x"], 9)
+        self.assertEqual(self.get("/api/remote/clock/", self.token()).json()["photos"]["effect"], 9)
+        cpp = (root.parent.parent / "src" / "main.cpp").read_text(encoding="utf-8")
+        js = (root / "static" / "deck" / "photo_fx.js").read_text(encoding="utf-8")
+        names = re.findall(r"FX_(\w+)", re.search(r"enum : uint8_t \{ (FX_NONE[^}]+)\}", cpp)[1])
+        self.assertEqual(len(names), len(Device.PHOTO_EFFECTS))
+        self.assertEqual([(n, str(i)) for i, n in enumerate(names)], re.findall(r"(\w+) = (\d+)", js.split("const ")[1]))
 
     def test_the_same_picture_twice_and_a_lost_file_are_no_trouble(self):
         self.add("A")

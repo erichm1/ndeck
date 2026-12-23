@@ -285,7 +285,7 @@ static const int PH_MAX = 12;
 enum : uint8_t { PH_MISSING, PH_STORED, PH_SKIP };           // SKIP: no room, or the manager hasn't got it
 struct Photo { char id[14]; uint16_t size; uint8_t st; };
 Photo ph[PH_MAX];
-uint8_t phN = 0, phMode = 0, phSlots = 3;                    // mode 1: in turn with the clock, 2: photos only
+uint8_t phN = 0, phMode = 0, phSlots = 3, phFx = 0;          // mode 1: in turn with the clock, 2: photos only; phFx: FX_
 bool phStale = true;                                         // the list changed: look at what is on flash
 int phStored() { int n = 0; for (int i = 0; i < phN; i++) n += ph[i].st == PH_STORED; return n; }
 bool   playerMode = false;   // the full-screen audio player is showing
@@ -748,6 +748,7 @@ bool parseConfigBody(fs::File& input, String& err) {
   }
   phMode = doc["ph"]["m"] | 0;                         // the standby screen's photos (wpTick downloads them)
   phSlots = constrain((int)(doc["ph"]["s"] | 30) / 10, 1, 60);
+  phFx = doc["ph"]["x"] | 0;
   for (JsonArray a : doc["ph"]["l"].as<JsonArray>()) {
     if (phN >= PH_MAX) break;
     strlcpy(ph[phN].id, a[0] | "", sizeof(ph[0].id));
@@ -5824,29 +5825,101 @@ void matrixFrame() {
 int phCur = -1, phMinute = -1;
 uint32_t phAt = 0;
 
+// How a photo takes the place of what is on screen. There is no RAM for a second picture (150 KB), so
+// the photo is decoded once per step, and each step draws only its own blocks of 16x16 over the old
+// picture: fxStep says which. The same steps are in the manager's preview (static/deck/photo_fx.js)
+// and in the Android app (Photo.tsx).
+enum : uint8_t { FX_NONE, FX_FADE, FX_CROSS, FX_SLIDE, FX_WIPE, FX_SPLIT, FX_BOX, FX_BLINDS, FX_CHECKER, FX_DISSOLVE, FX_RANDOM };
+static const int FX_BLOCKS = 30;                         // drawn together: 15 KB while a photo changes
+uint8_t fxNow = 0, fxPass = 0, fxN = 0, fxAt[FX_BLOCKS][2];
+uint16_t* fxBuf = nullptr;
+uint32_t phMs = 0;                                       // how long the last change took
+
+int fxSteps() { return fxNow < FX_CROSS ? 1 : fxNow == FX_CHECKER ? 4 : fxNow == FX_CROSS || fxNow == FX_BLINDS ? 5 : 10; }
+int fxStep(int x, int y) {                               // block x 0..19, y 0..14
+  int dx = x < 10 ? 9 - x : x - 10;
+  switch (fxNow) {
+    case FX_SLIDE: case FX_WIPE: return x / 2;
+    case FX_SPLIT:    return dx;
+    case FX_BOX:      return max(dx, abs(y - 7) * 5 / 4);
+    case FX_BLINDS:   return x % 5;
+    case FX_CHECKER:  return (x + (y & 2)) & 3;
+    case FX_DISSOLVE: return ((x * 51 + y * 57) * (x * 57 + y * 7 + 5) >> 3) % 10;
+  }
+  return fxPass;                                         // the whole picture, every time
+}
+// The panel's own scrolling moves the old picture out: no pixel has to be sent again for it
+void fxScroll(int px) {
+  if (screenFlip) px = SCR_W - px;
+  px %= SCR_W;
+  tft.writecommand(0x37);
+  tft.writedata(px >> 8);
+  tft.writedata(px);
+}
+void fxFlush() {
+  for (int c = 0; c < 2; c++) {
+    if (fxNow == FX_SLIDE) fxScroll((fxPass * 2 + c + 1) * 16);
+    for (int i = 0; i < fxN; i++)
+      if (fxNow != FX_SLIDE || (fxAt[i][0] & 1) == c) tft.pushImage(fxAt[i][0] * 16, fxAt[i][1] * 16, 16, 16, fxBuf + i * 256);
+    if (fxNow != FX_SLIDE) break;
+    delay(40);
+  }
+  fxN = 0;
+}
+
 UINT phRead(JDEC* jd, BYTE* buf, UINT n) {
   fs::File& f = *(fs::File*)jd->device;
   return buf ? f.read(buf, n) : f.seek(n, fs::SeekCur) ? n : 0;
 }
 UINT phBlock(JDEC*, void* rgb, JRECT* r) {
+  int bx = r->left / 16, by = r->top / 16;
+  if (fxStep(bx, by) != fxPass) return 1;
+  if (fxBuf && fxN == FX_BLOCKS) fxFlush();
   const uint8_t* s = (const uint8_t*)rgb;
-  uint16_t* o = lineBuf;
-  for (int y = r->top; y <= r->bottom; y++)
-    for (int x = r->left; x <= r->right; x++, s += 3) {
+  uint16_t* o = fxBuf ? fxBuf + fxN * 256 : lineBuf;
+  int left = fxNow == FX_CROSS ? 5 - fxPass : 1;         // crossfade: a larger part of the way at each step
+  if (left > 1) tft.readRect(r->left, r->top, 16, 16, o);
+  for (int y = 0; y < 16; y++)
+    for (int x = 0; x < 16; x++, s += 3, o++) {
       int d = ((x ^ y) & 1) * 4 + (y & 1) * 2;             // a light dither: no bands in a sky
-      *o++ = tft.color565(min(255, s[0] + d), min(255, s[1] + d / 2), min(255, s[2] + d));
+      uint16_t c = tft.color565(min(255, s[0] + d), min(255, s[1] + d / 2), min(255, s[2] + d));
+      *o = left > 1 ? mix(c, __builtin_bswap16(*o), 255 / left) : c;
     }
-  tft.pushImage(r->left, r->top, r->right - r->left + 1, r->bottom - r->top + 1, lineBuf);
+  if (fxBuf) { fxAt[fxN][0] = bx; fxAt[fxN++][1] = by; }
+  else tft.pushImage(r->left, r->top, 16, 16, lineBuf);
   return 1;
 }
+void phClock();
+void fxLight(int from, int to) {                         // fade: the backlight, in 1/16 of the brightness
+  for (int i = from; i != to; i += from < to ? 1 : -1) { setBacklight(fullBacklight() * i / 16); delay(18); }
+  setBacklight(fullBacklight() * to / 16);
+}
 bool phDraw(int i) {
+  uint32_t t0 = millis();
+  fxNow = phFx < FX_RANDOM ? phFx : 1 + esp_random() % (FX_RANDOM - 1);
+  if (fxNow > FX_CROSS && !(fxBuf = (uint16_t*)malloc(FX_BLOCKS * 512))) fxNow = FX_NONE;
   fs::File f = LittleFS.open(phPath(i), "r");
   void* pool = malloc(3100);
   JDEC jd;
-  bool ok = f && pool && esp_rom_tjpgd_prepare(&jd, phRead, pool, 3100, &f) == JDR_OK && jd.width == SCR_W && jd.height == SCR_H &&
-            esp_rom_tjpgd_decomp(&jd, phBlock, 0) == JDR_OK;
+  bool ok = f && pool, dark = fxNow == FX_FADE;
+  if (dark) fxLight(16, 0);
+  fxN = 0;
+  for (fxPass = 0; ok && fxPass < fxSteps(); fxPass++) {
+    if (fxPass && ts.touched()) break;                   // a tap: the keys come back at once
+    f.seek(0);
+    ok = esp_rom_tjpgd_prepare(&jd, phRead, pool, 3100, &f) == JDR_OK && jd.width == SCR_W && jd.height == SCR_H &&
+         esp_rom_tjpgd_decomp(&jd, phBlock, 0) == JDR_OK;
+    if (fxBuf) fxFlush();
+    delay(1);
+  }
+  if (fxNow == FX_SLIDE) fxScroll(0);
   free(pool);
+  free(fxBuf);
+  fxBuf = nullptr;
   if (f) f.close();
+  if (ok) phClock();
+  if (dark) fxLight(0, 16);
+  phMs = millis() - t0;
   return ok;
 }
 void phClock() {
@@ -5869,7 +5942,7 @@ void phNext() {
   for (int k = 0; k < phN; k++) {
     phCur = (phCur + 1) % phN;
     if (ph[phCur].st != PH_STORED) continue;
-    if (phDraw(phCur)) { phClock(); break; }
+    if (phDraw(phCur)) break;
     ph[phCur].st = PH_SKIP;                                // it can't be read: not again before the next sync
     Serial.printf("Photo %s: can't be shown\n", ph[phCur].id);
   }
@@ -8266,6 +8339,7 @@ void handleWallpaperGet() {
   d["got"] = (uint32_t)wpGot;
   d["fails"] = wpFails;
   d["photos"] = phStored();
+  d["change_ms"] = phMs;
   d["free"] = fsOk ? fsFree() : 0;
   sendJson(200, d);
 }

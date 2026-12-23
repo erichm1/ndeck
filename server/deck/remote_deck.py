@@ -128,7 +128,7 @@ def clock(request, device):
         "music_on": device.music_on_idle, "claude_on": device.claude_on_idle, "matrix_s": device.matrix_seconds,
         "position": {"lat": pos["la"], "lon": pos["lo"], "map": pos["g"]} if pos["g"] else None,
         "wallpaper": _wallpaper_version(device, "clock"),
-        "photos": {"mode": ph["m"], "seconds": ph["s"], "ids": [p[0] for p in ph["l"]]},
+        "photos": {"mode": ph["m"], "seconds": ph["s"], "effect": ph["x"], "ids": [p[0] for p in ph["l"]]},
     })
 
 
