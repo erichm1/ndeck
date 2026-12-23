@@ -18,6 +18,7 @@ export type State = {
 // the deck's other screens (server/deck/remote_deck.py)
 export type DeckInfo = {
   online: boolean; firmware: string | null;
+  system?: string | null;                      // what NUI.os runs on: "Windows 11" (an older NUI.os doesn't say)
   cpu: { model: string | null; revision: number | null; mhz: number | null; cores: number | null; uptime_s: number | null };
   memory: { heap_total: number | null; heap_free: number | null };
   storage: { flash_size: number | null; app_used: number | null; app_total: number | null; fs_used: number | null; fs_total: number | null };

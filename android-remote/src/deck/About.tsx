@@ -74,11 +74,16 @@ export function About({ info, at, onBack, onStorage }: { info: DeckInfo | null; 
                      backgroundColor: OK, justifyContent: 'center' }}>
         <Inline f="small" c={BLACK}>{`v${info?.firmware ?? '?'}`}</Inline>
       </View>
-      <T x={14} y={y + 36} f="small" c={DIM} w={170}>{`http://${wifi?.hostname ?? 'ndeck.local'}`}</T>
-      <T x={SCR_W - 14} y={y + 36} f="small" c={DIM} at="MR" w={120}>
+      <T x={14} y={y + 34}>NUI.os runs on</T>
+      <View style={{ position: 'absolute', right: 14 * k, top: (y + 27.5) * k, height: 13 * k, borderRadius: 6.5 * k, paddingHorizontal: 5 * k,
+                     backgroundColor: c565(info?.system ? 0x1338 : 0x4208), justifyContent: 'center' }}>
+        <Inline f="small">{info?.system ?? 'not heard yet'}</Inline>
+      </View>
+      <T x={14} y={y + 53} f="small" c={DIM} w={170}>{`http://${wifi?.hostname ?? 'ndeck.local'}`}</T>
+      <T x={SCR_W - 14} y={y + 53} f="small" c={DIM} at="MR" w={120}>
         {!info ? 'asking the deck...' : info.online ? wifi?.ip ?? '' : 'deck not reachable'}</T>
-      <T x={14} y={y + 54} f="small" c={DIM} w={170}>Bluetooth name: NDeck</T>
-      <T x={SCR_W - 14} y={y + 54} f="small" c={DIM} at="MR" w={120}>{`app ${fmtKB(st?.app_used)} of ${fmtKB(st?.app_total)}`}</T>
+      <T x={14} y={y + 69} f="small" c={DIM} w={170}>Bluetooth name: NDeck</T>
+      <T x={SCR_W - 14} y={y + 69} f="small" c={DIM} at="MR" w={120}>{`app ${fmtKB(st?.app_used)} of ${fmtKB(st?.app_total)}`}</T>
     </>
   );
 }

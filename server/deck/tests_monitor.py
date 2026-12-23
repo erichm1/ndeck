@@ -33,6 +33,16 @@ class ThisPC(Base):
         self.assertGreater(snap["pc"]["ram_total"], 0)
         self.assertEqual(snap["pc"]["series"]["t"], [1000.0])
 
+    def test_a_computer_that_does_not_tell_its_cpu_speed(self):
+        """Some Macs and virtual machines: psutil has no cpu_freq there, or it fails."""
+        import psutil
+        for error in (AttributeError, FileNotFoundError, RuntimeError):
+            monitor._pc_info.clear()
+            with mock.patch.object(psutil, "cpu_freq", side_effect=error, create=True):
+                self.assertIsNotNone(monitor.sample_pc())
+            self.assertEqual(monitor._pc_info["mhz"], 0)
+            self.assertGreater(monitor._pc_info["ram_total"], 0)
+
     def test_network_speed_is_the_change_between_two_samples(self):
         counters = [mock.Mock(bytes_sent=0, bytes_recv=0), mock.Mock(bytes_sent=10240, bytes_recv=30720)]
         with mock.patch("psutil.net_io_counters", side_effect=counters):

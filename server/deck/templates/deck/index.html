@@ -1329,6 +1329,11 @@
   .ph-card .ph-img .wp-tag { position: absolute; left: 8px; top: 8px; background: rgba(0,0,0,.72); color: #ffd166; }
   .ph-card .btn { padding: 2px 7px; }
   .ph-card .form-select { font-size: 12px; padding: 3px 20px 3px 7px; background-position: right 5px center; background-size: 10px; }
+  .sys-on { display: inline-flex; align-items: center; gap: 6px; text-transform: none; letter-spacing: 0; margin-left: 8px; }
+  .sys-on small { color: var(--muted); font-weight: 400; }
+  .sys-on b { display: inline-flex; align-items: center; gap: 5px; background: #1565C0; color: #fff; border-radius: 20px; padding: 2px 9px; font-size: 11px; font-weight: 600; white-space: nowrap; }
+  .sys-on b i { color: inherit; }
+  @media (max-width: 576px) { .sys-on small { display: none; } }
   .ph-fx { display: flex; align-items: end; gap: 8px; }
   .ph-fx canvas { width: 160px; height: 120px; border-radius: 8px; border: 1px solid var(--line); background: #000; }
   .ph-bar { height: 6px; border-radius: 3px; background: var(--bg2); overflow: hidden; max-width: 420px; }
@@ -2314,7 +2319,9 @@
   <div class="row g-3">
     <div class="col-lg-7">
       <div class="panel mb-3">
-        <div class="panel-h"><i class="bi bi-activity"></i>Status<span class="ms-auto muted text-transform-none" id="seen2"></span>
+        <div class="panel-h"><i class="bi bi-activity"></i>Status
+          <span class="sys-on" id="sysBadge" title="{{ system.detail }}"><small>NUI.os runs on</small><b translate="no"><i class="bi {{ system.icon }}"></i>{{ system.name }}</b></span>
+          <span class="ms-auto muted text-transform-none" id="seen2"></span>
           <button class="btn btn-sm btn-ghost" id="btnStatus" title="Refresh"><i class="bi bi-arrow-clockwise"></i></button></div>
         <div class="panel-b" id="statusBody"><div class="muted">Not loaded yet.</div></div>
         <div class="panel-b pt-0 small d-flex flex-wrap align-items-center gap-2" id="phoneLine"></div>

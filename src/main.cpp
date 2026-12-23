@@ -241,7 +241,8 @@ bool   claudeOn = false;     // clock screen shows Claude Code usage on the PC (
 bool   claudeDue = true;
 volatile bool claudeBusy = false, claudeReady = false;   // a Claude usage download is running
 volatile bool lockBusy = false, lockReady = false;       // a lock check (GET /api/board/lock/) is running
-struct LockInfo { bool l = true; char u[17] = ""; char c[8] = ""; char cu[17] = ""; uint16_t ct = 0; char a = 0;
+struct LockInfo { char os[21] = "";                                       // the system NUI.os runs on
+                  bool l = true; char u[17] = ""; char c[8] = ""; char cu[17] = ""; uint16_t ct = 0; char a = 0;
                   bool v = false; char vc[8] = ""; uint16_t vt = 0;      // v: a Vault is open; vc: its 2FA code to show
                   uint16_t vk = 0; char vu[17] = ""; uint32_t vn = 0;
                   bool m = false; uint8_t vp = 0;
@@ -260,6 +261,7 @@ uint32_t pwUntil = 0;
 bool pwMode = false;                                      // the "Password" screen is showing (POST /api/password)
 char appsOn = 0;                                          // the apps using the deck: 'D' web panel, 'P' phone, 'B' both
 void drawAppsIcon();
+char pcOs[21] = "";                                       // the badge on the About screen ("": not heard yet)
 LockInfo lockNew;                                         // the state a lock check (or a sync) brought
 uint32_t otaSlotSize();                                   // firmware update over WiFi (see otaTask)
 bool optimizeOn = false;                                   // the manager's Optimize ("opt"): few pages, E-ink only
@@ -774,6 +776,7 @@ bool parseConfigBody(fs::File& input, String& err) {
     in.vn = lk["vn"] | 0;
     in.m = (lk["m"] | 0) != 0;
     in.vp = lk["vp"] | 0;
+    strlcpy(in.os, lk["os"] | "", sizeof(in.os));
     lockNew = in;
     lockReady = true;                                  // applied by lockTick (it may redraw the screen)
   }
@@ -2110,17 +2113,17 @@ void drawCardValues() {
 }
 
 // "v2.4" pill, right-aligned at x, centred on y
-void drawVersionBadge(int x, int y, uint16_t bg) {
+void drawBadge(int x, int y, const char* v, uint16_t col, uint16_t text, uint16_t bg) {
   tft.setTextFont(1);
-  String v = "v" FW_VERSION;
   int w = tft.textWidth(v) + 8;
-  tft.fillRoundRect(x - w, y - 6, w, 13, 6, OK_COL);
-  tft.setTextColor(TFT_BLACK, OK_COL);
+  tft.fillRoundRect(x - w, y - 6, w, 13, 6, col);
+  tft.setTextColor(text, col);
   tft.setTextDatum(MC_DATUM);
   tft.drawString(v, x - w / 2, y + 1);
   tft.setTextColor(TFT_WHITE, bg);
   tft.setTextDatum(ML_DATUM);
 }
+void drawVersionBadge(int x, int y, uint16_t bg) { drawBadge(x, y, "v" FW_VERSION, OK_COL, TFT_BLACK, bg); }
 
 String fitText(const String& s, int maxW);
 int bondCount();
@@ -2284,15 +2287,18 @@ void drawAbout() {
   tft.setTextColor(TFT_WHITE, CARD_BG);
   tft.drawString("Firmware", 14, y + 14);
   drawVersionBadge(SCR_W - 14, y + 14, CARD_BG);
+  tft.setTextFont(2);
+  tft.drawString("NUI.os runs on", 14, y + 34);          // the PC's system, from the lock check
+  drawBadge(SCR_W - 14, y + 34, pcOs[0] ? pcOs : "not heard yet", pcOs[0] ? 0x1338 : 0x4208, TFT_WHITE, CARD_BG);
   tft.setTextFont(1);
   tft.setTextColor(TXT_DIM, CARD_BG);
-  tft.drawString("http://" DECK_HOSTNAME ".local", 14, y + 36);
+  tft.drawString("http://" DECK_HOSTNAME ".local", 14, y + 53);
   tft.setTextDatum(MR_DATUM);
-  tft.drawString(wifiLevel > 0 ? WiFi.localIP().toString() : String("no WiFi"), SCR_W - 14, y + 36);
+  tft.drawString(wifiLevel > 0 ? WiFi.localIP().toString() : String("no WiFi"), SCR_W - 14, y + 53);
   tft.setTextDatum(ML_DATUM);
-  tft.drawString("Bluetooth name: NDeck", 14, y + 54);
+  tft.drawString("Bluetooth name: NDeck", 14, y + 69);
   tft.setTextDatum(MR_DATUM);                          // the firmware's own space (the Storage card shows the files)
-  tft.drawString("app " + fmtKB(appUsed) + " of " + fmtKB(appTotal), SCR_W - 14, y + 54);
+  tft.drawString("app " + fmtKB(appUsed) + " of " + fmtKB(appTotal), SCR_W - 14, y + 69);
   tft.setTextDatum(ML_DATUM);
 }
 
@@ -7973,6 +7979,10 @@ void lockApply(const LockInfo& in) {
   lockHeard = true;
   lockFails = 0;
   lockUser = in.u;
+  if (in.os[0] && strcmp(pcOs, in.os)) {                 // (nothing comes while it is locked: the last one stays)
+    strlcpy(pcOs, in.os, sizeof(pcOs));
+    if (aboutMode && !aboutPage && !flashScreenOn) drawAbout();
+  }
   if (in.a != appsOn) {
     appsOn = in.a;
     Serial.printf("apps: %s\n", appsOn == 'D' ? "web panel" : appsOn == 'P' ? "phone" : appsOn == 'B' ? "web panel + phone" : "none");
@@ -8017,6 +8027,7 @@ void lockTask(void*) {
       lockNew.la = doc["la"] | 0.0f;
       lockNew.lo = doc["lo"] | 0.0f;
       lockNew.g = doc["g"] | 0;
+      strlcpy(lockNew.os, doc["os"] | "", sizeof(lockNew.os));
       if (lockNew.l != locked) Serial.printf("lock: poll says l=%d u=%s\n", (int)lockNew.l, lockNew.u);
       lockReady = true;
     } else code = -2;
@@ -8120,6 +8131,7 @@ void handleLock() {
   in.la = server.arg("la").toFloat();
   in.lo = server.arg("lo").toFloat();
   in.g = server.arg("g").toInt();
+  strlcpy(in.os, server.arg("os").c_str(), sizeof(in.os));
   Serial.printf("lock: pushed by %s: l=%s u=%s\n", server.client().remoteIP().toString().c_str(), server.arg("l").c_str(), in.u);
   sendOk(in.l ? "locked" : "unlocked");
   lockApply(in);

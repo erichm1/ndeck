@@ -3,6 +3,7 @@
 [![Version](https://img.shields.io/static/v1?label=version&message=v10.5.2&color=blue)](https://github.com/erichm1/ndeck/releases/latest) <!-- x-release-please-version -->
 [![Firmware](https://img.shields.io/static/v1?label=firmware&message=v10.5.2&color=2E7D32)](https://github.com/erichm1/ndeck/blob/main/CHANGELOG.md) <!-- x-release-please-version -->
 [![NUI.os](https://img.shields.io/static/v1?label=NUI.os&message=v10.5.2&color=1565C0)](https://github.com/erichm1/ndeck/blob/main/CHANGELOG.md) <!-- x-release-please-version -->
+[![Android app](https://img.shields.io/static/v1?label=Android%20app&message=v10.5.2&color=3DDC84&logo=android&logoColor=white)](https://github.com/erichm1/ndeck/releases/latest) <!-- x-release-please-version -->
 ![ESP32](https://img.shields.io/badge/board-ESP32--2432S028R-E7352C?logo=espressif&logoColor=white)
 ![PlatformIO](https://img.shields.io/badge/PlatformIO-6.2-F5822A?logo=platformio&logoColor=white)
 ![Python](https://img.shields.io/badge/python-3.12%2B-3776AB?logo=python&logoColor=white)
@@ -36,8 +37,9 @@ every new version (<a href="#releases-and-versions">Releases and versions</a>).<
 | --- | --- | --- |
 | **Firmware** (`src/`) | **10.5.2** <!-- x-release-please-version --> | `FW_VERSION` in `src/main.cpp`, the deck's start and ⚙ screens, `http://ndeck.local/api/info` |
 | **NUI.os** (`server/`) | **10.5.2** <!-- x-release-please-version --> | `version.txt`, the firmware badge and version tracker in the web page |
+| **Android app** (`android-remote/`) | **10.5.2** <!-- x-release-please-version --> | `NUIos-Remote-<version>.apk` on the [latest release](https://github.com/erichm1/ndeck/releases/latest), Android's app info |
 
-Both are released together under one version. See [Releases and versions](#releases-and-versions).
+All three are released together under one version. See [Releases and versions](#releases-and-versions).
 
 > **New here?** [GUIDE.md](GUIDE.md) takes you from a new board to a working deck in 11 steps.
 > This README is the reference for every feature.
@@ -456,6 +458,10 @@ Every tab, dialog, help page, the tour, the login pages and the remote are trans
 ---
 
 ## What the deck runs (Device tab)
+
+At the top of **Device**, next to *Status*, a badge names the system NUI.os runs on; point at it for the edition and the
+processor. The deck shows the same badge in **Settings > About NDeck** (it comes with the deck's check-in, no sync needed), and
+so does the Android app.
 
 At the bottom of **Device**, **What the deck runs** lists every service of the firmware. For each one it shows:
 - its name and the firmware function that runs it (for example `weatherTask`, or `runAction → ble.press`);
@@ -982,7 +988,7 @@ When the PC moves to another network, the deck (still on the old one) can't be r
 - **Theme**: tap to switch to the next button theme. The dots show which one is on.
 - **Button labels**: the switch turns the text on the keys on or off.
 - **Optimize**: the switch turns [Optimize](#optimize-faster-syncs) on or off. The manager saves it and syncs the deck at once. It answers "choose the pages first" when the Optimize list is empty. Settings stay open with Optimize on or off.
-- **About NDeck**: firmware version, CPU, memory, storage and the deck's address.
+- **About NDeck**: firmware version, the system NUI.os runs on (*Windows 11*, *macOS 15.2*, *Ubuntu 24.04*...), CPU, memory, storage and the deck's address.
 
 Tap **←** at the top to go back.
 
@@ -1129,7 +1135,7 @@ cd .. && python tools/check_js.py              # the page's JavaScript parses (n
 pio run -e cyd                                 # the firmware builds
 ```
 
-CI runs the same checks on every pull request: the tests on Windows (Python 3.15) and Linux (Python 3.12), the
+CI runs the same checks on every pull request: the tests on Windows and macOS (Python 3.15) and Linux (Python 3.12), the
 JavaScript check and the firmware build, with throw-away keys instead of your `.env`.
 
 ---

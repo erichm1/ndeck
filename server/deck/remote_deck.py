@@ -84,13 +84,15 @@ def bar(device, locked):
 @api_view(["GET"])
 @unlocked
 def deck(request, device):
+    from . import system_info
+    system = system_info.current()["name"]           # what NUI.os runs on: the badge on the About screen
     key = INFO_KEY.format(device.pk)
     hit = cache.get(key)
     if hit is None:
         try:
-            hit = {"online": True, **deck_figures(BoardClient(device).info())}
+            hit = {"online": True, "system": system, **deck_figures(BoardClient(device).info())}
         except BoardError:                     # off, or busy: what it said last
-            hit = {"online": False, **deck_figures(device.last_status)}
+            hit = {"online": False, "system": system, **deck_figures(device.last_status)}
         cache.set(key, hit, INFO_S)
     return Response(hit)
 

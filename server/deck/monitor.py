@@ -9,7 +9,6 @@
 Only kept in memory: a restart starts the history again. The Monitor tab reads snapshot(), the
 deck's Monitor view board()."""
 import os
-import platform
 import socket
 import threading
 import time
@@ -74,8 +73,12 @@ def sample_pc(now=None):
     with _lock:
         _pc.append(row)
         if not _pc_info:
-            freq = ps.cpu_freq()
-            _pc_info.update(name=socket.gethostname()[:40], os=f"{platform.system()} {platform.release()}",
+            from . import system_info
+            try:
+                freq = ps.cpu_freq()
+            except (OSError, AttributeError, NotImplementedError, RuntimeError):
+                freq = None              # some Macs and virtual machines don't tell
+            _pc_info.update(name=socket.gethostname()[:40], os=system_info.current()["name"],
                             cores=ps.cpu_count() or 0, mhz=round(freq.max or freq.current) if freq else 0,
                             ram_total=vm.total, boot=ps.boot_time())
         _pc_info.update(plugged=plugged, procs=len(ps.pids()), ram_used=vm.used,

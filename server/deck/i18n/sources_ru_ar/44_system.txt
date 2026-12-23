@@ -1,0 +1,2 @@
+# The system NUI.os runs on (Device tab)
+NUI.os runs on || NUI.os работает на || يعمل NUI.os على

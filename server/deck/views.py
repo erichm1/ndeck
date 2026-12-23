@@ -26,7 +26,9 @@ def index(request):
     """Single-page web UI for managing the deck."""
     just_unlocked = request.session.pop("ndeck_unlocked", False)      # play the unlock animation once
     on_pc = request.META.get("REMOTE_ADDR") in LOCAL                  # a phone: no Vault, no account settings
-    return render(request, "deck/index.html", {"just_unlocked": just_unlocked, "on_pc": on_pc, "asset_v": _asset_version()})
+    from . import system_info
+    return render(request, "deck/index.html", {"just_unlocked": just_unlocked, "on_pc": on_pc, "asset_v": _asset_version(),
+                                               "system": system_info.current()})
 
 
 def _asset_version():

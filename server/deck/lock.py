@@ -77,7 +77,8 @@ def board_state():
     out = {"l": int(s["locked"]), "u": s["user"][:16], "c": s["code"], "cu": s["code_user"][:16], "ct": s["code_ttl"],
            "a": "" if s["locked"] else clients.active()}      # the apps in use: D, P, B (clients.py)
     if not s["locked"]:                       # the Vault (vault.py): open -> green locker; a 2FA code to show
-        from . import vault
+        from . import system_info, vault
+        out["os"] = system_info.for_deck()    # the system NUI.os runs on (the deck's About screen)
         code, ttl, pad, who, n = vault.board_code()
         out.update(v=int(vault.active()), vc=code, vt=ttl, vk=pad, vu=who[:16], vn=n)   # vk: open the keypad
         vp = {"trading": 1, "prompts": 2}.get(vault.board_purpose()) if (code or pad) else None
