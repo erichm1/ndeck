@@ -4,6 +4,13 @@ All notable changes to NDeck. The project follows [Semantic Versioning](https://
 New entries are written by the Release workflow (`tools/release.py`) from the commit messages on `main` (see [CONTRIBUTING.md](CONTRIBUTING.md)).
 The manager's version tracker shows this file.
 
+## [10.5.2](https://github.com/erichm1/ndeck/compare/v10.5.1...v10.5.2) (2026-12-23)
+
+
+### Bug Fixes
+
+* a photo change waits for a running download, so the deck keeps enough memory ([ba1a228](https://github.com/erichm1/ndeck/commit/ba1a228fb09dff9783105521cba68b24014352c6))
+
 ## [10.5.1](https://github.com/erichm1/ndeck/compare/v10.5.0...v10.5.1) (2026-12-23)
 
 
