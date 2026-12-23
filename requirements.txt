@@ -25,7 +25,8 @@ cffi==2.1.1
 pycparser==3.12
 
 # ---- Prompts (deck/speech.py): speech to text on this PC's microphone, offline ----
-vosk==0.3.45
+vosk==0.3.45; sys_platform != 'darwin'
+vosk==0.3.44; sys_platform == 'darwin'      # the last one made for the Mac
 sounddevice==0.5.6
 srt==3.5.3
 tqdm==4.70.1

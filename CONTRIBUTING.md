@@ -143,7 +143,7 @@ No firmware file is attached to a release. Each build includes the builder's own
 
 | Workflow | When | What it checks |
 |---|---|---|
-| `CI` | Every push to `main` (and every PR) | Manager tests on Windows (Python 3.15) and Linux (3.12), the Django system check and missing migrations, page JavaScript syntax, a firmware build with throw-away settings, and the firmware's RAM / flash use in the job summary |
+| `CI` | Every push to `main` (and every PR) | Manager tests on Windows and macOS (Python 3.15) and Linux (3.12), the Django system check and missing migrations, page JavaScript syntax, a firmware build with throw-away settings, and the firmware's RAM / flash use in the job summary |
 | `PR title` | Every PR (from a branch made by hand) | The title is a Conventional Commit |
 | `Release` | After `CI` passes on `main` (or by hand) | Writes the version and changelog, runs their tests, commits `chore: release X.Y.Z` on `main`, tags, publishes the release, builds the firmware at the tag |
 
