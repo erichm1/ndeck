@@ -6040,9 +6040,23 @@ void phNext(bool first) {
   phAt = millis();
 }
 
+// A download takes about 9 KB while it runs, a photo's change 42 KB: one after the other. None starts
+// during a change (loop() stands still), so it only waits for one that runs already, at most 4 s.
+bool phMayStart() {
+  static uint32_t since = 0;
+  bool busy = trackBusy || weatherBusy || stocksBusy || claudeBusy || lockBusy || monBusy || mktBusy || mktOrdBusy || prBusy ||
+              geoBusy || wpBusy || launchBusy;
+  if (!busy) { since = 0; return true; }
+  if (!since) since = millis() | 1;
+  if (millis() - since < 4000) return false;
+  since = 0;
+  return true;
+}
+
 // called every loop: starts / runs / ends what takes the clock screen's place in its turn
 void saverTick() {
   int want = idleTurn();
+  if (want == SV_PHOTO && want != saver && !phMayStart()) want = saver;
   if (want != saver) {
     bool photo = saver == SV_PHOTO && idleMode;
     saver = want;
@@ -6056,7 +6070,7 @@ void saverTick() {
   if (saver != SV_PHOTO) return;
   struct tm t;
   if (phTap) {}
-  else if (phMode == 2 && phStored() > 1 && millis() - phAt >= phSlots * BOTTOM_SWAP_MS) phNext(false);
+  else if (phMode == 2 && phStored() > 1 && millis() - phAt >= phSlots * BOTTOM_SWAP_MS && phMayStart()) phNext(false);
   else if (localTime(t) && t.tm_min != phMinute) phClock();
   if (!phTap) return;
   phTap = false;                                           // what loop() does for a tap on the photo
