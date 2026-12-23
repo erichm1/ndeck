@@ -1,5 +1,5 @@
 // A photo of the library on the standby screen, with the time and the date on a dark plate (phClock), and how
-// it takes the place of the one before: the same steps of 16x16 blocks as fxStep() in src/main.cpp.
+// it takes the place of the one before: the same shapes as fxReveal() in src/photo_fx.h.
 import { useEffect, useRef, useState } from 'react';
 import { Image, View } from 'react-native';
 
@@ -7,30 +7,39 @@ import { Api } from '../api';
 import { BLACK, Box, CARD, SCR_H, SCR_W, T, useK } from './ui';
 
 const FADE = 1, CROSS = 2, SLIDE = 3, WIPE = 4, SPLIT = 5, BOX = 6, BLINDS = 7, CHECKER = 8, DISSOLVE = 9, RANDOM = 10;
-const B = 16, COLS = SCR_W / B, ROWS = SCR_H / B, CHANGE_MS = 1300;
+const H2 = SCR_H / 2, W2 = SCR_W / 2;
 const DAY = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const MONTH = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
-const steps = (fx: number) => (fx === CHECKER ? 4 : fx === BLINDS ? 5 : 10);
-function step(fx: number, x: number, y: number) {
-  const dx = x < 10 ? 9 - x : x - 10;
-  if (fx === WIPE) return x >> 1;
-  if (fx === SPLIT) return dx;
-  if (fx === BOX) return Math.max(dx, Math.trunc((Math.abs(y - 7) * 5) / 4));
-  if (fx === BLINDS) return x % 5;
-  if (fx === CHECKER) return (x + (y & 2)) & 3;
-  if (fx === DISSOLVE) return (((x * 51 + y * 57) * (x * 57 + y * 7 + 5)) >> 3) % 10;
-  return 0;
+/** Slow at both ends. */
+const ease = (t: number) => t * t * (3 - 2 * t);
+function dot(cx: number, cy: number) {                           // dissolve: when a dot appears, 0..1
+  let h = (Math.imul(cx, 374761393) + Math.imul(cy, 668265263)) >>> 0;
+  h = Math.imul((h ^ (h >>> 13)) >>> 0, 1274126177) >>> 0;
+  return ((h >>> 16) & 1023) / 1024;
 }
 
-/** The blocks drawn so far, joined into strips: [x, y, width] in blocks. */
-function strips(fx: number, pass: number) {
-  const out: [number, number, number][] = [];
-  for (let y = 0; y < ROWS; y++) {
-    for (let x = 0, from = -1; x <= COLS; x++) {
-      const on = x < COLS && step(fx, x, y) <= pass;
-      if (on && from < 0) from = x;
-      if (!on && from >= 0) { out.push([from, y, x - from]); from = -1; }
+/** What shows the new photo at the progress p (0..1): [x, y, width, height] on the deck's 320x240. */
+function windows(fx: number, p: number) {
+  const out: [number, number, number, number][] = [];
+  if (fx === WIPE) out.push([0, 0, SCR_W * p, SCR_H]);
+  else if (fx === SPLIT) out.push([W2 - W2 * p, 0, SCR_W * p, SCR_H]);
+  else if (fx === BOX) out.push([W2 - W2 * p, H2 - H2 * p, SCR_W * p, SCR_H * p]);
+  else if (fx === BLINDS) for (let y = 0; y < SCR_H; y += 24) out.push([0, y, SCR_W, 24 * p]);
+  else if (fx === CHECKER) {
+    for (let y = 0; y < SCR_H; y += 40) {
+      for (let x = (y / 40) & 1 ? -40 : 0; x < SCR_W; x += 80) {
+        const a = Math.max(x, 0), b = Math.min(x + 80 * p, SCR_W);
+        if (a < b) out.push([a, y, b - a, 40]);
+      }
+    }
+  } else if (fx === DISSOLVE) {                                  // dots of 16 pixels (the deck's have 8): fewer views
+    for (let y = 0; y < SCR_H / 16; y++) {
+      for (let x = 0, from = -1; x <= SCR_W / 16; x++) {
+        const on = x < SCR_W / 16 && dot(x, y) < p;
+        if (on && from < 0) from = x;
+        if (!on && from >= 0) { out.push([from * 16, y * 16, (x - from) * 16, 16]); from = -1; }
+      }
     }
   }
   return out;
@@ -49,12 +58,13 @@ export function Photo({ api, id, effect, now }: { api: Api; id: string; effect: 
     if (ready !== id) return;                                    // it starts when the picture has arrived
     const start = Date.now();
     const timer = setInterval(() => {
-      const v = fx ? Math.min(1, (Date.now() - start) / CHANGE_MS) : 1;
+      const v = fx ? Math.min(1, (Date.now() - start) / (fx === FADE ? 560 : fx === CROSS ? 900 : 750)) : 1;
       setT(v);
       if (v === 1) { old.current = id; clearInterval(timer); }
-    }, 40);
+    }, 16);
     return () => clearInterval(timer);
   }, [ready, id, fx]);
+  const e = ease(t);
 
   const src = (p: string) => api.image(`/api/remote/photo/${p}.jpg`), done = old.current === id || t === 1;
   const before = !!old.current && old.current !== id && <Image source={src(old.current)} style={full} />;
@@ -64,13 +74,13 @@ export function Photo({ api, id, effect, now }: { api: Api; id: string; effect: 
   else if (fx === FADE) {
     shown = <>{t < 0.5 ? before : <Image source={src(id)} style={full} />}
       <View style={[full, { backgroundColor: BLACK, opacity: 1 - Math.abs(t - 0.5) * 2 }]} /></>;
-  } else if (fx === CROSS) shown = <>{before}<Image source={src(id)} style={[full, { opacity: t }]} /></>;
+  } else if (fx === CROSS) shown = <>{before}<Image source={src(id)} style={[full, { opacity: e }]} /></>;
   else if (fx === SLIDE) {
-    shown = <><View style={[full, { left: -t * SCR_W * k }]}>{before}</View><Image source={src(id)} style={[full, { left: (1 - t) * SCR_W * k }]} /></>;
+    shown = <><View style={[full, { left: -e * SCR_W * k }]}>{before}</View><Image source={src(id)} style={[full, { left: (1 - e) * SCR_W * k }]} /></>;
   } else {
-    shown = <>{before}{strips(fx, Math.floor(t * steps(fx)) - 1).map(([x, y, w]) => (
-      <View key={`${x},${y}`} style={{ position: 'absolute', overflow: 'hidden', left: x * B * k, top: y * B * k, width: w * B * k + 0.5, height: B * k + 0.5 }}>
-        <Image source={src(id)} style={[full, { left: -x * B * k, top: -y * B * k }]} />
+    shown = <>{before}{windows(fx, e).map(([x, y, w, h], i) => (   // by number: the piece grows, it isn't made again
+      <View key={i} style={{ position: 'absolute', overflow: 'hidden', left: x * k, top: y * k, width: w * k, height: h * k }}>
+        <Image source={src(id)} style={[full, { left: -x * k, top: -y * k }]} />
       </View>
     ))}</>;
   }

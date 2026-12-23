@@ -24,6 +24,7 @@
 #include <ArduinoJson.h>
 #include <Preferences.h>
 #include <esp_ota_ops.h>
+#include "photo_fx.h"
 #define DWORD JD_DWORD       // ff.h (the SD card) has its own
 #include <esp32/rom/tjpgd.h>  // the JPEG decoder in the ROM (photos on the standby screen)
 #undef DWORD
@@ -3890,19 +3891,20 @@ int bottomCards(int* v) {
   if (claudeOn) v[n++] = BV_CLAUDE;
   return n;
 }
+uint32_t idleAt = 0;                             // the turns start with the standby screen: the first card first
 int photoSlots() { return phMode && phStored() ? phSlots : 0; }
 int idleTurn() {                                 // what should cover the clock screen now
   if (!idleMode) return SV_NONE;
   int pn = photoSlots(), v[4], n = max(1, bottomCards(v));          // no cards: the clock alone has one turn
   if (pn && phMode == 2) return SV_PHOTO;
-  int s = (millis() / BOTTOM_SWAP_MS) % (n + pn + (matrixOn ? matrixSlots : 0));
+  int s = ((millis() - idleAt) / BOTTOM_SWAP_MS) % (n + pn + (matrixOn ? matrixSlots : 0));
   return s < n ? SV_NONE : s < n + pn ? SV_PHOTO : SV_MATRIX;
 }
 int bottomView() {
   int v[4], n = bottomCards(v);
   if (!n) return BV_MSG;
   // while something covers the screen, the last card stays underneath
-  int slot = (millis() / BOTTOM_SWAP_MS) % (n + photoSlots() + (matrixOn ? matrixSlots : 0));
+  int slot = ((millis() - idleAt) / BOTTOM_SWAP_MS) % (n + photoSlots() + (matrixOn ? matrixSlots : 0));
   if (slot >= n) slot = n - 1;
   return v[slot];
 }
@@ -5037,6 +5039,8 @@ void mktTick() {
 
 void enterIdle() {
   if (lockMode) return;
+  idleAt = millis();
+  saver = SV_NONE;
   idleMode = true;
   playerMode = claudeMode = mktMode = prMode = false;   // the player too: both drew over each other
   claudeDue = true;                  // fresh Claude Code numbers for the card
@@ -5819,34 +5823,112 @@ void matrixFrame() {
   tft.endWrite();
 }
 // ---------------- Photos on the standby screen ----------------
-// The JPEG decoder in the ESP32's ROM (it takes no space in the firmware) hands over 16x16 blocks,
-// which go straight to the panel: a photo needs 3 KB of RAM while it is drawn. The time and the date
-// stand in a corner, on a dark plate that is redrawn every minute.
+// The JPEG decoder in the ESP32's ROM (it takes no space in the firmware) hands over 16x16 blocks. A
+// change goes like this: the next photo is decoded into a packed copy in RAM while the old one is still
+// on screen (src/photo_fx.h), the effect runs from that copy as fast as the panel takes it, and the photo
+// is drawn once more in full quality. The time and the date stand in a corner, on a dark plate that the
+// photos are drawn around: it never flickers.
 int phCur = -1, phMinute = -1;
 uint32_t phAt = 0;
+bool phTap = false;                                      // a tap ended the change: back to the keys
+char phShown[16] = "";                                   // the photo on screen (a crossfade needs it again)
+uint32_t phMs = 0, phPrepMs = 0;                         // the last change: all of it, the decoding before it
+uint16_t phFrames = 0;                                   // and the pictures drawn in between
 
-// How a photo takes the place of what is on screen. There is no RAM for a second picture (150 KB), so
-// the photo is decoded once per step, and each step draws only its own blocks of 16x16 over the old
-// picture: fxStep says which. The same steps are in the manager's preview (static/deck/photo_fx.js)
-// and in the Android app (Photo.tsx).
-enum : uint8_t { FX_NONE, FX_FADE, FX_CROSS, FX_SLIDE, FX_WIPE, FX_SPLIT, FX_BOX, FX_BLINDS, FX_CHECKER, FX_DISSOLVE, FX_RANDOM };
-static const int FX_BLOCKS = 30;                         // drawn together: 15 KB while a photo changes
-uint8_t fxNow = 0, fxPass = 0, fxN = 0, fxAt[FX_BLOCKS][2];
-uint16_t* fxBuf = nullptr;
-uint32_t phMs = 0;                                       // how long the last change took
+static const int PH_PX = 8, PH_PY = SCR_H - 42, PH_PW = 166, PH_PH = 34;   // the plate
+enum : uint8_t { PLATE_NONE, PLATE_KEEP, PLATE_PAINT };  // no time yet, stays as it is, comes with the photo
+enum : uint8_t { PH_DRAW, PH_PACK, PH_PACK_HALF };       // what becomes of the decoded blocks
+struct PhJob {
+  FxBand band[2][FX_BANDS];
+  uint8_t to, pic, plate;
+  bool stop, held;                                       // a tap: the keys come back at once (held: a finger from before)
+  uint32_t lightAt;                                      // fade: the light comes up while the photo is drawn
+} *phJob = nullptr;
 
-int fxSteps() { return fxNow < FX_CROSS ? 1 : fxNow == FX_CHECKER ? 4 : fxNow == FX_CROSS || fxNow == FX_BLINDS ? 5 : 10; }
-int fxStep(int x, int y) {                               // block x 0..19, y 0..14
-  int dx = x < 10 ? 9 - x : x - 10;
-  switch (fxNow) {
-    case FX_SLIDE: case FX_WIPE: return x / 2;
-    case FX_SPLIT:    return dx;
-    case FX_BOX:      return max(dx, abs(y - 7) * 5 / 4);
-    case FX_BLINDS:   return x % 5;
-    case FX_CHECKER:  return (x + (y & 2)) & 3;
-    case FX_DISSOLVE: return ((x * 51 + y * 57) * (x * 57 + y * 7 + 5) >> 3) % 10;
+bool phTouched() {
+  bool t = ts.touched();
+  if (!t) phJob->held = false;
+  return phJob->stop = t && !phJob->held;
+}
+int phInset(int y) {                                     // the plate's round corners: where row y of it starts (-1: not in it)
+  static const uint8_t IN[10] = {7, 5, 4, 3, 2, 1, 1, 0, 0, 0};
+  y -= PH_PY;
+  if (y < 0 || y >= PH_PH) return -1;
+  return IN[min(min(y, PH_PH - 1 - y), 9)];
+}
+void phPut(int y, int x0, int x1, uint16_t* row) {       // pixels x0..x1-1 of a screen row (row[0] is x = 0)
+  int in = phJob->plate ? phInset(y) : -1;
+  if (in >= 0) {
+    int a = PH_PX + in, b = PH_PX + PH_PW - in;
+    if (phJob->plate == PLATE_PAINT) for (int x = max(a, x0); x < min(b, x1); x++) row[x] = CARD_BG;
+    else if (x0 < b && x1 > a) {
+      if (x0 < a) tft.pushImage(x0, y, a - x0, 1, row + x0);
+      x0 = b;
+    }
   }
-  return fxPass;                                         // the whole picture, every time
+  if (x0 < x1) tft.pushImage(x0, y, x1 - x0, 1, row + x0);
+}
+int phLight(uint32_t from, uint32_t ms) {                // 0..256 of the way, for a fade of ms
+  return min((uint32_t)256, (uint32_t)(millis() - from) * 256 / ms);
+}
+void phBacklight(int v) { setBacklight((uint32_t)fullBacklight() * v * v >> 16); }   // even steps to the eye
+void phDark() {
+  int v;
+  for (uint32_t t0 = millis(); (v = phLight(t0, 260)) < 256; delay(8)) phBacklight(256 - v);
+  setBacklight(0);
+}
+
+UINT phRead(JDEC* jd, BYTE* buf, UINT n) {
+  fs::File& f = *(fs::File*)jd->device;
+  return buf ? f.read(buf, n) : f.seek(n, fs::SeekCur) ? n : 0;
+}
+UINT phBlock(JDEC*, void* rgb, JRECT* r) {
+  PhJob& j = *phJob;
+  const uint8_t* s = (const uint8_t*)rgb;
+  int by = r->top / 16;
+  if (!r->left) {
+    if (phTouched()) return 0;
+    if (j.lightAt) phBacklight(phLight(j.lightAt, 300));
+  }
+  if (j.to != PH_DRAW) {
+    fxPack(j.band[j.pic][by], r->left / 16, s, j.to == PH_PACK_HALF);
+    return 1;
+  }
+  uint16_t px[256], *o = px;
+  for (int y = 0; y < 16; y++)
+    for (int x = 0; x < 16; x++, s += 3) {
+      int d = ((x ^ y) & 1) * 4 + (y & 1) * 2;             // a light dither: no bands in a sky
+      *o++ = tft.color565(min(255, s[0] + d), min(255, s[1] + d / 2), min(255, s[2] + d));
+    }
+  if (j.plate && r->top + 16 > PH_PY && r->top < PH_PY + PH_PH && r->left < PH_PX + PH_PW)
+    for (int y = 0; y < 16; y++) phPut(r->top + y, r->left, r->left + 16, px + y * 16 - r->left);
+  else tft.pushImage(r->left, r->top, 16, 16, px);
+  return 1;
+}
+bool phDecode(const String& path, uint8_t to, uint8_t pic) {
+  fs::File f = LittleFS.open(path, "r");
+  void* pool = malloc(3100);
+  JDEC jd;
+  phJob->to = to;
+  phJob->pic = pic;
+  bool ok = f && pool && esp_rom_tjpgd_prepare(&jd, phRead, pool, 3100, &f) == JDR_OK && jd.width == SCR_W && jd.height == SCR_H &&
+            esp_rom_tjpgd_decomp(&jd, phBlock, 0) == JDR_OK;
+  free(pool);
+  if (f) f.close();
+  return ok;
+}
+// The packed copy's memory, in small pieces: first what only 32-bit words can use, then normal RAM as long
+// as enough of it is left for the web server and the WiFi
+bool phAlloc(bool two) {
+  for (int p = 0; p <= (two ? 1 : 0); p++)
+    for (int i = 0; i < FX_BANDS; i++) {
+      phJob->band[p][i] = (FxBand)heap_caps_malloc(FX_BAND_WORDS * 4 / (two ? 2 : 1), MALLOC_CAP_32BIT | MALLOC_CAP_INTERNAL);
+      if (!phJob->band[p][i] || heap_caps_get_free_size(MALLOC_CAP_8BIT) < 16000) return false;
+    }
+  return true;
+}
+void phFree() {
+  for (auto& p : phJob->band) for (FxBand& b : p) { heap_caps_free((void*)b); b = nullptr; }
 }
 // The panel's own scrolling moves the old picture out: no pixel has to be sent again for it
 void fxScroll(int px) {
@@ -5856,80 +5938,89 @@ void fxScroll(int px) {
   tft.writedata(px >> 8);
   tft.writedata(px);
 }
-void fxFlush() {
-  for (int c = 0; c < 2; c++) {
-    if (fxNow == FX_SLIDE) fxScroll((fxPass * 2 + c + 1) * 16);
-    for (int i = 0; i < fxN; i++)
-      if (fxNow != FX_SLIDE || (fxAt[i][0] & 1) == c) tft.pushImage(fxAt[i][0] * 16, fxAt[i][1] * 16, 16, 16, fxBuf + i * 256);
-    if (fxNow != FX_SLIDE) break;
-    delay(40);
-  }
-  fxN = 0;
-}
-
-UINT phRead(JDEC* jd, BYTE* buf, UINT n) {
-  fs::File& f = *(fs::File*)jd->device;
-  return buf ? f.read(buf, n) : f.seek(n, fs::SeekCur) ? n : 0;
-}
-UINT phBlock(JDEC*, void* rgb, JRECT* r) {
-  int bx = r->left / 16, by = r->top / 16;
-  if (fxStep(bx, by) != fxPass) return 1;
-  if (fxBuf && fxN == FX_BLOCKS) fxFlush();
-  const uint8_t* s = (const uint8_t*)rgb;
-  uint16_t* o = fxBuf ? fxBuf + fxN * 256 : lineBuf;
-  int left = fxNow == FX_CROSS ? 5 - fxPass : 1;         // crossfade: a larger part of the way at each step
-  if (left > 1) tft.readRect(r->left, r->top, 16, 16, o);
-  for (int y = 0; y < 16; y++)
-    for (int x = 0; x < 16; x++, s += 3, o++) {
-      int d = ((x ^ y) & 1) * 4 + (y & 1) * 2;             // a light dither: no bands in a sky
-      uint16_t c = tft.color565(min(255, s[0] + d), min(255, s[1] + d / 2), min(255, s[2] + d));
-      *o = left > 1 ? mix(c, __builtin_bswap16(*o), 255 / left) : c;
-    }
-  if (fxBuf) { fxAt[fxN][0] = bx; fxAt[fxN++][1] = by; }
-  else tft.pushImage(r->left, r->top, 16, 16, lineBuf);
-  return 1;
-}
-void phClock();
-void fxLight(int from, int to) {                         // fade: the backlight, in 1/16 of the brightness
-  for (int i = from; i != to; i += from < to ? 1 : -1) { setBacklight(fullBacklight() * i / 16); delay(18); }
-  setBacklight(fullBacklight() * to / 16);
-}
-bool phDraw(int i) {
+void fxRun(uint8_t fx, uint32_t ms) {                    // the effect, from the packed copy
+  PhJob& j = *phJob;
   uint32_t t0 = millis();
-  fxNow = phFx < FX_RANDOM ? phFx : 1 + esp_random() % (FX_RANDOM - 1);
-  if (fxNow > FX_CROSS && !(fxBuf = (uint16_t*)malloc(FX_BLOCKS * 512))) fxNow = FX_NONE;
-  fs::File f = LittleFS.open(phPath(i), "r");
-  void* pool = malloc(3100);
-  JDEC jd;
-  bool ok = f && pool, dark = fxNow == FX_FADE;
-  if (dark) fxLight(16, 0);
-  fxN = 0;
-  for (fxPass = 0; ok && fxPass < fxSteps(); fxPass++) {
-    if (fxPass && ts.touched()) break;                   // a tap: the keys come back at once
-    f.seek(0);
-    ok = esp_rom_tjpgd_prepare(&jd, phRead, pool, 3100, &f) == JDR_OK && jd.width == SCR_W && jd.height == SCR_H &&
-         esp_rom_tjpgd_decomp(&jd, phBlock, 0) == JDR_OK;
-    if (fxBuf) fxFlush();
+  for (int p = 0, last = 0; p < FX_ONE && !j.stop; last = p) {
+    p = fxEase((millis() - t0) * FX_ONE / ms);
+    if (fx < FX_CROSS) p = FX_ONE;                       // at once
+    int k = p * 32 / FX_ONE;
+    if (fx == FX_CROSS ? k == last * 32 / FX_ONE : p == last) { delay(1); p = last; continue; }
+    if (fx == FX_SLIDE) fxScroll(SCR_W * p / FX_ONE);
+    tft.startWrite();
+    for (int y = 0; y < SCR_H; y++) {
+      if (fx == FX_CROSS) {
+        fxCrossRow(j.band[0][y / 16], j.band[1][y / 16], y % 16, k, lineBuf);
+        phPut(y, 0, SCR_W, lineBuf);
+      } else fxReveal(fx, y, last, p, [&](int a, int b) {
+        fxRow(j.band[0][y / 16], y % 16, a, b, lineBuf);
+        phPut(y, a, b, lineBuf);
+      });
+    }
+    tft.endWrite();
+    phFrames++;
+    phTouched();
     delay(1);
   }
-  if (fxNow == FX_SLIDE) fxScroll(0);
-  free(pool);
-  free(fxBuf);
-  fxBuf = nullptr;
-  if (f) f.close();
-  if (ok) phClock();
-  if (dark) fxLight(0, 16);
+  if (fx == FX_SLIDE) fxScroll(0);
+}
+void phClock(bool plate = true);
+bool phDraw(int i, bool first) {                         // first: the clock or the keys are on screen, not a photo
+  uint32_t t0 = millis();
+  struct tm t;
+  uint8_t fx = phFx < FX_RANDOM ? phFx : 1 + esp_random() % (FX_RANDOM - 1);
+  String old = String("/ph_") + phShown;
+  if (fx == FX_CROSS && (first || !phShown[0] || !LittleFS.exists(old))) fx = FX_FADE;   // nothing to mix it with
+  if (!(phJob = (PhJob*)calloc(1, sizeof(PhJob)))) return true;      // no RAM now: the next turn tries again
+  phJob->held = ts.touched();                            // the finger that opened the standby screen
+  bool had = !first && phMinute >= 0;                    // the plate is there already
+  phJob->plate = had && fx != FX_SLIDE ? PLATE_KEEP : localTime(t) ? PLATE_PAINT : PLATE_NONE;
+  phFrames = 0;
+  bool ok = true, packed = phAlloc(fx == FX_CROSS);
+  if (!packed && fx == FX_CROSS) {                       // one of them may still fit
+    phFree();
+    packed = phAlloc(false);
+    fx = FX_FADE;
+  }
+  if (!packed) { phFree(); fx = fx ? FX_FADE : FX_NONE; }            // a fade needs no copy
+  else if (fx == FX_CROSS) {
+    ok = phDecode(phPath(i), PH_PACK_HALF, 1);
+    if (ok && !phDecode(old, PH_PACK_HALF, 0) && !phJob->stop) fx = FX_NONE;
+  } else ok = phDecode(phPath(i), PH_PACK, 0);
+  phPrepMs = millis() - t0;
+  if (ok && !phJob->stop && fx == FX_FADE) phDark();
+  if (ok && !phJob->stop && packed && !(fx == FX_NONE && phJob->band[1][0])) fxRun(fx, fx == FX_CROSS ? 900 : 750);
+  phFree();
+  if (ok && !phJob->stop) {
+    bool lit = fx != FX_FADE || !packed;                 // without a copy the photo is drawn in the dark
+    if (!lit) phJob->lightAt = millis();
+    if (phJob->plate == PLATE_PAINT && packed) { phClock(false); phJob->plate = PLATE_KEEP; }
+    ok = phDecode(phPath(i), PH_DRAW, 0);
+    if (ok && phJob->plate == PLATE_PAINT) phClock(false);
+    if (fx == FX_FADE && ok) {
+      if (lit) phJob->lightAt = millis();
+      for (int v = 0; v < 256; delay(8)) phBacklight(v = phLight(phJob->lightAt, 300));
+    }
+  }
+  if (phJob->stop) ok = phTap = true;
+  setBacklight(fullBacklight());
+  if (ok) strlcpy(phShown, ph[i].id, sizeof(phShown));
+  free(phJob);
+  phJob = nullptr;
   phMs = millis() - t0;
   return ok;
 }
-void phClock() {
+void phClock(bool plate) {                               // plate: draw it too (a photo that came with it has it)
   struct tm t;
   if (!localTime(t)) { phMinute = -1; return; }
   phMinute = t.tm_min;
   char hm[6], d[12];
   snprintf(hm, sizeof(hm), "%02d:%02d", t.tm_hour, t.tm_min);
   snprintf(d, sizeof(d), "%s %d %.3s", WDAY3[t.tm_wday], t.tm_mday, MONTH[t.tm_mon]);
-  tft.fillRoundRect(8, SCR_H - 42, 166, 34, 10, CARD_BG);
+  for (int y = PH_PY; plate && y < PH_PY + PH_PH; y++) {
+    int in = phInset(y);
+    tft.drawFastHLine(PH_PX + in, y, PH_PW - 2 * in, CARD_BG);
+  }
   tft.setTextDatum(ML_DATUM);
   tft.setTextColor(TFT_WHITE, CARD_BG, false);
   tft.setTextFont(4);
@@ -5937,12 +6028,12 @@ void phClock() {
   tft.setTextFont(2);
   tft.drawString(d, 92, SCR_H - 25);
 }
-void phNext() {
+void phNext(bool first) {
   pageOnScreen = false;
   for (int k = 0; k < phN; k++) {
     phCur = (phCur + 1) % phN;
     if (ph[phCur].st != PH_STORED) continue;
-    if (phDraw(phCur)) break;
+    if (phDraw(phCur, first)) break;
     ph[phCur].st = PH_SKIP;                                // it can't be read: not again before the next sync
     Serial.printf("Photo %s: can't be shown\n", ph[phCur].id);
   }
@@ -5953,16 +6044,26 @@ void phNext() {
 void saverTick() {
   int want = idleTurn();
   if (want != saver) {
+    bool photo = saver == SV_PHOTO && idleMode;
     saver = want;
+    if (photo) phDark();                                   // a photo leaves softly too
     if (want == SV_MATRIX) matrixStart();
-    else if (want == SV_PHOTO) phNext();
+    else if (want == SV_PHOTO) phNext(true);
     else if (idleMode) drawIdle();
+    if (photo) setBacklight(fullBacklight());
   }
   if (saver == SV_MATRIX) matrixFrame();
   if (saver != SV_PHOTO) return;
   struct tm t;
-  if (phMode == 2 && phStored() > 1 && millis() - phAt >= phSlots * BOTTOM_SWAP_MS) phNext();
+  if (phTap) {}
+  else if (phMode == 2 && phStored() > 1 && millis() - phAt >= phSlots * BOTTOM_SWAP_MS) phNext(false);
   else if (localTime(t) && t.tm_min != phMinute) phClock();
+  if (!phTap) return;
+  phTap = false;                                           // what loop() does for a tap on the photo
+  svcHit(SV_TOUCH);
+  wasTouched = true;
+  exitIdle();
+  pressedIdx = -99;
 }
 
 void idleTick() {
@@ -8341,6 +8442,8 @@ void handleWallpaperGet() {
   d["fails"] = wpFails;
   d["photos"] = phStored();
   d["change_ms"] = phMs;
+  d["change_prep_ms"] = phPrepMs;
+  d["change_frames"] = phFrames;
   d["free"] = fsOk ? fsFree() : 0;
   sendJson(200, d);
 }

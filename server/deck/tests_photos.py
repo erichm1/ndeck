@@ -167,7 +167,7 @@ class PhotoDeckTests(PhotoCase):
         self.dev.refresh_from_db()
         self.assertEqual(photos.board_fields(self.dev)["x"], 9)
         self.assertEqual(self.get("/api/remote/clock/", self.token()).json()["photos"]["effect"], 9)
-        cpp = (root.parent.parent / "src" / "main.cpp").read_text(encoding="utf-8")
+        cpp = (root.parent.parent / "src" / "photo_fx.h").read_text(encoding="utf-8")
         js = (root / "static" / "deck" / "photo_fx.js").read_text(encoding="utf-8")
         names = re.findall(r"FX_(\w+)", re.search(r"enum : uint8_t \{ (FX_NONE[^}]+)\}", cpp)[1])
         self.assertEqual(len(names), len(Device.PHOTO_EFFECTS))

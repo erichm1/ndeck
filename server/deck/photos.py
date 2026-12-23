@@ -61,7 +61,7 @@ def on_deck():
 
 def board_fields(device):
     """The "ph" part of the config: m 0 off, 1 in turn with the clock, 2 photos only; s seconds each;
-    x the effect between them (FX_ in src/main.cpp); l the photos ([id, bytes]). Off, the deck deletes its photos and has the space back."""
+    x the effect between them (FX_ in src/photo_fx.h); l the photos ([id, bytes]). Off, the deck deletes its photos and has the space back."""
     files = on_deck() if device.photos_mode else []
     return {"m": device.photos_mode, "s": device.photo_seconds, "x": device.photo_effect,
             "l": [[fid, len(data)] for fid, data in files]}
