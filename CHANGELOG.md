@@ -4,6 +4,19 @@ All notable changes to NDeck. The project follows [Semantic Versioning](https://
 New entries are written by the Release workflow (`tools/release.py`) from the commit messages on `main` (see [CONTRIBUTING.md](CONTRIBUTING.md)).
 The manager's version tracker shows this file.
 
+## [10.5.0](https://github.com/erichm1/ndeck/compare/v10.4.0...v10.5.0) (2026-12-23)
+
+
+### Features
+
+* transition effects between the standby screen's photos ([61f6085](https://github.com/erichm1/ndeck/commit/61f608582a941625122717021e503870394dca66))
+
+
+### Bug Fixes
+
+* the music player no longer draws over the standby screen ([ea704a3](https://github.com/erichm1/ndeck/commit/ea704a340038aeb0654ed5085c003cbd275bb003))
+* **android:** expo 58.1.5, the patch version expo-doctor now expects (CI failed on 58.1.4) ([2f2afb3](https://github.com/erichm1/ndeck/commit/2f2afb394992f78713814e775ab2f7d4e46da1fc))
+
 ## [10.4.0](https://github.com/erichm1/ndeck/compare/v10.3.0...v10.4.0) (2026-12-22)
 
 
