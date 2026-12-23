@@ -5038,7 +5038,7 @@ void mktTick() {
 void enterIdle() {
   if (lockMode) return;
   idleMode = true;
-  claudeMode = mktMode = prMode = false;
+  playerMode = claudeMode = mktMode = prMode = false;   // the player too: both drew over each other
   claudeDue = true;                  // fresh Claude Code numbers for the card
   inSettings = false;
   netMode = aboutMode = false;
@@ -7284,6 +7284,7 @@ void handleSdScan() {
 
 void handleIdle() {
   if (!requireAuth() || refuseLocked()) return;
+  lastActivity = millis();             // asked for: while music plays, the player waits its minutes again
   enterIdle();
   sendOk();
 }
