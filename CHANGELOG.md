@@ -4,6 +4,19 @@ All notable changes to NDeck. The project follows [Semantic Versioning](https://
 New entries are written by the Release workflow (`tools/release.py`) from the commit messages on `main` (see [CONTRIBUTING.md](CONTRIBUTING.md)).
 The manager's version tracker shows this file.
 
+## [10.6.0](https://github.com/erichm1/ndeck/compare/v10.5.2...v10.6.0) (2026-12-24)
+
+
+### Features
+
+* a badge with the system NUI.os runs on, in the Device tab, on the deck and in the Android app ([8453b85](https://github.com/erichm1/ndeck/commit/8453b85f72db74f38b962761a09a2bfdd97a4366))
+
+
+### Bug Fixes
+
+* NUI.os installs on a Mac again, and CI tests it there ([876c389](https://github.com/erichm1/ndeck/commit/876c3891479040468f94dfd5788ac8685a6d9387))
+* a photo changes without its memory copy while a slow download runs, so the deck keeps enough memory ([76b7ba5](https://github.com/erichm1/ndeck/commit/76b7ba5c144d08f89693153811b012049baa9a3b))
+
 ## [10.5.2](https://github.com/erichm1/ndeck/compare/v10.5.1...v10.5.2) (2026-12-23)
 
 
