@@ -5925,7 +5925,9 @@ bool phDecode(const String& path, uint8_t to, uint8_t pic) {
 }
 // The packed copy's memory, in small pieces: first what only 32-bit words can use, then normal RAM as long
 // as enough of it is left for the web server and the WiFi
+bool phLean = false;                                     // a slow download still runs: no packed copy this time
 bool phAlloc(bool two) {
+  if (phLean) return false;
   for (int p = 0; p <= (two ? 1 : 0); p++)
     for (int i = 0; i < FX_BANDS; i++) {
       phJob->band[p][i] = (FxBand)heap_caps_malloc(FX_BAND_WORDS * 4 / (two ? 2 : 1), MALLOC_CAP_32BIT | MALLOC_CAP_INTERNAL);
@@ -6047,11 +6049,13 @@ void phNext(bool first) {
 }
 
 // A download takes about 9 KB while it runs, a photo's change 42 KB: one after the other. None starts
-// during a change (loop() stands still), so it only waits for one that runs already, at most 4 s.
+// during a change (loop() stands still), so it only waits for one that runs already: at most 4 s, then
+// the photo changes without its packed copy (a fade, or at once), which takes 3 KB.
 bool phMayStart() {
   static uint32_t since = 0;
   bool busy = trackBusy || weatherBusy || stocksBusy || claudeBusy || lockBusy || monBusy || mktBusy || mktOrdBusy || prBusy ||
               geoBusy || wpBusy || launchBusy;
+  phLean = busy;
   if (!busy) { since = 0; return true; }
   if (!since) since = millis() | 1;
   if (millis() - since < 4000) return false;
