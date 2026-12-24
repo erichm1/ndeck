@@ -1,4 +1,5 @@
 [![CI](https://github.com/erichm1/ndeck/actions/workflows/ci.yml/badge.svg)](https://github.com/erichm1/ndeck/actions/workflows/ci.yml)
+[![Mac](https://github.com/erichm1/ndeck/actions/workflows/mac.yml/badge.svg)](https://github.com/erichm1/ndeck/actions/workflows/mac.yml)
 [![Release](https://github.com/erichm1/ndeck/actions/workflows/release.yml/badge.svg)](https://github.com/erichm1/ndeck/actions/workflows/release.yml)
 [![Version](https://img.shields.io/static/v1?label=version&message=v10.5.2&color=blue)](https://github.com/erichm1/ndeck/releases/latest) <!-- x-release-please-version -->
 [![Firmware](https://img.shields.io/static/v1?label=firmware&message=v10.5.2&color=2E7D32)](https://github.com/erichm1/ndeck/blob/main/CHANGELOG.md) <!-- x-release-please-version -->
@@ -1135,8 +1136,9 @@ cd .. && python tools/check_js.py              # the page's JavaScript parses (n
 pio run -e cyd                                 # the firmware builds
 ```
 
-CI runs the same checks on every pull request: the tests on Windows and macOS (Python 3.15) and Linux (Python 3.12), the
-JavaScript check and the firmware build, with throw-away keys instead of your `.env`.
+CI runs the same checks on every pull request: the tests on Windows (Python 3.15) and Linux (Python 3.12), the
+JavaScript check and the firmware build, with throw-away keys instead of your `.env`. The **Mac** workflow runs the
+tests on macOS; a release doesn't wait for it, because GitHub is often short of Macs.
 
 ---
 

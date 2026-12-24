@@ -1,5 +1,5 @@
 # Checks every pull request and every push to the default branch:
-#   - the manager's tests on Windows (where it runs), macOS and Linux, oldest and newest supported Python
+#   - the manager's tests on Windows (where it runs) and Linux, oldest and newest supported Python (on a Mac: mac.yml)
 #   - the page's JavaScript (syntax) and the Django migrations (none missing)
 #   - the firmware builds for the CYD (with throw-away settings: nothing from your .env is used)
 name: CI
@@ -32,8 +32,6 @@ jobs:
       matrix:
         include:
           - os: windows-latest
-            python: "3.15"
-          - os: macos-latest
             python: "3.15"
           - os: ubuntu-latest
             python: "3.12"
