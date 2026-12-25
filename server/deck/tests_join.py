@@ -188,6 +188,26 @@ class JoinTests(TestCase):
         self.assertEqual((s["state"], self.pc["on"]), ("failed", "Casa"))
         self.assertNotIn("senha", s["error"] + "".join(logs.output))
 
+    def test_the_scan_is_waited_for_before_its_handle_closes(self):
+        import ctypes
+        order = []
+        api = mock.MagicMock()
+        api.WlanOpenHandle.return_value = 0
+
+        def enum(h, r, out):                            # one WiFi adapter
+            info = type(out._obj)._type_
+            self.adapters = info(n=1)
+            out._obj.contents = self.adapters
+            return 0
+        api.WlanEnumInterfaces.side_effect = enum
+        api.WlanScan.side_effect = lambda *a: order.append("scan") or 0
+        api.WlanCloseHandle.side_effect = lambda *a: order.append("close")
+        mock.patch.stopall()
+        with mock.patch.object(ctypes, "WinDLL", return_value=api, create=True), mock.patch("deck.wlan.sys.platform", "win32"), \
+                mock.patch("deck.wlan.time.sleep", side_effect=lambda s: order.append("wait")):
+            self.assertTrue(wlan._ask_scan())
+        self.assertEqual(order, ["scan", "wait", "close"])
+
     def test_the_setup_profile_is_escaped_and_our_own(self):
         import xml.etree.ElementTree as ET
         from xml.sax.saxutils import escape

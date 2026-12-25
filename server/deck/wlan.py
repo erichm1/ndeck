@@ -135,7 +135,8 @@ _PROFILE_XML = """<?xml version="1.0"?>
 
 def _ask_scan():
     """Ask Windows to look for networks now (WlanScan): what netsh lists can be minutes old, and a network that
-    has just appeared, like the deck's, isn't in it. False when it can't be asked."""
+    has just appeared, like the deck's, isn't in it. Waits for the scan with the handle open: closed at once,
+    Windows drops the scan and the list stays old. False when it can't be asked."""
     if sys.platform != "win32":
         return False
     import ctypes as c
@@ -164,7 +165,10 @@ def _ask_scan():
             if api.WlanEnumInterfaces(h, None, c.byref(lst)):
                 return False
             try:
-                return bool(lst.contents.n) and api.WlanScan(h, c.byref(lst.contents.items[0].guid), None, None, None) == 0
+                if not lst.contents.n or api.WlanScan(h, c.byref(lst.contents.items[0].guid), None, None, None):
+                    return False
+                time.sleep(SCAN_S)
+                return True
             finally:
                 api.WlanFreeMemory(lst)
         finally:
@@ -180,8 +184,8 @@ def look(want="", tries=3):
     """bands() after a fresh scan. With want, it looks again (up to tries) until that network is seen."""
     seen = {}
     for _ in range(tries):
-        _ask_scan()
-        time.sleep(SCAN_S)
+        if not _ask_scan():
+            time.sleep(SCAN_S)
         seen = bands()
         if not want or want in seen:
             break
