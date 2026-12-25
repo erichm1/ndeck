@@ -2773,23 +2773,30 @@ void wifiBegin(const String& ssid, const String& pass) {
   staSsid = ssid; staPass = pass;
   prefs.putString("ssid", ssid); prefs.putString("pass", pass);
   WiFi.disconnect(false);
+  WiFi.setAutoReconnect(true);
   WiFi.begin(ssid.c_str(), pass.c_str());
   wifiTxCap();
   staStart = millis();
   Serial.printf("Joining WiFi '%s'\n", ssid.c_str());
 }
-void wifiJoin(const String& ssid, const String& pass) {  // chosen on the deck: saved first in the list
+// A new network goes first in the list; the one the deck was on stays in it, to come back to.
+void netsAdd(const String& ssid, const String& pass) {
   String S[NETS_MAX], P[NETS_MAX];
   int j = 0;
   S[j] = ssid; P[j++] = pass;
+  if (staSsid.length() && staSsid != ssid && netsFind(staSsid) == -2) { S[j] = staSsid; P[j++] = staPass; }
   for (int i = 0; i < netN && j < NETS_MAX; i++) if (netS[i] != ssid) { S[j] = netS[i]; P[j++] = netP[i]; }
   for (int i = 0; i < j; i++) { netS[i] = S[i]; netP[i] = P[i]; }
   netN = j;
   netsSave();
+}
+void wifiJoin(const String& ssid, const String& pass) {  // chosen on the deck
+  netsAdd(ssid, pass);
   wifiBegin(ssid, pass);
   showToast("Joining " + ssid + "...", 0x2B0C);
 }
 
+void staPause();
 uint8_t scanFor = 0;                                    // a scan running for 1 roaming, 2 Choose WiFi
 uint32_t roamAt = 0;
 static const int PICK_N = 7, PK_Y = 32, PK_H = 29;
@@ -2799,6 +2806,7 @@ bool pickLock[PICK_N];
 int pickN = -1;                                         // -1: looking
 void scanStart(uint8_t who) {
   if (scanFor) { if (who == 2) scanFor = 2; return; }   // one running: the picker takes it
+  staPause();
   if (WiFi.scanNetworks(true) == WIFI_SCAN_FAILED) { if (who == 2) pickN = 0; return; }
   scanFor = who;
 }
@@ -2812,7 +2820,10 @@ void scanTick() {
     int best = -1;
     for (int i = 0; i < n; i++)
       if (netsFind(WiFi.SSID(i)) != -1 && (best < 0 || WiFi.RSSI(i) > WiFi.RSSI(best))) best = i;
-    if (best >= 0 && wifiLevel <= 0) { String s = WiFi.SSID(best); wifiBegin(s, netsPass(s)); }
+    static uint8_t none = 0;
+    if (wifiLevel > 0) none = 0;
+    else if (best >= 0) { String s = WiFi.SSID(best); wifiBegin(s, netsPass(s)); none = 0; }
+    else if (++none % 4 == 0) WiFi.begin(staSsid.c_str(), staPass.c_str());   // a hidden network is in no scan: one try
   } else {                                              // Choose WiFi: the strongest, each name once
     pickN = 0;
     for (int i = 0; i < n; i++) {
@@ -6482,10 +6493,21 @@ void drawMusicCard() {
 String htmlEsc(const String& s);
 String scanOptions;   // <option> list for the setup page, scanned once BEFORE the AP starts
 
+// The ESP32 refuses to scan while it is connecting, and the library connects again after every failure: with its
+// WiFi out of range the deck never found another one, and its setup network kept dropping out. So stop trying
+// first; wifiTick then looks every 30 s and joins what it finds.
+void staPause() {
+  if (WiFi.status() == WL_CONNECTED || !(WiFi.getMode() & WIFI_MODE_STA)) return;
+  WiFi.setAutoReconnect(false);
+  WiFi.disconnect(false);
+  delay(120);                                           // the radio needs a moment to stop
+}
+
 // Scanning makes the radio hop channels, which kicks phones off the setup AP,
 // so we only scan while the AP is down and cache the result.
 void scanNetworksCached() {
   if (WiFi.getMode() == WIFI_OFF) { WiFi.mode(WIFI_STA); wifiTxCap(); }
+  staPause();
   int n = WiFi.scanNetworks(false, false);
   scanOptions = "";
   std::vector<String> seen;
@@ -6520,6 +6542,7 @@ void startAP() {
   if (inSettings) drawNetRow();
 }
 
+void netsAdd(const String& ssid, const String& pass);
 // USB serial WiFi setup (tools/set_wifi.py):  WIFI {"ssid":"My WiFi","password":"secret"}
 void serialTick() {
   static String line;
@@ -6533,6 +6556,7 @@ void serialTick() {
       if (deserializeJson(d, line.substring(5)) || !d["ssid"].is<const char*>()) {
         Serial.println("WIFI ERROR bad JSON");
       } else {
+        netsAdd((const char*)d["ssid"], (const char*)(d["password"] | ""));
         prefs.putString("ssid", (const char*)d["ssid"]);
         prefs.putString("pass", (const char*)(d["password"] | ""));
         Serial.printf("WIFI SAVED '%s' - rebooting\n", (const char*)d["ssid"]);
@@ -6678,8 +6702,12 @@ void wifiTick() {
   if (millis() - last < 2000) return;
   last = millis();
   bool up = staSsid.length() && WiFi.status() == WL_CONNECTED;
+  static bool wasUp = false;
+  if (wasUp && !up) staStart = millis();                 // lost just now: 20 s to come back by itself
+  wasUp = up;
   int lvl = staSsid.length() == 0 ? -1 : (up ? rssiToLevel(WiFi.RSSI()) : 0);
   if (up) {
+    if (!WiFi.getAutoReconnect()) WiFi.setAutoReconnect(true);
     static bool ntpStarted = false;
     if (!ntpStarted) {             // clock for the idle screen (UTC; local offset comes from the weather/manager)
       configTime(0, 0, "pool.ntp.org", "time.google.com");
@@ -6695,8 +6723,9 @@ void wifiTick() {
   } else if (!apActive && (staSsid.length() == 0 || millis() - staStart > 20000)) {
     startAP();                     // can't reach home WiFi -> open setup network
   }
-  if (!up && netN && millis() - staStart > 20000 && millis() - roamAt > 30000) {
-    roamAt = millis();             // lost for 20 s: look for another saved network
+  if (!up && staSsid.length() && millis() - staStart > 20000 && millis() - roamAt > 30000 &&
+      !(apActive && WiFi.softAPgetStationNum())) {        // not while somebody uses the setup network
+    roamAt = millis();             // lost for 20 s: look for it, or for another saved network
     scanStart(1);
   }
   scanTick();
@@ -6835,6 +6864,7 @@ void handleWifiSave() {
                 "<a href=/>Back</a></body>");
     return;
   }
+  netsAdd(ssid, server.arg("password"));
   prefs.putString("ssid", ssid);
   prefs.putString("pass", server.arg("password"));
   server.send(200, "text/html",
