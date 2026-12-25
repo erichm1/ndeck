@@ -4,6 +4,18 @@ All notable changes to NDeck. The project follows [Semantic Versioning](https://
 New entries are written by the Release workflow (`tools/release.py`) from the commit messages on `main` (see [CONTRIBUTING.md](CONTRIBUTING.md)).
 The manager's version tracker shows this file.
 
+## [10.8.0](https://github.com/erichm1/ndeck/compare/v10.7.0...v10.8.0) (2026-12-25)
+
+
+### Features
+
+* Choose WiFi on the deck's lock screen, when it can't reach NUI.os ([f1a1baa](https://github.com/erichm1/ndeck/commit/f1a1baa5b4cc8c55f02bf24bc278652db285e107))
+
+
+### Bug Fixes
+
+* NUI.os finds a deck that moved to another WiFi and unlocks it ([757ead9](https://github.com/erichm1/ndeck/commit/757ead90e96fae355070fb236d2d9f2dd48df8ea))
+
 ## [10.7.0](https://github.com/erichm1/ndeck/compare/v10.6.0...v10.7.0) (2026-12-25)
 
 

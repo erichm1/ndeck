@@ -1,10 +1,10 @@
 [![CI](https://github.com/erichm1/ndeck/actions/workflows/ci.yml/badge.svg)](https://github.com/erichm1/ndeck/actions/workflows/ci.yml)
 [![Mac](https://github.com/erichm1/ndeck/actions/workflows/mac.yml/badge.svg?event=push)](https://github.com/erichm1/ndeck/actions/workflows/mac.yml)
 [![Release](https://github.com/erichm1/ndeck/actions/workflows/release.yml/badge.svg)](https://github.com/erichm1/ndeck/actions/workflows/release.yml)
-[![Version](https://img.shields.io/static/v1?label=version&message=v10.7.0&color=blue)](https://github.com/erichm1/ndeck/releases/latest) <!-- x-release-please-version -->
-[![Firmware](https://img.shields.io/static/v1?label=firmware&message=v10.7.0&color=2E7D32)](https://github.com/erichm1/ndeck/blob/main/CHANGELOG.md) <!-- x-release-please-version -->
-[![NUI.os](https://img.shields.io/static/v1?label=NUI.os&message=v10.7.0&color=1565C0)](https://github.com/erichm1/ndeck/blob/main/CHANGELOG.md) <!-- x-release-please-version -->
-[![Android app](https://img.shields.io/static/v1?label=Android%20app&message=v10.7.0&color=3DDC84&logo=android&logoColor=white)](https://github.com/erichm1/ndeck/releases/latest) <!-- x-release-please-version -->
+[![Version](https://img.shields.io/static/v1?label=version&message=v10.8.0&color=blue)](https://github.com/erichm1/ndeck/releases/latest) <!-- x-release-please-version -->
+[![Firmware](https://img.shields.io/static/v1?label=firmware&message=v10.8.0&color=2E7D32)](https://github.com/erichm1/ndeck/blob/main/CHANGELOG.md) <!-- x-release-please-version -->
+[![NUI.os](https://img.shields.io/static/v1?label=NUI.os&message=v10.8.0&color=1565C0)](https://github.com/erichm1/ndeck/blob/main/CHANGELOG.md) <!-- x-release-please-version -->
+[![Android app](https://img.shields.io/static/v1?label=Android%20app&message=v10.8.0&color=3DDC84&logo=android&logoColor=white)](https://github.com/erichm1/ndeck/releases/latest) <!-- x-release-please-version -->
 ![ESP32](https://img.shields.io/badge/board-ESP32--2432S028R-E7352C?logo=espressif&logoColor=white)
 ![PlatformIO](https://img.shields.io/badge/PlatformIO-6.2-F5822A?logo=platformio&logoColor=white)
 ![Python](https://img.shields.io/badge/python-3.12%2B-3776AB?logo=python&logoColor=white)
@@ -36,9 +36,9 @@ every new version (<a href="#releases-and-versions">Releases and versions</a>).<
 
 | Part | Version | Where it shows |
 | --- | --- | --- |
-| **Firmware** (`src/`) | **10.7.0** <!-- x-release-please-version --> | `FW_VERSION` in `src/main.cpp`, the deck's start and ⚙ screens, `http://ndeck.local/api/info` |
-| **NUI.os** (`server/`) | **10.7.0** <!-- x-release-please-version --> | `version.txt`, the firmware badge and version tracker in the web page |
-| **Android app** (`android-remote/`) | **10.7.0** <!-- x-release-please-version --> | `NUIos-Remote-<version>.apk` on the [latest release](https://github.com/erichm1/ndeck/releases/latest), Android's app info |
+| **Firmware** (`src/`) | **10.8.0** <!-- x-release-please-version --> | `FW_VERSION` in `src/main.cpp`, the deck's start and ⚙ screens, `http://ndeck.local/api/info` |
+| **NUI.os** (`server/`) | **10.8.0** <!-- x-release-please-version --> | `version.txt`, the firmware badge and version tracker in the web page |
+| **Android app** (`android-remote/`) | **10.8.0** <!-- x-release-please-version --> | `NUIos-Remote-<version>.apk` on the [latest release](https://github.com/erichm1/ndeck/releases/latest), Android's app info |
 
 All three are released together under one version. See [Releases and versions](#releases-and-versions).
 
