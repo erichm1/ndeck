@@ -10,6 +10,7 @@
 import logging
 import secrets
 import threading
+import time
 from datetime import timedelta
 from importlib import import_module
 
@@ -165,6 +166,48 @@ def push(sync=False):
         if _worker is None or not _worker.is_alive():
             _worker = threading.Thread(target=_push_worker, name="ndeck-lock-push", daemon=True)
             _worker.start()
+
+
+# A deck that changed its WiFi (on its own screen, or by itself) asks this PC at its old address, gets no answer and
+# stays locked. So a deck that hasn't asked for a while is looked for, and told the state and the address when found.
+FIND_EVERY_S, SILENT_S = 15, 60
+_finding = False
+
+
+def find_silent_decks():
+    """Push the state when a deck that has gone quiet answers on this network. Returns True when it did."""
+    from . import board, firmware
+    for d in Device.objects.all():
+        seen = deck_seen_seconds(d)
+        if (seen is not None and seen <= SILENT_S) or firmware.running(d):
+            continue
+        board.forget_address(d.host)             # it may have a new one
+        if board.reachable(board.BoardClient(d).base, timeout=2.0):
+            push()
+            return True
+    return False
+
+
+def _find_loop():
+    from django.db import connection
+    while True:
+        time.sleep(FIND_EVERY_S)
+        try:
+            find_silent_decks()
+        except Exception:                        # never let it die
+            log.exception("looking for the deck")
+        finally:
+            connection.close()
+
+
+def start_finder():
+    """Look for a silent deck in the background (once per process)."""
+    global _finding
+    with _worker_lock:
+        if _finding:
+            return
+        _finding = True
+    threading.Thread(target=_find_loop, name="ndeck-find", daemon=True).start()
 
 
 def email_configured():

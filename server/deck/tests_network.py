@@ -255,6 +255,34 @@ class LockPushTests(TestCase):
         self.assertEqual(req.call_args.kwargs["data"], {"l": 1, "pc": "http://10.0.0.9:8000"})
 
 
+class FindSilentDeckTests(TestCase):
+    """A deck that joined another WiFi on its own screen asks at the PC's old address: NUI.os finds it."""
+    def setUp(self):
+        from django.core.cache import cache
+        cache.clear()
+        self.dev = Device.objects.create(api_key="k" * 20)
+
+    def find(self, reachable):
+        with mock.patch("deck.board.reachable", return_value=reachable) as r, mock.patch("deck.lock.push") as push:
+            found = lock.find_silent_decks()
+        self.assertEqual(found, push.called)
+        return found, r.called
+
+    def test_found_and_told(self):
+        self.assertEqual(self.find(True), (True, True))
+
+    def test_not_on_this_network(self):
+        self.assertEqual(self.find(False), (False, True))
+
+    def test_a_deck_that_asks_is_left_alone(self):
+        lock.note_deck_seen(self.dev)
+        self.assertEqual(self.find(True), (False, False))
+
+    def test_not_during_a_firmware_update(self):
+        with mock.patch("deck.firmware.running", return_value=True):
+            self.assertEqual(self.find(True), (False, False))
+
+
 class SetWifiReachTests(TestCase):
     def test_never_reached_is_told_from_restarted_before_answering(self):
         import requests

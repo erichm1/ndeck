@@ -95,4 +95,7 @@ class TradingBotMiddleware:
             if getattr(settings, "MONITOR_THREAD", True):
                 from . import monitor             # this PC's CPU, memory... for the Monitor (deck/monitor.py)
                 monitor.start()
+            if getattr(settings, "DECK_FIND_THREAD", True):
+                from . import lock                # a deck that changed its WiFi hears where this PC is (deck/lock.py)
+                lock.start_finder()
         return self.get_response(request)
