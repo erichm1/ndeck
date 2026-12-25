@@ -4,6 +4,18 @@ All notable changes to NDeck. The project follows [Semantic Versioning](https://
 New entries are written by the Release workflow (`tools/release.py`) from the commit messages on `main` (see [CONTRIBUTING.md](CONTRIBUTING.md)).
 The manager's version tracker shows this file.
 
+## [10.7.0](https://github.com/erichm1/ndeck/compare/v10.6.0...v10.7.0) (2026-12-25)
+
+
+### Features
+
+* Connect the deck here, one button that puts the deck on this PC's WiFi without a cable ([4dcaa68](https://github.com/erichm1/ndeck/commit/4dcaa68d36f5803a2408718f556d94e776fc71ad))
+
+
+### Bug Fixes
+
+* the deck finds another saved WiFi when its own is out of range, and its setup network stays up ([5a485eb](https://github.com/erichm1/ndeck/commit/5a485eb3abdd2b9a681955ea99f74dadcdb0a336))
+
 ## [10.6.0](https://github.com/erichm1/ndeck/compare/v10.5.2...v10.6.0) (2026-12-24)
 
 
