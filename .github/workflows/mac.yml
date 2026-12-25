@@ -1,8 +1,9 @@
 # The manager's tests on a Mac: the same steps as the "manager" job in ci.yml.
 #
 # On their own, because the Release workflow waits for CI: GitHub is often short of Macs, and a job that
-# gets none is cancelled after 15 minutes, which would hold up every release. When this one is red, look
-# whether the tests failed (fix it) or no Mac was free (Actions > Mac > Re-run jobs).
+# gets none is cancelled after 15 minutes ("not acquired by Runner"), which would hold up every release.
+# Pushes use an Intel Mac: the Apple chip ones (macos-latest) had none free on 23 and 24 December 2026.
+# Started by hand (Actions > Mac > Run workflow), it also runs on an Apple chip.
 name: Mac
 
 on:
@@ -24,9 +25,13 @@ env:
 
 jobs:
   manager:
-    name: Manager · macOS · Python 3.15
-    runs-on: macos-latest
+    name: Manager · ${{ matrix.os }} · Python 3.15
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ${{ fromJSON(github.event_name == 'workflow_dispatch' && '["macos-26-intel", "macos-latest"]' || '["macos-26-intel"]') }}
     steps:
       - uses: actions/checkout@v7
 
