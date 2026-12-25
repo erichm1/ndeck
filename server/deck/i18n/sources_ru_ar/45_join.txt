@@ -1,0 +1,19 @@
+Connect the deck here || Подключить деку здесь || توصيل الجهاز هنا
+Puts the deck on the WiFi this PC is on now. If the deck can't be reached, this PC joins the deck's own network for some seconds to set it up, then comes back: its internet stops meanwhile. || Подключает деку к WiFi, в которой сейчас этот ПК. Если дека недоступна, ПК на несколько секунд войдёт в её собственную сеть, настроит её и вернётся: в это время интернета на нём не будет. || يضع الجهاز على شبكة WiFi التي يتصل بها هذا الحاسوب الآن. إذا تعذّر الوصول إلى الجهاز، ينضم هذا الحاسوب إلى شبكة الجهاز نفسه لبضع ثوانٍ لإعداده ثم يعود: يتوقف الإنترنت عنه في هذه الأثناء.
+Looking for the deck… || Поиск деки… || جارٍ البحث عن الجهاز…
+Joining the deck's own network… || Вход в сеть деки… || جارٍ الانضمام إلى شبكة الجهاز…
+Sending the network to the deck… || Отправка сети на деку… || جارٍ إرسال الشبكة إلى الجهاز…
+Going back to this PC's WiFi… || Возврат к WiFi этого ПК… || جارٍ العودة إلى شبكة WiFi لهذا الحاسوب…
+The deck restarts and connects… || Дека перезапускается и подключается… || يعيد الجهاز التشغيل ويتصل…
+The deck is connected to {1} || Дека подключена к {1} || الجهاز متصل بـ {1}
+The deck has the network {1} and joins it when it is in range || Дека знает сеть {1} и войдёт в неё, когда она будет рядом || لدى الجهاز الشبكة {1} وينضم إليها عندما تكون في النطاق
+This PC isn't on a WiFi network: connect it first, or type the network below || Этот ПК не в сети WiFi: сначала подключите его или введите сеть ниже || هذا الحاسوب ليس على شبكة WiFi: صِله أولاً أو اكتب الشبكة أدناه
+The deck isn't in range: its setup network {1} wasn't found. Check that it is on, wait 30 seconds and try again, or plug it into this PC with its USB cable || Дека не в зоне действия: её сеть настройки {1} не найдена. Проверьте, что она включена, подождите 30 секунд и повторите или подключите её к этому ПК USB-кабелем || الجهاز خارج النطاق: لم يُعثر على شبكة الإعداد {1}. تأكد من أنه يعمل، وانتظر 30 ثانية ثم أعد المحاولة، أو صِله بهذا الحاسوب بكابل USB
+Windows didn't let NUI.os join the deck's setup network || Windows не разрешила NUI.os войти в сеть настройки деки || لم يسمح Windows لـ NUI.os بالانضمام إلى شبكة إعداد الجهاز
+This PC couldn't join the deck's setup network. Try again closer to the deck, or use its USB cable || Этот ПК не смог войти в сеть настройки деки. Повторите ближе к деке или используйте USB-кабель || تعذّر على هذا الحاسوب الانضمام إلى شبكة إعداد الجهاز. أعد المحاولة أقرب إلى الجهاز، أو استخدم كابل USB
+The deck didn't answer on its setup network. Try again closer to the deck || Дека не ответила в своей сети настройки. Повторите ближе к деке || لم يستجب الجهاز على شبكة الإعداد. أعد المحاولة أقرب إلى الجهاز
+The deck refused the network || Дека отклонила сеть || رفض الجهاز الشبكة
+The deck has the network, but this PC isn't back on its WiFi yet: choose it in Windows || Дека получила сеть, но этот ПК ещё не вернулся в свою WiFi: выберите её в Windows || حصل الجهاز على الشبكة، لكن هذا الحاسوب لم يعد بعد إلى شبكة WiFi الخاصة به: اخترها في Windows
+The deck got the network but doesn't answer on {1}. Move it closer to the router and try again; a guest network often keeps devices apart || Дека получила сеть, но не отвечает в {1}. Поднесите её ближе к роутеру и повторите; гостевая сеть часто изолирует устройства || تلقّى الجهاز الشبكة لكنه لا يستجيب على {1}. قرّبه من الموجّه وأعد المحاولة؛ غالبًا ما تعزل شبكة الضيوف الأجهزة عن بعضها
+Something went wrong while connecting the deck. Try again || При подключении деки что-то пошло не так. Повторите || حدث خطأ أثناء توصيل الجهاز. أعد المحاولة
+The deck is being connected already || Дека уже подключается || يجري توصيل الجهاز بالفعل

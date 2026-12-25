@@ -6,7 +6,7 @@ Re-pair Bluetooth || Заново связать Bluetooth || إعادة إقر�
 The deck forgets the PCs it is paired with, so a new PC can add it || Дека забывает связанные ПК, чтобы новый ПК мог её добавить || ينسى الجهاز الحواسيب المقترنة به ليتمكن حاسوب جديد من إضافته
 Reading this PC's networks… || Чтение сетей этого ПК… || جارٍ قراءة شبكات هذا الحاسوب…
 On the deck now: {1} || Сейчас на деке: {1} || على الجهاز الآن: {1}
-The deck is not reachable over WiFi now: plug it into this PC by USB, then send them. || Дека сейчас недоступна по WiFi: подключите её к этому ПК по USB, затем отправьте сети. || لا يمكن الوصول إلى الجهاز عبر WiFi الآن: وصّله بهذا الحاسوب عبر USB ثم أرسل الشبكات.
+The deck is not reachable over WiFi now: press Connect the deck here first, or plug it into this PC by USB. || Дека сейчас недоступна по WiFi: сначала нажмите «Подключить деку здесь» или подключите её к этому ПК по USB. || لا يمكن الوصول إلى الجهاز عبر WiFi الآن: اضغط أولاً على توصيل الجهاز هنا، أو صِله بهذا الحاسوب عبر USB.
 this PC is on it || этот ПК подключён к ней || هذا الحاسوب متصل بها
 on the deck || на деке || على الجهاز
 Enterprise: the deck can't join it || Enterprise: дека не может подключиться || مؤسسية: لا يستطيع الجهاز الانضمام إليها
@@ -23,7 +23,7 @@ Only admins can send WiFi networks || Отправлять сети WiFi мог�
 {1} is not saved on this PC || {1} не сохранена на этом ПК || {1} غير محفوظة على هذا الحاسوب
 The deck can't join {1} ({2}): it needs a password network || Дека не может подключиться к {1} ({2}): нужна сеть с паролем || لا يستطيع الجهاز الانضمام إلى {1} ({2}): يحتاج إلى شبكة بكلمة مرور
 Reading the WiFi networks works on Windows only || Чтение сетей WiFi работает только в Windows || قراءة شبكات WiFi تعمل على Windows فقط
-The deck can't be reached over WiFi: it isn't on this PC's network. Plug it into this PC with its USB cable and try again, or on the deck: Settings > Network > Choose WiFi. || Дека недоступна по WiFi: она не в сети этого ПК. Подключите её к этому ПК USB-кабелем и попробуйте снова или на деке: Настройки > Сеть > Choose WiFi. || لا يمكن الوصول إلى الجهاز عبر WiFi: ليس على شبكة هذا الحاسوب. وصّله بهذا الحاسوب بكابل USB وحاول مجددًا، أو على الجهاز: الإعدادات > الشبكة > Choose WiFi.
+The deck can't be reached over WiFi: it isn't on this PC's network. Press Connect the deck here (Device > Deck WiFi), or plug it into this PC with its USB cable and try again. || Дека недоступна по WiFi: она не в сети этого ПК. Нажмите «Подключить деку здесь» (Устройство > WiFi деки) или подключите её к этому ПК USB-кабелем и повторите. || لا يمكن الوصول إلى الجهاز عبر WiFi: ليس على شبكة هذا الحاسوب. اضغط على توصيل الجهاز هنا (الجهاز > WiFi الجهاز)، أو صِله بهذا الحاسوب بكابل USB وأعد المحاولة.
 The deck works on 2.4 GHz only, and {1} is on 5 GHz only here. Use a 2.4 GHz network or a phone hotspot. || Дека работает только в 2,4 ГГц, а {1} здесь только в 5 ГГц. Используйте сеть 2,4 ГГц или точку доступа телефона. || يعمل الجهاز على 2.4 GHz فقط، والشبكة {1} هنا على 5 GHz فقط. استخدم شبكة 2.4 GHz أو نقطة اتصال الهاتف.
 Sent over USB: the deck restarts and joins {1}. The other networks follow when it is back. || Отправлено по USB: дека перезапустится и подключится к {1}. Остальные сети придут, когда она вернётся. || أُرسلت عبر USB: يعيد الجهاز التشغيل وينضم إلى {1}. تتبعها الشبكات الأخرى عند عودته.
 Sent over USB: the deck restarts and joins {1} || Отправлено по USB: дека перезапустится и подключится к {1} || أُرسلت عبر USB: يعيد الجهاز التشغيل وينضم إلى {1}

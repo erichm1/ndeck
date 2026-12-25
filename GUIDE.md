@@ -64,6 +64,7 @@ The first build takes a few minutes, because it downloads the ESP32 tools once. 
 1. Without saved WiFi, the deck opens its own network, **NDeck** (the password is `AP_PASSWORD`).
 2. Join it from your phone. A setup page opens; if it doesn't, browse to http://192.168.4.1.
 3. Pick your home WiFi, enter its password and tap **Save & reboot**.
+   Without a phone: once NUI.os runs, press **Connect the deck here** (**Device** tab > **Deck WiFi**).
 4. The deck is now at **http://ndeck.local**. Its IP address is in ⚙ Settings → About NDeck.
 
 ## 6. Pair it as a keyboard

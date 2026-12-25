@@ -1,5 +1,5 @@
 [![CI](https://github.com/erichm1/ndeck/actions/workflows/ci.yml/badge.svg)](https://github.com/erichm1/ndeck/actions/workflows/ci.yml)
-[![Mac](https://github.com/erichm1/ndeck/actions/workflows/mac.yml/badge.svg)](https://github.com/erichm1/ndeck/actions/workflows/mac.yml)
+[![Mac](https://github.com/erichm1/ndeck/actions/workflows/mac.yml/badge.svg?event=push)](https://github.com/erichm1/ndeck/actions/workflows/mac.yml)
 [![Release](https://github.com/erichm1/ndeck/actions/workflows/release.yml/badge.svg)](https://github.com/erichm1/ndeck/actions/workflows/release.yml)
 [![Version](https://img.shields.io/static/v1?label=version&message=v10.6.0&color=blue)](https://github.com/erichm1/ndeck/releases/latest) <!-- x-release-please-version -->
 [![Firmware](https://img.shields.io/static/v1?label=firmware&message=v10.6.0&color=2E7D32)](https://github.com/erichm1/ndeck/blob/main/CHANGELOG.md) <!-- x-release-please-version -->
@@ -259,7 +259,9 @@ To make a random value, run: `python -c "import secrets; print(secrets.token_url
 2. Join that network from your phone or PC. A setup page opens; if it doesn't, browse to http://192.168.4.1.
 3. Pick your home WiFi (it must be 2.4 GHz), enter its password and tap **Save & reboot**.
 4. The deck joins your network. It's then reachable at **http://ndeck.local**; its IP is also shown in ⚙ Settings.
-5. If it can't reach your WiFi for 20 seconds, the `NDeck` setup network comes back.
+5. If it can't reach your WiFi for 20 seconds, the `NDeck` setup network comes back, and the deck looks for its saved networks every 30 seconds.
+
+**Without a phone:** press **Connect the deck here** in NUI.os ([Moving to another WiFi](#moving-to-another-wifi)).
 
 ---
 
@@ -979,7 +981,15 @@ Tap the ⚙ gear in the deck's top bar. Settings is a list, like Android's:
   - **Choose WiFi** lists the networks in range (the strongest first, *saved* or *password*). Tap one: a saved or open network joins at once; otherwise the deck's keyboard opens for its password (**JOIN**). The network is saved on the deck.
 
 ### Moving to another WiFi
-When the PC moves to another network, the deck (still on the old one) can't be reached to be told. So:
+**Device** tab > **Deck WiFi** > **Connect the deck here**: puts the deck on the WiFi this PC is on now, with one click and no cable (Windows, admins, on this PC only). It takes the first way that works:
+1. the deck already answers on this network: it only saves it in its list;
+2. it is plugged in by USB: the network goes over the cable;
+3. its `NDeck` setup network is in range: the PC joins it for some seconds, gives the deck the network, and goes back to its own WiFi. The PC has no internet meanwhile. The temporary WiFi profile is removed.
+   With firmware 10.6.0 or older this can take a minute or two, because the setup network drops in and out.
+
+The password is read from Windows and goes only to the deck. For a network this PC isn't on, type it in the form below the button: when the deck can't be reached, it goes the same way.
+
+Other ways:
 - **Before, from the web panel:** **Device** tab > **Deck WiFi** > **Quick network change** > **Show this PC's networks**: tick up to 5 of the WiFi networks Windows has saved (the one the PC is on is ticked) and **Send to the deck**. The passwords are read from Windows when they are sent and kept only on the deck. When its WiFi is lost for 20 s, the deck scans and joins the strongest of them in range by itself. Admins, on this PC only.
 - **After, with the USB cable:** if the deck already lost the WiFi, plug it into this PC and press **Send to the deck** (or **Reset network**). The manager sends the network over the cable instead: the PC's own one, or a ticked one seen on 2.4 GHz. The deck restarts and joins it, and the rest of the list follows once it is back. Without the cable, the panel says so instead of a bare "cannot reach ndeck.local".
 - **2.4 GHz only:** the deck can't join a network that is on 5 GHz only where you are. The panel says so when Windows sees a ticked network only on 5 GHz; use a 2.4 GHz network or a phone hotspot.
@@ -1072,6 +1082,7 @@ The manager's API lives at `/api/` (Django REST Framework). The Django admin is 
 | `/api/trading/strategies/` · `strategies/edit/` · `strategies/seen/` | Strategies drawn on the chart: GET them and their last events, POST a new one `{symbol, tf, side, trigger: breakout\|pullback, entry, stop, take, qty, repeat, name}` (a line is `{"kind": "level", "price"}` or `{"kind": "line", "a": {t, p}, "b": {t, p}}`); `edit/` `{uid, …fields}`, `{uid, on}` or `{uid, delete: true}`; `seen/` `{ids}` marks events shown (open Trading) |
 | `/api/trading/portfolios/` · `portfolios/detail/` · `portfolios/action/` · `portfolios/backtest/` | Paper portfolios for investing: GET them at the prices now, POST a new one `{name, targets: [{symbol, weight}], amount, monthly, monthly_day, benchmark}`; `detail/?uid=` its holdings, rebalancing plan, value over time against the benchmark and transactions; `action/` `{uid, action: deposit\|invest\|rebalance\|settings\|delete}`; `backtest/` `{targets, years, amount, monthly, rebalance: yearly\|quarterly\|never, benchmark}` (open Trading) |
 | `/api/forecast/?s=NVDA` · `retrain/` · `simulate/?s=&scenario=&horizon=&target=` · `news/?s=` · `context/?s=&d=` · `feed/?symbols=NVDA,AMD` | [Forecasts](#forecasts-on-this-pc-only): the stock's forecast (built in the background the first time), train again, scenarios and targets, headlines, the market and the news of one day (a pattern's tooltip), the News section's feed with each stock's move after every headline (open Trading) |
+| `/api/devices/<id>/connect-here/` | POST puts the deck on this PC's WiFi (or on `{ssid, password}`), GET says how it goes (admins, on this PC) |
 | `/api/devices/<id>/networks/` · `ble-forget/` | This PC's saved WiFi networks, sent to the deck (`{ssids}`, admins on this PC); forget the deck's Bluetooth pairings |
 | `/api/devices/<id>/show-markets/` · `sd-format/` · `sd-scan/` | Open the deck's Markets view (`mode` watch or trade, `i` 0–2); format or check its SD card (admins) |
 | `/api/board/…` · `/api/launch/<id>/` | Endpoints the deck calls. They need the deck's API key |

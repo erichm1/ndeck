@@ -50,8 +50,8 @@ def _board_call(fn, *args, request=None, action=None, info=None):
         return Response({"error": str(e)}, status=status.HTTP_502_BAD_GATEWAY)
 
 
-UNREACHABLE = ("The deck can't be reached over WiFi: it isn't on this PC's network. Plug it into this PC "
-               "with its USB cable and try again, or on the deck: Settings > Network > Choose WiFi.")
+UNREACHABLE = ("The deck can't be reached over WiFi: it isn't on this PC's network. Press Connect the deck here "
+               "(Device > Deck WiFi), or plug it into this PC with its USB cable and try again.")
 NO_24 = "The deck works on 2.4 GHz only, and {} is on 5 GHz only here. Use a 2.4 GHz network or a phone hotspot."
 
 
@@ -367,6 +367,29 @@ class DeviceViewSet(viewsets.ModelViewSet):
         except usb.UsbError as e:
             return Response({"error": f"Over USB: {e}"}, status=502)
         return Response({"usb": True, "result": f"Sent over USB: the deck restarts and joins {ssid}"})
+
+    @action(detail=True, methods=["get", "post"], url_path="connect-here")
+    def connect_here(self, request, pk=None):
+        """Put the deck on this PC's WiFi (deck/deck_join.py): over the network, the USB cable or the deck's setup
+        network. POST starts it ({ssid, password}: another network than this PC's), GET says how it goes.
+        Admins, on this PC only: it carries a WiFi password and may change this PC's WiFi for some seconds."""
+        from django.contrib.auth import get_user
+        from . import deck_join
+        if request.META.get("REMOTE_ADDR") not in LOCAL:
+            return Response({"error": "WiFi networks can be sent from this PC only"}, status=403)
+        if not getattr(get_user(request._request), "is_staff", False):
+            return Response({"error": "Only admins can send WiFi networks"}, status=403)
+        device = self.get_object()
+        if request.method == "GET":
+            return Response(deck_join.state())
+        ssid, password = "", None
+        if request.data.get("ssid"):
+            s = WifiSerializer(data=request.data)
+            s.is_valid(raise_exception=True)
+            ssid, password = s.validated_data["ssid"], s.validated_data["password"]
+        if not deck_join.start(device, ssid, password):
+            return Response({"error": "The deck is being connected already"}, status=409)
+        return Response(deck_join.state(), status=202)
 
     @action(detail=True, methods=["get", "post"])
     def networks(self, request, pk=None):

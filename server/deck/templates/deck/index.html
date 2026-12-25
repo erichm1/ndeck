@@ -2352,6 +2352,14 @@
       </div>
       <div class="panel">
         <div class="panel-h"><i class="bi bi-wifi"></i>Deck WiFi</div>
+        {% if user.is_staff and on_pc %}
+        <div class="panel-b border-bottom" id="joinBox">
+          <h6 class="fc-h mb-1">Connect the deck here</h6>
+          <p class="muted small mb-2">Puts the deck on the WiFi this PC is on now. If the deck can't be reached, this PC joins the deck's own network for some seconds to set it up, then comes back: its internet stops meanwhile.</p>
+          <button type="button" class="btn btn-acc" id="btnJoin"><i class="bi bi-wifi me-1"></i>Connect the deck here</button>
+          <div id="joinMsg" class="small mt-2 d-none" role="status"></div>
+        </div>
+        {% endif %}
         <form id="wifiForm" class="panel-b" autocomplete="off">
           <label class="form-label">Network (2.4 GHz)</label><input name="ssid" class="form-control mb-2">
           <label class="form-label">Password</label><input name="password" type="password" class="form-control mb-3">
@@ -2964,7 +2972,7 @@ async function api(path, opts={}) {
   const r = await fetch(path, o);
   if (r.status === 401 && data401(r)) { location.href = '/login/?next=' + encodeURIComponent(location.pathname + location.hash); throw new Error('Logged out'); }
   const data = r.status === 204 ? null : await r.json().catch(() => null);
-  if (!r.ok) throw new Error(errText(data) || r.statusText);
+  if (!r.ok) throw Object.assign(new Error(errText(data) || r.statusText), {status: r.status});
   return data;
 }
 // the session ended (logout in another tab, expired): the manager's own 401, not the deck's
@@ -3111,8 +3119,39 @@ $('#btnDevNew').onclick = async () => { const d = await api('/api/devices/', {me
 $('#wifiForm').onsubmit = async e => {
   e.preventDefault(); const f = e.target;
   try { const r = await api(`/api/devices/${device.id}/wifi/`, {method:'POST', json:{ssid:f.ssid.value, password:f.password.value}}); toast(r.result); }
-  catch (err) { toast(err.message, true); }
+  catch (err) {
+    // not on this network: on this PC, NUI.os can hand it over through the deck's own setup network
+    if ($('#joinBox') && err.status === 502) joinDeck({ssid: f.ssid.value, password: f.password.value});
+    else toast(err.message, true);
+  }
 };
+// Connect the deck here: deck/deck_join.py does it, this shows how far it is
+const JOIN_STEPS = {look: 'Looking for the deck…', join: 'Joining the deck\'s own network…', send: 'Sending the network to the deck…',
+  back: 'Going back to this PC\'s WiFi…', wait: 'The deck restarts and connects…'};
+let joinTimer = null;
+function joinShow(s) {
+  const box = $('#joinMsg'), run = s.state === 'running';
+  $('#btnJoin').disabled = run;
+  box.classList.toggle('d-none', s.state === 'idle');
+  box.style.color = s.state === 'failed' ? 'var(--bs-danger-text-emphasis, #ff9b9b)' : '';
+  box.innerHTML = run ? `<span class="spinner-border spinner-border-sm me-2"></span><span>${esc(JOIN_STEPS[s.step] || JOIN_STEPS.look)}</span>`
+    : s.state === 'done' ? `<i class="bi bi-check-circle-fill me-2" style="color:#3fb950"></i><span>${esc(s.here ? `The deck is connected to ${s.ssid}` : `The deck has the network ${s.ssid} and joins it when it is in range`)}</span>`
+    : `<i class="bi bi-exclamation-triangle-fill me-2"></i><span>${esc(s.error)}</span>`;
+}
+async function joinPoll() {
+  clearTimeout(joinTimer);
+  let s;
+  try { s = await api(`/api/devices/${device.id}/connect-here/`); }
+  catch { joinTimer = setTimeout(joinPoll, 2000); return; }
+  joinShow(s);
+  if (s.state === 'running') joinTimer = setTimeout(joinPoll, 1200);
+}
+async function joinDeck(json = {}) {
+  $('#joinBox').scrollIntoView({block: 'nearest', behavior: 'smooth'});
+  try { joinShow(await api(`/api/devices/${device.id}/connect-here/`, {method: 'POST', json})); joinTimer = setTimeout(joinPoll, 1000); }
+  catch (e) { toast(e.message, true); }
+}
+if ($('#joinBox')) $('#btnJoin').onclick = () => joinDeck();
 // Quick network change: this PC's saved WiFi networks to the deck (deck/wlan.py), and Bluetooth re-pairing
 let netsMax = 5;
 async function netsLoad(method = 'GET', json) {
@@ -3124,7 +3163,7 @@ async function netsLoad(method = 'GET', json) {
   netsMax = r.max || 5;
   const onDeck = new Set((r.deck && r.deck.saved) || []);
   const deckNow = r.deck && !r.deck.error ? `On the deck now: ${r.deck.current || 'no WiFi'}${r.deck.connected ? '' : ' (not connected)'}`
-    : 'The deck is not reachable over WiFi now: plug it into this PC by USB, then send them.';
+    : 'The deck is not reachable over WiFi now: press Connect the deck here first, or plug it into this PC by USB.';
   box.innerHTML = r.saved.length ? `<div class="muted small mb-1">${esc(deckNow)}</div>` + r.saved.map(n => `<label class="form-check d-flex align-items-center gap-2 mb-1">
       <input class="form-check-input mt-0" type="checkbox" value="${esc(n.ssid)}"${!n.ok ? ' disabled' : (onDeck.size ? onDeck.has(n.ssid) : n.ssid === r.current) ? ' checked' : ''}>
       <span>${esc(n.ssid)}</span><span class="muted small">${[n.ssid === r.current ? 'this PC is on it' : '', onDeck.has(n.ssid) ? 'on the deck' : '',
@@ -6416,6 +6455,7 @@ const HELP = [
     <p>Search with <code>field:value</code>, for example <code>status:error</code>, <code>duration:&gt;5000</code>, <code>since:1h</code>, or plain words.</p>`},
   {id:'trouble', icon:'bi-tools', title:'Troubleshooting', sum:'The deck can’t be reached, keys do nothing…', body: `
     <h3 class="mb-3">Troubleshooting</h3>
+    <p><b>New WiFi, or the PC moved</b>: press <b>Connect the deck here</b> in <b>Device</b> > <b>Deck WiFi</b>. No cable is needed.</p>
     <p><b>"cannot reach ndeck.local"</b>: check the deck is on and on the same WiFi. Try its IP address as the Host in <b>Device</b>.</p>
     <p><b>Keys do nothing on the PC</b>: pair "NDeck" in Windows Bluetooth settings. The Bluetooth dot in the top bar turns green when it is connected.</p>
     <p><b>Program keys don't open anything</b>: start the manager with <code>start_manager.bat</code> and allow Python on private networks in the Windows firewall.</p>
