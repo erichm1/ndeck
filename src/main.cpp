@@ -304,6 +304,8 @@ volatile bool trackBusy = false;   // a now-playing download is running (see Aud
 bool netMode = false;         // Network screen (Settings > WiFi / Bluetooth row)
 bool aboutMode = false;       // About NDeck screen (Settings > About)
 bool lockMode = false;        // the lock screen shows (nobody is logged in to the manager)
+bool lockNet = false;         // still locked: the network list (or a WiFi's password) opened from the lock screen
+void enterLock();
 bool flashScreenOn = false;   // "Updating firmware" / "Update complete" fills the screen (drawFlashScreen)
 bool deckHidden() { return idleMode || playerMode || netMode || aboutMode || claudeMode || mktMode || prMode || lockMode || flashScreenOn || vaultCodeMode || vaultPadMode || pwMode; }   // the deck's top bar is not on screen
 bool   iconsOnly = false;    // hide the text of every button that has an icon
@@ -2875,14 +2877,21 @@ void drawWifiPick() {
 void enterWifiPassword(const String& ssid);
 void wifiPickTouch(int x, int y) {
   if (y < BAR_H) {
-    if (x < 120) { netView = 0; drawNetScreen(); }
+    if (x < 120) { if (lockNet) { enterLock(); return; } netView = 0; drawNetScreen(); }
     else if (x > 220 && pickN >= 0) { pickN = -1; scanStart(2); drawWifiPick(); }
     return;
   }
   int i = (y - PK_Y) / PK_H;
   if (pickN <= 0 || y < PK_Y || i >= pickN) return;
   String s = pickS[i];
-  if (netsFind(s) != -1 || !pickLock[i]) { wifiJoin(s, pickLock[i] ? netsPass(s) : String()); netView = 0; drawNetScreen(); return; }
+  bool failed = s == staSsid && wifiLevel <= 0;         // the one it can't join: its password again (it may be wrong)
+  if (!pickLock[i] || (netsFind(s) != -1 && !failed)) {
+    wifiJoin(s, pickLock[i] ? netsPass(s) : String());
+    if (lockNet) { enterLock(); return; }
+    netView = 0;
+    drawNetScreen();
+    return;
+  }
   enterWifiPassword(s);
 }
 
@@ -4212,7 +4221,7 @@ void drawClaudeView() {
 }
 
 void enterClaude() {
-  if (lockMode) return;
+  if (lockMode || locked) return;
   claudeMode = true;
   monView = false;
   playerMode = idleMode = netMode = aboutMode = inSettings = mktMode = prMode = false;
@@ -4550,7 +4559,7 @@ void drawMonView() {
 }
 
 void enterMonitor() {
-  if (lockMode) return;
+  if (lockMode || locked) return;
   enterClaude();                                  // the same view and ways out...
   monView = true;                                 // ...showing the Monitor
   monLast = 0;
@@ -4932,7 +4941,7 @@ void mktSay(const char* m, uint16_t col, uint32_t ms = 4000) {
 }
 
 void enterMarkets(int idx) {
-  if (lockMode) return;
+  if (lockMode || locked) return;
   mktMode = true;
   playerMode = idleMode = netMode = aboutMode = inSettings = claudeMode = false;
   toastUntil = 0;
@@ -5055,7 +5064,7 @@ void mktTick() {
 }
 
 void enterIdle() {
-  if (lockMode) return;
+  if (lockMode || locked) return;
   idleAt = millis();
   saver = SV_NONE;
   idleMode = true;
@@ -5506,7 +5515,7 @@ void prSay(const char* m) {
 
 // ---- open, close, commands ----
 void enterPrompt() {
-  if (lockMode) return;
+  if (lockMode || locked) return;
   if (prPass) { prPass = false; prText = prKeep; }
   prMode = true;
   playerMode = idleMode = netMode = aboutMode = inSettings = claudeMode = mktMode = false;
@@ -5540,7 +5549,7 @@ void enterWifiPassword(const String& ssid) {            // Choose WiFi: the keyb
 void exitWifiPassword() {                               // back to the Network screen
   prPass = false; prMode = false;
   prText = prKeep; prKeep = "";
-  netMode = true; netView = 0;
+  netMode = true; netView = lockNet ? 1 : 0;            // from the lock screen: back to its list only
   drawNetScreen();
 }
 
@@ -5593,7 +5602,7 @@ void prKeyTouch(int x, int y) {
     case 5: prInsert(","); break;
     case 6:
       if (!prText.length()) { prSay("Write something first"); break; }
-      if (prPass) { String s = prPassSsid, p = prText; exitWifiPassword(); wifiJoin(s, p); break; }
+      if (prPass) { String s = prPassSsid, p = prText; exitWifiPassword(); wifiJoin(s, p); if (lockNet) enterLock(); break; }
       if (!strcmp(pr.st, "run")) { prSay("Wait: an answer is on its way"); break; }
       prCommand(1);
       pr.a = ""; pr.e = ""; pr.q = prText; strlcpy(pr.st, "run", sizeof(pr.st));
@@ -6362,7 +6371,7 @@ void drawPlayer() {
 }
 
 void enterPlayer() {
-  if (lockMode) return;
+  if (lockMode || locked) return;
   playerMode = true;
   claudeMode = mktMode = prMode = false;
   netMode = aboutMode = inSettings = false;
@@ -6975,7 +6984,7 @@ void handleInfo() {
   dk["idle_minutes"] = idleMinutes;
   dk["pc_url"] = pcUrl;
   dk["locked"] = locked;
-  dk["lock_screen"] = lockMode;
+  dk["lock_screen"] = lockMode || lockNet;
   dk["wallpaper_keys"] = wpId[WP_KEYS];
   dk["wallpaper_clock"] = wpId[WP_CLOCK];
   JsonObject mu = d["music"].to<JsonObject>();
@@ -7526,9 +7535,30 @@ void drawLockBox(bool open) {
   tft.drawString(fitText(l2, SCR_W - 44), SCR_W / 2, LK_BOX_Y + 43);
 }
 
+// Locked with no way to NUI.os (no WiFi, or another network than the PC's): "Choose WiFi" on the lock screen
+// opens the network list, and nothing else. Without it such a deck could only be helped over USB or by NUI.os.
+static const int LK_BTN_X = 80, LK_BTN_W = 160, LK_BTN_Y = LK_INFO_Y + 27, LK_BTN_H = 32;
+static const uint32_t LOCK_NET_MS = 120000;             // nobody touches the list: back to the lock screen
+bool lockJoining() { return wifiLevel <= 0 && staSsid.length() && millis() - staStart < 20000; }
+bool lockWifiButton() {
+  return lockMode && locked && !unlockPhase && !resetCode[0] && !lockJoining() &&
+         (wifiLevel <= 0 || (lockHttp != 200 && lockHttp != 0));
+}
+void openLockWifi() {
+  lockNet = true;
+  lockMode = false;                                     // locked stays: no key, view or API call works
+  netMode = true;
+  netView = 1;
+  pickN = -1;
+  lastActivity = millis();
+  scanStart(2);
+  drawWifiPick();
+}
+
 int lockInfoKey() {
   if (resetCode[0]) return 1000 + (int)(resetCode[5] - '0');
-  return (wifiLevel > 0 ? 1 : 0) + (pcUrl.length() ? 2 : 0) + (lockHttp == 200 ? 4 : 0);
+  return (wifiLevel > 0 ? 1 : 0) + (pcUrl.length() ? 2 : 0) + (lockHttp == 200 ? 4 : 0) + (lockWifiButton() ? 8 : 0) +
+         (lockJoining() ? 16 : 0);
 }
 
 void drawLockInfo() {
@@ -7550,16 +7580,23 @@ void drawLockInfo() {
   }
   const char* a;
   const char* b;
-  if (wifiLevel <= 0)          { a = "No WiFi";                         b = "The deck must reach NUI.os"; }
+  if (lockJoining())           { a = "Connecting to WiFi...";           b = staSsid.c_str(); }
+  else if (wifiLevel <= 0)     { a = "No WiFi";                         b = "The deck must reach NUI.os"; }
   else if (!pcUrl.length())    { a = "Not set up yet";                  b = "Sync once from NUI.os on your PC"; }
   else if (lockHttp != 200 && lockHttp != 0)
                                { a = "NUI.os not reachable";     b = "Start it on your PC (start_manager.bat)"; }
   else                         { a = "On your PC, open NUI.os"; b = "and log in: the deck unlocks by itself"; }
   tft.setTextFont(2);
   tft.setTextColor(TFT_WHITE, LK_BG);
+  if (lockWifiButton()) {
+    tft.drawString(a, SCR_W / 2, LK_INFO_Y + 13);
+    netArmed = NB_NONE;
+    drawNetButton(NB_PICK, LK_BTN_X, LK_BTN_Y, LK_BTN_W, LK_BTN_H, "Choose WiFi");
+    return;
+  }
   tft.drawString(a, SCR_W / 2, LK_INFO_Y + 20);
   tft.setTextColor(LK_DIM, LK_BG);
-  tft.drawString(b, SCR_W / 2, LK_INFO_Y + 40);
+  tft.drawString(fitText(b, SCR_W - 20), SCR_W / 2, LK_INFO_Y + 40);
 }
 
 void drawLockScreen() {
@@ -7581,7 +7618,10 @@ void drawLockScreen() {
 
 void enterLock() {
   lockMode = true;
+  lockNet = false;
+  if (prPass) { prPass = false; prText = prKeep; prKeep = ""; }   // a WiFi password being typed: gone
   idleMode = playerMode = claudeMode = netMode = aboutMode = inSettings = vaultCodeMode = vaultPadMode = pwMode = false;
+  mktMode = prMode = false;                             // left on, they took the touches on the lock screen
   memset(pwText, 0, sizeof(pwText));                    // a password never waits behind the lock screen
   saver = SV_NONE;
   toastUntil = 0;
@@ -7607,6 +7647,7 @@ void setLock(bool l, const char* why, bool silent = false) {
     enterLock();
   } else {
     Serial.printf("Unlocked by %s\n", lockUser.c_str());
+    if (lockNet) enterLock();                           // the network list closes first
     bool quiet = lockSilent;
     lockSilent = false;
     if (lockMode && quiet && !unlockPhase) {            // the manager is back: the keys, at once
@@ -7778,14 +7819,14 @@ void vaultScreenOn() {                                    // what any Vault scre
   lastActivity = millis();
 }
 void enterVaultCode() {
-  if (lockMode || flashScreenOn) return;
+  if (lockMode || locked || flashScreenOn) return;
   vaultScreenOn();
   vaultPadMode = false;
   vaultCodeMode = true;
   drawVaultCode();
 }
 void enterVaultPad() {
-  if (lockMode || flashScreenOn) return;
+  if (lockMode || locked || flashScreenOn) return;
   vaultScreenOn();
   vaultCodeMode = false;
   vaultPadMode = true;
@@ -8115,6 +8156,7 @@ void lockTick() {
     resetCode[0] = 0;
     if (lockMode && !unlockPhase) drawLockInfo();
   }
+  if (lockNet && millis() - lastActivity > LOCK_NET_MS) enterLock();
   if (lockMode && !unlockPhase && lockInfoKey() != lockInfoShown) drawLockInfo();
   if (netQuiet() && !locked) { lockOkAt = millis(); return; }   // a sync or a wallpaper download is running
   if (netQuiet() && wpBusy) return;                    // (locked: it asks, but not next to the wallpaper download)
@@ -8813,6 +8855,7 @@ void loop() {
     }
     if (lockMode) {                          // locked: no key works until someone logs in
       pressedIdx = -99;
+      if (lockWifiButton() && y >= LK_BTN_Y - 6 && x >= LK_BTN_X - 10 && x < LK_BTN_X + LK_BTN_W + 10) openLockWifi();
       return;
     }
     if (netMode) {                           // Network screen: its own buttons
