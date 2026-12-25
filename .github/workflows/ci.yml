@@ -1,7 +1,8 @@
 # Checks every pull request and every push to the default branch:
-#   - the manager's tests on Windows (where it runs) and Linux, oldest and newest supported Python (on a Mac: mac.yml)
+#   - the manager's tests on Windows (where it runs), macOS and Linux, oldest and newest supported Python
 #   - the page's JavaScript (syntax) and the Django migrations (none missing)
 #   - the firmware builds for the CYD (with throw-away settings: nothing from your .env is used)
+# The Android app's APK is built on its own (android.yml). A release waits for everything here.
 name: CI
 
 on:
@@ -27,11 +28,16 @@ jobs:
   manager:
     name: Manager · ${{ matrix.os }} · Python ${{ matrix.python }}
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
         include:
           - os: windows-latest
+            python: "3.15"
+          # An Intel Mac: GitHub had no Apple chip one (macos-latest) free on 23 and 24 December 2026, and a job
+          # that gets no machine is cancelled after 15 minutes. If that happens here: Re-run failed jobs.
+          - os: macos-26-intel
             python: "3.15"
           - os: ubuntu-latest
             python: "3.12"
