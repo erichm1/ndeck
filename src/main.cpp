@@ -6276,6 +6276,7 @@ void drawArtPlaceholder(int x, int y, int D, uint16_t bg) {
   int s = D >= 56 ? ICON_L_SIZE : ICON_SIZE;
   if (s == ICON_L_SIZE) {
     // the 28px note drawn 2x: big enough for the 96px box
+    loadIcon(I_music_note);
     tft.startWrite();
     pushIcon(x + (D - s) / 2, y + (D - s) / 2, s, TXT_DIM, Face::flat(CARD_BG));
     tft.endWrite();
@@ -6434,13 +6435,11 @@ void paintPlayerTrack() {
     tft.drawString(noPc ? "PC not reachable" : trackHttp == 0 ? "Loading..." : "Nothing playing", PL_TX, PL_ART_Y + 4);
     tft.setTextFont(2);
     tft.setTextColor(dim, bg);
-    if (noPc) {
-      tft.drawString("Start NUI.os", PL_TX, PL_ART_Y + 36);
-      tft.drawString("(start_manager.bat) and sync", PL_TX, PL_ART_Y + 54);
-    } else if (trackHttp == 200) {
-      tft.drawString("Play music in Spotify, Deezer,", PL_TX, PL_ART_Y + 36);
-      tft.drawString("Apple Music, a browser...", PL_TX, PL_ART_Y + 54);
-    }
+    // each line fits in tw: a longer one goes on at the screen's left edge
+    static const char* const HINT[2][3] = {{"Play music in Spotify,", "Deezer, Apple Music,", "a browser..."},
+                                           {"Start NUI.os", "(start_manager.bat)", "and sync"}};
+    if (noPc || trackHttp == 200)
+      for (int i = 0; i < 3; i++) tft.drawString(HINT[noPc][i], PL_TX, PL_ART_Y + 36 + i * 18);
   } else {
     if (!drawArt(PL_ART_X, PL_ART_Y, ART)) drawArtPlaceholder(PL_ART_X, PL_ART_Y, ART, bg);
     tft.setTextDatum(TL_DATUM);
