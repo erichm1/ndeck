@@ -115,6 +115,45 @@ class DeckTFT : public TFT_eSPI {
   int16_t textWidth(const String& s, uint8_t n) { uint8_t was = fontNum; setTextFont(n); int16_t w = textWidth(s); setTextFont(was); return w; }
   int16_t textWidth(const char* s, uint8_t n) { return textWidth(String(s), n); }
   uint8_t fontNum = 2;                                // the font number asked for last
+
+  // While off is set, everything drawn goes into that canvas (its top-left is panel offX, offY) and
+  // nothing reaches the panel: see offscreen(). The library draws every shape and text with these.
+  TFT_eSprite* off = nullptr;
+  int offX = 0, offY = 0;
+  using TFT_eSPI::drawPixel;
+  bool away(int x, int y, int w, int h) {             // nothing of this area is on the canvas
+    return off && (x >= offX + off->width() || y >= offY + off->height() || x + w <= offX || y + h <= offY);
+  }
+  void drawPixel(int32_t x, int32_t y, uint32_t c) override {
+    if (off) off->drawPixel(x - offX, y - offY, c); else TFT_eSPI::drawPixel(x, y, c);
+  }
+  void drawLine(int32_t x0, int32_t y0, int32_t x1, int32_t y1, uint32_t c) override {
+    if (off) off->drawLine(x0 - offX, y0 - offY, x1 - offX, y1 - offY, c); else TFT_eSPI::drawLine(x0, y0, x1, y1, c);
+  }
+  void drawFastVLine(int32_t x, int32_t y, int32_t h, uint32_t c) override {
+    if (off) off->drawFastVLine(x - offX, y - offY, h, c); else TFT_eSPI::drawFastVLine(x, y, h, c);
+  }
+  void drawFastHLine(int32_t x, int32_t y, int32_t w, uint32_t c) override {
+    if (off) off->drawFastHLine(x - offX, y - offY, w, c); else TFT_eSPI::drawFastHLine(x, y, w, c);
+  }
+  void fillRect(int32_t x, int32_t y, int32_t w, int32_t h, uint32_t c) override {
+    if (off) off->fillRect(x - offX, y - offY, w, h, c); else TFT_eSPI::fillRect(x, y, w, h, c);
+  }
+  uint16_t readPixel(int32_t x, int32_t y) override {
+    return off ? off->readPixel(x - offX, y - offY) : TFT_eSPI::readPixel(x, y);
+  }
+  // drawWideLine() sends runs of pixels: one by one into the canvas, which clips them
+  void setWindow(int32_t x0, int32_t y0, int32_t x1, int32_t y1) override {
+    if (off) { winX = x0; winY = y0; } else TFT_eSPI::setWindow(x0, y0, x1, y1);
+  }
+  void pushColor(uint16_t c) override {
+    if (off) off->drawPixel(winX++ - offX, winY - offY, c); else TFT_eSPI::pushColor(c);
+  }
+  void pushImage(int32_t x, int32_t y, int32_t w, int32_t h, uint16_t* d) {
+    if (off) off->pushImage(x - offX, y - offY, w, h, d); else TFT_eSPI::pushImage(x, y, w, h, d);
+  }
+ private:
+  int32_t winX = 0, winY = 0;
 };
 DeckTFT tft;
 SPIClass touchSPI(VSPI);
@@ -1009,6 +1048,11 @@ void wpRect(uint8_t s, int x, int y, int w, int h, uint16_t fallback) {
   if (y < 0) { h += y; y = 0; }
   if (x + w > SCR_W) w = SCR_W - x;
   if (y + h > SCR_H) h = SCR_H - y;
+  if (tft.off) {                                       // only the rows and columns of this tile are read
+    int x1 = min(x + w, tft.offX + CELL_W), y1 = min(y + h, tft.offY + CELL_H);
+    x = max(x, tft.offX); y = max(y, tft.offY);
+    w = x1 - x; h = y1 - y;
+  }
   if (w <= 0 || h <= 0) return;
   if (!wpFile[s]) { tft.fillRect(x, y, w, h, fallback); return; }
   uint16_t* row = lineBuf;
@@ -1228,7 +1272,7 @@ struct Scene {
     if (y < 0) { h += y; y = 0; }
     if (x + w > SCR_W) w = SCR_W - x;
     if (y + h > SCR_H) h = SCR_H - y;
-    if (w <= 0 || h <= 0) return;
+    if (w <= 0 || h <= 0 || tft.away(x, y, w, h)) return;
     tft.startWrite();
     for (int r = 0; r < h; r++) {
       row(y + r, x, w, lineBuf);
@@ -1276,6 +1320,37 @@ void keyCanvasInit() {
   Serial.printf("key canvas: %s\n", keyCanvasOk ? "ok" : "no RAM, keys drawn on the panel");
 }
 uint16_t kcRead(uint16_t x, uint16_t y) { return keyCanvas.readPixel(x, y); }
+
+// ---- no blinking: areas are put together off screen ----
+// Everything that is drawn again by itself (clock, cards, player, Claude, Markets...) goes through here.
+// The area is drawn into the key canvas, one 80 x 70 tile at a time, and each finished tile is sent at once:
+// the panel never shows the cleared background. paint() runs once per tile, so it only draws (the same each
+// time) and fills its whole area. It takes no RAM of its own. Inside another offscreen() the area is simply
+// part of that one, and skipped on the tiles it isn't on.
+bool offFirst = true;                                    // not in an area, or on its first tile: note what is shown
+uint32_t offMs = 0, offMaxMs = 0;                        // how long the last one took, and the longest (GET /api/info)
+void offscreenRun(int x, int y, int w, int h, void (*paint)(const void*), const void* arg) {
+  if (tft.off) { if (!tft.away(x, y, w, h)) paint(arg); return; }
+  if (!keyCanvasOk || kc) { paint(arg); return; }        // no canvas: straight to the panel
+  uint32_t t0 = millis();
+  for (int ty = y; ty < y + h; ty += CELL_H)
+    for (int tx = x; tx < x + w; tx += CELL_W) {
+      keyCanvas.fillSprite(TFT_BLACK);
+      kc = tft.off = &keyCanvas;                         // kc: the icons
+      kcX = tft.offX = tx;
+      kcY = tft.offY = ty;
+      paint(arg);
+      offFirst = false;
+      kc = tft.off = nullptr;
+      keyCanvas.pushSprite(tx, ty, 0, 0, min(CELL_W, x + w - tx), min(CELL_H, y + h - ty));
+    }
+  offFirst = true;
+  offMs = millis() - t0;
+  offMaxMs = max(offMaxMs, offMs);
+}
+template <class F> void offscreen(int x, int y, int w, int h, F paint) {
+  offscreenRun(x, y, w, h, [](const void* p) { (*(const F*)p)(); }, &paint);
+}
 
 // smooth (anti-aliased Noto Sans) key text, centred on cx, cy: blended with the canvas under it,
 // or (no canvas) with the face
@@ -2579,7 +2654,8 @@ void drawNetButton(int id, int x, int y, int w, int h, const char* label, bool e
   tft.drawString(armed ? "Sure? Tap" : label, x + w / 2, y + h / 2);
 }
 
-void drawNetScreen() {
+int netRssi = 0;                              // read once for the whole screen
+void paintNetScreen() {
   if (netView == 1) { drawWifiPick(); return; }
   pageOnScreen = false;
   tft.fillScreen(TFT_BLACK);
@@ -2597,7 +2673,7 @@ void drawNetScreen() {
   tft.drawString(ssid, 44, NW_Y + 14);
   tft.setTextFont(1);
   tft.setTextColor(wOk ? OK_COL : BAD_COL, CARD_BG);
-  tft.drawString(wOk ? "Connected  " + String(WiFi.RSSI()) + " dBm" : staSsid.length() ? "Not connected" : "Not set up", 44, NW_Y + 32);
+  tft.drawString(wOk ? "Connected  " + String(netRssi) + " dBm" : staSsid.length() ? "Not connected" : "Not set up", 44, NW_Y + 32);
   tft.setTextColor(TXT_DIM, CARD_BG);
   if (apActive) {                          // how to change the WiFi from a phone
     tft.setTextColor(0xFE60, CARD_BG);
@@ -2642,6 +2718,7 @@ void drawNetScreen() {
   tft.setTextColor(armed ? TFT_WHITE : TXT_DIM, armed ? BAD_COL : CARD_BG);
   tft.drawString("Forgets the WiFi and Bluetooth pairings, then restarts", SCR_W / 2, NR_Y + 38);
 }
+void drawNetScreen() { netRssi = WiFi.RSSI(); offscreen(0, 0, SCR_W, SCR_H, paintNetScreen); }
 
 void enterNet() {
   netMode = true;
@@ -2847,7 +2924,7 @@ void scanTick() {
 }
 
 String fitHead(const String& s, int w);
-void drawWifiPick() {
+void paintWifiPick() {
   pageOnScreen = false;
   tft.fillScreen(TFT_BLACK);
   drawSettingsHeader("Choose WiFi");
@@ -2873,6 +2950,7 @@ void drawWifiPick() {
     tft.drawString(r + "  " + String(pickR[i]) + " dBm", SCR_W - 12, y + (PK_H - 3) / 2);
   }
 }
+void drawWifiPick() { offscreen(0, 0, SCR_W, SCR_H, paintWifiPick); }
 
 void enterWifiPassword(const String& ssid);
 void wifiPickTouch(int x, int y) {
@@ -3622,7 +3700,7 @@ int drawTemp(const String& s, int x, int y, int font, uint16_t col, uint16_t bg,
   return cx + ring + 3;
 }
 
-void drawIdleClock() {
+void paintIdleClock() {
   struct tm t;
   bool ok = localTime(t);
   wpRect(WP_CLOCK, 0, 0, SCR_W, WX_Y - 2, TFT_BLACK);
@@ -3655,8 +3733,9 @@ void drawIdleClock() {
     clockText(wpOn(WP_CLOCK) ? TXT_DIM : 0x6B4D);
     tft.drawString(wCity, SCR_W - 10, 62);
   }
-  idleShownMinute = ok ? t.tm_hour * 60 + t.tm_min : -2;
+  if (offFirst) idleShownMinute = ok ? t.tm_hour * 60 + t.tm_min : -2;
 }
+void drawIdleClock() { offscreen(0, 0, SCR_W, WX_Y - 2, paintIdleClock); }
 
 static const int MAP_X = SCR_W - 8 - 72, MAP_Y = WX_Y + 4;   // the minimap in the weather card (72 x 64)
 bool mapOnCard() { return geoHave() && geoMapOk; }
@@ -3677,8 +3756,7 @@ int weatherViewKey() {
 }
 int idleShownWeather = 0;
 
-void drawIdleWeather() {
-  idleShownWeather = weatherViewKey();
+void paintIdleWeather() {
   wpRect(WP_CLOCK, 0, WX_Y, SCR_W, FC_Y - WX_Y, TFT_BLACK);
   tft.fillRoundRect(4, WX_Y, SCR_W - 8, WX_H, 10, CARD_BG);
   if (mapOnCard()) drawMiniMap(MAP_X, MAP_Y);
@@ -3726,6 +3804,7 @@ void drawIdleWeather() {
 
   drawIdleBottom();
 }
+void drawIdleWeather() { if (offFirst) idleShownWeather = weatherViewKey(); offscreen(0, WX_Y, SCR_W, SCR_H - WX_Y, paintIdleWeather); }
 
 // why the chip last started: a power dip or the reset button shows as "power-on" / "brownout"
 const char* resetReasonName() {
@@ -3814,11 +3893,17 @@ void claudeTask(void*) {
   vTaskDelete(nullptr);
 }
 
+// The numbers stay on screen when NUI.os misses a request or restarts; only after 3 minutes without an
+// answer does the view say so.
+uint32_t claudeGoodAt = 0;
+bool claudeFresh() { return claude.ok && (claudeHttp == 200 || millis() - claudeGoodAt < 180000); }
 void claudeTick() {
+  static bool shownFresh = false;
   bool news = false;
-  if (claudeReady && !claudeBusy) { claude = claudeNew; claudeReady = false; claudeVer++; news = true; }
+  if (claudeReady && !claudeBusy) { claude = claudeNew; claudeReady = false; claudeVer++; claudeGoodAt = millis(); news = true; }
   static int shownHttp = 0;
   if (claudeHttp != shownHttp) { shownHttp = claudeHttp; claudeVer++; news = true; }
+  if (claudeFresh() != shownFresh) { shownFresh = !shownFresh; news = true; }
   if (news && claudeMode && !monView) drawClaudeView();
   if (!((claudeOn && idleMode) || (claudeMode && !monView)) || !pcUrl.length() || wifiLevel <= 0 || claudeBusy || weatherBusy ||
       stocksBusy || trackBusy || lockBusy || netQuiet()) return;
@@ -3976,7 +4061,7 @@ String priceText(float p) {
 //  | 231.50 USD   |
 //  |  /\_/\__/‾‾  |
 //  +--------------+
-void drawStockCard(const Stock& s, int x, int y, int w, int h) {
+void paintStockCard(const Stock& s, int x, int y, int w, int h) {
   tft.fillRoundRect(x, y, w, h, 8, CARD_BG);
   bool up = s.change >= 0;
   uint16_t col = up ? OK_COL : BAD_COL;
@@ -4022,6 +4107,7 @@ void drawStockCard(const Stock& s, int x, int y, int w, int h) {
   for (int px = 0; px < cw; px += 3) tft.drawPixel(cx + px, by, TXT_DIM);
   for (int px = 1; px < cw; px++) tft.drawLine(cx + px - 1, ys[px - 1], cx + px, ys[px], col);
 }
+void drawStockCard(const Stock& s, int x, int y, int w, int h) { offscreen(x, y, w, h, [&] { paintStockCard(s, x, y, w, h); }); }
 
 void drawStocks() {
   if (!stockCount) {
@@ -4043,8 +4129,7 @@ void drawStocks() {
   for (int i = 0; i < stockCount; i++, x += w + gap) drawStockCard(stocks[i], x, FC_Y, w, FC_H);
 }
 
-void drawIdleBottom() {
-  idleShownBottom = bottomViewKey();
+void paintIdleBottom() {
   wpRect(WP_CLOCK, 0, FC_Y, SCR_W, SCR_H - FC_Y, TFT_BLACK);
   int v = bottomView();
   if (v == BV_STOCKS) drawStocks();
@@ -4061,13 +4146,16 @@ void drawIdleBottom() {
     tft.drawString(hint, x + LOGO_S + 8, cy);
   }
 }
+void drawIdleBottom() { if (offFirst) idleShownBottom = bottomViewKey(); offscreen(0, FC_Y, SCR_W, SCR_H - FC_Y, paintIdleBottom); }
 
 void drawIdle() {
   pageOnScreen = false;
   if (phMode == 2 && phStored()) { saver = SV_NONE; return; }   // photos only: saverTick draws the next one
-  wpRect(WP_CLOCK, 0, 0, SCR_W, SCR_H, TFT_BLACK);
-  drawIdleClock();
-  drawIdleWeather();
+  offscreen(0, 0, SCR_W, SCR_H, [] {
+    wpRect(WP_CLOCK, 0, 0, SCR_W, SCR_H, TFT_BLACK);
+    drawIdleClock();
+    drawIdleWeather();
+  });
 }
 
 // ---------------- Claude Code view (full screen) ----------------
@@ -4091,7 +4179,7 @@ String fmtLeft(uint16_t m) {               // 42m, 1h 58m, 5d 9h
   return String(m / 1440) + "d " + String((m % 1440) / 60) + "h";
 }
 
-void drawClaudeHeader() {
+void paintClaudeHeader() {
   tft.fillRect(0, 0, SCR_W, CV_HDR, BAR_BG);
   int cx = 12, cy = CV_HDR / 2;                   // "<" chevron: back to the deck
   for (int d = 0; d < 2; d++) {
@@ -4116,8 +4204,9 @@ void drawClaudeHeader() {
     tft.drawString(name, x + w / 2, cy + 1);
   }
 }
+void drawClaudeHeader() { offscreen(0, 0, SCR_W, CV_HDR, paintClaudeHeader); }
 
-void drawClaudeTile(int i) {
+void paintClaudeTile(int i) {
   static const char* LBL[3] = {"TODAY", "THIS WEEK", "THIS MONTH"};
   static const char* PREV[3] = {"vs yesterday", "vs last week", "vs last month"};
   const int w = 101, x = 5 + i * (w + 4), y = CV_TY;
@@ -4151,8 +4240,9 @@ void drawClaudeTile(int i) {
   int sx = x + 20 + tft.textWidth(s) + 4;
   if (sx + tft.textWidth(PREV[i] + 3) <= x + w - 4) tft.drawString(PREV[i] + 3, sx, ty);   // "yesterday"... if it fits
 }
+void drawClaudeTile(int i) { offscreen(5 + i * 105, CV_TY, 101, CV_TH, [=] { paintClaudeTile(i); }); }
 
-void drawClaudeGauge(int i) {
+void paintClaudeGauge(int i) {
   static const char* LBL[3] = {"5-HOUR", "TODAY", "7-DAY"};
   const int x = 55 + i * 105, y = CV_GY;
   const uint32_t a0 = 50, a1 = 310;               // 0 deg = bottom, clockwise: a gap at the bottom
@@ -4178,6 +4268,7 @@ void drawClaudeGauge(int i) {
   tft.setTextColor(TXT_DIM, TFT_BLACK, false);
   tft.drawString(on ? fmtLeft(claude.gl[i]) + " left" : String(""), x, y + CV_GR + 20);
 }
+void drawClaudeGauge(int i) { offscreen(3 + i * 105, CV_GY - CV_GR - 1, 105, CV_SY - (CV_GY - CV_GR - 1), [=] { paintClaudeGauge(i); }); }
 
 void drawClaudePlan() {                    // one tag: "(o) Pro  .  paid until 28 Dec"
   tft.fillRect(0, CV_SY, SCR_W, SCR_H - CV_SY, TFT_BLACK);
@@ -4196,13 +4287,10 @@ void drawClaudePlan() {                    // one tag: "(o) Pro  .  paid until 2
   tft.drawString(b, x + 22 + wa + 14, y + h / 2 + 1);
 }
 
-void drawClaudeView() {
-  if (!claudeMode) return;
-  if (monView) { drawMonView(); return; }
-  pageOnScreen = false;
+void paintClaudeView() {
   drawClaudeHeader();
   tft.fillRect(0, CV_HDR, SCR_W, SCR_H - CV_HDR, TFT_BLACK);
-  if (claudeHttp != 200 || !claude.ok) {
+  if (!claudeFresh()) {
     tft.setTextDatum(MC_DATUM);
     tft.setTextFont(4);
     tft.setTextColor(TFT_WHITE, TFT_BLACK, false);
@@ -4219,11 +4307,17 @@ void drawClaudeView() {
   for (int i = 0; i < 3; i++) drawClaudeGauge(i);
   drawClaudePlan();
 }
+void drawClaudeView() {
+  if (!claudeMode) return;
+  if (monView) { drawMonView(); return; }
+  pageOnScreen = false;
+  offscreen(0, 0, SCR_W, SCR_H, paintClaudeView);
+}
 
-void enterClaude() {
+void openClaude(bool monitor) {
   if (lockMode || locked) return;
   claudeMode = true;
-  monView = false;
+  monView = monitor;
   playerMode = idleMode = netMode = aboutMode = inSettings = mktMode = prMode = false;
   toastUntil = 0;
   dimmed = false;
@@ -4232,6 +4326,7 @@ void enterClaude() {
   lastActivity = millis();
   drawClaudeView();
 }
+void enterClaude() { openClaude(false); }
 
 void exitClaude() {
   claudeMode = mktMode = prMode = monView = false;
@@ -4560,10 +4655,9 @@ void drawMonView() {
 
 void enterMonitor() {
   if (lockMode || locked) return;
-  enterClaude();                                  // the same view and ways out...
-  monView = true;                                 // ...showing the Monitor
   monLast = 0;
-  drawMonView();
+  tft.fillRect(0, CV_HDR, SCR_W, SCR_H - CV_HDR, TFT_BLACK);
+  openClaude(true);                               // the same view and ways out, showing the Monitor
 }
 
 void monTick() {
@@ -4699,7 +4793,7 @@ void mktOrderTask(void*) {
   vTaskDelete(nullptr);
 }
 
-void drawMktHeader() {
+void paintMktHeader() {
   tft.fillRect(0, 0, SCR_W, MK_HDR, BAR_BG);
   int cx = 12, cy = MK_HDR / 2;                           // "<": back to the deck
   for (int d = 0; d < 2; d++) {
@@ -4722,8 +4816,9 @@ void drawMktHeader() {
     tft.drawString(stocks[i].sym, x + w / 2, 14);
   }
 }
+void drawMktHeader() { offscreen(0, 0, SCR_W, MK_HDR, paintMktHeader); }
 
-void drawMktInfo() {
+void paintMktInfo() {
   tft.fillRect(0, MK_IY, SCR_W, MK_CY - MK_IY - 2, TFT_BLACK);
   tft.setTextDatum(TL_DATUM);
   if (mkt.ok) {
@@ -4760,8 +4855,9 @@ void drawMktInfo() {
     tft.drawFastVLine(bx + 12, by, 11, mkDown()); tft.fillRect(bx + 10, by + 2, 5, 6, mkDown());
   }
 }
+void drawMktInfo() { offscreen(0, MK_IY, SCR_W, MK_CY - MK_IY - 2, paintMktInfo); }
 
-void drawMktChart() {
+void paintMktChart() {
   const int MK_CH = mkCH();
   tft.fillRect(0, MK_CY - 2, SCR_W, MK_CH + 4, TFT_BLACK);
   tft.setTextDatum(MC_DATUM);
@@ -4830,6 +4926,7 @@ void drawMktChart() {
   tft.drawString(ps, MK_CX + MK_CW + 4, ly);
   if (mktTfPick) drawMktTfPick();
 }
+void drawMktChart() { offscreen(0, MK_CY - 2, SCR_W, mkCH() + 4, paintMktChart); }
 
 static const int MKTP_Y = MK_CY, MKTP_H = 26, MKTP_W = 34, MKTP_STEP = 35;
 void drawMktTfPick() {                   // M1 .. MN: tap one (the chosen one is blue)
@@ -4845,8 +4942,7 @@ void drawMktTfPick() {                   // M1 .. MN: tap one (the chosen one is
   }
 }
 
-void drawMktPos() {                                        // IN / OUT, or the answer to an order
-  if (mktWatch) return;
+void paintMktPos() {                                       // IN / OUT, or the answer to an order
   tft.fillRect(0, MK_PY, SCR_W, MK_BY - MK_PY - 2, TFT_BLACK);
   tft.setTextDatum(ML_DATUM);
   int cy = MK_PY + 12;
@@ -4880,9 +4976,9 @@ void drawMktPos() {                                        // IN / OUT, or the a
     tft.drawString("Equity " + fmtMoney(mkt.eq), SCR_W - 6, cy);
   }
 }
+void drawMktPos() { if (!mktWatch) offscreen(0, MK_PY, SCR_W, MK_BY - MK_PY - 2, paintMktPos); }
 
-void drawMktButton(int i) {
-  if (mktWatch) return;
+void paintMktButton(int i) {
   int x = MKB_X[i], w = MKB_W[i], y = MK_BY, h = MK_BH;
   bool armed = (i == 0 && mktArm == -1) || (i == 4 && mktArm == 1) || (i == 5 && mktArm == 2);
   bool canClose = mkt.ok && mkt.q != 0;
@@ -4913,6 +5009,7 @@ void drawMktButton(int i) {
   tft.drawString(armed ? "OK?" : t, x + w / 2, y + h / 2 + 1);
 }
 
+void drawMktButton(int i) { if (!mktWatch) offscreen(MKB_X[i], MK_BY, MKB_W[i], MK_BH, [=] { paintMktButton(i); }); }
 void drawMktButtons() { for (int i = 0; i < 6; i++) drawMktButton(i); }
 
 void setMktWatch(bool on) {             // Watch: the chart alone; Trade: position and order buttons
@@ -5307,7 +5404,7 @@ int wrapLines(const String& s, int w, uint16_t* ls, uint16_t* le, int maxN) {
 }
 
 // ---- drawing ----
-void drawPrHeader() {
+void paintPrHeader() {
   tft.fillRect(0, 0, SCR_W, PR_HDR, BAR_BG);
   int cx = 12, cy = PR_HDR / 2;
   for (int d = 0; d < 2; d++) {
@@ -5343,8 +5440,9 @@ void drawPrHeader() {
     tft.drawString(m, bx + bw / 2, cy + 1);
   }
 }
+void drawPrHeader() { offscreen(0, 0, SCR_W, PR_HDR, paintPrHeader); }
 
-void drawPrText() {
+void paintPrText() {
   tft.fillRect(0, PR_TY - 2, SCR_W, PR_TH + 4, TFT_BLACK);
   tft.fillRoundRect(4, PR_TY, SCR_W - 8, PR_TH, 8, CARD_BG);
   tft.setTextFont(2);
@@ -5385,6 +5483,7 @@ void drawPrText() {
     tft.drawString(prNote, SCR_W - 10, PR_TY + PR_TH - 3);
   }
 }
+void drawPrText() { offscreen(0, PR_TY - 2, SCR_W, PR_TH + 4, paintPrText); }
 
 const char* prKeyLabel(int row, int i) {
   if (prLayer == 0) return KB[0][row][i];
@@ -5455,7 +5554,7 @@ void prLayoutAnswer() {
   if (prFollow || prTopLine > maxTop) prTopLine = maxTop;
 }
 
-void drawPrAnswer() {
+void paintPrAnswer() {
   tft.fillRect(0, PR_HDR, SCR_W, PRB_Y - PR_HDR, TFT_BLACK);
   tft.setTextFont(2);
   tft.setTextDatum(TL_DATUM);
@@ -5480,6 +5579,7 @@ void drawPrAnswer() {
   if (up) tft.fillTriangle(ax - 3, PRA_Y + 40, ax + 11, PRA_Y + 40, ax + 4, PRA_Y + 30, TFT_WHITE);
   if (down) tft.fillTriangle(ax - 3, PRA_Y + 110, ax + 11, PRA_Y + 110, ax + 4, PRA_Y + 120, TFT_WHITE);
 }
+void drawPrAnswer() { offscreen(0, PR_HDR, SCR_W, PRB_Y - PR_HDR, paintPrAnswer); }
 
 bool prAsks() { return !strcmp(pr.st, "ask"); }        // a change waits for CONFIRM (deck/actions.py)
 void drawPrButtons() {
@@ -5499,13 +5599,14 @@ void drawPrButtons() {
   }
 }
 
-void drawPrView() {
+void paintPrView() {
   pageOnScreen = false;
   tft.fillScreen(TFT_BLACK);
   drawPrHeader();
   if (prView == 0) { drawPrText(); drawPrKeys(); }
   else { prLayoutAnswer(); drawPrAnswer(); drawPrButtons(); }
 }
+void drawPrView() { offscreen(0, 0, SCR_W, SCR_H, paintPrView); }
 
 void prSay(const char* m) {
   strlcpy(prNote, m, sizeof(prNote));
@@ -5775,6 +5876,7 @@ String geoText() {                                       // -23.55052, -46.63331
 }
 
 void drawMiniMap(int x, int y) {
+  if (tft.away(x - 1, y - 1, MAP_W + 2, MAP_H + 2)) return;
   File f = LittleFS.open("/map.bin", "r");
   if (!f || f.size() != (size_t)MAP_W * MAP_H * 2) { if (f) f.close(); return; }
   for (int r = 0; r < MAP_H; r++) {
@@ -6157,6 +6259,7 @@ int wrapAt(const String& s, int maxW) {          // chars of s that fit on a lin
 // The cover from /art.raw at (x,y): D = ART (player) or ART_S (clock screen card)
 bool drawArt(int x, int y, int D) {
   if (!artFile[0] || strcmp(artFile, track.art) != 0) return false;
+  if (tft.away(x, y, D, D)) return true;                 // not on this tile: the file isn't read
   fs::File f = LittleFS.open("/art.raw", "r");
   if (!f || f.size() != ART_BYTES) { if (f) f.close(); return false; }
   if (D != ART) { D = ART_S; f.seek((size_t)ART * ART * 2); }
@@ -6280,7 +6383,7 @@ void drawPlayerHeader() {
   tft.drawString(fitText(track.app, nameR - nameL), nameR, cy);
 }
 
-void drawPlayerButton(int i, bool pressed = false) {
+void paintPlayerButton(int i, bool pressed) {
   int x = PL_BTN_X[i], y = PL_BTN_Y, r = i == PB_PLAY ? 27 : 22;
   uint16_t face = i == PB_PLAY ? (pressed ? 0x1C83 : OK_COL) : (pressed ? 0x4208 : mix(TFT_WHITE, plBg(y), 28));
   uint16_t fg = i == PB_PLAY ? TFT_BLACK : TFT_WHITE;
@@ -6295,8 +6398,9 @@ void drawPlayerButton(int i, bool pressed = false) {
                     : i == PB_NEXT ? I_skip_next : I_volume_up;
   drawIcon(ic, x - ICON_SIZE / 2 + (i == PB_PLAY ? 1 : 0), y - ICON_SIZE / 2, fg, face);
 }
+void drawPlayerButton(int i, bool pressed = false) { offscreen(PL_BTN_X[i] - 30, PL_BTN_Y - 30, 60, 60, [=] { paintPlayerButton(i, pressed); }); }
 
-void drawPlayerProgress() {
+void paintPlayerProgress() {
   const int x = 10, w = SCR_W - 20, y = PL_PROG_Y;
   plClear(0, y - 5, SCR_W, 29);
   if (!track.ok) return;
@@ -6314,9 +6418,9 @@ void drawPlayerProgress() {
   tft.drawString(track.dur > 0 ? mmss(track.dur) : String("live"), x + w, y + 8);
   tft.setCallback(nullptr);
 }
+void drawPlayerProgress() { offscreen(0, PL_PROG_Y - 5, SCR_W, 29, paintPlayerProgress); }
 
-void drawPlayerTrack() {
-  if (!playerMode) return;
+void paintPlayerTrack() {
   drawPlayerHeader();
   plClear(0, PL_HDR, SCR_W, PL_PROG_Y - 5 - PL_HDR);
   const int tw = SCR_W - PL_TX - 8;
@@ -6364,6 +6468,7 @@ void drawPlayerTrack() {
   plClear(0, PL_PROG_Y + 24, SCR_W, SCR_H - (PL_PROG_Y + 24));   // the button row, gaps included
   for (int i = 0; i < 5; i++) drawPlayerButton(i);
 }
+void drawPlayerTrack() { if (playerMode) offscreen(0, 0, SCR_W, SCR_H, paintPlayerTrack); }
 
 void drawPlayer() {
   pageOnScreen = false;
@@ -6471,9 +6576,9 @@ int playerHit(int x, int y) {
 
 // The song on the clock screen (bottom row)
 static const int MC_ART = 56;
-void drawMusicCardProgress() {
-  if (!idleMode || bottomView() != BV_MUSIC) return;
-  const int x = 4 + 8 + MC_ART + 8, w = SCR_W - 8 - x, y = FC_Y + 50;
+static const int MCP_X = 4 + 8 + MC_ART + 8, MCP_Y = FC_Y + 50;
+void paintMusicCardProgress() {
+  const int x = MCP_X, w = SCR_W - 8 - x, y = MCP_Y;
   tft.fillRect(x, y - 1, w + 2, 14, CARD_BG);
   int32_t p = trackPosNow();
   int bw = w - 78;
@@ -6483,7 +6588,10 @@ void drawMusicCardProgress() {
   tft.setTextDatum(TR_DATUM);
   tft.setTextColor(TXT_DIM, CARD_BG, false);
   tft.drawString(mmss(p) + (track.dur > 0 ? " / " + mmss(track.dur) : String("")), x + w - 4, y + 2);
+}void drawMusicCardProgress() {
+  if (idleMode && bottomView() == BV_MUSIC) offscreen(MCP_X, MCP_Y - 1, SCR_W - 6 - MCP_X, 14, paintMusicCardProgress);
 }
+
 void drawMusicCard() {
   tft.fillRoundRect(4, FC_Y, SCR_W - 8, FC_H, 8, CARD_BG);
   const int ax = 4 + 5, ay = FC_Y + (FC_H - MC_ART) / 2;
@@ -6978,6 +7086,8 @@ void handleInfo() {
   dk["source"] = customConfig ? "manager" : "built-in";
   dk["brightness"] = brightnessPct;
   dk["rotation"] = screenFlip ? 180 : 0;
+  dk["draw_ms"] = offMs;                               // the last area put together off screen, and the longest one
+  dk["draw_max_ms"] = offMaxMs;
   dk["idle_screen"] = idleMode;
   dk["player_screen"] = playerMode;
   dk["claude_screen"] = claudeMode;
@@ -7561,8 +7671,7 @@ int lockInfoKey() {
          (lockJoining() ? 16 : 0);
 }
 
-void drawLockInfo() {
-  lockInfoShown = lockInfoKey();
+void paintLockInfo() {
   tft.fillRect(0, LK_INFO_Y, SCR_W, SCR_H - LK_INFO_Y, LK_BG);
   tft.setTextDatum(MC_DATUM);
   if (resetCode[0]) {                                   // "forgot password": the code to type in the manager
@@ -7598,8 +7707,9 @@ void drawLockInfo() {
   tft.setTextColor(LK_DIM, LK_BG);
   tft.drawString(fitText(b, SCR_W - 20), SCR_W / 2, LK_INFO_Y + 40);
 }
+void drawLockInfo() { if (offFirst) lockInfoShown = lockInfoKey(); offscreen(0, LK_INFO_Y, SCR_W, SCR_H - LK_INFO_Y, paintLockInfo); }
 
-void drawLockScreen() {
+void paintLockScreen() {
   pageOnScreen = false;
   tft.fillScreen(LK_BG);
   tft.fillRect(0, 0, SCR_W, BAR_H, barBg());
@@ -7615,6 +7725,7 @@ void drawLockScreen() {
   drawLockBox(false);
   drawLockInfo();
 }
+void drawLockScreen() { offscreen(0, 0, SCR_W, SCR_H, paintLockScreen); }
 
 void enterLock() {
   lockMode = true;
@@ -7708,12 +7819,13 @@ void drawVaultCodeLeft() {
   vaultShownSec = left;
   char t[48];
   snprintf(t, sizeof(t), "%s code%s%s  -  %u:%02u", vaultName(), vaultFor[0] ? " for " : "", vaultFor, (unsigned)(left / 60), (unsigned)(left % 60));
-  tft.setTextFont(2);
-  tft.setTextDatum(MC_DATUM);
-  tft.setTextPadding(SCR_W - 104);
-  tft.setTextColor(left < 30 ? LK_RED : LK_DIM, CARD_BG);
-  tft.drawString(fitText(t, SCR_W - 104), SCR_W / 2, LK_INFO_Y + 16);
-  tft.setTextPadding(0);
+  offscreen(52, LK_INFO_Y + 6, SCR_W - 104, 20, [&] {
+    tft.fillRect(52, LK_INFO_Y + 6, SCR_W - 104, 20, CARD_BG);
+    tft.setTextFont(2);
+    tft.setTextDatum(MC_DATUM);
+    tft.setTextColor(left < 30 ? LK_RED : LK_DIM, CARD_BG, false);
+    tft.drawString(fitText(t, SCR_W - 104), SCR_W / 2, LK_INFO_Y + 16);
+  });
 }
 void drawVaultCode() {
   vaultScreenTop("NDeck Vault", "Type this code in the Vault tab on your PC");

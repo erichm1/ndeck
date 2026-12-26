@@ -801,7 +801,7 @@ Turn on **Claude Code usage** in the **Clock screen** tab, press **Save**, then 
 Token counts include cache reads and writes, as the API reports them. A block starts at the hour of the first reply after a 5-hour pause. The tab shows the same numbers as a preview.
 
 ### Claude view (deck) and Claude tab (manager)
-A full-screen Claude Code view on the deck. Open it with a key with the **Claude Code** action (Keys tab), or with **Show on the deck** in the manager's **Claude** tab. Tap **< NDeck** to go back; a tap anywhere else refreshes it. While it shows, it refreshes every 30 s and stays on screen (no clock screen, no auto player).
+A full-screen Claude Code view on the deck. Open it with a key with the **Claude Code** action (Keys tab), or with **Show on the deck** in the manager's **Claude** tab. Tap **< NDeck** to go back; a tap anywhere else refreshes it. While it shows, it refreshes every 30 s and stays on screen (no clock screen, no auto player). A refresh is put together off screen, so nothing blinks, and if NUI.os misses a request the last numbers stay for 3 minutes.
 
 - **Top bar:** the model of the last reply, as a coloured badge (Opus orange, Sonnet blue, Haiku green, Fable purple).
 - **Today / This week / This month:** the tokens used, with ▲ / ▼ and the % change against the same point of the previous period (today until now vs yesterday until the same time, and so on). Above 1000 % the change shows as ×. If there is no earlier data, the tile says so.
