@@ -40,7 +40,7 @@ extern "C" JRESULT esp_rom_tjpgd_decomp(JDEC*, UINT (*)(JDEC*, void*, JRECT*), B
 #include "fonts_hd.h"     // anti-aliased Noto Sans for the HD theme (tools/make_vlw.py)
 #include "wifi_config.h"
 
-#define FW_VERSION "10.9.0"  // x-release-please-version (set by the release; see CONTRIBUTING.md)
+#define FW_VERSION "10.9.1"  // x-release-please-version (set by the release; see CONTRIBUTING.md)
 
 // ---------------- Pins (CYD) ----------------
 #define XPT_IRQ   36
