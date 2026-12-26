@@ -97,6 +97,7 @@ To start the manager with Windows, press Win+R, type `shell:startup`, and put a 
 |---|---|
 | Change pages | Tap **< prev** / **next >** in the deck's top bar |
 | See the clock now | Tap the moon. A tap anywhere brings the keys back. |
+| Get a new password | Tap the key, left of the moon. It shows for 30 seconds; a tap hides it. |
 | Change brightness, theme or labels | ⚙ on the deck |
 | Open a program from a key | The key's action **Open a program**. Keep the manager running. |
 | Record a macro | The **Macros** tab, then the red record button |

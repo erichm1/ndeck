@@ -1,8 +1,10 @@
 """Password generator (passgen.py): 8 to 14 characters with every kind of character, sent to the deck
 and to the page, kept nowhere; and the phone remote's line in the Device tab (clients.phone)."""
+import re
 import string
 from unittest import mock
 
+from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from django.test import TestCase
@@ -49,6 +51,13 @@ class GenerateTests(TestCase):
 
     def test_not_repeating(self):
         self.assertEqual(len({passgen.generate(14) for _ in range(200)}), 200)
+
+    def test_the_decks_own_passwords_follow_the_same_rules(self):
+        """The key in the deck's bar makes them in the firmware (makePassword)."""
+        src = (settings.DECK_ROOT / "src" / "main.cpp").read_text(encoding="utf-8")
+        kinds = re.search(r"PW_KINDS\[4\] = \{(.+?)\};", src).group(1)
+        self.assertEqual(tuple(re.findall(r'"([^"]+)"', kinds)), passgen.CLASSES)
+        self.assertIn(f"PW_LEN = {passgen.DEFAULT_LEN}, PW_SECONDS = {passgen.TTL};", src)
 
 
 class ApiTests(TestCase):

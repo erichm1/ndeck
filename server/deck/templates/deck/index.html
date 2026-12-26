@@ -3310,12 +3310,13 @@ function renderPages() {
 }
 // ---------- the deck's top bar, as the firmware draws it (src/main.cpp, "Status bar") ----------
 // 320 x 28 deck pixels: [<] logo, apps tile (desktop / phone / plug), sync tile while syncing |
-// moon, gear, WiFi, Bluetooth tiles, page dots [>].
+// key, moon, gear, WiFi, Bluetooth tiles, page dots [>].
 // Tiles are 20 x 20 at y 4, radius 4, 4 apart; glyphs are the same Material icons, 12 px.
 let deckLive = {rssi: null, ble: null, apps: '', sync: false};   // the deck's status, the lock poll; sync: this panel is syncing
 const MI = {                                           // Material Icons (Apache 2.0), 24-unit paths
   lock: 'M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zm-6 9c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zm3.1-9H8.9V6c0-1.71 1.39-3.1 3.1-3.1 1.71 0 3.1 1.39 3.1 3.1v2z',
   bedtime: 'M12.34 2.02C6.59 1.82 2 6.42 2 12c0 5.52 4.48 10 10 10 3.71 0 6.93-2.02 8.66-5.02-7.51-.25-12.09-8.43-8.32-14.96z',
+  key: 'M12.65 10C11.83 7.67 9.61 6 7 6c-3.31 0-6 2.69-6 6s2.69 6 6 6c2.61 0 4.83-1.67 5.65-4H17v4h4v-4h2v-4H12.65zM7 14c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2z',
   settings: 'M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58c.18-.14.23-.41.12-.61l-1.92-3.32c-.12-.22-.37-.29-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54c-.04-.24-.24-.41-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58c-.18.14-.23.41-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z',
   wifiDot: 'M9 17l3 3 3-3c-1.65-1.66-4.34-1.66-6 0z',
   wifiMid: 'M5 13l2 2c2.76-2.76 7.24-2.76 10 0l2-2C15.14 9.14 8.87 9.14 5 13z',
@@ -3347,7 +3348,7 @@ function renderScreenBar() {
   const bg = eink ? '#fff' : th === 5 ? '#161c26' : '#181c18', fg = eink ? '#000' : '#fff';
   const dp = deckPages(), n = dp.length, cur = dp.findIndex(p => page && p.id == page.id);
   const dotsW = n > 1 ? (n - 1) * 6 + 5 : 0;
-  const bt = 292 - (dotsW ? dotsW + 4 : 0) - 20, wf = bt - 24, gr = wf - 24, mn = gr - 24;
+  const bt = 292 - (dotsW ? dotsW + 4 : 0) - 20, wf = bt - 24, gr = wf - 24, mn = gr - 24, ky = mn - 24;
   const tile = (x, col, on = true) => {            // returns [svg, ink]
     if (!eink) return [`<rect x="${x}" y="4" width="20" height="20" rx="4" fill="${col}"/>`, DECK_INK];
     return on ? [`<rect x="${x}" y="4" width="20" height="20" rx="4" fill="#000"/>`, '#fff']
@@ -3373,11 +3374,12 @@ function renderScreenBar() {
   }
   // a sync is on its way: the yellow tile with a black sync glyph, right of the apps tile (drawSyncIcon)
   if (deckLive.sync) out += tip('Syncing', 72, 20, iconTile(72, '#ffd400', MI.sync));
-  out += tip('Clock screen: tap the moon to show it', mn, 20, iconTile(mn, '#bdbeff', MI.bedtime)) +
+  out += tip('Password generator: tap the key and the deck shows a new random password for 30 s', ky, 20, iconTile(ky, '#2dd4bf', MI.key)) +
+         tip('Clock screen: tap the moon to show it', mn, 20, iconTile(mn, '#bdbeff', MI.bedtime)) +
          tip("Settings: the deck's own menu", gr, 20, iconTile(gr, '#8c8a8c', MI.settings));
-  // Optimize on: the pink neon P left of the moon (drawOptIcon). Fixed colours on every theme.
+  // Optimize on: the pink neon P left of the key (drawOptIcon). Fixed colours on every theme.
   // the neon badges glow 2 px around their tile: 2 px further out, so the gap you see stays 4 px
-  if (device.optimize) { const ox = mn - 26;
+  if (device.optimize) { const ox = ky - 26;
     out += tip('Optimize on: up to 4 pages, compressed syncs, E-ink', ox - 2, 24, `<rect x="${ox - 2}" y="2" width="24" height="24" rx="6" fill="#5a0c4a"/><rect x="${ox - 1}" y="3" width="22" height="22" rx="5" fill="#a41c94"/>` +
       `<rect x="${ox + .5}" y="4.5" width="19" height="19" rx="4" fill="#181418" stroke="#ff2bd6"/>` +
       barLetter(ox, 'P', '#ff8cf0', 'filter:drop-shadow(0 0 2px #ff2bd6)')); }
@@ -6381,6 +6383,7 @@ const DECK_BAR = [
   [dkNeon('#ff2bd6', 'P'), 'Optimize is on: only the pages you chose'],
   [dkNeon('#39ff6a', '<i class="bi bi-lock-fill"></i>'), 'A Vault is open'],
   [dkNeon('#b14dff', '<i class="bi bi-music-note"></i>'), 'Music is playing on the PC'],
+  [dkTile('#2dd4bf', '<i class="bi bi-key-fill"></i>'), 'Password generator: tap the key and the deck shows a new random password for 30 s'],
   [dkTile('#b8bcf8', '<i class="bi bi-moon-fill"></i>'), 'Show the clock screen now'],
   [dkTile('#8c8c8c', '<i class="bi bi-gear-fill"></i>'), 'Settings on the deck: theme, brightness, network and About'],
   [dkTile('#28fc30', '<i class="bi bi-wifi"></i>'), 'WiFi: the bars show the signal, crossed out with no WiFi'],

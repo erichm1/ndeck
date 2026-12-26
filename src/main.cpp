@@ -1550,8 +1550,9 @@ void drawButtonBody(int idx, bool pressed) {
 }
 
 // ---------------- Status bar ----------------
-//  [<] [logo][apps][M][sync]   [P][moon][gear][wifi][bt] [. o . .] [>]     moon = clock screen now
-//  apps = desktop / phone / plug, sync = yellow while a sync arrives, P (pink neon) = Optimize is on
+//  [<] [logo][apps][M][sync]   [P][key][moon][gear][wifi][bt] [. o . .] [>]     moon = clock screen now
+//  apps = desktop / phone / plug, sync = yellow while a sync arrives, P (pink neon) = Optimize is on,
+//  key = a new random password
 // Every item is a 20 x 20 tile like the NDeck logo: rounded (radius 4), filled, with a dark glyph
 // in it the size of the logo's N. 4 px apart, and 4 px from the top and bottom of the 28 px bar.
 // The page dots sit right of the tiles, before the > arrow; the tiles move left to make room.
@@ -1568,12 +1569,13 @@ int barBtX()   { return BAR_RIGHT - (barDotsW() ? barDotsW() + BAR_GAP : 0) - BA
 int barWifiX() { return barBtX() - BAR_GAP - BAR_ICON; }
 int barGearX() { return barWifiX() - BAR_GAP - BAR_ICON; }
 int barMoonX() { return barGearX() - BAR_GAP - BAR_ICON; }
+int barKeyX()  { return barMoonX() - BAR_GAP - BAR_ICON; }   // the password generator
 // the neon badges glow 2 px around their tile: they sit 2 px further out, so the gap you see
-// (glow to glow, glow to the moon) is the same 4 px as between the other tiles
+// (glow to glow, glow to the key) is the same 4 px as between the other tiles
 static const int NEON_GLOW = 2;
 extern bool sdTileOn();
-int barSdX()   { return barMoonX() - BAR_GAP - BAR_ICON; }   // the orange SD card tile (a card is in)
-int barOptX()  { return (sdTileOn() ? barSdX() : barMoonX()) - BAR_GAP - NEON_GLOW - BAR_ICON; }
+int barSdX()   { return barKeyX() - BAR_GAP - BAR_ICON; }   // the orange SD card tile (a card is in)
+int barOptX()  { return (sdTileOn() ? barSdX() : barKeyX()) - BAR_GAP - NEON_GLOW - BAR_ICON; }
 
 int rssiToLevel(int rssi) {
   if (rssi > -55) return 4;
@@ -1635,7 +1637,7 @@ void btShapes(int x, uint16_t ink) {
   scn.line(cx + a, cy + a, cx - a, cy - a, hw, ink);
 }
 
-// Exclusive badges in the bar, left of the moon: Optimize (pink "P"), then the music note.
+// Exclusive badges in the bar, left of the key: Optimize (pink "P"), then the music note.
 int barMusicX() { return optimizeOn ? barOptX() - NEON_GLOW - BAR_GAP - NEON_GLOW - BAR_ICON : barOptX(); }
 // the music note goes only where it fits: never over the apps tile or the macro's "M"
 // the note needs room left of the other badges; it keeps clear only of the M and the sync tile
@@ -1648,7 +1650,7 @@ bool musicFits() {
   return barMusicX() - NEON_GLOW >= used + NEON_GLOW;
 }
 
-// Optimize is on: a pink neon "P" tile left of the moon. A dark core with a bold pink P and a
+// Optimize is on: a pink neon "P" tile left of the key. A dark core with a bold pink P and a
 // pink glow around it (two rings, 2 px: it stays inside the gap to the next tile). An exclusive
 // feature's badge: its colours are fixed, never the theme's (not even the glow, which doesn't
 // blend into the bar), so it looks the same on every theme, E-ink included. It doesn't pulse,
@@ -1722,6 +1724,7 @@ void showToast(const String& msg, uint16_t col);
 void drawBadges();
 bool barShown();
 static const uint16_t SD_COL = 0xFD20;                 // orange: the SD tile and the card's colour everywhere
+static const uint16_t PWKEY_COL = 0x2EB7;              // teal (#2dd4bf): the password generator's key
 
 const char* sdTypeName(uint8_t t) { return t == CARD_SDHC ? "SDHC" : t == CARD_SD ? "SD" : t == CARD_MMC ? "MMC" : "-"; }
 const char* sdFatName(uint8_t f) { return f == FS_FAT32 ? "FAT32" : f == FS_FAT16 ? "FAT16" : f == FS_FAT12 ? "FAT12" : "-"; }
@@ -1880,6 +1883,7 @@ void barShapes() {
   logoShapes(LOGO_X, BAR_ICON_Y, BAR_ICON);          // NDeck logo; right of it the apps tile, the M, the sync tile
   glyphTile(barGearX(), GEAR_COL, IS_settings);
   glyphTile(barMoonX(), 0xBDFF, IS_bedtime);        // clock screen now
+  glyphTile(barKeyX(), PWKEY_COL, IS_vpn_key);        // a new random password
   if (sdCard.present) glyphTile(barSdX(), SD_COL, IS_sd_card);   // a microSD card is in (tap: Storage)
   // which apps use the deck (the manager says, with the lock check): a desktop for the web panel
   // on the PC, a phone for the phone remote, a plug for both. Nothing when none is open.
@@ -1890,7 +1894,9 @@ void barShapes() {
   syncX = -1;
   if (syncUntil) {
     syncX = macroPlaying() ? BADGE_TILE_X + BAR_ICON + BAR_GAP + 2 : BADGE_TILE_X;
-    glyphTile(syncX, SYNC_COL, IS_sync);
+    // with a macro, Optimize and an SD card at once there is no room for it: the P stays readable
+    if (optimizeOn && syncX + BAR_ICON > barOptX() - NEON_GLOW) syncX = -1;
+    else glyphTile(syncX, SYNC_COL, IS_sync);
   }
   if (optimizeOn) {
     neonShapes(barOptX(), BAR_ICON_Y, OPT_NEON, OPT_GLOW_IN, OPT_GLOW_OUT);
@@ -1920,7 +1926,7 @@ void drawAppsIcon() {
   if (!barShown() || lockMode) return;              // locked: no app, and "NDeck" is there
   barArea(APPS_X, APPS_X + BAR_ICON);
 }
-// the badges left of the moon (Optimize, music): they move when one comes or goes
+// the badges left of the key (Optimize, music): they move when one comes or goes
 void drawBadges() {
   if (!barShown() || lockMode) return;
   barArea(APPS_X + BAR_ICON, barMoonX());
@@ -6660,6 +6666,7 @@ void startAP() {
 
 void netsAdd(const String& ssid, const String& pass);
 // USB serial WiFi setup (tools/set_wifi.py):  WIFI {"ssid":"My WiFi","password":"secret"}
+void makePassword();
 void serialTick() {
   static String line;
   while (Serial.available()) {
@@ -6716,6 +6723,8 @@ void serialTick() {
       enterPlayer();
       Serial.printf("PLAYER shown: ok=%d playing=%d pos=%ld dur=%ld http=%d\n", (int)track.ok, (int)track.playing,
                     (long)trackPosNow(), (long)track.dur, (int)trackHttp);
+    } else if (line == "PASSWORD") {     // debug: the bar's key (a new random password)
+      if (!lockMode && !locked && !unlockPhase && !flashScreenOn) makePassword();
     } else if (line == "SOURCES") {      // debug: every player source badge, in a row on the header colour
       tft.fillRect(0, 0, SCR_W, 28, BAR_BG);
       int i = 0;
@@ -8057,12 +8066,14 @@ void vaultTick() {
 }
 
 // ---------------- Generated password (the web panel's Password generator, passgen.py) ----------------
+// The key in the bar makes one here (makePassword); the web panel's comes with
 // POST /api/password  p=<8..15 characters> t=<seconds, 1..120>  -> the "Password" screen: the
 // password in the code card's yellow, a countdown, and in the last 3 s it fades into the card.
 // Then (or on a tap, or when the deck locks) it is wiped from memory and the keys come back.
 static const uint32_t PW_FADE_MS = 3000;
 uint32_t pwShownSec = 0;
 uint8_t pwShownFade = 0;
+bool pwFromPc = true;                                    // where it was made: what the screen says
 void drawPwLeft() {
   uint32_t left = (int32_t)(pwUntil - millis()) > 0 ? (pwUntil - millis() + 999) / 1000 : 0;
   pwShownSec = left;
@@ -8091,9 +8102,9 @@ void drawPassword() {
   tft.setTextDatum(MC_DATUM);
   tft.setTextFont(2);
   tft.setTextColor(TFT_WHITE, LK_BG);
-  tft.drawString("New password from your PC", SCR_W / 2, 72);
+  tft.drawString(pwFromPc ? "New password from your PC" : "New password from your deck", SCR_W / 2, 72);
   tft.setTextColor(0xC7F8, LK_BG);
-  tft.drawString("Copy it from the web panel", SCR_W / 2, 90);
+  tft.drawString(pwFromPc ? "Copy it from the web panel" : "It shows only here", SCR_W / 2, 90);
   tft.fillRoundRect(20, 106, SCR_W - 40, 54, 10, CARD_BG);
   tft.drawRoundRect(20, 106, SCR_W - 40, 54, 10, LK_GREEN);
   drawPwText(0);
@@ -8119,6 +8130,32 @@ void enterPassword() {
   lastActivity = millis();
   pwMode = true;
   drawPassword();
+}
+// The deck's own password, made like the manager's (passgen.py): the same characters, length and
+// time, one of each kind at least. esp_random() is the chip's hardware random source, truly random
+// while WiFi or Bluetooth is on (they always are). It is sent nowhere and logged nowhere.
+static const char* const PW_KINDS[4] = {"abcdefghijkmnpqrstuvwxyz", "ABCDEFGHJKLMNPQRSTUVWXYZ", "23456789", "!@#$%&*?-_=+"};
+static const int PW_LEN = 14, PW_SECONDS = 30;
+uint32_t randomBelow(uint32_t n) {                      // 0..n-1, every one as likely
+  uint32_t limit = UINT32_MAX - UINT32_MAX % n, v;
+  do v = esp_random(); while (v >= limit);
+  return v % n;
+}
+void makePassword() {
+  int all = 0;
+  for (const char* k : PW_KINDS) all += strlen(k);
+  for (int i = 0; i < PW_LEN; i++) {
+    if (i < 4) { pwText[i] = PW_KINDS[i][randomBelow(strlen(PW_KINDS[i]))]; continue; }   // one of each kind
+    int c = randomBelow(all), k = 0;
+    while (c >= (int)strlen(PW_KINDS[k])) c -= strlen(PW_KINDS[k++]);
+    pwText[i] = PW_KINDS[k][c];
+  }
+  pwText[PW_LEN] = 0;
+  for (int i = PW_LEN - 1; i > 0; i--) std::swap(pwText[i], pwText[randomBelow(i + 1)]);   // those four anywhere
+  pwUntil = millis() + PW_SECONDS * 1000UL;
+  pwFromPc = false;
+  Serial.printf("password: made here, shown for %d s\n", PW_SECONDS);
+  enterPassword();
 }
 void pwTick() {
   if (!pwMode) return;
@@ -8153,6 +8190,7 @@ void handlePassword() {
   }
   strlcpy(pwText, p.c_str(), sizeof(pwText));
   pwUntil = millis() + (uint32_t)t * 1000UL;
+  pwFromPc = true;
   Serial.printf("password: shown for %d s (from %s)\n", t, server.client().remoteIP().toString().c_str());
   sendOk("shown");
   enterPassword();
@@ -8716,7 +8754,7 @@ void setupServer() {
 }
 
 // ---------------- Touch ----------------
-enum { HIT_NONE = -1, HIT_PREV = -2, HIT_NEXT = -3, HIT_GEAR = -4, HIT_SLEEP = -7, HIT_SD = -8 };
+enum { HIT_NONE = -1, HIT_PREV = -2, HIT_NEXT = -3, HIT_GEAR = -4, HIT_SLEEP = -7, HIT_SD = -8, HIT_KEY = -9 };
 
 bool readTouch(int& x, int& y) {
   if (!ts.touched()) return false;
@@ -8730,12 +8768,13 @@ bool readTouch(int& x, int& y) {
 
 int hitTest(int x, int y) {
   if (y < BAR_H) {
-    // finger-sized zones around the 20 px icons: the moon from the page name's end, the gear
+    // finger-sized zones around the 20 px icons: the key from the page name's end, the gear
     // over the WiFi bars too (they can't be tapped)
-    int gx = barGearX(), mx = barMoonX();
+    int gx = barGearX(), mx = barMoonX(), kx = barKeyX();
     if (x >= gx - BAR_GAP / 2 && x < barWifiX() + BAR_ICON / 2) return HIT_GEAR;
-    if (sdCard.present && x >= barSdX() - BAR_GAP / 2 && x < mx - BAR_GAP / 2) return HIT_SD;
-    if (x >= mx - (sdCard.present || optimizeOn || musicOn ? BAR_GAP / 2 : BAR_GAP * 2) && x < gx - BAR_GAP / 2) return HIT_SLEEP;   // not over the badges
+    if (sdCard.present && x >= barSdX() - BAR_GAP / 2 && x < kx - BAR_GAP / 2) return HIT_SD;
+    if (x >= mx - BAR_GAP / 2 && x < gx - BAR_GAP / 2) return HIT_SLEEP;
+    if (x >= kx - (sdCard.present || optimizeOn || musicOn ? BAR_GAP / 2 : BAR_GAP * 2) && x < mx - BAR_GAP / 2) return HIT_KEY;   // not over the badges
     if (x < NAV_W) return HIT_PREV;
     if (x > SCR_W - NAV_W) return HIT_NEXT;
     return HIT_NONE;
@@ -9006,6 +9045,8 @@ void loop() {
       enterMonitor();                        // "Monitor" key: this PC, the deck and the phone
     } else if (hit == HIT_SLEEP || ht == ACT_SLEEP) {
       enterIdle();                           // moon in the bar or a "Sleep" key: clock screen now
+    } else if (hit == HIT_KEY) {
+      makePassword();                        // the key in the bar: a new random password
     } else if (hit == HIT_GEAR) {
       enterSettings();
     } else if (hit == HIT_SD) {              // the SD tile: Storage, on the card's tab

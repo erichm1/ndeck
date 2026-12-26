@@ -826,7 +826,7 @@ The deck shows what plays on your PC: the cover, song, artist, album and progres
 - **Web page:** the **Music** tab is a full player. It has the cover, a progress bar you can click to jump in the song, shuffle, repeat, previous/play/next and the PC's volume. Keyboard: space to play/pause, ← → to go 10 s back/forward. A mini player in the top bar keeps the controls on every tab.
 
 - **Sync tile:** while a sync arrives (from the web panel, the phone or the API), a **yellow tile with a black sync icon** shows in the deck's top bar, right of the app tile (right of the **M** while a macro plays). It goes as soon as the new pages are in, or 8 s after the last sync request. The web panel's preview shows it while its own sync runs.
-- **Music badge:** while any of these players is playing, a **purple neon note** shows in the deck's top bar, left of the other badges (the pink **P**, the green locker), in the same style. Paused music doesn't count. The manager checks every 2 s and tells the deck at once, so the note comes and goes within about 2 s. With many pages there may be no room left in the bar: then the note is left out.
+- **Music badge:** while any of these players is playing, a **purple neon note** shows in the deck's top bar, left of the other badges (the pink **P**), in the same style. Paused music doesn't count. The manager checks every 2 s and tells the deck at once, so the note comes and goes within about 2 s. With many pages, an SD card in and Optimize on there may be no room left in the bar: then the note is left out.
 
 - **Source badge:** the player's header shows where the music comes from: a 20 × 20 tile in the source's colour with its mark, like the other tiles of the top bar, and its name. Spotify, YouTube, VLC, Deezer, Apple Music, TIDAL, SoundCloud, Amazon Music, Twitch, Netflix, a browser, the Windows Media Player, or a music note for any other player. A browser tab playing YouTube, Spotify, Deezer or SoundCloud gets that site's badge (from the browser's window title, for example "YouTube - Brave").
 - **VLC:** VLC 3 doesn't tell Windows what it plays, so the manager reads its window title (the file or stream name) and its audio session (playing = it made a sound in the last 5 s). There is no cover or progress; the deck's play/pause, next and previous press the keyboard's media keys. When another player is playing, that one is shown.
@@ -1006,7 +1006,12 @@ Tap **←** at the top to go back.
 
 ## Password generator
 
-The **key** button in the web panel's top bar (left of the language flag) makes a random password. It shows in
+**On the deck:** tap the **key** in its top bar, left of the moon. The deck makes a random password by itself and
+shows it for **30 seconds** on its Password screen; a tap hides it sooner. It works with the PC off. The password
+has 14 characters, chosen by the same rules as below with the chip's hardware random source, and it stays on the
+deck's screen: it is not sent to the PC or saved.
+
+**On the PC:** the **key** button in the web panel's top bar (left of the language flag) makes a random password. It shows in
 the dialog and on the deck's screen for **30 seconds**, then fades away on both. It has nothing to do with the
 [Vault](#vault-passwords-admins-only) (its own "strong password" button is separate).
 
@@ -1014,7 +1019,7 @@ the dialog and on the deck's screen for **30 seconds**, then fades away on both.
   symbols (`! @ # $ % & * ? - _ = +`). Characters easy to misread on the deck (`0 O o 1 l I`) are left out.
 - **Copy** with the button next to it (a fallback copies even on plain `http://` from another address). Copy it
   before the 30 s run out: the panel then forgets it, and so does the deck.
-- On the deck it has its own screen with a countdown; a tap hides it at once. Locking the deck, a firmware update
+- On the deck it has its own screen with a countdown (the same one for both); a tap hides it at once. Locking the deck, a firmware update
   or another screen also wipes it.
 - The manager makes it with Python's `secrets` (`server/deck/passgen.py`) and keeps it nowhere: not in the
   database, the cache, the Logs tab or the log. If the deck is offline or its firmware is older, the panel still
