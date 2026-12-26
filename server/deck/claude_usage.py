@@ -268,6 +268,19 @@ def summary(now: datetime | None = None) -> dict:
         return data
 
 
+def _by_model(rows):
+    """Tokens, output and replies per model, the most used first."""
+    per = {}
+    for r in rows:
+        m = per.setdefault(r[4], [0, 0, 0])
+        m[0] += r[2]
+        m[1] += r[3]
+        m[2] += 1
+    total = sum(m[0] for m in per.values()) or 1
+    return sorted(({"id": k, "name": short_model(k), "family": model_family(k), "tokens": t, "output": o, "replies": n,
+                    "share": round(t * 100 / total)} for k, (t, o, n) in per.items()), key=lambda x: -x["tokens"])
+
+
 def _compute(rows, now):
     midnight = now.replace(hour=0, minute=0, second=0, microsecond=0)
     monday = midnight - timedelta(days=midnight.weekday())
@@ -330,18 +343,14 @@ def _compute(rows, now):
             "minutes_left": _left(w_end, now) if cur_w else 0,
             "time_pct": _elapsed(cur_w[0], WEEK, now) if cur_w else 0}
 
-    # ---- models ----
+    # ---- models: today's (this week's before the first reply) for the deck, the last 30 days for the web page ----
     latest = rows[-1][4] if rows else ""
-    per_model = {}
-    for r in (today_rows or [r for r in rows if r[0] >= monday]):
-        per_model[r[4]] = per_model.get(r[4], 0) + r[2]
-    total_m = sum(per_model.values()) or 1
-    models = sorted(({"id": k, "name": short_model(k), "family": model_family(k), "tokens": v,
-                      "share": round(v * 100 / total_m)} for k, v in per_model.items()), key=lambda x: -x["tokens"])
+    models = _by_model(today_rows or [r for r in rows if r[0] >= monday])
     top = models[0]["id"] if models else latest
 
-    # ---- last 30 days, for the web page's chart ----
+    # ---- last 30 days, for the web page's chart and its models ----
     days = [(midnight - timedelta(days=i)).date() for i in range(29, -1, -1)]
+    models_30d = _by_model([r for r in rows if r[0].date() >= days[0]])
     daily = [{"date": d.isoformat(), "tokens": per_day.get(d, 0), "output": per_day_out.get(d, 0),
               "replies": per_day_n.get(d, 0)} for d in days]
 
@@ -357,6 +366,7 @@ def _compute(rows, now):
         "model": short_model(top),
         "current_model": {"id": latest, "name": short_model(latest), "family": model_family(latest)},
         "models": models,
+        "models_30d": models_30d,
         "daily": daily,
         "subscription": subscription(),
         "last": rows[-1][0].strftime("%H:%M") if rows else None,

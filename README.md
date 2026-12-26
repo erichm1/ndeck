@@ -808,7 +808,7 @@ A full-screen Claude Code view on the deck. Open it with a key with the **Claude
 - **Gauges:** the 5-hour block, the day and the 7-day window. The ring counts down to the real reset time, which is shown under the gauge with the time left. The tokens are in the middle. A gauge turns red when that window is above your busiest one.
 - **Plan:** one tag at the bottom, for example `● Pro · paid until 28 Dec`. The dot is green when Claude Code is signed in. Claude Code only stores the day the subscription started, so "paid until" is the next monthly renewal counted from that day (a monthly plan is assumed). In the manager, hover the tag for the billing and extra-usage details.
 
-The **Claude** tab in the manager shows the same numbers, plus tokens per day for the last 30 days and each model's share. It has the clock-card switch and **Show on the deck**.
+The **Claude** tab in the manager shows the same numbers, plus tokens per day and every model used in the last 30 days, with its tokens and share (point at one for its output and replies). It has the clock-card switch and **Show on the deck**.
 
 The gauges compare with **your own** busiest block, day and week. They are not your plan's real limits: only Anthropic has those, and the manager asks nothing from anyone.
 

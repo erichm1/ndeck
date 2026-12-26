@@ -1208,6 +1208,23 @@ class ClaudeUsageTests(TestCase):
         start = (now - timedelta(minutes=30)).replace(minute=0)
         self.assertEqual(s["block"]["resets"], (start + timedelta(hours=5)).strftime("%H:%M"))
 
+    def test_every_model_of_the_last_30_days(self):
+        import os
+        from datetime import datetime, timedelta, timezone as tz
+        now = datetime.now().replace(hour=12, minute=0, second=0, microsecond=0)
+        d = os.path.join(self.tmp, "projects", "p")
+        os.makedirs(d)
+        with open(os.path.join(d, "s.jsonl"), "w", encoding="utf-8") as fh:
+            for i, (days, model, out) in enumerate([(40, "claude-fable-5-1", 9), (29, "claude-sonnet-5-5", 5), (3, "claude-opus-5-5", 9_000_000),
+                                                    (3, "claude-opus-5-5", 90), (0, "claude-opus-5-6", 1_000_000)]):
+                utc = (now - timedelta(days=days, minutes=5)).astimezone(tz.utc).strftime("%Y-%m-%dT%H:%M:%S.000Z")
+                fh.write((ASSISTANT_LINE % (utc, "s1", i, i, out)).replace("claude-opus-5-5", model) + "\n")
+        s = self.cu.summary(now)
+        self.assertEqual([(m["name"], m["share"], m["replies"]) for m in s["models_30d"]],
+                         [("Opus 5.5", 90, 2), ("Opus 5.6", 10, 1), ("Sonnet 5.5", 0, 1)])       # 40 days ago: not in it
+        self.assertEqual([m["name"] for m in s["models"]], ["Opus 5.6"])                          # the deck: today's
+        self.assertEqual(s["model"], "Opus 5.6")
+
     def test_old_block_is_not_active(self):
         from datetime import datetime, timedelta
         now = datetime.now()

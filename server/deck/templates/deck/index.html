@@ -2102,7 +2102,7 @@
     </div>
     <div class="col-xl-4">
       <div class="panel h-100">
-        <div class="panel-h"><i class="bi bi-cpu"></i>Models <span class="muted small ms-2" id="clModelsWhen">today</span></div>
+        <div class="panel-h"><i class="bi bi-cpu"></i>Models <span class="muted small ms-2">Last 30 days</span></div>
         <div class="panel-b" id="clModels"></div>
       </div>
     </div>
@@ -4464,12 +4464,11 @@ async function loadClaudeView() {
   }).join('');
   $('#clGauges').innerHTML = CL_GAUGES.map(([k, label]) => clGauge(s[k], label, k === 'day' || s[k].active)).join('');
   clBars(s.daily || []);
-  const models = s.models || [];
-  $('#clModelsWhen').textContent = s.today.replies ? 'today' : 'this week';
-  $('#clModels').innerHTML = models.length ? models.map(m => `<div class="cl-model">
+  const models = s.models_30d || [];
+  $('#clModels').innerHTML = models.length ? models.map(m => `<div class="cl-model" title="${fmtTok(m.output)} output · ${m.replies} repl${m.replies === 1 ? 'y' : 'ies'}">
       <span class="cl-badge ${m.family}">${esc(m.name)}</span>
-      <div class="track"><div class="fill" style="width:${m.share}%;background:${{opus:'#d97757',sonnet:'#4a90e2',haiku:'#2eaa6e',fable:'#9b64dc'}[m.family] || '#8a8a93'}"></div></div>
-      <span class="text-end small">${m.share}%<br><span class="muted">${fmtTok(m.tokens)}</span></span></div>`).join('')
+      <div class="track"><div class="fill" style="width:max(3px, ${m.share}%);background:${{opus:'#d97757',sonnet:'#4a90e2',haiku:'#2eaa6e',fable:'#9b64dc'}[m.family] || '#8a8a93'}"></div></div>
+      <span class="text-end small"><bdi dir="ltr">${m.share ? m.share + '%' : '&lt;1%'}</bdi><br><span class="muted">${fmtTok(m.tokens)}</span></span></div>`).join('')
     : '<div class="muted">No replies yet.</div>';
 }
 function clTick() {
