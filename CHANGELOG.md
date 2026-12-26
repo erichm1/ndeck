@@ -4,6 +4,13 @@ All notable changes to NDeck. The project follows [Semantic Versioning](https://
 New entries are written by the Release workflow (`tools/release.py`) from the commit messages on `main` (see [CONTRIBUTING.md](CONTRIBUTING.md)).
 The manager's version tracker shows this file.
 
+## [10.10.0](https://github.com/erichm1/ndeck/compare/v10.9.1...v10.10.0) (2026-12-26)
+
+
+### Features
+
+* **firmware:** a key in the deck's top bar makes a random password ([3b27b60](https://github.com/erichm1/ndeck/commit/3b27b6016ad898036f602b14caf3df30a53348b9))
+
 ## [10.9.1](https://github.com/erichm1/ndeck/compare/v10.9.0...v10.9.1) (2026-12-26)
 
 
