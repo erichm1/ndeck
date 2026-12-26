@@ -4,6 +4,18 @@ All notable changes to NDeck. The project follows [Semantic Versioning](https://
 New entries are written by the Release workflow (`tools/release.py`) from the commit messages on `main` (see [CONTRIBUTING.md](CONTRIBUTING.md)).
 The manager's version tracker shows this file.
 
+## [10.9.0](https://github.com/erichm1/ndeck/compare/v10.8.1...v10.9.0) (2026-12-26)
+
+
+### Features
+
+* **manager:** the Claude tab lists every model used in the last 30 days ([3d14b86](https://github.com/erichm1/ndeck/commit/3d14b860b33ef1f393051066cef62dd674e8dbf1))
+
+
+### Bug Fixes
+
+* **firmware:** screens that refresh by themselves no longer blink ([412b68c](https://github.com/erichm1/ndeck/commit/412b68cce3959507931f0877c792b4d3418843cd))
+
 ## [10.8.1](https://github.com/erichm1/ndeck/compare/v10.8.0...v10.8.1) (2026-12-25)
 
 
