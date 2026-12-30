@@ -7648,8 +7648,9 @@ void handleRotate() {
 // The deck asks the manager (GET /api/board/lock/) every 0.7 s while locked, every 15 s while
 // unlocked (3 s after a check that failed) and as soon as the WiFi is back; logging in or out, and
 // NUI.os starting, also push the state (POST /api/lock). No answer for 45 s (manager closed, PC off,
-// WiFi gone) locks it again. Somebody logging in plays: the badge turns green and the padlock opens,
-// then the keys fade in, about 1 s in all. After a start or a lost connection the keys come at once.
+// WiFi gone) locks it again. Unlocking (somebody logs in, or the deck starts) plays: the badge turns
+// green and the padlock opens, then the keys fade in, about 2 s in all. After a lost connection the
+// keys come at once.
 volatile int lockHttp = 0;
 String lockUrl, lockUser;
 uint32_t lockLast = 0, lockOkAt = 0;
@@ -7659,7 +7660,7 @@ volatile uint32_t lockStarts = 0, lockEnds = 0;   // diagnostics (serial STATE)
 char resetCode[8] = "", resetFor[17] = "";
 uint32_t resetUntil = 0;
 uint8_t unlockPhase = 0;              // 1 badge turns green, 2 hold, 3 fade out, 4 keys fade in
-static const uint32_t UL_GREEN = 350, UL_HOLD = 500, UL_FADE = 350, UL_IN = 250;   // ms
+static const uint32_t UL_GREEN = 700, UL_HOLD = 1100, UL_FADE = 700, UL_IN = 300;   // ms: green at, hold until, the fades
 uint32_t unlockAt = 0;
 int lockInfoShown = -1;
 // unlocked: a check every 15 s is only the fallback for a manager that went away (logging in
@@ -7804,8 +7805,8 @@ void enterLock() {
 
 // Locked only because the manager went quiet (closed, restarting, the WiFi dropped a moment):
 // when it answers again the keys come straight back, with no fade, so a short gap doesn't
-// make the screen blink. The same right after the deck starts. A real logout keeps the unlock animation.
-bool lockSilent = true;
+// make the screen blink. A real logout, and a start of the deck, keep the unlock animation.
+bool lockSilent = false;
 
 void setLock(bool l, const char* why, bool silent = false) {
   if (!LOCK_ON || l == locked) return;

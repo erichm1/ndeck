@@ -11,6 +11,24 @@ from . import board
 class DeckAddressTests(SimpleTestCase):
     def setUp(self):
         board._addrs.clear()
+        board._last_ip.clear()
+
+    def test_a_name_that_is_not_found_gives_the_last_known_address(self):
+        board.note_deck_ip("ndeck.local", "192.168.1.2")
+        board.forget_address("ndeck.local", "192.168.1.2")          # it restarts: no answer
+        with mock.patch.object(board.socket, "gethostbyname", side_effect=OSError):
+            self.assertEqual(board.deck_address("ndeck.local"), "192.168.1.2")
+            board._addrs.clear(); board._last_ip.clear()            # NUI.os just started
+            self.assertEqual(board.deck_address("ndeck.local", "192.168.1.5"), "192.168.1.5")
+
+    def test_a_failed_request_does_not_erase_a_newer_address(self):
+        """The deck called in while a request to its name, or its old address, was still waiting."""
+        board.note_deck_ip("ndeck.local", "192.168.1.9")
+        for tried in ("ndeck.local", "192.168.1.2"):
+            board.forget_address("ndeck.local", tried)
+            self.assertEqual(board._addrs["ndeck.local"][0], "192.168.1.9")
+        board.forget_address("ndeck.local", "192.168.1.9")
+        self.assertNotIn("ndeck.local", board._addrs)
 
     def test_a_name_is_looked_up_once_and_kept(self):
         with mock.patch.object(board.socket, "gethostbyname", return_value="192.168.1.13") as look:

@@ -126,6 +126,48 @@ class UpdateFlowTests(FirmwareTestCase):
         calls, job = self.run_update(end_code=0)
         self.assertEqual(job["stage"], "done", job.get("error"))
 
+    def test_the_deck_calls_in_with_the_new_firmware_while_it_can_not_be_reached(self):
+        """NUI.os kept saying "downloading 100%" and the old version: it had lost the deck's address."""
+        from .board import BoardError
+        calls, request = self.fake_deck()
+        sent = []
+
+        def lost(method, path, **kw):
+            if sent:
+                raise BoardError("cannot reach ndeck.local")
+            if (method, path) == ("POST", "/api/ota"):
+                sent.append(1)
+            return request(method, path, **kw)
+
+        def sleep(s):                                           # the deck's lock check comes in
+            job = firmware._jobs[self.dev.pk]
+            if "back" in job:
+                return
+            job["sent"] -= 60
+            firmware.heard(self.dev, "3.4.0", 900)              # it runs since before the update: not it
+            self.assertNotIn("back", job)
+            firmware.heard(self.dev, "3.4.0", 5)
+        firmware._jobs[self.dev.pk] = {"stage": "building", "progress": 0, "error": "", "version": "3.4.0", "auto": False}
+
+        def build():
+            firmware._image.update(version="3.4.0", data=IMG, md5="abc")
+            return "3.4.0", IMG
+        with mock.patch("deck.firmware.build", side_effect=build), \
+                mock.patch("deck.board.BoardClient._request", side_effect=lost), \
+                mock.patch("deck.firmware.time.sleep", side_effect=sleep):
+            firmware._run(self.dev.pk)
+        job = firmware.job(self.dev)
+        self.assertEqual(job["stage"], "done", job.get("error"))
+        self.assertNotIn("sent", job)
+
+    def test_the_lock_check_tells_the_version(self):
+        self.dev.last_status = {"firmware": "3.3.2", "ota_slot": 1}
+        self.dev.save()
+        with mock.patch("deck.firmware.maybe_auto_update"):
+            self.client.get("/api/board/lock/?fw=3.4.0&up=12", HTTP_X_API_KEY=self.dev.api_key)
+        self.dev.refresh_from_db()
+        self.assertEqual(self.dev.last_status, {"firmware": "3.4.0", "ota_slot": 1})
+
     def update_with_pc_url(self, have, sync_error=None):
         calls, request = self.fake_deck()
 

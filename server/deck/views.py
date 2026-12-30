@@ -954,6 +954,8 @@ def board_lock(request):
     monitor.note_deck(device.pk, request.GET)            # its memory, WiFi and temperature, for the Monitor
     if request.GET.get("fw"):                  # the deck's firmware: update it when this project has a newer one
         from . import firmware
+        up = request.GET.get("up", "")
+        firmware.heard(device, request.GET["fw"][:20], int(up) if up.isdigit() else None)
         firmware.maybe_auto_update(device, request.GET["fw"], request.GET.get("ota") == "1")
     return Response(lock.board_state())
 

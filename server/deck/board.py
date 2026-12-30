@@ -29,6 +29,7 @@ class BoardError(Exception):
 # and one that can't be reached is forgotten (the deck may have a new address).
 ADDR_FRESH_S = 60
 _addrs = {}                      # host -> (ip, monotonic time looked up)
+_last_ip = {}                    # host -> the last address that was right: used when the name isn't found
 LAST_PORT = 8000                 # the port this manager is served on (a sync tells it): lock pushes carry it
 _addr_lock = threading.Lock()
 
@@ -52,11 +53,13 @@ def _lookup(host):
         return None
     with _addr_lock:
         _addrs[host] = (ip, time.monotonic())
+        _last_ip[host] = ip
     return ip
 
 
-def deck_address(hostport: str) -> str:
-    """'ndeck.local' -> '192.168.1.13' (a port is kept). An IP, or a name not found, stays as it is."""
+def deck_address(hostport: str, last_ip: str = "") -> str:
+    """'ndeck.local' -> '192.168.1.13' (a port is kept). An IP stays as it is. A name that isn't found
+    (mDNS on Windows stops working now and then) gives the last known address, or last_ip, or stays."""
     host, sep, port = (hostport or "").partition(":")
     if not getattr(settings, "DECK_ADDRESS_CACHE", True):
         return hostport
@@ -69,6 +72,11 @@ def deck_address(hostport: str) -> str:
         known = _addrs.get(host)
     if known is None:
         ip = _lookup(host)
+        if ip is None:
+            with _addr_lock:
+                if host not in _addrs and (_last_ip.get(host) or last_ip):
+                    _addrs[host] = (_last_ip.get(host) or last_ip, time.monotonic())
+                ip = _addrs.get(host, (None,))[0]           # the deck may have called in meanwhile (note_deck_ip)
     else:
         ip = known[0]
         if time.monotonic() - known[1] > ADDR_FRESH_S:
@@ -96,11 +104,17 @@ def note_deck_ip(hostport: str, ip: str):
         pass
     with _addr_lock:
         _addrs[host] = (str(addr), time.monotonic())
+        _last_ip[host] = str(addr)
 
 
-def forget_address(hostport: str):
+def forget_address(hostport: str, tried: str = ""):
+    """Look the deck up again next time. tried: the address that didn't answer; another one, noted while
+    that request was waiting, is kept (the deck called in from it: erasing it lost the deck)."""
+    host = (hostport or "").partition(":")[0]
     with _addr_lock:
-        _addrs.pop((hostport or "").partition(":")[0], None)
+        known = _addrs.get(host)
+        if known and (not tried or known[0] == tried):
+            del _addrs[host]
 
 
 class BoardClient:
@@ -116,7 +130,8 @@ class BoardClient:
 
     @property
     def base(self):
-        return f"http://{deck_address(self.device.host)}"
+        last = ((self.device.last_status or {}).get("wifi") or {}).get("ip") or ""     # after a restart of NUI.os
+        return f"http://{deck_address(self.device.host, last)}"
 
     def _request(self, method, path, headers=None, timeout=None, **kw):
         step = {"method": method, "path": path, "status": None, "ms": 0, "bytes": _body_size(kw)}
@@ -126,8 +141,9 @@ class BoardClient:
         try:
             attempt = 0
             while True:
+                base = self.base
                 try:
-                    r = requests.request(method, self.base + path, headers={**self.headers, **(headers or {})},
+                    r = requests.request(method, base + path, headers={**self.headers, **(headers or {})},
                                          timeout=timeout or self.timeout, **kw)
                     break
                 except requests.RequestException as e:
@@ -135,7 +151,7 @@ class BoardClient:
                     # can only be sent again if it never left: a connect timeout)
                     again = attempt < self.retries and (isinstance(e, requests.ConnectTimeout) or not _streamed(kw))
                     if isinstance(e, requests.ConnectionError):
-                        forget_address(self.device.host)     # look it up again next time
+                        forget_address(self.device.host, base[7:].partition(":")[0])   # look it up again next time
                     if not again:
                         raise BoardError(f"cannot reach {self.device.host}: {e}{self._restart_hint(e)}") from e
                     attempt += 1

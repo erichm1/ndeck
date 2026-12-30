@@ -61,12 +61,34 @@ def image(version):
 def job(device):
     with _lock:
         j = _jobs.get(device.pk)
-        return dict(j) if j else None
+        return {k: v for k, v in j.items() if k not in ("sent", "back")} if j else None
 
 
 def running(device):
     j = job(device)
     return bool(j and j["stage"] not in ("done", "failed"))
+
+
+def heard(device, fw, uptime):
+    """The deck's lock check says which firmware it runs: known at once, also while NUI.os can't reach the
+    deck itself, and an update that is waiting for the deck to come back is over."""
+    st = device.last_status
+    if fw and isinstance(st, dict) and st.get("firmware") != fw:
+        from .models import FirmwareSighting
+        device.last_status = {**st, "firmware": fw}
+        device.last_seen = timezone.now()
+        device.save(update_fields=["last_status", "last_seen"])
+        FirmwareSighting.note(device, fw)
+    with _lock:
+        j = _jobs.get(device.pk)
+        if (j and j["stage"] in ("downloading", "restarting") and fw == j["version"] and "sent" in j
+                and uptime is not None and uptime < time.monotonic() - j["sent"]):       # started since: the new one
+            j["back"] = True
+
+
+def _is_back(pk):
+    with _lock:
+        return bool(_jobs[pk].get("back"))
 
 
 def _set(pk, **kw):
@@ -151,10 +173,12 @@ def _run(pk):
         _set(pk, stage="sending")
         t0 = time.monotonic()                              # a restart after this is the update's
         client._request("POST", "/api/ota", data={"v": version, "size": len(data), "md5": _image["md5"]}, timeout=10)
-        _set(pk, stage="downloading")
+        _set(pk, stage="downloading", sent=t0)
         got, moved = 0, time.monotonic()
         while True:
             time.sleep(2)
+            if _is_back(pk):                                # it called in with the new firmware
+                break
             try:
                 st = client._request("GET", "/api/ota", timeout=6)
             except BoardError:
@@ -176,9 +200,10 @@ def _run(pk):
         while time.monotonic() < restart_until:
             time.sleep(3)
             try:
-                now = client.info()
+                back = _is_back(pk)
+                now = {} if back else client.info()
                 up = (now.get("cpu") or {}).get("uptime_s", 1e9)
-                if now.get("firmware") == version and up < time.monotonic() - t0 + 30:   # restarted, new one
+                if back or (now.get("firmware") == version and up < time.monotonic() - t0 + 30):   # restarted, new one
                     _set(pk, stage="done", finished=timezone.now().isoformat())
                     log.info("firmware update of %s to v%s done", device, version)
                     try:                                    # the Version & UI report gets the new release
