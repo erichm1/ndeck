@@ -33,6 +33,18 @@ LAST_PORT = 8000                 # the port this manager is served on (a sync te
 _addr_lock = threading.Lock()
 
 
+def my_address():
+    """This PC's address on the network, or None without one. Asks nobody: no packet is sent."""
+    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    try:
+        s.connect(("8.8.8.8", 80))           # just picks the outgoing interface
+        return s.getsockname()[0]
+    except OSError:
+        return None
+    finally:
+        s.close()
+
+
 def _lookup(host):
     try:
         ip = socket.gethostbyname(host)

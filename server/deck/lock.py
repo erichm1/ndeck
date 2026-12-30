@@ -170,7 +170,8 @@ def push(sync=False):
 
 # A deck that changed its WiFi (on its own screen, or by itself) asks this PC at its old address, gets no answer and
 # stays locked. So a deck that hasn't asked for a while is looked for, and told the state and the address when found.
-FIND_EVERY_S, SILENT_S = 15, 60
+# The same thread notices when this PC wakes up from sleep or gets another address, and tells the deck at once.
+LOOK_EVERY_S, FIND_EVERY_S, SILENT_S = 3, 12, 30
 _finding = False
 
 
@@ -188,16 +189,46 @@ def find_silent_decks():
     return False
 
 
+class Watch:
+    """What the finder thread remembers between two looks, LOOK_EVERY_S apart."""
+    def __init__(self, now):
+        self.looked = self.found = now
+        self.address = None
+
+    def look(self, now, address):
+        """now: time.time(), address: this PC's on the network now (None: no network)."""
+        woke = now - self.looked > LOOK_EVERY_S * 4
+        moved = bool(address and self.address and address != self.address)
+        self.looked, self.address = now, address or self.address
+        if woke or moved:
+            log.info("this PC %s: telling the deck", "woke up" if woke else f"is now at {address}")
+            push()
+        if now - self.found >= FIND_EVERY_S:
+            self.found = now
+            find_silent_decks()
+
+
 def _find_loop():
     from django.db import connection
+    from .board import my_address
+    watch = Watch(time.time())
     while True:
-        time.sleep(FIND_EVERY_S)
+        time.sleep(LOOK_EVERY_S)
         try:
-            find_silent_decks()
+            watch.look(time.time(), my_address())
         except Exception:                        # never let it die
             log.exception("looking for the deck")
         finally:
             connection.close()
+
+
+def hello(port):
+    """NUI.os has just started and listens on this port: the deck hears it now (with where this PC is)."""
+    from . import board
+    board.LAST_PORT = port
+    push()
+    if getattr(settings, "DECK_FIND_THREAD", True):
+        start_finder()
 
 
 def start_finder():

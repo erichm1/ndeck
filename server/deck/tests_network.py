@@ -283,6 +283,50 @@ class FindSilentDeckTests(TestCase):
             self.assertEqual(self.find(True), (False, False))
 
 
+class TellTheDeckAtOnceTests(TestCase):
+    """NUI.os starting, this PC waking up or getting another address: the deck hears it without asking."""
+    def look(self, watch, now, address):
+        with mock.patch("deck.lock.push") as push, mock.patch("deck.lock.find_silent_decks") as find:
+            watch.look(now, address)
+        return push.called, find.called
+
+    def test_starting_tells_the_deck_and_the_port(self):
+        from deck import board
+        self.addCleanup(setattr, board, "LAST_PORT", board.LAST_PORT)
+        with mock.patch("deck.lock.push") as push, mock.patch("deck.lock.start_finder"):
+            lock.hello(9000)
+        push.assert_called_once()
+        self.assertEqual(lock.board_port(), 9000)
+
+    def test_only_a_manager_the_deck_can_reach_says_hello(self):
+        from deck.management.commands.runserver import Command
+        for addr, told in (("0.0.0.0", True), ("192.168.1.3", True), ("127.0.0.1", False), ("localhost", False)):
+            c = Command()
+            c.addr, c._raw_ipv6, c.protocol = addr, False, "http"
+            with mock.patch("deck.lock.hello") as hello, \
+                    mock.patch("django.core.management.commands.runserver.Command.on_bind"):
+                c.on_bind(8000)
+            self.assertEqual(hello.called, told, addr)
+
+    def test_waking_up(self):
+        w = lock.Watch(1000)
+        self.assertEqual(self.look(w, 1003, "10.0.0.2"), (False, False))
+        self.assertEqual(self.look(w, 5000, "10.0.0.2"), (True, True))
+        self.assertEqual(self.look(w, 5003, "10.0.0.2"), (False, False))
+
+    def test_another_address_also_after_a_moment_without_network(self):
+        w = lock.Watch(1000)
+        self.assertFalse(self.look(w, 1003, "10.0.0.2")[0])
+        self.assertFalse(self.look(w, 1006, None)[0])
+        self.assertTrue(self.look(w, 1009, "10.0.0.7")[0])
+        self.assertFalse(self.look(w, 1012, "10.0.0.7")[0])
+
+    def test_a_silent_deck_is_looked_for_now_and_then(self):
+        w = lock.Watch(1000)
+        found = [self.look(w, 1000 + 3 * i, "10.0.0.2")[1] for i in range(1, 9)]
+        self.assertEqual(found, [False, False, False, True] * 2)
+
+
 class SetWifiReachTests(TestCase):
     def test_never_reached_is_told_from_restarted_before_answering(self):
         import requests

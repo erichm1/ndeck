@@ -24,6 +24,7 @@
 #include <ArduinoJson.h>
 #include <Preferences.h>
 #include <esp_ota_ops.h>
+#include <esp_wifi.h>
 #include "photo_fx.h"
 #define DWORD JD_DWORD       // ff.h (the SD card) has its own
 #include <esp32/rom/tjpgd.h>  // the JPEG decoder in the ROM (photos on the standby screen)
@@ -265,6 +266,9 @@ void svcHit(uint8_t i, int code = 0) {   // also called from download tasks: a t
 
 // ---- Settings synced from the manager (config.json) ----
 String pcUrl;                // http://<pc>:8000 - where program buttons are sent
+String cfgPc;                // ...as the last sync wrote it (NUI.os may have told a newer one since: handleLock)
+uint32_t bootInit = 0, bootReady = 0, bootJoin = 0, bootLink = 0, bootWifi = 0, bootNui = 0, bootKeys = 0;   // ms after the start (GET /api/info, "boot")
+uint32_t lockLost = 0;       // how often NUI.os stopped answering since the start
 int    idleMinutes = 5;      // clock & weather after this many minutes without a touch (0 = off)
 bool   hasLocation = false;
 float  wLat = 0, wLon = 0;
@@ -827,6 +831,9 @@ bool parseConfigBody(fs::File& input, String& err) {
   if (optimizeOn) theme = TH_EINK;                     // Optimize: one theme only
   pcUrl = (const char*)(doc["pc"] | "");
   while (pcUrl.endsWith("/")) pcUrl.remove(pcUrl.length() - 1);
+  cfgPc = pcUrl;
+  if (cfgLive) prefs.remove("pcFor");                  // a sync: its address is the newest
+  else if (cfgPc.length() && prefs.getString("pcFor", "") == cfgPc) pcUrl = prefs.getString("pc", cfgPc);
   JsonObject idle = doc["idle"];
   if (!idle.isNull()) {
     idleMinutes = idle["minutes"] | 5;
@@ -2821,7 +2828,7 @@ void netTick() {
 
 // ---- Saved WiFi networks and Choose WiFi ----
 // The manager sends this PC's saved networks (POST /api/networks, its Network panel); a network joined on the
-// deck (Choose WiFi) is added too. When the WiFi is lost for 20 s the deck scans and joins the strongest saved
+// deck (Choose WiFi) is added too. When the WiFi is lost for 8 s the deck scans and joins the strongest saved
 // network in range, so moving the PC to another WiFi needs nothing on the deck. Kept in prefs "nets".
 static const int NETS_MAX = 5;
 String netS[NETS_MAX], netP[NETS_MAX];
@@ -3029,14 +3036,14 @@ void setBrightness(int pct) {
 // TLS stack into the firmware. url: http://host[:port]/path. Sends the request, skips the
 // response headers and returns the status code (<0 = no connection); the body can then be
 // read from c.
-int httpOpen(WiFiClient& c, const char* method, const String& url, uint32_t timeoutMs, bool sendKey) {
+int httpOpen(WiFiClient& c, const char* method, const String& url, uint32_t timeoutMs, bool sendKey, uint32_t connectMs = 0) {
   if (!url.startsWith("http://")) return -1;
   int slash = url.indexOf('/', 7);
   String host = slash < 0 ? url.substring(7) : url.substring(7, slash);
   int colon = host.indexOf(':');
   uint16_t port = colon < 0 ? 80 : host.substring(colon + 1).toInt();
   if (colon >= 0) host.remove(colon);
-  if (!c.connect(host.c_str(), port, timeoutMs)) return -1;
+  if (!c.connect(host.c_str(), port, connectMs ? connectMs : timeoutMs)) return -1;
   c.setTimeout((timeoutMs + 999) / 1000);   // seconds
   c.print(String(method) + " " + (slash < 0 ? "/" : url.c_str() + slash) + " HTTP/1.0\r\nHost: " + host +
           (sendKey ? "\r\nX-Api-Key: " + apiKey : String()) + "\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
@@ -3053,6 +3060,10 @@ int httpOpen(WiFiClient& c, const char* method, const String& url, uint32_t time
 // downloads (weather, stocks, now playing, Claude, lock check) don't start. Each takes ~10 KB.
 volatile uint32_t netQuietUntil = 0;
 bool netQuiet() { return netQuietUntil && (int32_t)(millis() - netQuietUntil) < 0; }
+// While the deck is locked, asking NUI.os comes first: weather, stocks and the rest (up to 8 s each,
+// one at a time) wait until it answered and somebody is logged in.
+bool netHold() { return netQuiet() || (LOCK_ON && locked && pcUrl.length()); }
+volatile bool lockDue = false;       // ask NUI.os now: the WiFi is just back
 volatile bool launchBusy = false;
 volatile int  launchResult = 0;      // set by the task: HTTP status, or -1 = PC not reachable
 enum : uint8_t { LK_APP, LK_OPT, LK_VAULT };
@@ -3409,7 +3420,7 @@ void weatherTick() {
     tzOffset = weather.utcOffset;
     if (idleMode && !saver) drawIdle();
   }
-  if (!hasLocation || wifiLevel <= 0 || weatherBusy || stocksBusy || trackBusy || claudeBusy || lockBusy || netQuiet()) return;   // one download at a time
+  if (!hasLocation || wifiLevel <= 0 || weatherBusy || stocksBusy || trackBusy || claudeBusy || lockBusy || netHold()) return;   // one download at a time
   uint32_t every = weather.ok && weatherHttp == 200 ? WEATHER_EVERY_MS : WEATHER_RETRY_MS;
   if (!weatherDue && millis() - weatherLast < every) return;
   char url[320];
@@ -3492,7 +3503,7 @@ void stocksTick() {
   }
   static int shownHttp = 0;
   if (stocksHttp != shownHttp) { shownHttp = stocksHttp; stocksVer++; }
-  if (!stocksOn || !pcUrl.length() || wifiLevel <= 0 || stocksBusy || weatherBusy || trackBusy || claudeBusy || lockBusy || netQuiet()) return;
+  if (!stocksOn || !pcUrl.length() || wifiLevel <= 0 || stocksBusy || weatherBusy || trackBusy || claudeBusy || lockBusy || netHold()) return;
   uint32_t every = stocksHttp == 200 ? STOCKS_EVERY_MS : STOCKS_RETRY_MS;
   if (!stocksDue && millis() - stocksLast < every) return;
   stocksUrl = pcUrl + "/api/board/stocks/";
@@ -3604,7 +3615,7 @@ void trackTick() {
   uint32_t quietFor = millis() - lastActivity;
   bool want = playerMode || (idleMode && (musicOnIdle || autoPlayerMin)) ||
               (autoPlayerMin && quietFor + 15000 > (uint32_t)autoPlayerMin * 60000UL);
-  if (!want || !pcUrl.length() || wifiLevel <= 0 || trackBusy || weatherBusy || stocksBusy || claudeBusy || lockBusy || netQuiet()) return;
+  if (!want || !pcUrl.length() || wifiLevel <= 0 || trackBusy || weatherBusy || stocksBusy || claudeBusy || lockBusy || netHold()) return;
   uint32_t every = playerMode ? 2000 : (track.ok && track.playing ? 5000 : 10000);
   if (trackHttp != 0 && trackHttp != 200) every = playerMode ? 5000 : 30000;
   if (!trackDue && millis() - trackLast < every) return;
@@ -3912,7 +3923,7 @@ void claudeTick() {
   if (claudeFresh() != shownFresh) { shownFresh = !shownFresh; news = true; }
   if (news && claudeMode && !monView) drawClaudeView();
   if (!((claudeOn && idleMode) || (claudeMode && !monView)) || !pcUrl.length() || wifiLevel <= 0 || claudeBusy || weatherBusy ||
-      stocksBusy || trackBusy || lockBusy || netQuiet()) return;
+      stocksBusy || trackBusy || lockBusy || netHold()) return;
   uint32_t every = claudeHttp != 200 ? CLAUDE_RETRY_MS : claudeMode ? CLAUDE_VIEW_MS : CLAUDE_EVERY_MS;
   if (!claudeDue && millis() - claudeLast < every) return;
   claudeUrl = pcUrl + "/api/board/claude/";
@@ -4672,7 +4683,7 @@ void monTick() {
   if (monReady && !monBusy) { mon = monNew; monReady = false; monBody(); }
   else if (monHttp != shownHttp) monBody();
   shownHttp = monHttp;
-  if (!pcUrl.length() || wifiLevel <= 0 || monBusy || lockBusy || weatherBusy || stocksBusy || trackBusy || claudeBusy || netQuiet()) return;
+  if (!pcUrl.length() || wifiLevel <= 0 || monBusy || lockBusy || weatherBusy || stocksBusy || trackBusy || claudeBusy || netHold()) return;
   if (monLast && millis() - monLast < (monHttp == 200 ? 3000UL : 6000UL)) return;
   monUrl = pcUrl + "/api/board/monitor/?w=" + String(MV_WIN_S[monWin])
          + "&hp=" + String((unsigned)heap_caps_get_free_size(MALLOC_CAP_8BIT)) + "&hs=" + String((unsigned)heap_caps_get_total_size(MALLOC_CAP_8BIT))
@@ -5154,7 +5165,7 @@ void mktTick() {
   if (mktArm && millis() - mktArmAt > 3000) { mktArm = 0; drawMktButtons(); }
   if (mktMsgUntil && (int32_t)(millis() - mktMsgUntil) > 0 && !mktOrdBusy) { mktMsgUntil = 0; drawMktPos(); }
   if (!pcUrl.length() || !stockCount || wifiLevel <= 0 || mktBusy || mktOrdBusy || claudeBusy || weatherBusy ||
-      stocksBusy || trackBusy || lockBusy || netQuiet()) return;
+      stocksBusy || trackBusy || lockBusy || netHold()) return;
   if (!mktDue && millis() - mktLast < 5000) return;
   mktUrl = pcUrl + "/api/board/markets/?s=" + urlEnc(stocks[mktSel].sym) + "&tf=" + MKT_TFS[mktTf];
   mktDue = false;
@@ -5794,7 +5805,7 @@ void prTick() {
   static bool wasAudio = false;
   if (wasAudio != prAudioOn) { wasAudio = prAudioOn; drawPrHeader(); if (prView == 1) drawPrButtons(); }
   if (!pcUrl.length() || wifiLevel <= 0 || prBusy || mktBusy || claudeBusy || weatherBusy || stocksBusy || trackBusy ||
-      lockBusy || netQuiet()) return;
+      lockBusy || netHold()) return;
   if (prCmd) {
     static const char* PATH[7] = {"", "", "listen/", "speak/", "stop/", "confirm/", "cancel/"};
     prUrl = pcUrl + "/api/board/prompt/" + PATH[prCmd] +
@@ -5860,7 +5871,7 @@ void geoTick() {
     if (geoHttp == 200) { geoMapOk = true; if (idleMode && !saver) drawIdleWeather(); }
   }
   if (!geoHave() || geoMapVer == geoVer || geoBusy || !pcUrl.length() || wifiLevel <= 0 || lockBusy || weatherBusy ||
-      stocksBusy || trackBusy || claudeBusy || prBusy || netQuiet()) return;
+      stocksBusy || trackBusy || claudeBusy || prBusy || netHold()) return;
   if (geoHttp != 200 && geoHttp != 0 && millis() - geoLast < 60000) return;   // failed: again in a minute
   geoUrl = pcUrl + "/api/board/geo/map/";
   geoLast = millis();
@@ -6617,7 +6628,7 @@ String scanOptions;   // <option> list for the setup page, scanned once BEFORE t
 
 // The ESP32 refuses to scan while it is connecting, and the library connects again after every failure: with its
 // WiFi out of range the deck never found another one, and its setup network kept dropping out. So stop trying
-// first; wifiTick then looks every 30 s and joins what it finds.
+// first; wifiTick then looks now and then and joins what it finds.
 void staPause() {
   if (WiFi.status() == WL_CONNECTED || !(WiFi.getMode() & WIFI_MODE_STA)) return;
   WiFi.setAutoReconnect(false);
@@ -6800,14 +6811,29 @@ void stopAP() {
   Serial.println("Setup WiFi stopped (connected to home network)");
 }
 
+volatile bool wifiNews = false;      // set by the WiFi driver's task: connected or lost
+volatile bool wifiLeft = false;      // a connection, or a try at one, ended: join again
+volatile uint8_t wifiWhy = 0;        // why it was lost last (wifi_err_reason_t)
+uint32_t wifiDrops = 0, wifiGapMs = 0;   // since the start: how often, and how long the last one took to come back
+void onWifi(arduino_event_id_t e, arduino_event_info_t i) {
+  if (e == ARDUINO_EVENT_WIFI_STA_GOT_IP) { if (!bootWifi) bootWifi = millis(); wifiLeft = false; wifiNews = true; }
+  else if (e == ARDUINO_EVENT_WIFI_STA_CONNECTED) { if (!bootLink) bootLink = millis(); }
+  else if (e == ARDUINO_EVENT_WIFI_STA_DISCONNECTED) {
+    if (wifiLevel > 0 && !wifiNews) wifiWhy = i.wifi_sta_disconnected.reason;
+    wifiLeft = wifiNews = true;
+  }
+}
+
 void startWifi() {
+  WiFi.onEvent(onWifi);
   WiFi.persistent(false);
   WiFi.setHostname(DECK_HOSTNAME);
   if (staSsid.length()) {
     WiFi.mode(WIFI_STA);
     WiFi.setSleep(true);          // modem sleep is required for WiFi + BLE coexistence
     WiFi.setAutoReconnect(true);
-    WiFi.begin(staSsid.c_str(), staPass.c_str());
+    bootJoin = millis();
+    WiFi.begin(staSsid.c_str(), staPass.c_str(), prefs.getUChar("chan", 0));   // the channel it was on is tried first
     wifiTxCap();
     staStart = millis();
     wifiLevel = 0;
@@ -6820,16 +6846,34 @@ void startWifi() {
 
 extern int netN;
 extern uint32_t roamAt;
+extern uint8_t scanFor;
 void scanStart(uint8_t who);
 void scanTick();
 void wifiTick() {
   static uint32_t last = 0;
-  if (millis() - last < 2000) return;
+  bool news = wifiNews;                                  // the driver just connected or lost it: now, not at the next look
+  if (!news && millis() - last < (wifiLevel > 0 ? 2000UL : 250UL)) return;
+  wifiNews = false;
   last = millis();
   bool up = staSsid.length() && WiFi.status() == WL_CONNECTED;
   static bool wasUp = false;
-  if (wasUp && !up) staStart = millis();                 // lost just now: 20 s to come back by itself
+  static uint32_t lostAt = 0;
+  if (wasUp && !up) { staStart = lostAt = millis(); wifiDrops++; Serial.printf("WiFi lost (reason %d)\n", (int)wifiWhy); }
+  if (!wasUp && up) {
+    if (lostAt) wifiGapMs = millis() - lostAt;
+    lockDue = true;                                      // ask NUI.os right away
+    int ch = WiFi.channel();                             // the router's channel: the next start looks there first
+    if (ch != prefs.getUChar("chan", 0)) prefs.putUChar("chan", ch);
+  }
   wasUp = up;
+  // The library doesn't join again after every kind of drop: when the router ends the connection
+  // with "leaving" it takes it for our own wish. (While it is joining already the driver refuses this.)
+  static uint32_t rejoinAt = 0;
+  if (!up && !scanFor && staSsid.length() && WiFi.getAutoReconnect() && wifiLeft && millis() - staStart > 400 && millis() - rejoinAt > 1500) {
+    rejoinAt = millis();
+    wifiLeft = false;
+    esp_wifi_connect();
+  }
   int lvl = staSsid.length() == 0 ? -1 : (up ? rssiToLevel(WiFi.RSSI()) : 0);
   if (up) {
     if (!WiFi.getAutoReconnect()) WiFi.setAutoReconnect(true);
@@ -6848,9 +6892,9 @@ void wifiTick() {
   } else if (!apActive && (staSsid.length() == 0 || millis() - staStart > 20000)) {
     startAP();                     // can't reach home WiFi -> open setup network
   }
-  if (!up && staSsid.length() && millis() - staStart > 20000 && millis() - roamAt > 30000 &&
+  if (!up && staSsid.length() && millis() - staStart > 8000 && millis() - roamAt > (apActive ? 30000UL : 10000UL) &&
       !(apActive && WiFi.softAPgetStationNum())) {        // not while somebody uses the setup network
-    roamAt = millis();             // lost for 20 s: look for it, or for another saved network
+    roamAt = millis();             // lost for 8 s: look for it, or for another saved network
     scanStart(1);
   }
   scanTick();
@@ -7083,6 +7127,9 @@ void handleInfo() {
   w["tx_dbm"] = WiFi.getMode() != WIFI_OFF ? WiFi.getTxPower() / 4.0 : 0;   // the capped transmit power (wifiTxCap)
   w["ip"] = WiFi.localIP().toString();
   w["rssi"] = wifiLevel > 0 ? WiFi.RSSI() : 0;
+  w["drops"] = wifiDrops;                               // since the start; why, and how long the last one took to come back
+  w["drop_reason"] = (int)wifiWhy;
+  w["back_ms"] = wifiGapMs;
   w["hostname"] = DECK_HOSTNAME ".local";
   w["setup_ap_active"] = apActive;
   w["setup_ap_ssid"] = AP_SSID;
@@ -7096,6 +7143,9 @@ void handleInfo() {
   dk["rotation"] = screenFlip ? 180 : 0;
   dk["draw_ms"] = offMs;                               // the last area put together off screen, and the longest one
   dk["draw_max_ms"] = offMaxMs;
+  dk["nui_lost"] = lockLost;                           // times NUI.os stopped answering since the start
+  JsonObject bt = dk["boot"].to<JsonObject>();         // ms after the start: logo, joining the WiFi, ready, joined, got an address, NUI.os answered, keys shown
+  bt["logo"] = bootInit; bt["join"] = bootJoin; bt["ready"] = bootReady; bt["link"] = bootLink; bt["wifi"] = bootWifi; bt["nui"] = bootNui; bt["keys"] = bootKeys;
   dk["idle_screen"] = idleMode;
   dk["player_screen"] = playerMode;
   dk["claude_screen"] = claudeMode;
@@ -7595,10 +7645,11 @@ void handleRotate() {
 //   |             Log in to NUI.os to unlock            |
 //   +--------------------------------------------------+
 //            On your PC, open NUI.os / reset code
-// The deck asks the manager (GET /api/board/lock/) every 3 s while locked and every 5 s while
-// unlocked; logging in or out also pushes the new state (POST /api/lock). No answer for 20 s
-// (manager closed, PC off, WiFi gone) locks it again. Unlocking plays: the badge turns green and
-// the padlock opens, then the screen fades out over 3 s and the keys fade in.
+// The deck asks the manager (GET /api/board/lock/) every 0.7 s while locked, every 15 s while
+// unlocked (3 s after a check that failed) and as soon as the WiFi is back; logging in or out, and
+// NUI.os starting, also push the state (POST /api/lock). No answer for 45 s (manager closed, PC off,
+// WiFi gone) locks it again. Somebody logging in plays: the badge turns green and the padlock opens,
+// then the keys fade in, about 1 s in all. After a start or a lost connection the keys come at once.
 volatile int lockHttp = 0;
 String lockUrl, lockUser;
 uint32_t lockLast = 0, lockOkAt = 0;
@@ -7607,12 +7658,13 @@ volatile uint8_t lockFails = 0;      // lock checks in a row that got no answer
 volatile uint32_t lockStarts = 0, lockEnds = 0;   // diagnostics (serial STATE)
 char resetCode[8] = "", resetFor[17] = "";
 uint32_t resetUntil = 0;
-uint8_t unlockPhase = 0;              // 1 badge turns green, 2 hold, 3 fade out (3 s), 4 keys fade in
+uint8_t unlockPhase = 0;              // 1 badge turns green, 2 hold, 3 fade out, 4 keys fade in
+static const uint32_t UL_GREEN = 350, UL_HOLD = 500, UL_FADE = 350, UL_IN = 250;   // ms
 uint32_t unlockAt = 0;
 int lockInfoShown = -1;
 // unlocked: a check every 15 s is only the fallback for a manager that went away (logging in
 // and out reach the deck at once by POST /api/lock); each check costs ~8 KB of RAM for a moment
-static const uint32_t LOCK_EVERY_LOCKED = 3000, LOCK_EVERY = 15000, LOCK_SILENT_MS = 45000;
+static const uint32_t LOCK_EVERY_LOCKED = 700, LOCK_EVERY = 15000, LOCK_EVERY_FAILED = 3000, LOCK_SILENT_MS = 45000;
 static const uint8_t LOCK_FAILS = 3;
 static const uint16_t LK_BG = 0x0861, LK_RED = 0xE249, LK_GREEN = 0x2DE9, LK_PINK = 0xFE18, LK_DIM = 0x9CF3;
 static const int LK_BADGE_Y = 34, LK_BOX_Y = 112, LK_BOX_H = 58, LK_INFO_Y = 176;
@@ -7752,8 +7804,8 @@ void enterLock() {
 
 // Locked only because the manager went quiet (closed, restarting, the WiFi dropped a moment):
 // when it answers again the keys come straight back, with no fade, so a short gap doesn't
-// make the screen blink. A real logout keeps the unlock animation.
-bool lockSilent = false;
+// make the screen blink. The same right after the deck starts. A real logout keeps the unlock animation.
+bool lockSilent = true;
 
 void setLock(bool l, const char* why, bool silent = false) {
   if (!LOCK_ON || l == locked) return;
@@ -7766,6 +7818,7 @@ void setLock(bool l, const char* why, bool silent = false) {
     enterLock();
   } else {
     Serial.printf("Unlocked by %s\n", lockUser.c_str());
+    if (!bootKeys) bootKeys = millis();
     if (lockNet) enterLock();                           // the network list closes first
     bool quiet = lockSilent;
     lockSilent = false;
@@ -8216,6 +8269,8 @@ void lockApply(const LockInfo& in) {
   strlcpy(resetCode, in.c, sizeof(resetCode));
   strlcpy(resetFor, in.cu, sizeof(resetFor));
   resetUntil = resetCode[0] ? millis() + (uint32_t)in.ct * 1000UL : 0;
+  if (!bootNui) bootNui = millis();
+  if (in.l) lockSilent = false;                         // nobody is logged in: the next unlock is a real one
   setLock(in.l, "the manager says nobody is logged in");
   if (codeChanged && lockMode && !unlockPhase) drawLockInfo();
   vaultKind = in.l ? 0 : in.vp;
@@ -8230,7 +8285,7 @@ void lockApply(const LockInfo& in) {
 
 void lockTask(void*) {
   WiFiClient c;
-  int code = httpOpen(c, "GET", lockUrl, 4000, true);
+  int code = httpOpen(c, "GET", lockUrl, 4000, true, locked ? 600 : 0);   // locked: an answer takes ~0.1 s; the first packet after joining is often lost, so ask again soon
   if (code == 200) {
     JsonDocument doc;
     if (!deserializeJson(doc, c)) {
@@ -8272,25 +8327,25 @@ void unlockTick() {
   uint32_t t = millis() - unlockAt;
   uint8_t full = fullBacklight();
   if (unlockPhase == 1) {                               // red -> green, the padlock opens halfway
-    if (t < 900 && millis() - lastFrame < 40) return;
+    if (t < UL_GREEN && millis() - lastFrame < 40) return;
     lastFrame = millis();
-    uint8_t k = t >= 900 ? 255 : t * 255 / 900;
-    drawShield(SCR_W / 2, LK_BADGE_Y, mix(LK_GREEN, LK_RED, k), t > 450);
-    if (t >= 900) unlockPhase = 2;
+    uint8_t k = t >= UL_GREEN ? 255 : t * 255 / UL_GREEN;
+    drawShield(SCR_W / 2, LK_BADGE_Y, mix(LK_GREEN, LK_RED, k), t > UL_GREEN / 2);
+    if (t >= UL_GREEN) unlockPhase = 2;
   } else if (unlockPhase == 2) {                        // a moment to see it green
-    if (t >= 1400) unlockPhase = 3;
-  } else if (unlockPhase == 3) {                        // 3 s fade out
-    uint32_t f = t - 1400;
-    if (f < 3000) { setBacklight(full - (uint32_t)full * f / 3000); return; }
+    if (t >= UL_HOLD) unlockPhase = 3;
+  } else if (unlockPhase == 3) {                        // fade out
+    uint32_t f = t - UL_HOLD;
+    if (f < UL_FADE) { setBacklight(full - (uint32_t)full * f / UL_FADE); return; }
     setBacklight(0);
     lockMode = false;
     pageOnScreen = false;
     unlockPhase = 4;                                    // drawPage must not see an animation running
     drawPage();
-    unlockAt = millis() - 4400;
+    unlockAt = millis() - (UL_HOLD + UL_FADE);
   } else if (unlockPhase == 4) {                        // the keys fade in
-    uint32_t f = t - 4400;
-    if (f < 400) { setBacklight((uint32_t)full * f / 400); return; }
+    uint32_t f = t - (UL_HOLD + UL_FADE);
+    if (f < UL_IN) { setBacklight((uint32_t)full * f / UL_IN); return; }
     setBacklight(full);
     unlockPhase = 0;
     lastActivity = millis();
@@ -8316,10 +8371,12 @@ void lockTick() {
     appsOn = 0;                                        // no manager, no apps
     vaultApply(false, "", 0, 0, "", 0);                // no manager, no Vault
     Serial.printf("lock: no answer from the manager for %lu ms (last http %d)\n", (unsigned long)(millis() - lockOkAt), lockHttp);
+    lockLost++;
     setLock(true, "NUI.os stopped answering", true);
   }
   if (!pcUrl.length() || wifiLevel <= 0 || lockBusy || weatherBusy || stocksBusy || trackBusy || claudeBusy || monBusy) return;
-  if (millis() - lockLast < (locked ? LOCK_EVERY_LOCKED : LOCK_EVERY)) return;
+  if (!lockDue && millis() - lockLast < (locked ? LOCK_EVERY_LOCKED : lockFails ? LOCK_EVERY_FAILED : LOCK_EVERY)) return;
+  lockDue = false;
   // with the deck's memory (8-bit heap), WiFi signal, uptime, chip temperature and Bluetooth, for the Monitor
   lockUrl = pcUrl + "/api/board/lock/?fw=" FW_VERSION "&ota=" + String(otaSlotSize() ? 1 : 0)
           + "&hp=" + String((unsigned)heap_caps_get_free_size(MALLOC_CAP_8BIT)) + "&hs=" + String((unsigned)heap_caps_get_total_size(MALLOC_CAP_8BIT))
@@ -8337,7 +8394,12 @@ void lockTick() {
 void handleLock() {
   if (!requireAuth()) return;
   String pc = server.arg("pc");                         // the PC's address now: after a WiFi change it moved
-  if (pc.startsWith("http://") && pc.length() < 80 && pc != pcUrl) { Serial.printf("PC now at %s\n", pc.c_str()); pcUrl = pc; }
+  if (pc.startsWith("http://") && pc.length() < 80 && pc != pcUrl) {
+    Serial.printf("PC now at %s\n", pc.c_str());
+    pcUrl = pc;
+    prefs.putString("pc", pc);                          // kept: after a restart the deck asks there at once
+    prefs.putString("pcFor", cfgPc);
+  }
   LockInfo in;
   in.l = server.arg("l") != "0";
   strlcpy(in.u, server.arg("u").c_str(), sizeof(in.u));
@@ -8624,7 +8686,7 @@ void handleOtaGet() {
 // may a download start now? A failed one is counted first, and waits a bit
 bool wpMayStart() {
   if (wpFails >= WP_MAX_FAILS || (wpRetryAt && (int32_t)(millis() - wpRetryAt) < 0)) return false;
-  if (!pcUrl.length() || wifiLevel <= 0 || weatherBusy || stocksBusy || trackBusy || claudeBusy || lockBusy || launchBusy) return false;
+  if (!pcUrl.length() || wifiLevel <= 0 || weatherBusy || stocksBusy || trackBusy || claudeBusy || lockBusy || launchBusy || (LOCK_ON && locked)) return false;
   if (wpHttp != 0 && wpHttp != 200) {
     wpFails++;
     wpRetryAt = millis() + WP_RETRY_MS;
@@ -8814,6 +8876,7 @@ void setup() {
   dmaOk = tft.initDMA();        // icons are sent with DMA while the next rows are computed
   showUpdatedOnce();            // "Update complete" on the first boot of a new firmware
   flashScreenOn = false;
+  bootInit = millis();
   drawSplash();
   uint32_t splashAt = millis();
   touchSPI.begin(XPT_CLK, XPT_MISO, XPT_MOSI, XPT_CS);
@@ -8853,9 +8916,10 @@ void setup() {
   startWifi();
   setupServer();
 
-  while (millis() - splashAt < 2000) delay(10);   // keep the logo up long enough to be seen
+  while (millis() - splashAt < 700) delay(10);    // keep the logo up long enough to be seen
   drawPage();
   lastActivity = millis();
+  bootReady = millis();
   Serial.println("NDeck ready. Pair Bluetooth device 'NDeck'.");
 }
 

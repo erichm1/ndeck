@@ -11,3 +11,10 @@ from django.contrib.staticfiles.management.commands.runserver import Command as 
 
 class Command(StaticRunserver):
     default_addr = "0.0.0.0"
+
+    def on_bind(self, server_port):
+        """Listening now: tell the deck, so it unlocks at once instead of finding out by asking."""
+        super().on_bind(server_port)
+        if not self.addr.startswith("127.") and self.addr not in ("localhost", "::1"):
+            from deck import lock
+            lock.hello(server_port)
