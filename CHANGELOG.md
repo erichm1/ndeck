@@ -4,6 +4,13 @@ All notable changes to NDeck. The project follows [Semantic Versioning](https://
 New entries are written by the Release workflow (`tools/release.py`) from the commit messages on `main` (see [CONTRIBUTING.md](CONTRIBUTING.md)).
 The manager's version tracker shows this file.
 
+## [10.11.1](https://github.com/erichm1/ndeck/compare/v10.11.0...v10.11.1) (2026-12-30)
+
+
+### Bug Fixes
+
+* the version tracker follows a deck update, and the unlock animation is back ([47c2e12](https://github.com/erichm1/ndeck/commit/47c2e12e76a213d4adb57c720cee69d65371b293))
+
 ## [10.11.0](https://github.com/erichm1/ndeck/compare/v10.10.0...v10.11.0) (2026-12-30)
 
 
