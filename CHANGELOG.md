@@ -4,6 +4,13 @@ All notable changes to NDeck. The project follows [Semantic Versioning](https://
 New entries are written by the Release workflow (`tools/release.py`) from the commit messages on `main` (see [CONTRIBUTING.md](CONTRIBUTING.md)).
 The manager's version tracker shows this file.
 
+## [10.11.0](https://github.com/erichm1/ndeck/compare/v10.10.0...v10.11.0) (2026-12-30)
+
+
+### Features
+
+* **firmware:** the deck connects to NUI.os in seconds and comes back by itself ([b3c1862](https://github.com/erichm1/ndeck/commit/b3c1862babd58ee6a340b99326d0cc78528795a1))
+
 ## [10.10.0](https://github.com/erichm1/ndeck/compare/v10.9.1...v10.10.0) (2026-12-26)
 
 
